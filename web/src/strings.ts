@@ -1505,6 +1505,7 @@ export const AUDIT_MORE = {
   connectRead: "connected the agent <client> from <client_host>, allowed to read",
   connectAct: "connected the agent <client> from <client_host>, allowed to read, check, deploy and promote",
   disconnect: "disconnected the agent <client>",
+  disconnectSignedOut: "disconnected the agent <client>: it signed out",
   disconnectTheirs: "disconnected <subject>'s agent <client>",
   disconnectCanyon: "disconnected <subject>'s agent: <ended>",
   revokeBrowser: "ended a browser sign-in",

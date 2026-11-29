@@ -102,6 +102,7 @@ address below on its own, from the first. They are served only with sign-in on.
 | `GET /oauth/authorize` | Opens the consent page in the browser. It requires PKCE with `S256` and `resource=<your Canyon>/mcp`. |
 | `POST /oauth/token` | Exchanges the code for a token that lasts an hour, and refreshes it. The connection lasts 7 days from when you allowed it. |
 | `POST /oauth/register` | Registers a client that has no client ID document of its own. Public clients only, with no secret. |
+| `POST /oauth/revoke` | Ends the connection when the agent signs out (RFC 7009). The agent sends its refresh token and its own client ID, and only the connection that token belongs to ends. |
 
 An agent's calls are recorded in the audit trail as yours, made through MCP. A script uses a CLI
 sign-in, as above, not these addresses.

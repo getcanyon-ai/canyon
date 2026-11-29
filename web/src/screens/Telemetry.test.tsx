@@ -67,6 +67,19 @@ describe("Settings › Telemetry", () => {
     expect(screen.getByText("Saved.")).toBeTruthy(); // a choice says it saved (D16)
   });
 
+  // Turn off and Turn on are choices, so each reads as a button, bordered as Canyon's buttons are (#332; D16 ¶1), never
+  // as a ghost that reads as text.
+  it("draws Turn off and Turn on as buttons", async () => {
+    host({ ...on, enabled: true });
+    const { unmount } = render(<TelemetrySettings />);
+    const off = await screen.findByRole("button", { name: S.telemetryTurnOff });
+    expect(off.className).toContain("border-border-strong");
+    unmount();
+    host({ ...on, enabled: false, off_because: "admin" });
+    render(<TelemetrySettings />);
+    expect((await screen.findByRole("button", { name: S.telemetryTurnOn })).className).toContain("border-border-strong");
+  });
+
   it("says while no report has reached the collector that it still tries, when next and until when", async () => {
     host({ ...golden.state_retrying, report: asSent, next_try_at: "2026-11-24T21:04:00", gives_up_at: "2027-02-21T14:04:00" }); // local times, whatever the machine's zone
     render(<TelemetrySettings />);

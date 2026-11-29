@@ -547,7 +547,9 @@ session alone, so no CLI or MCP session ever hands its access to another client.
 **Sessions.** Every member sees their own live sessions, each with how it signed in and an MCP client's name, and ends
 any of them; an admin sees everyone's and ends anyone's, and the row names whose (`DELETE /api/v1/sessions/:id`). Ending
 one is a person's, in a browser: `403 person_required` to an agent, `403 dashboard_required` from a CLI or MCP session.
-A member asking to end another person's is answered `404`, as if there were none.
+A member asking to end another person's is answered `404`, as if there were none. The one exception is a client
+ending the very session it holds, with that session's own token (`POST /oauth/revoke`, design/AUTH.md §4.7; amended
+2026-11-29, getcanyon-ai/canyon#263): it acts as that session's person and reaches no other session.
 
 **Remote `/mcp`** (added 2026-11-21, design/specs/mcp.md §2). Any member whose OAuth session is live: each tool runs as
 that person through the route it stands for, so a member below contributor on an app is refused `canyon_status`'s

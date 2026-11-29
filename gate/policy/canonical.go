@@ -23,13 +23,28 @@ var canonical = []Rule{
 	{ID: "iac.misconfig", Name: "Infrastructure config passes its benchmark checks", State: Advisory, Producer: Scanner},
 	{ID: "ai.sql-string-concat", Name: "No hand-built SQL from user input (AI review)", State: Advisory, Producer: LLMReview},
 	{ID: "ai.code-injection", Name: "No user input reaching commands, files, pages or URLs (AI review)", State: Advisory, Producer: LLMReview},
-	{ID: "sarif.checkov", Name: "Findings from checkov", State: Advisory, Producer: Sarif, Run: true},
-	{ID: "sarif.eslint", Name: "Findings from eslint", State: Advisory, Producer: Sarif, Run: true},
-	{ID: "sarif.gitleaks", Name: "Findings from gitleaks", State: Advisory, Producer: Sarif},
-	{ID: "sarif.opengrep", Name: "Findings from opengrep", State: Advisory, Producer: Sarif, Run: true},
-	{ID: "sarif.trivy", Name: "Findings from trivy", State: Advisory, Producer: Sarif, Run: true},
+	{ID: "sarif.checkov", Name: "Checkov's findings", State: Advisory, Producer: Sarif, Run: true},
+	{ID: "sarif.eslint", Name: "ESLint's findings", State: Advisory, Producer: Sarif, Run: true},
+	{ID: "sarif.gitleaks", Name: "Gitleaks' findings", State: Advisory, Producer: Sarif},
+	{ID: "sarif.opengrep", Name: "Opengrep's findings", State: Advisory, Producer: Sarif, Run: true},
+	{ID: "sarif.trivy", Name: "Trivy's findings", State: Advisory, Producer: Sarif, Run: true},
 	{ID: "platform.known-vuln", Name: "No known-vulnerable system libraries or build tools", State: Off, Producer: PromoteGate}, // installs off (contracts/snapshot.md)
 	{ID: "prod.egress-allowed", Name: "Production allows everything preview connects to", State: Off, Producer: ServerState},    // installs off (contracts/snapshot.md)
+}
+
+// ToolRuleName is the name of a tool's rule, sarif.<tool> (contracts/snapshot.md): a tool Canyon runs is named for
+// it as Scanners names it, "Trivy's findings" (#271), and a tool an admin imports, whose own spelling Canyon can't
+// know, "Findings from <tool>".
+func ToolRuleName(tool string) string {
+	if named, ok := toolNames[tool]; ok {
+		return named
+	}
+	return "Findings from " + tool
+}
+
+var toolNames = map[string]string{
+	"checkov": "Checkov's findings", "eslint": "ESLint's findings", "gitleaks": "Gitleaks' findings",
+	"grype": "Grype's findings", "opengrep": "Opengrep's findings", "trivy": "Trivy's findings",
 }
 
 // Canonical is the canonical rule a finding's rule id is under, itself or the one it extends

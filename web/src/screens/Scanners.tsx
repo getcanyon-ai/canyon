@@ -159,7 +159,7 @@ function Tool({ tool, rule, saved }: { tool: (typeof TOOLS)[number]; rule?: Poli
       </span>
       <span className="flex flex-wrap items-center gap-3 self-start">
         {rule === undefined
-          ? <Dial name={`Findings from ${tool.name}`} value={adding} change={(state: PolicyState) => setAdding(state)} />
+          ? <Dial name={`${tool.name}'s findings`} value={adding} change={(state: PolicyState) => setAdding(state)} />
           : <a className="text-md text-link no-underline hover:underline" href={`#/guardrails/rules?rule=${encodeURIComponent(rule.id)}`}>{S.scannerOnRules.replace("<state>", WORD[rule.state])}</a>}
         <button type="button" aria-expanded={configuring} className="text-md font-medium text-link hover:underline aria-expanded:underline" onClick={() => setConfiguring(!configuring)}>Configure</button>
       </span>

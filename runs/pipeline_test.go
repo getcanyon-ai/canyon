@@ -265,7 +265,7 @@ func TestTheRealGateLeavesTheSkippedReviewOnTheLedger(t *testing.T) {
 	}
 	pipe.Vault = keys
 	snap := testPolicy()
-	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.gitleaks", Name: "Findings from gitleaks", State: policy.Advisory, Producer: policy.Sarif})
+	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.gitleaks", Name: "Gitleaks' findings", State: policy.Advisory, Producer: policy.Sarif})
 	pipe.Attach = attachAs(t, snap)
 	t.Cleanup(func() { pipe.Attach = nil })
 	run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Policy: snap})

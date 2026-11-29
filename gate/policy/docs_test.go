@@ -15,7 +15,7 @@ var rulesDocs = filepath.Join("..", "..", "docs", "src", "content", "docs", "rul
 // added is the rule with a page that Canyon doesn't install: sarif.grype, the one tool Canyon runs
 // through its executor that an admin adds (contracts/finding.md, Canyon-run tools), registered Off
 // as any added tool is (contracts/snapshot.md). Its page says so where a shipped rule's names its default.
-var added = []Rule{{ID: "sarif.grype", Name: "Findings from grype", Producer: Sarif}}
+var added = []Rule{{ID: "sarif.grype", Name: ToolRuleName("grype"), Producer: Sarif}}
 
 // TestEveryRuleHasItsPage holds the docs to the rules: a rule can't ship without a page saying what
 // it finds and how to fix it, and the page's name and default state are the rule's own.

@@ -112,7 +112,7 @@ describe("Guardrails › Rules", () => {
       expect(gates[other].queryByRole("region", { name: one.name })).toBeNull();
     }
     // Every rule has one control a gate, the scanners' among them: Scanners is setup alone (#277).
-    expect(gates["Before preview"].getByRole("radiogroup", { name: "Findings from trivy" })).toBeDefined();
+    expect(gates["Before preview"].getByRole("radiogroup", { name: "Trivy's findings" })).toBeDefined();
     expect(row("Before preview", rule.name).getByText(POLICY_MEANING[rule.id]!)).toBeDefined();
     const when = new Date(scheduled.scheduled!.effective_at).toLocaleDateString();
     expect(screen.getByText(`Becomes ${WORD[scheduled.scheduled!.state]} on ${when}`)).toBeDefined();

@@ -53,7 +53,7 @@ func importing(t *testing.T, state policy.State) (*pgxpool.Pool, context.Context
 	snap := testPolicy()
 	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.semgrep", Name: "Findings from semgrep", State: state, Producer: policy.Sarif},
 		policy.Rule{ID: "sarif.snyk", Name: "Findings from snyk", State: policy.Advisory, Producer: policy.Sarif},
-		policy.Rule{ID: "sarif.trivy", Name: "Findings from trivy", State: policy.Off, Producer: policy.Sarif})
+		policy.Rule{ID: "sarif.trivy", Name: "Trivy's findings", State: policy.Off, Producer: policy.Sarif})
 	return p, ctx, snap, golden.Runs[0].Results[0]
 }
 

@@ -1,6 +1,6 @@
 ---
 slug: rules/sarif.opengrep
-title: "Findings from opengrep"
+title: "Opengrep's findings"
 description: "Opengrep's results that no Canyon rule maps, and the switch that decides whether Opengrep runs."
 ---
 

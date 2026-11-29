@@ -50,9 +50,9 @@ func scanning(t *testing.T) (*pgxpool.Pool, context.Context, *executortest.Fake,
 	p, ctx, f := deploying(t, runstest.CleanGolden)
 	f.SARIF = trivySARIF
 	snap := testPolicy()
-	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.trivy", Name: "Findings from trivy", State: policy.Blocking, Producer: policy.Sarif, Run: true,
+	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.trivy", Name: "Trivy's findings", State: policy.Blocking, Producer: policy.Sarif, Run: true,
 		Settings: policy.Settings{Scanners: []string{"vuln"}, SkipPaths: []string{"docs"}}},
-		policy.Rule{ID: "sarif.grype", Name: "Findings from grype", State: policy.Advisory, Producer: policy.Sarif})
+		policy.Rule{ID: "sarif.grype", Name: "Grype's findings", State: policy.Advisory, Producer: policy.Sarif})
 	pipe.Attach = attachAs(t, snap)
 	t.Cleanup(func() { pipe.Attach = nil })
 	return p, ctx, f, snap
@@ -157,7 +157,7 @@ func TestGitleaksAttached(t *testing.T) {
 	}
 	pipe.Vault = keys
 	snap := testPolicy()
-	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.gitleaks", Name: "Findings from gitleaks", State: policy.Advisory, Producer: policy.Sarif})
+	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.gitleaks", Name: "Gitleaks' findings", State: policy.Advisory, Producer: policy.Sarif})
 	pipe.Attach = attachAs(t, snap)
 	t.Cleanup(func() { pipe.Attach = nil })
 	run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Policy: snap})
@@ -485,7 +485,7 @@ func TestAScanThatDidNotFinishKeepsTheReportThePackageHad(t *testing.T) {
 func TestOpengrepScansWithTheVendoredRules(t *testing.T) {
 	p, ctx, f, snap := scanning(t)
 	f.SARIF = opengrepSARIF
-	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.opengrep", Name: "Findings from opengrep", State: policy.Advisory, Producer: policy.Sarif, Run: true,
+	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.opengrep", Name: "Opengrep's findings", State: policy.Advisory, Producer: policy.Sarif, Run: true,
 		Settings: policy.Settings{SkipPaths: []string{"docs"}}})
 	pipe.Attach = attachAs(t, snap)
 	run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Policy: snap})
@@ -514,7 +514,7 @@ func TestAToolWithNoFileToReadSaysSo(t *testing.T) {
 	pipe.Executor, pipe.PublicURL, pipe.JWKSURL, pipe.Vault = &executor.Client{Base: f.URL}, "http://localhost:7777", "http://canyon-server:7780/.well-known/jwks.json", keys
 	f.SARIF = opengrepSARIF
 	snap := testPolicy()
-	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.opengrep", Name: "Findings from opengrep", State: policy.Advisory, Producer: policy.Sarif, Run: true})
+	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.opengrep", Name: "Opengrep's findings", State: policy.Advisory, Producer: policy.Sarif, Run: true})
 	pipe.Attach = attachAs(t, snap)
 	t.Cleanup(func() { pipe.Attach = nil })
 	run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Policy: snap})
@@ -775,7 +775,7 @@ func TestARuleOpengrepCouldNotLoadIsNamedOnTheRun(t *testing.T) {
 	}
 	f.SARIF = string(raw)
 	t.Cleanup(func() { f.Unloaded = nil })
-	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.opengrep", Name: "Findings from opengrep", State: policy.Advisory, Producer: policy.Sarif, Run: true})
+	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.opengrep", Name: "Opengrep's findings", State: policy.Advisory, Producer: policy.Sarif, Run: true})
 	pipe.Attach = attachAs(t, snap)
 	lines := func() []string {
 		t.Helper()
@@ -825,7 +825,7 @@ func TestAFileOpengrepDidNotReadWholeIsNamedOnTheRun(t *testing.T) {
 	f.SARIF = ""
 	f.Unparsed = []string{"src", "src/a.tsx", "src/gone.js", "src/odd name/c.js"}
 	t.Cleanup(func() { f.Unparsed = nil })
-	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.opengrep", Name: "Findings from opengrep", State: policy.Advisory, Producer: policy.Sarif, Run: true})
+	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.opengrep", Name: "Opengrep's findings", State: policy.Advisory, Producer: policy.Sarif, Run: true})
 	pipe.Attach = attachAs(t, snap)
 	run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Policy: snap})
 	if err != nil {
@@ -872,7 +872,7 @@ func TestAFileESLintCouldNotParseIsNamedOnTheRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.SARIF = string(raw)
-	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.eslint", Name: "Findings from eslint", State: policy.Advisory, Producer: policy.Sarif, Run: true})
+	snap.Rules = append(slices.Clone(snap.Rules[:len(snap.Rules)-2]), policy.Rule{ID: "sarif.eslint", Name: "ESLint's findings", State: policy.Advisory, Producer: policy.Sarif, Run: true})
 	pipe.Attach = attachAs(t, snap)
 	lines := func() []string {
 		run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Policy: snap})

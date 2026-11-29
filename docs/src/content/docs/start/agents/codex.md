@@ -217,11 +217,11 @@ Policies that only warn:
 - Apps use the org's design system
 - No user input reaching commands, files, pages or URLs
 - Infrastructure config passes its benchmark checks
-- Findings from checkov
-- Findings from eslint
-- Findings from gitleaks
-- Findings from opengrep
-- Findings from trivy
+- Checkov's findings
+- ESLint's findings
+- Gitleaks' findings
+- Opengrep's findings
+- Trivy's findings
 
 Policies for production only:
 - Production needs a passing review (blocks)

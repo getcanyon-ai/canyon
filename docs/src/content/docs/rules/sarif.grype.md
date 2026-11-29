@@ -1,6 +1,6 @@
 ---
 slug: rules/sarif.grype
-title: "Findings from grype"
+title: "Grype's findings"
 description: "Grype's results, under one rule of their own, and the switch that decides whether Grype runs. Off until an admin adds it."
 ---
 

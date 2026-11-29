@@ -2283,8 +2283,8 @@ describe("the blocked-then-fixed story", () => {
   // tool whose sarif.<tool> rule it runs (`run`, and not Off). An attached report is the person's to attach again (#2696).
   it.each([
     ["an attached report's, which the newer version has none of", "deps.known-vuln.snyk.SNYK-JS-LODASH-1", "sarif/snyk", { id: "sarif.snyk", name: "Findings from snyk", state: "advisory" }],
-    ["a Canyon-run tool's that Canyon doesn't run", "sql.string-concat.opengrep.sql-injection", "sarif/opengrep", { id: "sarif.opengrep", name: "Findings from opengrep", state: "advisory" }],
-    ["a Canyon-run tool's whose rule is Off", "sql.string-concat.opengrep.sql-injection", "sarif/opengrep", { id: "sarif.opengrep", name: "Findings from opengrep", state: "off", run: true }],
+    ["a Canyon-run tool's that Canyon doesn't run", "sql.string-concat.opengrep.sql-injection", "sarif/opengrep", { id: "sarif.opengrep", name: "Opengrep's findings", state: "advisory" }],
+    ["a Canyon-run tool's whose rule is Off", "sql.string-concat.opengrep.sql-injection", "sarif/opengrep", { id: "sarif.opengrep", name: "Opengrep's findings", state: "off", run: true }],
   ])("never says fixed when the earlier blocking finding is %s", async (_, ruleId, tool, toolRule) => {
     const policies = { body: { policies: [RULE, { id: ruleId.split(`.${tool.slice("sarif/".length)}.`)[0], name: "its policy", state: "blocking" }, toolRule] } };
     server(story({ before: stoppedBy({ ...blocker, ruleId, tool }), policies }));
@@ -2295,7 +2295,7 @@ describe("the blocked-then-fixed story", () => {
   });
 
   it("says fixed when the earlier blocking finding is a tool's Canyon runs on every review", async () => {
-    const policies = { body: { policies: [{ id: "sql.string-concat", name: "No hand-built SQL from user input", state: "blocking" }, { id: "sarif.opengrep", name: "Findings from opengrep", state: "advisory", run: true }] } };
+    const policies = { body: { policies: [{ id: "sql.string-concat", name: "No hand-built SQL from user input", state: "blocking" }, { id: "sarif.opengrep", name: "Opengrep's findings", state: "advisory", run: true }] } };
     server(story({ before: stoppedBy({ ...blocker, ruleId: "sql.string-concat.opengrep.sql-injection", tool: "sarif/opengrep" }), policies }));
     render(<App id="claims-portal" auth="off" />);
     expect(await (await reviewOn()).findByText("Blocked earlier, fixed in d295")).toBeDefined();

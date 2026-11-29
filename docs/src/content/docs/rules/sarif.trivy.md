@@ -1,6 +1,6 @@
 ---
 slug: rules/sarif.trivy
-title: "Findings from trivy"
+title: "Trivy's findings"
 description: "Trivy's results that no Canyon rule maps, and the switch that decides whether Trivy runs."
 ---
 

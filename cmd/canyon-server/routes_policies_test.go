@@ -583,7 +583,7 @@ func TestACanyonRunToolTakesRunAndSettings(t *testing.T) {
 		t.Fatalf("the apply: %d %s", code, lastBody)
 	}
 	snap := composed()
-	if got := string(mustJSON(snap.Rules[len(snap.Rules)-1])); got != `{"id":"sarif.grype","name":"Findings from grype","state":"advisory","producer":"sarif","run":true,"settings":`+settings+`}` || policyWrites(t, ctx, pool) != 3 {
+	if got := string(mustJSON(snap.Rules[len(snap.Rules)-1])); got != `{"id":"sarif.grype","name":"Grype's findings","state":"advisory","producer":"sarif","run":true,"settings":`+settings+`}` || policyWrites(t, ctx, pool) != 3 {
 		t.Fatalf("the snapshot's rule: %s, %d row(s) written", got, policyWrites(t, ctx, pool))
 	}
 	var detail map[string]any
@@ -615,7 +615,7 @@ func TestADefaultToolsRunIsEditedWithoutAState(t *testing.T) {
 	}
 	var detail map[string]any
 	if err := pool.QueryRow(ctx, "SELECT detail FROM audit_events WHERE action = 'policy.set'").Scan(&detail); err != nil ||
-		string(mustJSON(detail)) != `{"name":"Findings from trivy","rule":"sarif.trivy","run":{"after":false,"before":true}}` {
+		string(mustJSON(detail)) != `{"name":"Trivy's findings","rule":"sarif.trivy","run":{"after":false,"before":true}}` {
 		t.Fatalf("the detail: %s (%v)", mustJSON(detail), err)
 	}
 	if row := policyOf(t, getPolicies(t, c, base), "sarif.trivy"); row["run"] != nil || row["state"] != "advisory" {

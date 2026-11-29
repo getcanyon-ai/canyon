@@ -277,7 +277,7 @@ func importedTools(ctx context.Context, q querier, boot []string) ([]gatepolicy.
 		if err := rows.Scan(&id, &ahead); err != nil {
 			return nil, 0, err
 		}
-		tools = append(tools, gatepolicy.Rule{ID: id, Name: "Findings from " + strings.TrimPrefix(id, "sarif."), State: gatepolicy.Off, Producer: gatepolicy.Sarif})
+		tools = append(tools, gatepolicy.Rule{ID: id, Name: gatepolicy.ToolRuleName(strings.TrimPrefix(id, "sarif.")), State: gatepolicy.Off, Producer: gatepolicy.Sarif})
 		if ahead {
 			graced++
 		}

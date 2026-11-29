@@ -69,6 +69,6 @@ If the code is right as it is, [have the finding approved](/build/fix-or-approve
 An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
 and critical findings.
 
-Each tool runs only while its own rule, [Findings from opengrep](/rules/sarif.opengrep/)
-(`sarif.opengrep`) or [Findings from eslint](/rules/sarif.eslint/) (`sarif.eslint`), is Advisory or
+Each tool runs only while its own rule, [Opengrep's findings](/rules/sarif.opengrep/)
+(`sarif.opengrep`) or [ESLint's findings](/rules/sarif.eslint/) (`sarif.eslint`), is Advisory or
 Blocking, and Canyon runs it on your Canyon.

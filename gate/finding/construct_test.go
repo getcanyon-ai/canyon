@@ -758,7 +758,7 @@ func TestNewHidesAnImportedRegionWhole(t *testing.T) {
 // the third line's end cuts is refused, so the attach hides that region whole.
 func TestNewShowsAnImportedRegionsFirstThreeLines(t *testing.T) {
 	key := stripeKey("sk", "Q2")
-	rule := Rule{ID: "sarif.eslint.security/detect-non-literal-fs-filename", Name: "Findings from eslint"}
+	rule := Rule{ID: "sarif.eslint.security/detect-non-literal-fs-filename", Name: "ESLint's findings"}
 	loc := Span{URI: "server.js", StartLine: 9, StartColumn: 3, EndLine: 13, EndColumn: 5,
 		Lines: []string{"  fs.readFile(path.join(dir, file), (err, body) => {", `    const k = "` + key + `";`, "    if (err) {", "      return;", "  });"}}
 	got, err := New(Input{Rule: rule, Severity: Low, Title: "t", Problem: "p", Fix: "f", Cut: true, Location: loc})

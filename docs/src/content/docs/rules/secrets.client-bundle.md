@@ -14,7 +14,7 @@ a secret is.
 
 Every gitleaks result lands here as critical, with one exception: gitleaks' catch-all rule
 `generic-api-key`, when it fires in a documentation file of prose such as a `README.md`. That one
-goes to Findings from gitleaks (`sarif.gitleaks`) instead.
+goes to Gitleaks' findings (`sarif.gitleaks`) instead.
 
 The CLI leaves `.env` files out of the upload, except `.env.example`, so gitleaks reads the code
 you ship, not your local settings.
@@ -69,5 +69,5 @@ A `gitleaks:allow` comment doesn't silence it: Canyon tells gitleaks to ignore t
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
 An admin can set the rule to Advisory or Off under Guardrails → Rules.
 
-gitleaks runs only while [Findings from gitleaks](/rules/sarif.gitleaks/) (`sarif.gitleaks`) is
+gitleaks runs only while [Gitleaks' findings](/rules/sarif.gitleaks/) (`sarif.gitleaks`) is
 Advisory or Blocking. Set to Off, nothing checks this rule, and the review says so.

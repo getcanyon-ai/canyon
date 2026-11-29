@@ -353,7 +353,7 @@ func TestOpengrepScansWithTheOrgsRulesRepo(t *testing.T) {
 	base := slices.Clone(snap.Rules[:len(snap.Rules)-2]) // trivy and grype out
 	for _, c := range []struct{ commit, state, unchecked string }{{commit, "clean", ""},
 		{strings.Repeat("a", 40), "blocked", "could not check: opengrep: its rules repo could not be fetched: git could not fetch that commit; the server's log has git's own error"}} {
-		snap.Rules = append(slices.Clone(base), policy.Rule{ID: "sarif.opengrep", Name: "Findings from opengrep", State: policy.Advisory, Producer: policy.Sarif, Run: true,
+		snap.Rules = append(slices.Clone(base), policy.Rule{ID: "sarif.opengrep", Name: "Opengrep's findings", State: policy.Advisory, Producer: policy.Sarif, Run: true,
 			Settings: policy.Settings{Rules: &policy.OpengrepRules{Repo: repo, Commit: c.commit}}})
 		pipe.Attach = attachAs(t, snap)
 		scans := f.Scans.Load()
@@ -392,7 +392,7 @@ func TestOpengrepReadsOnlyTheRulesUnderItsPaths(t *testing.T) {
 		unchecked string
 	}{{[]string{"ruby", "php/lang"}, "clean", ""},
 		{[]string{"java"}, "blocked", "could not check: opengrep: its rules repo could not be fetched: it has no .yml or .yaml file under its paths"}} {
-		snap.Rules = append(slices.Clone(base), policy.Rule{ID: "sarif.opengrep", Name: "Findings from opengrep", State: policy.Advisory, Producer: policy.Sarif, Run: true,
+		snap.Rules = append(slices.Clone(base), policy.Rule{ID: "sarif.opengrep", Name: "Opengrep's findings", State: policy.Advisory, Producer: policy.Sarif, Run: true,
 			Settings: policy.Settings{Rules: &policy.OpengrepRules{Repo: repo, Commit: commit, Paths: c.paths}}})
 		pipe.Attach = attachAs(t, snap)
 		run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Policy: snap})

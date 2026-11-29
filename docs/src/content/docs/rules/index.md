@@ -47,9 +47,9 @@ These catch a tool's findings that don't belong to a named rule above, one rule 
 also decides whether its tool runs at all: set to Off, the tool doesn't run. They start as
 Advisory, except Grype's, which isn't there until an admin adds it.
 
-- [Findings from checkov](/rules/sarif.checkov/) · `sarif.checkov` · found by Checkov
-- [Findings from eslint](/rules/sarif.eslint/) · `sarif.eslint` · found by ESLint
-- [Findings from gitleaks](/rules/sarif.gitleaks/) · `sarif.gitleaks` · found by gitleaks
-- [Findings from grype](/rules/sarif.grype/) · `sarif.grype` · found by Grype, once an admin adds it
-- [Findings from opengrep](/rules/sarif.opengrep/) · `sarif.opengrep` · found by Opengrep
-- [Findings from trivy](/rules/sarif.trivy/) · `sarif.trivy` · found by Trivy
+- [Checkov's findings](/rules/sarif.checkov/) · `sarif.checkov` · found by Checkov
+- [ESLint's findings](/rules/sarif.eslint/) · `sarif.eslint` · found by ESLint
+- [Gitleaks' findings](/rules/sarif.gitleaks/) · `sarif.gitleaks` · found by gitleaks
+- [Grype's findings](/rules/sarif.grype/) · `sarif.grype` · found by Grype, once an admin adds it
+- [Opengrep's findings](/rules/sarif.opengrep/) · `sarif.opengrep` · found by Opengrep
+- [Trivy's findings](/rules/sarif.trivy/) · `sarif.trivy` · found by Trivy

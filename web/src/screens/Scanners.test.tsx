@@ -16,7 +16,7 @@ const REPO = "https://github.com/meridian/rules";
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const CREDENTIAL = "/api/v1/scanners/opengrep/credential";
 const apply = (tool: string) => `/api/v1/policies/sarif.${tool}?apply=true`;
-const opengrep: Policy = { id: "sarif.opengrep", name: "Findings from opengrep", state: "advisory", run: true, settings: { rules: { repo: REPO, commit: COMMIT } } };
+const opengrep: Policy = { id: "sarif.opengrep", name: "Opengrep's findings", state: "advisory", run: true, settings: { rules: { repo: REPO, commit: COMMIT } } };
 
 type Answer = { status?: number; body?: unknown };
 function server(routes: Record<string, Answer | Answer[]>) {
@@ -38,7 +38,7 @@ async function show(rules: Policy[], routes: Record<string, Answer | Answer[]> =
   return { sent, ...view };
 }
 const configure = (tool: string) => fireEvent.click(card(tool).getByRole("button", { name: "Configure" }));
-const findings = (tool: string, state: string) => fireEvent.click(within(screen.getByRole("radiogroup", { name: `Findings from ${tool}` })).getByRole("radio", { name: state }));
+const findings = (tool: string, state: string) => fireEvent.click(within(screen.getByRole("radiogroup", { name: `${tool}'s findings` })).getByRole("radio", { name: state }));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -63,7 +63,7 @@ describe("Guardrails → Scanners", () => {
 
   // An added tool keeps its settings folded behind Configure: its row is the tool and its one control.
   it("folds an added tool's settings behind Configure", async () => {
-    await show([{ id: "sarif.grype", name: "Findings from grype", state: "advisory", run: true }]);
+    await show([{ id: "sarif.grype", name: "Grype's findings", state: "advisory", run: true }]);
     expect(card("Grype").queryByRole("checkbox", { name: "Canyon runs Grype" })).toBeNull();
     expect(card("Grype").getByRole("button", { name: "Configure" }).getAttribute("aria-expanded")).toBe("false");
     configure("Grype");
@@ -78,7 +78,7 @@ describe("Guardrails → Scanners", () => {
   // Scanners is setup alone (#277): an added tool's findings are its rule's row on Rules, as every rule's are, and its
   // Save sends what Canyon runs and its settings, never a state.
   it("links an added tool's findings to its row on Rules, and saves its settings alone", async () => {
-    const rule: Policy = { id: "sarif.grype", name: "Findings from grype", state: "advisory", run: true, settings: { skip_paths: ["vendor"] } };
+    const rule: Policy = { id: "sarif.grype", name: "Grype's findings", state: "advisory", run: true, settings: { skip_paths: ["vendor"] } };
     const { sent } = await show([rule], { [`PUT ${apply("grype")}`]: { body: { policy: { ...rule, run: undefined, settings: undefined }, would_block: [] } } });
     expect(card("Grype").queryByRole("radiogroup")).toBeNull();
     expect(card("Grype").getByRole("link", { name: "Its findings: Advisory, set on Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=sarif.grype");
@@ -102,7 +102,7 @@ describe("Guardrails → Scanners", () => {
 
   // ESLint is one of the tools Canyon runs, with its skipped paths and its run switch.
   it("gives ESLint a row of its own, with its run switch and paths to skip", async () => {
-    await show([{ id: "sarif.eslint", name: "Findings from eslint", state: "advisory", run: true }]);
+    await show([{ id: "sarif.eslint", name: "ESLint's findings", state: "advisory", run: true }]);
     configure("ESLint");
     expect((card("ESLint").getByRole("checkbox", { name: "Canyon runs ESLint" }) as HTMLInputElement).checked).toBe(true);
     expect(card("ESLint").getByLabelText("Paths to skip (one per line)")).toBeDefined();

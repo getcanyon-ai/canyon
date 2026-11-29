@@ -441,7 +441,7 @@ func TestATrivyCVEIsKeptAtItsLockfile(t *testing.T) {
 	// the governance prose a finding that blocks requires, never a run that fails over its absence.
 	driver := finding.Driver{Name: "sarif/trivy", Version: rep.Version}
 	for _, id := range []string{"sarif.trivy.CVE-2020-28500", "sarif.trivy.CVE-2021-23337"} {
-		driver.Rules = append(driver.Rules, finding.Rule{ID: id, Name: "Findings from trivy"})
+		driver.Rules = append(driver.Rules, finding.Rule{ID: id, Name: "Trivy's findings"})
 	}
 	log := finding.Log{Version: finding.Version, Schema: finding.SchemaURI, Runs: []finding.Run{{ColumnKind: finding.ColumnKindCodePoints, Tool: finding.Tool{Driver: driver}, Results: rep.Results}}}
 	if err := cmp.Or(finding.Derive(&log, *snap), gate.FingerprintImported(&log, tree, make([]byte, 32)), finding.Check(&log, *snap)); err != nil {
@@ -500,7 +500,7 @@ func TestAGrypeCVEIsKeptAtItsJar(t *testing.T) {
 		return r
 	}
 	snap := snapshot(t)
-	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.grype", Name: "Findings from grype", State: policy.Blocking, Producer: policy.Sarif})
+	snap.Rules = append(snap.Rules, policy.Rule{ID: "sarif.grype", Name: "Grype's findings", State: policy.Blocking, Producer: policy.Sarif})
 	raw := sarifOf(t, func(run obj) {
 		run["tool"] = obj{"driver": obj{"name": "grype", "version": "0.80.0", "rules": []any{obj{"id": id, "properties": obj{"security-severity": "10.0"}}}}}
 	}, cve(1, 1, 1, 1), cve(), cve(1, 3, 1, 5))
@@ -522,7 +522,7 @@ func TestAGrypeCVEIsKeptAtItsJar(t *testing.T) {
 			}
 		}
 		log := finding.Log{Version: finding.Version, Schema: finding.SchemaURI, Runs: []finding.Run{{ColumnKind: finding.ColumnKindCodePoints,
-			Tool: finding.Tool{Driver: finding.Driver{Name: "sarif/grype", Version: rep.Version, Rules: []finding.Rule{{ID: "sarif.grype." + id, Name: "Findings from grype"}}}}, Results: rep.Results}}}
+			Tool: finding.Tool{Driver: finding.Driver{Name: "sarif/grype", Version: rep.Version, Rules: []finding.Rule{{ID: "sarif.grype." + id, Name: "Grype's findings"}}}}, Results: rep.Results}}}
 		if err := cmp.Or(finding.Derive(&log, *snap), gate.FingerprintImported(&log, files, make([]byte, 32)), finding.Check(&log, *snap)); err != nil {
 			t.Fatalf("Log4Shell under a blocking rule: %v", err)
 		}

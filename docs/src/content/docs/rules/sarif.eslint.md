@@ -1,6 +1,6 @@
 ---
 slug: rules/sarif.eslint
-title: "Findings from eslint"
+title: "ESLint's findings"
 description: "The switch that decides whether ESLint runs; ESLint's results themselves go to the injection rule."
 ---
 

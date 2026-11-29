@@ -126,8 +126,8 @@ Rules lists every rule Canyon ships, each with its page under [Rules](/rules/):
   [`auth.unauthenticated-route`](/rules/auth.unauthenticated-route/) and
   [`perf.unbounded-refetch`](/rules/perf.unbounded-refetch/).
 - **The org's design system:** [`design.org-system`](/rules/design.org-system/).
-- **The scanners' findings:** one rule for each tool on [Scanners](#scanners), such as "Findings from
-  trivy".
+- **The scanners' findings:** one rule for each tool on [Scanners](#scanners), such as "Trivy's
+  findings".
 - **The go-live checks** (above).
 
 One row has no control: "Files Canyon can't read". When a scanner can't open a file, or can't
@@ -178,7 +178,7 @@ can be. "Customer emails are encrypted at rest" can't: it needs someone to read 
 
 #### The packages a rule checks
 
-Canyon reads an app's packages with Trivy, so a rule about packages needs **Findings from trivy**
+Canyon reads an app's packages with Trivy, so a rule about packages needs **Trivy's findings**
 (`sarif.trivy`) on with Canyon running it. While it's off, every such rule reads "Canyon could not
 check", with the reason "Canyon reads an app's packages with Trivy, which is off on this Canyon".
 

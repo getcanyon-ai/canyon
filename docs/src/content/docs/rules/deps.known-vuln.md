@@ -73,7 +73,7 @@ new review reports it as an ordinary finding, which you fix or have approved as 
 An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
 and critical findings.
 
-Trivy runs only while [Findings from trivy](/rules/sarif.trivy/) (`sarif.trivy`) is Advisory or
+Trivy runs only while [Trivy's findings](/rules/sarif.trivy/) (`sarif.trivy`) is Advisory or
 Blocking, Canyon runs it on your Canyon, and its vulnerability scan is on. If Trivy can't finish, for example because its
 vulnerability database is over 5 days old, the review carries one blocking finding: "Canyon could
 not check this package with trivy".

@@ -1,6 +1,6 @@
 ---
 slug: rules/sarif.gitleaks
-title: "Findings from gitleaks"
+title: "Gitleaks' findings"
 description: "gitleaks' results that no Canyon rule takes, and the switch that decides whether gitleaks runs."
 ---
 

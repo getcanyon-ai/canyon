@@ -1,6 +1,6 @@
 ---
 slug: rules/sarif.checkov
-title: "Findings from checkov"
+title: "Checkov's findings"
 description: "The switch that decides whether Checkov runs; Checkov's results themselves go to the infrastructure rule."
 ---
 

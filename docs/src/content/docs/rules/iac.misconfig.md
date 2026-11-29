@@ -61,6 +61,6 @@ If the code is right as it is, [have the finding approved](/build/fix-or-approve
 An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
 and critical findings, except Checkov's Dockerfile checks.
 
-Each tool runs only while its own rule, [Findings from checkov](/rules/sarif.checkov/)
-(`sarif.checkov`) or [Findings from trivy](/rules/sarif.trivy/) (`sarif.trivy`), is Advisory or
+Each tool runs only while its own rule, [Checkov's findings](/rules/sarif.checkov/)
+(`sarif.checkov`) or [Trivy's findings](/rules/sarif.trivy/) (`sarif.trivy`), is Advisory or
 Blocking, and Canyon runs it on your Canyon.

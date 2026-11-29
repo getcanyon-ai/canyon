@@ -79,6 +79,6 @@ Canyon doesn't read `nosemgrep` comments or a `.semgrepignore` file, so neither 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
 An admin can set the rule to Advisory or Off under Guardrails → Rules.
 
-Opengrep runs only while [Findings from opengrep](/rules/sarif.opengrep/) (`sarif.opengrep`) is
+Opengrep runs only while [Opengrep's findings](/rules/sarif.opengrep/) (`sarif.opengrep`) is
 Advisory or Blocking, and Canyon runs it on your Canyon. Otherwise nothing checks this rule, and the
 review says so.

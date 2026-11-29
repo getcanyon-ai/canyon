@@ -18,11 +18,11 @@ No user input reaching commands, files, pages or URLs  advisory  code.injection
 Infrastructure config passes its benchmark checks  advisory  iac.misconfig
 No hand-built SQL from user input (AI review)  advisory  ai.sql-string-concat
 No user input reaching commands, files, pages or URLs (AI review)  advisory  ai.code-injection
-Findings from checkov  advisory  sarif.checkov
-Findings from eslint  advisory  sarif.eslint
-Findings from gitleaks  advisory  sarif.gitleaks
-Findings from opengrep  advisory  sarif.opengrep
-Findings from trivy  advisory  sarif.trivy
+Checkov's findings  advisory  sarif.checkov
+ESLint's findings  advisory  sarif.eslint
+Gitleaks' findings  advisory  sarif.gitleaks
+Opengrep's findings  advisory  sarif.opengrep
+Trivy's findings  advisory  sarif.trivy
 
 Playbooks
 What our incidents taught us  note  incident-notes  version 1

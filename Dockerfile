@@ -6,6 +6,8 @@ RUN npm ci
 COPY web/ ./
 # The reference set-up the hand-off's platform team card shows filled in (design/HAND-OFF.md §3b).
 COPY deploy/gitops /deploy/gitops
+# Canyon's one table of the buildpacks its builders run, which the builds line names kinds of app by (#283).
+COPY executor/buildpacks.json /executor/buildpacks.json
 RUN npm run build
 
 FROM golang:1.26.11@sha256:4165ee6bf3b7811fd7b40373290405c83d0167dcb87ee5f29c427cdcef45ff8f AS build

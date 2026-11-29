@@ -57,7 +57,7 @@ func readBuiltApp(f imageFacts, reported map[trivy.PackageKey]bool, now time.Tim
 	owners, _ := trivy.Owners(f.diffIDs, f.label)
 	pkgs := trivy.Packages(f.diffIDs, owners, f.layers)
 	var layers []string
-	for _, d := range f.diffIDs {
+	for _, d := range trivy.Layers(f.diffIDs) {
 		if slices.ContainsFunc(pkgs, func(p trivy.Package) bool { return p.Layer == d && builtAppClass(p.Class) }) {
 			layers = append(layers, d)
 		}

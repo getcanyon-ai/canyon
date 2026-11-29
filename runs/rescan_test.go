@@ -211,6 +211,32 @@ func TestAnImageAnswerStoresWhatTheReadReads(t *testing.T) {
 	}
 }
 
+// An image whose config names a layer twice — two layers of the same bytes — stores its scan: both places in
+// its diff IDs, the layer once, its packages once (design/PATCHING.md §3.1; #267, where such an image stored
+// nothing and read no image scan recorded for good). One whose diff IDs do not read still stores nothing
+// (TestAnImageAnswerCanyonWouldNotReadStoresNothing).
+func TestAnImageThatRepeatsALayerStoresItsScan(t *testing.T) {
+	g := loadGolden(t)
+	once, err := imageOf(g.Image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := g.Image
+	res.DiffIDs = append(slices.Clone(g.Image.DiffIDs), g.Image.DiffIDs[2]) // the node-engine layer, again on top
+	img, err := imageOf(res)
+	if err != nil {
+		t.Fatalf("an image that repeats a layer stores nothing: %v", err)
+	}
+	if !slices.Equal(img.DiffIDs, res.DiffIDs) || len(img.Layers) != len(g.Image.DiffIDs) {
+		t.Fatalf("the scan: %d diff IDs, %d layers; want both places and each layer once", len(img.DiffIDs), len(img.Layers))
+	}
+	for i, l := range img.Layers {
+		if l.DiffID != once.Layers[i].DiffID || l.Part != once.Layers[i].Part {
+			t.Errorf("layer %d: %s %s, want it as the image without the repeat stores it: %s %s", i, l.DiffID, l.Part, once.Layers[i].DiffID, once.Layers[i].Part)
+		}
+	}
+}
+
 // Trivy draws a bom-ref at random on each scan for an operating system and a package without a purl or
 // of a repeated one. Two scans of one run image, under other such refs, still store each shared layer as the
 // same slice — one part, matched once for every image holding it — and the part is the bytes the re-match
@@ -294,7 +320,6 @@ func TestAnImageAnswerCanyonWouldNotReadStoresNothing(t *testing.T) {
 			sbom["components"] = append(sbom["components"].([]any), component(sbom, 0))
 		}),
 		"no CycloneDX":          with(func(sbom map[string]any, _ *executor.ScanResult) { sbom["bomFormat"] = "SPDX" }),
-		"a diff ID named twice": with(func(_ map[string]any, res *executor.ScanResult) { res.DiffIDs[1] = res.DiffIDs[0] }),
 		"a diff ID not sha256":  with(func(_ map[string]any, res *executor.ScanResult) { res.DiffIDs[2] = "sha512:00" }),
 		"no diff IDs":           with(func(_ map[string]any, res *executor.ScanResult) { res.DiffIDs = nil }),
 		"no SBOM and no reason": {Tool: "trivy"},
@@ -639,6 +664,54 @@ func TestAnImageReadStillBusyStoresBusy(t *testing.T) {
 	imageScans(t, project, digest)
 	if notFinished, matched, _ := scanOf(t, ctx, p, project, digest); notFinished != "" || !matched || f.ImageScans.Load() != 1 {
 		t.Fatalf("read again: %q, matched %v, %d scans", notFinished, matched, f.ImageScans.Load())
+	}
+}
+
+// A tick reads the run image before it queues the fleet's reads: queued first, they would take the executor's one
+// image scan at a time back to back and keep the run image waiting past its 15 minutes (design/PATCHING.md §3.2;
+// #269, "the rescan could not read or match the run image: executor: /scan image busy for 15m0s").
+func TestATickReadsTheRunImageBeforeTheFleet(t *testing.T) {
+	p, ctx, f := deploying(t, runstest.CleanGolden)
+	g := loadGolden(t)
+	rematching(t, f, g)
+	f.ImageAnswer.Store(&g.Image)
+	answer := g.runImageOf(t, "3.0.13-0ubuntu3.4")
+	f.RunImageAnswer.Store(&answer)
+	digest := freshImage(t, f)
+	if digest == "" || ImageDigest(f.Image) != digest {
+		t.Fatalf("the image %q has no digest the test can find it by: %q", f.Image, digest)
+	}
+	storedAs(t, ctx, p, nil, project, digest) // it runs, and was never read
+	queued := -1
+	on := func(image string) {
+		if !strings.HasPrefix(image, "canyon/") { // the run image
+			all, err := dbos.ListWorkflows(durable, dbos.WithFilterWorkflowIDPrefix(project+"@"+digest+"@"), dbos.WithFilterLoadInput(false), dbos.WithFilterLoadOutput(false))
+			if err != nil {
+				t.Error(err)
+			}
+			queued = len(all)
+		}
+	}
+	f.OnImageScan.Store(&on)
+	tick(t, time.Now())
+	if asked := imageScans(t, project, digest); f.RunImageScans.Load() != 1 || queued != 0 || len(asked) != 1 {
+		t.Fatalf("the run image read %d time(s), with %d of the fleet's reads queued before it; %d read after, want 1, 0 and 1", f.RunImageScans.Load(), queued, len(asked))
+	}
+}
+
+// An image that repeats a layer is matched as one that does not: stored, and its layers matched by the next tick,
+// each slice once, so its read is checked, never could not check for good (design/PATCHING.md §3.1; #267).
+func TestATickMatchesAnImageThatRepeatsALayer(t *testing.T) {
+	p, ctx, f := deploying(t, runstest.CleanGolden)
+	g := loadGolden(t)
+	asked := rematching(t, f, g)
+	digest := freshImage(t, f)
+	repeated := g.Image
+	repeated.DiffIDs = append(slices.Clone(g.Image.DiffIDs), g.Image.DiffIDs[2]) // the node-engine layer, again on top
+	storedAs(t, ctx, p, &repeated, project, digest)
+	tick(t, time.Now())
+	if _, matched, failed := scanOf(t, ctx, p, project, digest); !matched || failed || !slices.Equal(asked(), g.covered(t)) {
+		t.Fatalf("an image that repeats a layer: matched %v, failed %v, asked %v, want each covered slice once: %v", matched, failed, asked(), g.covered(t))
 	}
 }
 

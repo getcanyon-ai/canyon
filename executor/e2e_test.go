@@ -123,13 +123,16 @@ func TestEndToEndBuildsAndServesAStaticSPA(t *testing.T) {
 	}
 }
 
-// fromItsLockfile fails unless the build installed the fixture's dependencies with npm ci, from the package-lock.json it
-// carries, never resolving what is newest on npm at test time (#291: a rollup published three minutes before a build
-// failed it).
+// fromItsLockfile fails unless npm-install chose npm ci, from the package-lock.json the fixture carries, never resolving
+// what is newest on npm at test time (#291: a rollup published three minutes before a build failed it). It reads the
+// choice, which npm-install logs before it decides whether its cached modules still match the lockfile: a build that
+// reuses them runs no npm ci of its own, and says so.
 func fromItsLockfile(t *testing.T, log string) {
 	t.Helper()
-	if !strings.Contains(log, "npm ci ") {
-		t.Fatalf("the build did not install with npm ci from the fixture's lockfile:\n%s", tail(log, 60))
+	const chose = "Selected NPM build process: 'npm ci'" // paketo-buildpacks/npm-install, build_process_resolver.go
+	if !strings.Contains(log, chose) {
+		at := strings.Index(log, "Selected NPM build process")
+		t.Fatalf("npm-install did not choose npm ci from the fixture's lockfile: %q", log[max(at, 0):min(max(at, 0)+80, len(log))])
 	}
 }
 

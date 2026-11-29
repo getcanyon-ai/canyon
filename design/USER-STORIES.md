@@ -59,7 +59,7 @@ the morning review queue, trends, the incident drill.
   names, each in exactly one of `Off · Advisory · Blocking`. Changing a state shows an impact
   preview over the current fleet and offers an optional grace period in days (14 in the
   example). The copy states
-  that policies gate promotion, never running apps (D2, D11).
+  that rules gate promotion, never running apps (D2, D11).
 - **The audit trail answers "what did the robots ship."** Every event is attributed to a
   person, an agent, or Canyon, and `People · Agents · Canyon` is a first-class filter.
   Overrides carry a free-text reason and a name, forever; resolved and approved are never one

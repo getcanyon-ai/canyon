@@ -4906,11 +4906,11 @@ form by design (§7.1). Exec form needs Claude Code 2.1.139 or later, as a fresh
 **Written for an agent** (amended 2026-10-07, the tester run: the hook handed the agent the admin
 panel's heading and rule ids, and the agent ran `canyon manifest` again to be sure). Under every
 harness form and under `--format ai`, the manifest is the same values written for the agent who reads
-it: no `What your agents are handed`, no rule id, the policies grouped by what they do — `blocking`
-under `Policies that block:`, `advisory` under `Policies that only warn:` and a state this build does
-not know under `Policies (<state>):`, by its `state` before preview; a rule whose `production` differs
+it: no `What your agents are handed`, no rule id, the rules grouped by what they do — `blocking`
+under `Rules that block:`, `advisory` under `Rules that only warn:` and a state this build does
+not know under `Rules (<state>):`, by its `state` before preview; a rule whose `production` differs
 says so after its name (`(blocks production)`, `(only warns before production)`), and one off before
-preview and placed before production is under `Policies for production only:` (`(blocks)`, `(only
+preview and placed before production is under `Rules for production only:` (`(blocks)`, `(only
 warns)`; contracts/snapshot.md, *Two gates*), as are the go-live rules, which are never placed
 before preview and whose `state` is production's — all but `prod.human-approval`, which the last line
 says for the agent instead (amended 2026-10-08, QA round 3: its line `A person promotes (blocks)` had
@@ -4928,14 +4928,14 @@ Canyon's settings for this org, as canyon manifest prints them. They are in this
 
 Canyon host: http://localhost:7777
 
-Policies that block:
+Rules that block:
 - No secrets in the code
   To pass: Read each secret from an environment variable and store it with canyon secret set NAME.
 
-Policies that only warn:
+Rules that only warn:
 - Every route needs sign-in
 
-Policies for production only:
+Rules for production only:
 - Production needs a passing review (blocks)
   To pass: Fix every finding that blocks, then deploy to preview again: production needs a passing review.
 
@@ -4990,8 +4990,8 @@ playbook was removed or became a note. It shares the hook's seconds, gives up wh
 anything or fails the session: the next session tries again. `canyon skill uninstall` removes every marked directory.
 
 **An AI twin is its policy's, said once** (amended 2026-11-07, #2694: in a run of the docs' tour, the
-session listed `No hand-built SQL from user input` under `Policies that block:` and `No hand-built SQL
-from user input (AI review)` under `Policies that only warn:`, so one policy both blocked and only
+session listed `No hand-built SQL from user input` under `Rules that block:` and `No hand-built SQL
+from user input (AI review)` under `Rules that only warn:`, so one policy both blocked and only
 warned). The agent rendering folds `ai.sql-string-concat` into `sql.string-concat` and
 `ai.code-injection` into `code.injection` (contracts/finding.md, *The AI review where no scanner reads
 the language*). The pair gets one line under the scanner rule's name, placed by the stricter state in

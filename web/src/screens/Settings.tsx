@@ -594,8 +594,9 @@ function OutboundSettings() {
           </fieldset>
           {/* A choice that changes what apps can do asks first, saying what changes (D16): nothing is sent before yes. */}
           {via !== read.via && !viaRefuses && (
-            <AskFirst question={via === "canyon" ? S.viaAskOn : S.viaAskOff} yes={via === "canyon" ? S.viaYes : S.viaYesOff} onYes={() => void saveVia()} onNo={() => chooseVia(read.via)}>
-              <p className="text-md">{via === "canyon" ? S.viaCanyonNote : S.viaOffNote}</p>
+            <AskFirst question={via === "canyon" ? S.viaAskOn : S.viaAskOff} yes={via === "canyon" ? S.viaYes : S.viaYesOff} danger={via !== "canyon"} onYes={() => void saveVia()} onNo={() => chooseVia(read.via)}>
+              {/* Off loosens a protection, so it says what stops and when running apps follow (#328). */}
+              <p className="text-md">{via === "canyon" ? S.viaCanyonNote : S.viaOffMeans}</p>
             </AskFirst>
           )}
           {via === read.via && viaSaved && <Saved pending={viaPending} />}
@@ -712,11 +713,11 @@ function OutboundSettings() {
               <h2 className="mt-6 text-base font-semibold">{S.replicasHeading}</h2>
               <p className={NOTE}>{S.replicasNote}</p>
               <ul className="mt-2 grid gap-1">
-                {read.replicas?.map((one) => {
+                {read.replicas?.map((one, i) => {
                   const line = policyAge(one.current_at, landed);
                   return (
                     <li key={one.replica} className="flex flex-wrap items-baseline gap-x-3">
-                      <span className="font-mono text-base break-all">{one.replica}</span>
+                      <span className="text-base" title={one.replica}>{S.replicaName.replace("<n>", String(i + 1))}</span>
                       <span className={line === S.replicaCurrent ? NOTE : "text-md text-amber"}>{line}</span>
                     </li>
                   );

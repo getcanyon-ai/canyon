@@ -48,7 +48,7 @@ describe("Settings › Outbound calls' certificates", () => {
       `${S.keysCanyon}SHA-256 ca7b8f9fa5bcee3b…made 1 Oct 2026 · valid until 1 Oct 2031 · in use until 1 Oct 2031`,
       `${S.keysCanyon}SHA-256 d4ee9f8ddd95a685…${S.keysSigning}made 11 Jan 2026 · valid until 11 Jan 2031 · in use until 30 Nov 2026`,
     ]);
-    expect(screen.getByText("Canyon replaces its root on 2 Aug 2031, and apps trust both for 60 days.")).toBeDefined();
+    expect(screen.getByText("Canyon replaces its certificate on 2 Aug 2031, and apps trust both for 60 days.")).toBeDefined();
   });
 
   it("says nothing while the read names no roots, as a member's and a server's from before them answer", () => {
@@ -60,8 +60,9 @@ describe("Settings › Outbound calls' certificates", () => {
     const replaced = { ...ca, roots: [{ ...ca.roots[0]!, fingerprint: "f".repeat(64) }, ...ca.roots], signing: "f".repeat(64) };
     const posts = server({ "POST /api/v1/egress/ca/rotate": { status: 200, body: { ...egress.setting_admin, ca: replaced } } });
     render(<Keys setting={egress.setting_admin} />);
-    fireEvent.click(screen.getByRole("button", { name: S.keysRotate }));
-    expect(screen.getByText(S.keysRotateAsk)).toBeDefined();
+    // "root" means little to most admins (#328): it is Canyon's certificate for apps, by that name.
+    fireEvent.click(screen.getByRole("button", { name: "Replace Canyon's certificate now" }));
+    expect(screen.getByText(/^Replace Canyon's certificate for apps\? /)).toBeDefined();
     expect(posts()).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     expect((await screen.findByRole("status")).textContent).toBe(`${SAVE.saved} ${S.keysSavedThen}`);

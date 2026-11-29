@@ -671,6 +671,10 @@ describe("Settings › Outbound calls", () => {
     const { sent } = host([{ body: admin }], { "PUT /api/v1/egress": { body: { ...admin, via: "off", networks_to_recreate: ["case-files"] } } });
     await open();
     fireEvent.click(await screen.findByRole("radio", { name: "Off" }));
+    // Off loosens a protection: its question says what stops and when running apps follow (#328; D16 ¶2).
+    const ask = within(screen.getByRole("group", { name: S.viaAskOff }));
+    expect(ask.getByText(S.viaOffMeans)).toBeDefined();
+    expect(ask.getByRole("button", { name: VIA_YES }).className).toContain("text-critical");
     fireEvent.click(screen.getByRole("button", { name: VIA_YES }));
     expect(await screen.findByText("case-files")).toBeDefined();
     expect((screen.getByRole("radio", { name: "Off" }) as HTMLInputElement).checked).toBe(true);
@@ -880,10 +884,13 @@ describe("Settings › Outbound calls' replicas", () => {
     ] });
     const page = within(await open());
     expect(await page.findByText(S.replicasHeading)).not.toBeNull();
+    // Each proxy by its number, never its Kubernetes pod name (#328), which only its hover keeps for an operator.
     const line = (name: string) => page.getByText(name).parentElement?.textContent;
-    expect(line("canyon-egress-a")).toBe("canyon-egress-arules up to date");
-    expect(line("canyon-egress-b")).toBe("canyon-egress-brules 47m old");
-    expect(line("canyon-egress-c")).toBe("canyon-egress-cno rules yet");
+    expect(line("Outbound proxy 1")).toBe("Outbound proxy 1rules up to date");
+    expect(line("Outbound proxy 2")).toBe("Outbound proxy 2rules 47m old");
+    expect(line("Outbound proxy 3")).toBe("Outbound proxy 3no rules yet");
+    expect(page.queryByText(/canyon-egress-/)).toBeNull();
+    expect(page.getByText("Outbound proxy 2").getAttribute("title")).toBe("canyon-egress-b");
   });
 
   it("draws no heading with no replica", async () => {

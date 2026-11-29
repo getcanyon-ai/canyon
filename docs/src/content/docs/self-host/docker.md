@@ -355,7 +355,8 @@ every secret and both databases. So:
 - **Builds reach public TCP 80 and 443 alone**, plus what `CANYON_BUILD_ALLOW` in `.env` names: a build
   that fetches over git+ssh, or from a registry on another port or at a private address not named
   there, fails at that fetch. Builds resolve names through the host's own resolvers, so leave
-  `daemon.json`'s `dns` unset ([configuration](/self-host/configuration/#docker-executor)).
+  `daemon.json`'s `dns` unset: with it set, Canyon doesn't start, and says so
+  ([configuration](/self-host/configuration/#docker-executor)).
 - **Running apps reach no private address**, plus what `CANYON_APPS_ALLOW` in `.env` names: an app
   that calls a database, an API or anything else on your internal network, or on this host, fails at
   that call until it is named there.

@@ -227,6 +227,7 @@ function Stored({ door }: { door: FrontDoor }) {
 function Form({ read, adopt }: { read: FrontDoorRead; adopt: (answer: FrontDoorRead) => void }) {
   const [draft, setDraft] = useState(() => draftOf(read));
   const [status, setStatus] = useState<null | "checking" | "saved" | { refusal: string }>(null);
+  const [asking, setAsking] = useState(false);
   const checking = status === "checking";
   const domain = draft.domain === "" ? read.default_domain : draft.domain;
   const stored = read.front_door?.signin;
@@ -240,11 +241,17 @@ function Form({ read, adopt }: { read: FrontDoorRead; adopt: (answer: FrontDoorR
     setDraft((was) => ({ ...was, ...patch }));
     setStatus((was) => (was === "saved" ? null : was));
   };
+  // On a door already saved, a change of who signs people in or of the address shape reaches every app at its next
+  // deploy, so its Save asks first, saying what changes (D16; #324). A domain, a field, or a door's first save doesn't.
+  const saved = read.front_door;
+  const signinChanges = saved !== null && (draft.choice !== saved.choice || (draft.choice === 1 && draft.gateway !== (saved.gateway ?? "oidc")));
+  const formChanges = saved !== null && draft.form !== saved.form;
   // The load balancer's cookie is filled in for it and taken out again for an OIDC gateway, unless
   // the admin typed another.
   const gateway = (to: "oidc" | "alb") => edit({ gateway: to, ...(draft.cookie === "" || draft.cookie === ALB_COOKIE ? { cookie: to === "alb" ? ALB_COOKIE : "" } : {}) });
   const save = async () => {
     if (checking) return;
+    setAsking(false);
     setStatus("checking");
     try {
       const answer = await putFrontDoor(bodyOf(draft, read.default_domain));
@@ -335,7 +342,12 @@ function Form({ read, adopt }: { read: FrontDoorRead; adopt: (answer: FrontDoorR
       </fieldset>
       {/* The check is said as it runs, then "Saved." in its place: one status line at a time, announced as it changes. */}
       {draft.choice !== null && changed && (checking ? <p role="status" className="mt-4 text-base text-text-dim">{S.checking}</p> : (
-        <span className="mt-4 flex"><Button variant="primary" onClick={() => void save()}>{S.frontDoorSave}</Button></span>
+        asking ? (
+          <AskFirst question={S.doorAsk} yes={S.doorYes} onYes={() => void save()} onNo={() => setAsking(false)}>
+            {signinChanges && <p className="text-md">{S.doorSigninMeans}</p>}
+            {formChanges && <p className="text-md">{S.doorFormMeans.replace("<example>", () => example(draft.form, domain))}</p>}
+          </AskFirst>
+        ) : <span className="mt-4 flex"><Button variant="primary" onClick={() => { if (signinChanges || formChanges) setAsking(true); else void save(); }}>{S.frontDoorSave}</Button></span>
       ))}
       {typeof status === "object" && status !== null && <p role="alert" className="mt-2 text-base text-critical">{status.refusal}</p>}
       {status === "saved" && !changed && <Saved then={S.frontDoorSavedThen} />}

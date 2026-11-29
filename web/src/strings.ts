@@ -609,6 +609,11 @@ export const S = {
   checking: "Checking this cluster and the certificate…",
   frontDoorSave: "Save how people reach apps",
   frontDoorSavedThen: "Apps change at their next deploy.",
+  // A saved door's change that reaches every app asks first (D16; #324): who signs people in, or the address shape.
+  doorAsk: "Change how people reach every app?",
+  doorYes: "Change it for every app",
+  doorSigninMeans: "Who signs people in changes for every app at its next deploy, so people may have to sign in again.",
+  doorFormMeans: "Every app's address changes at its next deploy, to addresses like <example>, so people must use the new ones.",
   // Where apps run: Canyon, or the org's platform (design/HAND-OFF.md §1; #2439).
   runWhere: "Where apps run",
   runCanyon: "Canyon runs apps on this cluster",

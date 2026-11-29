@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { AskFirst } from "../ui/AskFirst";
 import { useSaveChoice } from "../ui/Saved";
 import { useUnsaved } from "../ui/Unsaved";
@@ -136,20 +136,29 @@ function Repositories() {
   const load = () => getGitHubRepositories().then((answer) => { setList(answer); setFailure(null); }, (err: unknown) => setFailure(said(err)));
   useEffect(() => { void load(); }, []);
   const act = (work: Promise<unknown>) => work.then(() => { setForm(null); setUnlinking(null); return load(); }, (err: unknown) => setFailure(said(err)));
+  // The question stands under the row of the app being unlinked (#297), and Cancel hands the keyboard back to its Unlink.
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const keep = (id: string) => (el: HTMLButtonElement | null) => { if (el === null) buttons.current.delete(id); else buttons.current.set(id, el); };
+  const cancel = () => {
+    const back = unlinking === null ? undefined : buttons.current.get(unlinking.id);
+    setUnlinking(null);
+    back?.focus();
+  };
+  const question = unlinking !== null && (
+    <AskFirst question={S.githubUnlinkAsk.replace("<app>", () => unlinking.name).replace("<repo>", () => unlinking.repo)} yes={S.githubUnlinkYes} danger
+      onYes={() => act(unlinkRepository(unlinking.id))} onNo={cancel}>
+      <p className="text-md">{S.githubUnlinkMeans.replace("<app>", () => unlinking.name)}</p>
+      {failure !== null && <p role="alert" className="text-md text-critical">{failure}</p>}
+    </AskFirst>
+  );
   if (list === null) return failure === null ? null : <p className="text-base text-critical">{failure}</p>;
   const row = (repo: GitHubRepository): RepositoryProps => ({ repo, open: form?.repo === repo.repo_id ? form.kind : null, ask: (kind) => setForm(kind === null ? null : { repo: repo.repo_id, kind }), act,
-    unlink: (app) => setUnlinking({ id: app.id, name: app.name, repo: repo.full_name }) });
+    unlink: (app) => { setFailure(null); setUnlinking({ id: app.id, name: app.name, repo: repo.full_name }); }, keep, unlinking: unlinking?.id ?? null, question });
   return (
     <div>
       <h2 className="text-base font-semibold">{S.githubRepositories}</h2>
       {list.unreachable.map((org) => <p key={org} className={NOTE}>{S.githubUnanswered.replace("<org>", () => org)}</p>)}
-      {failure !== null && <p className="mt-1 text-base text-critical">{failure}</p>}
-      {unlinking !== null && (
-        <AskFirst question={S.githubUnlinkAsk.replace("<app>", () => unlinking.name).replace("<repo>", () => unlinking.repo)} yes={S.githubUnlinkYes} danger
-          onYes={() => act(unlinkRepository(unlinking.id))} onNo={() => setUnlinking(null)}>
-          <p className="text-md">{S.githubUnlinkMeans.replace("<app>", () => unlinking.name)}</p>
-        </AskFirst>
-      )}
+      {failure !== null && unlinking === null && <p className="mt-1 text-base text-critical">{failure}</p>}
       {/* on a phone each repository is a card: the table's buttons start past its edge (#126) */}
       {phone && list.repositories.length > 0
         ? <ul className="mt-2.5 grid gap-2.5">{list.repositories.map((repo) => <RepositoryCard key={repo.repo_id} {...row(repo)} />)}</ul>
@@ -169,11 +178,14 @@ const NO_REPOSITORIES = "None of Canyon's Apps sees a repository yet";
 interface RepositoryProps {
   repo: GitHubRepository; open: "import" | "folder" | "link" | null; ask: (kind: "import" | "folder" | "link" | null) => void; act: (work: Promise<unknown>) => void;
   unlink: (app: GitHubRepository["apps"][number]) => void;
+  keep: (id: string) => (el: HTMLButtonElement | null) => void; // each Unlink's button, to hand the keyboard back to
+  unlinking: string | null; // the app whose Unlink asks, and the question, drawn under its row
+  question: ReactNode;
 }
 
 // A repository's parts, the same in the table and in a phone's card: its name, what an admin does with one no app is
 // linked to, each app linked to it, and the form open on it.
-function repositoryParts({ repo, open, ask, act, unlink }: RepositoryProps) {
+function repositoryParts({ repo, open, ask, act, unlink, keep, unlinking, question }: RepositoryProps) {
   return {
     name: <a className="font-medium text-text no-underline hover:underline" href={`https://github.com/${repo.full_name}`}>{repo.full_name}</a>,
     unlinked: (
@@ -184,10 +196,11 @@ function repositoryParts({ repo, open, ask, act, unlink }: RepositoryProps) {
     ),
     apps: repo.apps.map((app, at) => ({
       folder: app.folder === "" ? "/" : app.folder,
+      asking: app.id === unlinking ? question : null,
       app: (
         <span className="flex flex-wrap items-center gap-2">
           <a className="text-link no-underline hover:underline" href={`#/apps/${app.id}`}>{app.name}</a>
-          <Button size="sm" variant="ghost" label={`Unlink ${app.name}`} onClick={() => unlink(app)}>Unlink</Button>
+          <Button ref={keep(app.id)} size="sm" variant="ghost" label={`Unlink ${app.name}`} onClick={() => unlink(app)}>Unlink</Button>
           {at === repo.apps.length - 1 && <Button size="sm" variant="ghost" onClick={() => ask("folder")}>Add another folder</Button>}
         </span>
       ),
@@ -202,8 +215,11 @@ function RepositoryRows(props: RepositoryProps) {
     <>
       {apps.length === 0
         ? <tr><td className={CELL}>{name}</td><td className={CELL} /><td className={CELL}>{unlinked}</td></tr>
-        : apps.map(({ folder, app }, at) => (
-          <tr key={folder}><td className={CELL}>{at === 0 && name}</td><td className={`${CELL} font-mono`}>{folder}</td><td className={CELL}>{app}</td></tr>
+        : apps.map(({ folder, app, asking }, at) => (
+          <Fragment key={folder}>
+            <tr><td className={CELL}>{at === 0 && name}</td><td className={`${CELL} font-mono`}>{folder}</td><td className={CELL}>{app}</td></tr>
+            {asking !== null && <tr><td className={CELL} colSpan={3}>{asking}</td></tr>}
+          </Fragment>
         ))}
       {form !== null && <tr><td className={CELL} colSpan={3}>{form}</td></tr>}
     </>
@@ -215,11 +231,14 @@ function RepositoryCard(props: RepositoryProps) {
   return (
     <li className="grid gap-2 rounded-xl border border-border bg-surface px-3.5 py-3">
       <span className="break-words">{name}</span>
-      {apps.length === 0 ? unlinked : apps.map(({ folder, app }) => (
-        <dl key={folder} className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-md">
-          <dt className="text-text-faint">Folder</dt><dd className="font-mono break-all">{folder}</dd>
-          <dt className="text-text-faint">Canyon app</dt><dd>{app}</dd>
-        </dl>
+      {apps.length === 0 ? unlinked : apps.map(({ folder, app, asking }) => (
+        <Fragment key={folder}>
+          <dl className="grid grid-cols-[max-content_minmax(0,1fr)] items-center gap-x-3 gap-y-1 text-md">
+            <dt className="text-text-faint">Folder</dt><dd className="font-mono break-all">{folder}</dd>
+            <dt className="text-text-faint">Canyon app</dt><dd>{app}</dd>
+          </dl>
+          {asking}
+        </Fragment>
       ))}
       {form}
     </li>

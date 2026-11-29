@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { endSession, listSessions, putPreferences, said, type ListedSession, type Overridable, type Preferences, type PreferencesEdit } from "../api";
 import { S, SESSIONS } from "../strings";
 import { Button } from "../ui/Button";
@@ -356,12 +356,21 @@ export function Sessions({ admin }: { admin: boolean }) {
   // An answer without the list draws none: the list is a part of the page, and never takes the rest of it down.
   const read = () => listSessions().then((answer) => setSessions(Array.isArray(answer?.sessions) ? answer.sessions : null), (err: unknown) => setFailure(said(err)));
   useEffect(() => { void read(); }, []);
-  // A disconnect ends someone's access, so it asks first, saying what stops (D16).
+  // A disconnect ends someone's access, so it asks first, saying what stops (D16), at the row whose Disconnect was
+  // pressed (#297): under the table it was off-screen in a long list. Cancel hands the keyboard back to that Disconnect,
+  // and a refusal is said in the question, which stays for another try.
   const [ending, setEnding] = useState<ListedSession | null>(null);
   const [sending, setSending] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
   const end = (id: string) => {
     setSending(true);
-    void endSession(id).then(() => { setEnding(null); return read(); }, (err: unknown) => setFailure(said(err))).finally(() => setSending(false));
+    void endSession(id).then(() => { setEnding(null); return read(); }, (err: unknown) => setRefusal(said(err))).finally(() => setSending(false));
+  };
+  const cancel = () => {
+    const back = ending === null ? undefined : buttons.current.get(ending.id);
+    setEnding(null);
+    back?.focus();
   };
   const named = (s: ListedSession) => (s.flow === "oauth" ? SESSIONS.flow.oauth.replace("<client>", s.client ?? "") : SESSIONS.flow[s.flow]);
   return (
@@ -389,7 +398,8 @@ export function Sessions({ admin }: { admin: boolean }) {
               const own = s.current && s.flow === "browser";
               const dates = [`${SESSIONS.since} ${when(s.created_at)}`, ...(s.last_seen_at === null ? [] : [`${SESSIONS.lastUsed.toLowerCase()} ${when(s.last_seen_at)}`]), `${SESSIONS.expires.toLowerCase()} ${when(s.expires_at)}`];
               return (
-                <tr key={s.id} className="border-t border-border max-[600px]:grid max-[600px]:grid-cols-[minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:py-2">
+                <Fragment key={s.id}>
+                <tr className="border-t border-border max-[600px]:grid max-[600px]:grid-cols-[minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:py-2">
                   {admin && <td className="py-2 max-[600px]:col-start-1 max-[600px]:py-0 max-[600px]:font-medium">{s.person?.email ?? ""}</td>}
                   <td className="py-2 max-[600px]:col-start-1 max-[600px]:py-0">
                     <span className="max-[600px]:block">{how}{own && <span className="hidden max-[600px]:inline">{` · ${SESSIONS.current.toLowerCase()}`}</span>}</span>
@@ -401,19 +411,26 @@ export function Sessions({ admin }: { admin: boolean }) {
                   <td className={`py-2 text-right max-[600px]:col-start-2 max-[600px]:row-start-1 max-[600px]:row-span-3 max-[600px]:py-0 ${own ? "max-[600px]:hidden" : ""}`}>
                     {own
                       ? <span className="text-text-dim">{SESSIONS.current}</span>
-                      : <Button size="sm" variant="ghost" label={`${SESSIONS.disconnect} ${s.id}`} onClick={() => { setFailure(null); setEnding(s); }}>{SESSIONS.disconnect}</Button>}
+                      : <Button ref={(el) => { if (el === null) buttons.current.delete(s.id); else buttons.current.set(s.id, el); }} size="sm" variant="ghost"
+                        label={`${SESSIONS.disconnect} ${s.id}`} onClick={() => { setRefusal(null); setEnding(s); }}>{SESSIONS.disconnect}</Button>}
                   </td>
                 </tr>
+                {ending?.id === s.id && (
+                  <tr className="max-[600px]:block">
+                    <td colSpan={admin ? 6 : 5} className="pb-3 max-[600px]:block">
+                      <AskFirst question={(s.person?.email !== undefined && admin ? SESSIONS.disconnectTheirs.replace("<person>", () => s.person!.email) : SESSIONS.disconnectAsk).replace("<how>", () => how)}
+                        yes={SESSIONS.disconnect} danger busy={sending} onYes={() => end(s.id)} onNo={cancel}>
+                        <p className="text-md">{SESSIONS.disconnectMeans}</p>
+                        {refusal !== null && <p role="alert" className="text-md text-critical">{refusal}</p>}
+                      </AskFirst>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>
         </table>
-      )}
-      {ending !== null && (
-        <AskFirst question={(ending.person?.email !== undefined && admin ? SESSIONS.disconnectTheirs.replace("<person>", () => ending.person!.email) : SESSIONS.disconnectAsk).replace("<how>", () => named(ending))}
-          yes={SESSIONS.disconnect} danger busy={sending} onYes={() => end(ending.id)} onNo={() => setEnding(null)}>
-          <p className="text-md">{SESSIONS.disconnectMeans}</p>
-        </AskFirst>
       )}
     </section>
   );

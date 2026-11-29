@@ -54,6 +54,36 @@ describe("the sessions list", () => {
     expect(within(list).getByText(`${SESSIONS.since} ${when("2026-11-20T09:00:00Z")} · ${SESSIONS.lastUsed.toLowerCase()} ${when("2026-11-20T10:00:00Z")} · ${SESSIONS.expires.toLowerCase()} ${when("2026-11-20T21:00:00Z")}`)).toBeDefined();
   });
 
+  // D16: the question stands beside the control. With many sessions, a question under the table was off-screen and the
+  // click read as doing nothing (#297): it stands at the pressed row, takes the keyboard, and Cancel or Escape hands the
+  // keyboard back to that row's Disconnect. A refusal is said in the question, which stays.
+  it("asks at the row whose Disconnect was pressed, and gives the keyboard back to it", async () => {
+    const many = Array.from({ length: 15 }, (_, i) => row(`ses_00000000000000${String(i + 10)}`, "device"));
+    const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === "/api/v1/sessions") return answer(200, { sessions: many });
+      if (init?.method === "DELETE") return answer(500, { error: "internal", message: "the session could not be ended" });
+      return answer(404, { error: "not_found", message: "no such route" });
+    });
+    vi.stubGlobal("fetch", fetch);
+    render(<Sessions admin={false} />);
+    const list = await screen.findByRole("region", { name: SESSIONS.title });
+    const pressed = within(list).getByRole("button", { name: "Disconnect ses_0000000000000014" });
+    const name = `Disconnect this ${SESSIONS.flow.device} session?`;
+    for (const leave of [(ask: HTMLElement) => fireEvent.click(within(ask).getByRole("button", { name: "Cancel" })),
+      (ask: HTMLElement) => fireEvent.keyDown(ask, { key: "Escape" })]) {
+      fireEvent.click(pressed);
+      const ask = within(list).getByRole("group", { name });
+      expect(ask.closest("tr")?.previousElementSibling).toBe(pressed.closest("tr")); // under its own row, inside the table
+      expect(document.activeElement).toBe(within(ask).getByRole("button", { name: SESSIONS.disconnect }));
+      leave(ask);
+      expect(within(list).queryByRole("group")).toBeNull();
+      expect(document.activeElement).toBe(pressed);
+    }
+    fireEvent.click(pressed);
+    fireEvent.click(within(within(list).getByRole("group", { name })).getByRole("button", { name: SESSIONS.disconnect }));
+    expect(await within(within(list).getByRole("group", { name })).findByText("the session could not be ended")).toBeDefined();
+  });
+
   it("shows an admin whose each session is", async () => {
     server([row("ses_0000000000000004", "browser", { person: { display: "Gina Ruiz", email: "gina@meridian.example" } })]);
     render(<Sessions admin />);

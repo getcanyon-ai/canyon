@@ -125,6 +125,25 @@ describe("GitHubSettings", () => {
     expect(screen.getByText(S.githubImportNote)).toBeDefined();
   });
 
+  // D16: the question stands beside the control. Unlink asked above the whole list, off-screen beside a repository far
+  // down it (#297): it asks under the app's own row, in the table and on a phone's card, and Cancel hands the keyboard
+  // back to that row's Unlink.
+  it("asks at the row of the app being unlinked, in the table and on a phone, and gives the keyboard back", async () => {
+    for (const phone of [false, true]) {
+      vi.stubGlobal("matchMedia", (media: string) => ({ matches: phone && media === "(max-width: 719px)", addEventListener: () => {}, removeEventListener: () => {} }));
+      server({ reachable: true, orgs: [acme] });
+      const { unmount } = render(<GitHubSettings />);
+      const unlink = await screen.findByRole("button", { name: "Unlink billing" });
+      fireEvent.click(unlink);
+      const ask = screen.getByRole("group", { name: "Unlink billing from acme/platform?" });
+      if (phone) expect(ask.closest("li")).toBe(unlink.closest("li"));
+      else expect(ask.closest("tr")?.previousElementSibling).toBe(unlink.closest("tr"));
+      fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Unlink billing" }));
+      unmount();
+    }
+  });
+
   // Whether an org's new repositories become apps is switched on its row, saved as it is flipped (#1923).
   it("switches an org between making apps of new repositories and an admin picking", async () => {
     const sent = server({ reachable: true, orgs: [labs] });

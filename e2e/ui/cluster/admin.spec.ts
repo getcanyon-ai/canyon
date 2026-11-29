@@ -98,6 +98,9 @@ test("A2 front door, choice 2: the probe passes", async ({ page }) => {
   await door.getByLabel("Domain").fill(bed("E2E_APPS_DOMAIN"));
   await door.getByRole("radio", { name: `https://claims-portal.preview.${bed("E2E_APPS_DOMAIN")}` }).check(); // the app.env.domain form, by its example address
   await door.getByRole("button", { name: "Save how people reach apps" }).click();
+  // A saved door whose sign-in or address shape changes for every app asks first (#324).
+  const ask1 = page.getByRole("group", { name: "Change how people reach every app?" });
+  if (await ask1.isVisible()) await ask1.getByRole("button", { name: "Change it for every app" }).click();
   const status = door.getByRole("status");
   await expect(status).toHaveText("Checking this cluster and the certificate…");
   await expect(status).toHaveText("Saved. Apps change at their next deploy.", { timeout: 90_000 });
@@ -183,6 +186,9 @@ test("A4 front door, choice 1: the gateway signs people in", async ({ page }) =>
   await door.getByRole("radio", { name: "AWS load balancer sign-in" }).check();
   await door.getByLabel("Load balancer ARN").fill(bed("E2E_ALB_ARN"));
   await door.getByRole("button", { name: "Save how people reach apps" }).click();
+  // A saved door whose sign-in or address shape changes for every app asks first (#324).
+  const ask2 = page.getByRole("group", { name: "Change how people reach every app?" });
+  if (await ask2.isVisible()) await ask2.getByRole("button", { name: "Change it for every app" }).click();
   await expect(door.getByRole("status")).toHaveText("Saved. Apps change at their next deploy.", { timeout: 90_000 });
   const { front_door } = (await raw(session, "GET", "/api/v1/front-door")).json as FrontDoor;
   expect(front_door).toMatchObject({ choice: 1, gateway: "alb" });

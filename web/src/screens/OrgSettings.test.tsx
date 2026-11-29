@@ -66,11 +66,23 @@ describe("Settings › General and People", () => {
   it("a removed address is gone from the list the save sends", async () => {
     const sent = server({ body: withBoth({ allowed_emails: [MINE] }) });
     show(withBoth());
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: "Remove address 2" }));
+    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${THEIRS}` }));
     save(SIGN_IN);
     await waitFor(() => expect(sent()).toHaveLength(1));
     expect(sent()[0]!.allowed_emails).toEqual([MINE]);
     expect(sent()[0]!.allowed_emails).not.toContain(THEIRS);
+  });
+
+  // A screen reader hears which address a × removes (#332), never "Remove address 2"; a row still empty is named by its
+  // number, since it has no address to name.
+  it("names each remove button by the address it removes, and an empty row by its number", () => {
+    show(withBoth());
+    const signIn = region("Who may sign in");
+    expect(signIn.getByRole("button", { name: `Remove ${MINE}` })).toBeTruthy();
+    expect(signIn.getByRole("button", { name: `Remove ${THEIRS}` })).toBeTruthy();
+    expect(signIn.queryByRole("button", { name: /^Remove address \d/ })).toBeNull();
+    fireEvent.click(signIn.getByRole("button", { name: "Add person" }));
+    expect(signIn.getByRole("button", { name: "Remove address 3" })).toBeTruthy();
   });
 
   // The environment's admins and the row's are two groups, never one merged list. `overridden` does
@@ -85,7 +97,7 @@ describe("Settings › General and People", () => {
     expect(admins.getByText(granted)).toBeTruthy();
     expect(admins.getByText(/Made admins in Canyon's server configuration, as CANYON_ADMINS, so they can't be removed here\./)).toBeTruthy();
     // Every removable row belongs to the row's own list: none of them is the bootstrap address.
-    for (const button of admins.queryAllByRole("button", { name: /^Remove admin/ })) {
+    for (const button of admins.queryAllByRole("button", { name: /^Remove / })) {
       fireEvent.click(button);
     }
     save("Save the admins");
@@ -195,7 +207,7 @@ describe("Settings › General and People", () => {
   ])("a refusal about %s is the server's own sentence", async (_what, message, error) => {
     server({ status: 400, body: { error, message } });
     show(withBoth());
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: "Remove address 1" }));
+    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${MINE}` }));
     save(SIGN_IN);
     expect(await screen.findByText(message)).toBeTruthy();
   });
@@ -204,7 +216,7 @@ describe("Settings › General and People", () => {
   it("a refused save keeps the edit on screen", async () => {
     server({ status: 400, body: { error: "no_members", message: NO_MEMBERS } });
     show(withBoth());
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: "Remove address 2" }));
+    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${THEIRS}` }));
     save(SIGN_IN);
     expect(await screen.findByText(NO_MEMBERS)).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Address 1" })).toHaveProperty("value", MINE);
@@ -302,7 +314,7 @@ describe("Settings › General and People", () => {
     fireEvent.click(region("Who administers Canyon").getByRole("button", { name: "Add an admin" }));
     const typed = region("Who administers Canyon").getAllByRole("textbox").at(-1)!;
     fireEvent.change(typed, { target: { value: THEIRS } });
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: "Remove address 2" }));
+    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${THEIRS}` }));
     save(SIGN_IN);
     await waitFor(() => expect(sent()).toHaveLength(1));
     expect(Object.keys(sent()[0]!)).toEqual(["allowed_emails"]);

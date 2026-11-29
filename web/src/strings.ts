@@ -153,9 +153,10 @@ export const S = {
     "No auth in demo mode. Anyone who can reach this port is an admin — bound to localhost only.",
   bannerExposed: "This Canyon is reachable from the network and has no authentication.",
   promoteConfirm: "Production runs the same image as preview, with production's own secrets. Nothing is rebuilt.",
-  // What the promotion's question says first: the app, its version, and what that replaces (#145).
-  promoteReplaces: "Promotes <app> <version>, replacing <old>.",
-  promoteFirst: "Promotes <app> <version>. Nothing runs in production.",
+  // The promotion's question, D5's before production changes everywhere, then what production runs now (#145, #329).
+  promoteAsk: "Promote <app> <version> to production?",
+  promoteReplaces: "It replaces <old> in production.",
+  promoteFirst: "Production runs nothing yet.",
   promoteAnyway: "Promote <version> anyway",
   inProduction: "<version> is in production.",
   promoted: "Promotion of <app> started. Production shows the new version here once it is live.",
@@ -609,6 +610,11 @@ export const S = {
   checking: "Checking this cluster and the certificate…",
   frontDoorSave: "Save how people reach apps",
   frontDoorSavedThen: "Apps change at their next deploy.",
+  // A saved door's change that reaches every app asks first (D16; #324): who signs people in, or the address shape.
+  doorAsk: "Change how people reach every app?",
+  doorYes: "Change it for every app",
+  doorSigninMeans: "Who signs people in changes for every app at its next deploy, so people may have to sign in again.",
+  doorFormMeans: "Every app's address changes at its next deploy, to addresses like <example>, so people must use the new ones.",
   // Where apps run: Canyon, or the org's platform (design/HAND-OFF.md §1; #2439).
   runWhere: "Where apps run",
   runCanyon: "Canyon runs apps on this cluster",
@@ -1335,6 +1341,8 @@ export const LIBRARIES = {
   inOs: "system libraries",
   inTools: "build tools",
   advisory: "<vulnerability> · fixed in <fixed>",
+  packages: "<n> packages with known vulnerabilities",
+  packagesOne: "1 package with known vulnerabilities",
   notes: "<n> notes",
   notesOne: "1 note",
   note: { no_fix: "no fix published", unknown: "Canyon can't tell what put it there", not_checked: "not checked", unplaced: "Canyon can't tell which part of the image it's in" } as Record<string, string>,
@@ -1383,6 +1391,8 @@ export const RULES = {
     production: "Apps already in production keep running: rules gate promotion, never running apps.",
     both: "Apps already running keep running: rules gate deploys and promotion, never running apps.",
   },
+  // A gate's apps' additions, folded apart from the org's rules, which alone are its count (#321); `(<n>)` follows it.
+  addedByApps: "Added by apps",
 } as const;
 
 // Taking an environment offline and deleting the app (design plan F1): not D5's, so not in S.

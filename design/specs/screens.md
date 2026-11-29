@@ -386,7 +386,8 @@ promotes; only an admin or a security responder approves a blocking finding.`, a
 *Add* puts the cursor in the row it adds, a field wide enough for a whole address (amended 2026-10-15,
 #2258) — and the groups claim; on a host with sign-in off, one line saying so and no
 form), **Agents** (`#/settings/agents`: *Connect an agent*, then *Signed in now*, the sessions list),
-**Hosting** (`#/settings/hosting`, *How people reach apps*: the front door, then whether people may open
+**Hosting** (`#/settings/hosting`, *How people reach apps*: the front door, whose Save asks first on a door already
+saved when who signs people in or the address shape changes for every app (#324), then whether people may open
 database sessions), **Patching** (`#/settings/patching`, below), **GitHub**, **Outbound calls**
 (`#/settings/outbound`), **Notifications** (`#/settings/notifications`, the chat channels), **Telemetry** and
 **Licence**. Patching, GitHub, Notifications, Telemetry and Licence are an admin's alone: a member sees no tab
@@ -804,7 +805,7 @@ blocking findings that are one dependency's from one tool — the run read's `de
 stood, among what blocks while any of them is not approved and among the rest once all are:
 
 > `blocks` `Critical` **lodash 4.17.4: 5 known vulnerabilities**
-> Found by trivy
+> Found by Trivy
 > `package-lock.json:17 · lodash 4.17.4`
 >
 > Lodash: Prototype pollution in utilities function
@@ -818,7 +819,8 @@ stood, among what blocks while any of them is not approved and among the rest on
 > `[ Copy for your agent ]` `[ Approve all 5 for lodash 4.17.4 ]`
 
 - **Its head** is the highest severity among them and `<name> <version>: <n> known vulnerabilities`
-  (`1 known vulnerability` for one), `<n>` counting its findings, then `Found by <tool>`.
+  (`1 known vulnerability` for one), `<n>` counting its findings, then `Found by <tool>`, each tool by the name
+  Guardrails › Scanners gives it: `Trivy`, `Opengrep`, `ESLint`, `Grype`, `Checkov`, `Gitleaks` (#329).
 - **No snippet.** A dependency's region is a lockfile entry, hidden whole (finding.md), so the card
   shows one line in its place: `<file>:<line> · <name> <version>`, the first finding's line in each
   file its findings name, one line a file.
@@ -856,7 +858,7 @@ read numbers each finding's entry (contracts/finding.md, *One problem, one entry
 joins by that number alone: the findings of one entry are one card where the first stood. A
 package's CVEs are the dependency card above, blocking or advisory; one Canyon rule on one line found
 by several tools' rules is one finding card, the first finding's title, place and excerpt, its
-`Found by` line naming each tool and how many of their rules agreed (`Found by opengrep (2 rules)`),
+`Found by` line naming each tool and how many of their rules agreed (`Found by Opengrep (2 rules)`),
 and its approval acts on every finding of it together. Every count — the headline's `<n> blocking
 findings`, the verdict, the Review cell, `What blocks <version> <n>`, each advisory group's,
 `Doesn't block <n> findings` and the fleet's details panel's headline — counts entries, open while
@@ -1019,14 +1021,17 @@ adds under the app's own code: system libraries such as OpenSSL, and the build t
 and start the app.` Under `Preview` and `Production`, each its own region:
 
 - the read's `why`, the server's words, after `✓` when it checked and counts nothing, `✗` in red when it `could not
-  check`, else `·`; then, when it checked, `Packages listed <ago> · checked against vulnerability data from <ago>`
+  check`, else with no mark (#326); then, when it checked, `Packages listed <ago> · checked against vulnerability data from <ago>`
   (`scanned_at`, `db_built_at`);
 - each package `patched[]` names, once, `Fixed by Canyon · <name> <from> → <to> · <vulnerability> · <place>`, its
   vulnerabilities joined by `, ` and `<place>` where it was, as below (amended 2026-11-03, #2631);
-- each counted package one card, its findings together: its severity, `<name> <version>: <n> known vulnerabilities`,
-  where it is — `system libraries` for the `os` class, `build tools` for `runtime` and `lifecycle`, never the class's
-  own name — each `<vulnerability> · fixed in <fixed>`, and the finding's fix. No `Copy for your agent` and no
-  approval: nothing in it is the app's to change;
+- each counted package one card, folded under `<n> packages with known vulnerabilities` (`1 package with known
+  vulnerabilities`), closed until opened (#326), its findings together: its severity, `<name> <version>: <n> known
+  vulnerabilities`, where it is — `system libraries` for the `os` class, `build tools` for `runtime` and `lifecycle`,
+  never the class's own name — each `<vulnerability> · fixed in <fixed>` once, however many layers hold the package
+  (Go's standard library in two binaries is one card and each vulnerability once, `<n>` counting them), and what fixes
+  it: an `os` finding's own fix, and for the build tools `Waits for Canyon's next build tools update` (D5), never the
+  buildpack or launcher that brings it. No `Copy for your agent` and no approval: nothing in it is the app's to change;
 - the notes folded under `<n> notes`, each `<name> <version> · <why>` — `no fix published`, `Canyon can't tell what
   put it there`, `not checked` — and where it is, when Canyon can tell.
 
@@ -1167,12 +1172,13 @@ If only one animation in Canyon gets built carefully, it's this one.
 
 Click → a small confirm inline in the same panel, not a modal:
 
-> Promotes claims-portal v1.4, replacing v1.3.
-> Production runs the same image as preview, with production's own secrets. Nothing is rebuilt.
+> **Promote claims-portal v1.4 to production?**
+> It replaces v1.3 in production.
 > `[ Promote v1.4 ]`  `Cancel`
 
-With nothing in production the first line reads `Promotes claims-portal v1.4. Nothing runs in
-production.` The keyboard lands on `Cancel`, so the Enter that asked can't also answer (amended
+The question is D5's before production changes, the same as the CLI's and the approval page's; under it, what
+production runs now, never again what the card above it says (amended 2026-11-29, #329). With nothing in production
+the second line reads `Production runs nothing yet.` The keyboard lands on `Cancel`, so the Enter that asked can't also answer (amended
 2026-11-23, #145). Where the question warns, of what preview answered, what production will refuse,
 or a secret production lacks or that couldn't be read, the button reads `Promote v1.4 anyway`, secondary.
 
@@ -1395,7 +1401,7 @@ Export: `CSV` · `JSON` · `Copy link to this view`. One line, no configuration 
 
 **An admin's screen** (**amended 2026-10-07**). A member's rail has no Guardrails, and `#/guardrails` opened by a member is the admins-only page: `Guardrails` as its heading, `Only an admin can open Guardrails.`, `What an app must pass is on that app's page.` and `Back to the fleet` — never the form read-only. It is the dashboard's choice, not the API's: agents and the CLI still read the policies (`GET /api/v1/policies`, `canyon manifest`, the session hook) as any member.
 
-**Its tabs** (amended 2026-11-29, #277, the owner's decision; before, getcanyon-ai/canyon#118): Rules, Scanners, Playbooks, *Agent instructions*. `#/guardrails` opens on Rules, the first: the rules and their dials are what an admin comes for. Rules is what Policies and Pipeline were, which set the same rule from two tabs with two save bars, so a change on one was lost on the other: now each rule has one control in each gate it is in. Its stages stack so each rule reads full width, a line under the tabs links both gates with how many rules each lists (`Before preview (<n>)` · `Before production (<n>)`), and a rule's `Also before production` is a checkbox under its control before preview. A rule's row says what it blocks today once it keeps an app out; a line saying no app is affected on every row is noise. *Before production* opens with *A person approves each promotion to production, here in Canyon* (moved from Settings › People & sign-in). Scanners is each tool's setup alone, whether Canyon runs it and its settings, with each scanner's data about to turn stale above them (moved from Settings › App hosting); an added tool's findings link to its row on Rules, `Its findings: <state>, set on Rules`; a tool's Save shows only while its card differs from what is saved, and the rules repo credential's Remove asks first (#299). Agent instructions reads its text again each time its tab is shown, since Rules and Playbooks build it too (#299). `#/guardrails/policies` and `#/guardrails/pipeline` are replaced by `#/guardrails/rules`, and `#/guardrails/agents` by `#/guardrails/instructions`, each query kept. On a phone the strip of tabs runs to the screen's edges, the tab shown scrolled to the middle of it.
+**Its tabs** (amended 2026-11-29, #277, the owner's decision; before, getcanyon-ai/canyon#118): Rules, Scanners, Playbooks, *Agent instructions*. `#/guardrails` opens on Rules, the first: the rules and their dials are what an admin comes for. Rules is what Policies and Pipeline were, which set the same rule from two tabs with two save bars, so a change on one was lost on the other: now each rule has one control in each gate it is in. Its stages stack so each rule reads full width, a line under the tabs links both gates with how many of the org's rules each lists, never counting an app's addition (`Before preview (<n>)` · `Before production (<n>)`; #321), and each gate's apps' additions fold after its rules under `Added by apps (<n>)`, closed, and a rule's `Also before production` is a checkbox under its control before preview. A rule's row says what it blocks today once it keeps an app out; a line saying no app is affected on every row is noise. *Before production* opens with *A person approves each promotion to production, here in Canyon* (moved from Settings › People & sign-in). Scanners is each tool's setup alone, whether Canyon runs it and its settings, with each scanner's data about to turn stale above them (moved from Settings › App hosting); an added tool's findings link to its row on Rules, `Its findings: <state>, set on Rules`; a tool's Save shows only while its card differs from what is saved, and the rules repo credential's Remove asks first (#299). Agent instructions reads its text again each time its tab is shown, since Rules and Playbooks build it too (#299). `#/guardrails/policies` and `#/guardrails/pipeline` are replaced by `#/guardrails/rules`, and `#/guardrails/agents` by `#/guardrails/instructions`, each query kept. On a phone the strip of tabs runs to the screen's edges, the tab shown scrolled to the middle of it.
 
 **Layout:** Four rows. That's the screen. Each row is a policy, and the copy is a plain sentence, not a rule name.
 

@@ -1,0 +1,46 @@
+# A Deployment with an init container, a CronJob's pod deep in its spec, a Pod's ephemeral container, the same image
+# twice, and a CustomResourceDefinition whose schema has a containers property, which runs nothing.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web}
+spec:
+  template:
+    spec:
+      initContainers:
+        - {name: migrate, image: example.test/migrate:1.0}
+      containers:
+        - {name: web, image: example.test/web:2.1}
+        - {name: proxy, image: example.test/proxy:3.4}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: nightly}
+spec:
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - {name: job, image: example.test/web:2.1}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: debug}
+spec:
+  containers:
+    - {name: app, image: example.test/app@sha256:0000000000000000000000000000000000000000000000000000000000000000}
+  ephemeralContainers:
+    - {name: shell, image: example.test/shell:1}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata: {name: things.example.test}
+spec:
+  versions:
+    - name: v1
+      schema:
+        openAPIV3Schema:
+          properties:
+            containers:
+              type: array
+              items: {properties: {image: {type: string}}}

@@ -87,7 +87,7 @@ describe("setting a host up", () => {
   it("Continue is disabled while both membership lists are empty", () => {
     show(FRESH);
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Remove address 1" }));
+    fireEvent.click(screen.getAllByRole("button", { name: /^Remove / })[0]!); // the one allowed address, named by itself (#332)
     expect(screen.getByRole("button", { name: "Continue" })).toHaveProperty("disabled", true);
     expect(screen.getByText("At least one person or one domain has to be allowed to sign in.")).toBeTruthy();
   });

@@ -232,6 +232,24 @@ func TestADeployRunBuildsTheCleanPackageAndRecordsThePreview(t *testing.T) {
 	if f.Builds.Load() != 1 || f.Runs.Load() != 1 {
 		t.Fatalf("one build, one run: %d %d", f.Builds.Load(), f.Runs.Load())
 	}
+	stackIs(t, ctx, p, "Node.js") // the fake's Node group: its stack, written with the deploy row (#283)
+}
+
+// staleStack sets the app's stack to a word no deploy writes, so the deploy row written next is seen writing it.
+func staleStack(t *testing.T, ctx context.Context, p *pgxpool.Pool) {
+	t.Helper()
+	if _, err := p.Exec(ctx, "UPDATE projects SET stack = 'stale' WHERE id = $1", project); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// stackIs fails unless the app's stack is want (contracts/routes.md, the project's stack; #283).
+func stackIs(t *testing.T, ctx context.Context, p *pgxpool.Pool, want string) {
+	t.Helper()
+	var got string
+	if err := p.QueryRow(ctx, "SELECT stack FROM projects WHERE id = $1", project).Scan(&got); err != nil || got != want {
+		t.Fatalf("the app's stack: %q (%v), want %q", got, err, want)
+	}
 }
 
 // A build the executor answers busy is asked again once its Retry-After has passed, the wait a durable

@@ -56,10 +56,12 @@ var prodReady = provisioners.Result{State: provisioners.Ready, Outputs: map[stri
 func TestAPromotionWaitsForAPendingResourceBeforeTouchingProd(t *testing.T) {
 	d := &answers{results: []provisioners.Result{{State: provisioners.Pending}, {State: provisioners.Pending}, prodReady}}
 	p, ctx, f, deployRun, image := previewedWithDB(t, d)
+	staleStack(t, ctx, p)
 	run, state, reason := promote(t, ctx, p, deployRun, image)
 	if state != "clean" || d.calls.Load() != 3 || d.started.Load() != 1 {
 		t.Fatalf("a promotion past a pending database: %s %s, %d asks, %d containers by the last ask", state, reasonOf(reason), d.calls.Load(), d.started.Load())
 	}
+	stackIs(t, ctx, p, "Node.js · Postgres") // production's row, the newest, on its database ready (#283)
 	var got string
 	if err := p.QueryRow(ctx, "SELECT string_agg(data->>'line', '|' ORDER BY id) FROM timeline_rows WHERE run_id = $1 AND kind = 'build.log'", run).Scan(&got); err != nil ||
 		got != "postgres db: creating|postgres db: waiting on the platform|postgres db: ready|deploying to production|live at http://claims-portal.prod.localhost:7777" {

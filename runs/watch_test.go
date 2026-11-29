@@ -95,10 +95,12 @@ func TestAnExitOrARestartReverts(t *testing.T) {
 	} {
 		t.Run(how, func(t *testing.T) {
 			p, ctx, f, run, b := watchedPatch(t, 30*time.Second)
+			staleStack(t, ctx, p)
 			signal(f)
 			if state, reason := waitEnded(t, ctx, p, run); state != "failed" || reasonOf(reason) != "reverted" {
 				t.Fatalf("the patch run: %s %s, lines %q", state, reasonOf(reason), lastLines(t, ctx, p, run))
 			}
+			stackIs(t, ctx, p, "Node.js") // the row the revert puts back writes it (#283)
 			if f.Runs.Load() != 3 || f.Ran().Image != b.image {
 				t.Fatalf("%d /runs, the last of %s: want the kept %s run again", f.Runs.Load(), f.Ran().Image, b.image)
 			}

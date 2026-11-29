@@ -114,6 +114,7 @@ func TestRollbackShipsTheDigestProductionRan(t *testing.T) {
 		p.QueryRow(ctx, "SELECT ships FROM runs WHERE id = $1", review.ID).Scan(&ships) != nil || ships == nil || *ships != a {
 		t.Fatalf("the review: %s %s, %d builds, %d runs, ships %v", state, reasonOf(reason), f.Builds.Load(), f.Runs.Load(), ships)
 	}
+	staleStack(t, ctx, p)
 	run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Actor: lee, Promote: &Promotion{Image: a, GateRun: review.ID, DeployedBy: dana, Rollback: true, Reason: "INC-2231: v1.4 corrupts exports"}})
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +122,7 @@ func TestRollbackShipsTheDigestProductionRan(t *testing.T) {
 	if state, reason := waitEnded(t, ctx, p, run.ID); state != "clean" {
 		t.Fatalf("the promotion: %s %s, last line %q", state, reasonOf(reason), lastLine(t, ctx, p, run.ID))
 	}
+	stackIs(t, ctx, p, "Node.js") // the rollback's row writes it (#283)
 	if r := f.Ran(); r.Target != "prod" || r.Image != a || !slices.Contains(r.Keep, digestOf(b)) || f.Builds.Load() != 0 {
 		t.Fatalf("prod starts the digest it ran, keeping the one it replaces: %+v, %d builds", r, f.Builds.Load())
 	}
@@ -417,9 +419,11 @@ func TestWriteProdTxUnderTheOrg(t *testing.T) {
 		}
 		return live, tx.Commit(ctx)
 	}
+	staleStack(t, ctx, p)
 	if live, err := write("gr_prom", image("a")); err != nil || !live {
 		t.Fatalf("the org's report: live %v (%v)", live, err)
 	}
+	stackIs(t, ctx, p, "") // the org's row, an image no build of Canyon's recorded buildpacks for: no stack, never the stale one (#283)
 	if live, err := write("gr_stop", image("b")); err != nil || live {
 		t.Fatalf("a report with a stop pending: live %v (%v)", live, err)
 	}

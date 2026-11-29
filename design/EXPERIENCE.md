@@ -73,6 +73,8 @@ The seed records a harness only where it records a deploy — the agent that shi
 | endorsement-hub | Remix · Postgres | Priya R. | Cursor | Passed on v1.0 | preview |
 | premium-ledger | Next.js 15 · Postgres | Dana W. | Claude Code | Passed on v5.0 | prod |
 
+**The stack column is the seed's until an app's first deploy** (**amended 2026-11-29**, #283: honest output wins). Each deploy writes the stack its build ran (contracts/routes.md, the project's `stack`), so the laptop demo, which deploys claims-portal, endorsement-hub, claims-archive and premium-ledger from `demo/apps`, shows `Node.js` for those four: they are plain Node apps with no database. commission-calc, quote-engine and fnol-intake, never deployed there, keep the seed's.
+
 Four apps carry a deploy row and **nothing runs behind any of them**: the seeded preview and prod links answer `app_unreachable` until you deploy something yourself, and seeded packages carry no repo content, so `canyon pull` of a seeded app is not possible until its first real deploy. The deploy rows stay because the fleet's ENV column is the point of the roster — a fleet where nothing is anywhere teaches nothing. Reconciling this roster with the 8-app one this section used to name (adjuster-notes, broker-dashboard, renewal-reminder, policy-lookup) is canyonv2-blg.
 
 **Only `claims-portal` really runs.** The other seven are metadata + source only; no preview link is rendered for them. Seven fewer containers is seven fewer ways for `docker compose up` to fail.

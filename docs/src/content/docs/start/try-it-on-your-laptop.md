@@ -141,15 +141,15 @@ down this page:
   ! 2 apps with no owner
   ✗ 2 apps blocked
 
-  APP              OWNER           STACK                  ENV      REVIEW            UPDATED
-  commission-calc  Priya Raman     React + Vite           —        ✗ blocked         38d
-  claims-portal    Dana Whitfield  Express · SQLite       preview  ✗ blocked         1m
-  quote-engine     —               FastAPI · Postgres     —        · never reviewed  41d
-  fnol-intake      Marcus Bell     Nuxt 3 · Postgres      —        ✓ passed          40d
-  endorsement-hub  Priya Raman     Remix · Postgres       preview  ✓ passed          4m
-  claims-archive   Tomas Neri      Remix · Postgres       prod     ✓ passed          2m
-  premium-ledger   Dana Whitfield  Next.js 15 · Postgres  prod     ✓ passed          2m
-  team-notes       —               —                      prod     ✓ passed          now
+  APP              OWNER           STACK               ENV      REVIEW            UPDATED
+  commission-calc  Priya Raman     React + Vite        —        ✗ blocked         38d
+  claims-portal    Dana Whitfield  Node.js             preview  ✗ blocked         1m
+  quote-engine     —               FastAPI · Postgres  —        · never reviewed  41d
+  fnol-intake      Marcus Bell     Nuxt 3 · Postgres   —        ✓ passed          40d
+  endorsement-hub  Priya Raman     Node.js             preview  ✓ passed          4m
+  claims-archive   Tomas Neri      Node.js             prod     ✓ passed          2m
+  premium-ledger   Dana Whitfield  Node.js             prod     ✓ passed          2m
+  team-notes       —               Node.js             prod     ✓ passed          now
 
   canyon fleet --unowned        2 apps
   canyon fleet --never-reviewed 1 app

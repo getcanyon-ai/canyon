@@ -203,10 +203,12 @@ func TestPatchRunDeploysToPreview(t *testing.T) {
 	p, ctx, f, _ := patchable(t)
 	_, deployRun, _ := previewRow(t, ctx, p)
 	holdsAt(t, f, "libssl3", "3.0.13-0ubuntu3.6") // newer than the advisory's 3.0.13-0ubuntu3.5: to is what the image holds (#2631)
+	staleStack(t, ctx, p)
 	run, state, reason := patched(t, ctx, p)
 	if state != "clean" {
 		t.Fatalf("the patch run: %s %s, lines %q", state, reason, lastLines(t, ctx, p, run))
 	}
+	stackIs(t, ctx, p, "Node.js") // the patch's row, which keeps the buildpacks a rebase changes nothing of (#283)
 	want := []string{
 		"Only the system libraries Canyon adds changed: 7d3e8f's own code, its build settings and how it starts are the same",
 		"What 7d3e8f runs with is unchanged since it was deployed",

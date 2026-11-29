@@ -123,6 +123,19 @@ func TestEndToEndBuildsAndServesAStaticSPA(t *testing.T) {
 	}
 }
 
+// fromItsLockfile fails unless npm-install chose npm ci, from the package-lock.json the fixture carries, never resolving
+// what is newest on npm at test time (#291: a rollup published three minutes before a build failed it). It reads the
+// choice, which npm-install logs before it decides whether its cached modules still match the lockfile: a build that
+// reuses them runs no npm ci of its own, and says so.
+func fromItsLockfile(t *testing.T, log string) {
+	t.Helper()
+	const chose = "Selected NPM build process: 'npm ci'" // paketo-buildpacks/npm-install, build_process_resolver.go
+	if !strings.Contains(log, chose) {
+		at := strings.Index(log, "Selected NPM build process")
+		t.Fatalf("npm-install did not choose npm ci from the fixture's lockfile: %q", log[max(at, 0):min(max(at, 0)+80, len(log))])
+	}
+}
+
 // TestEndToEndBuildsAndServesAStockNextApp builds executor/testdata/apps/next-stock, a create-next-app
 // with its default "build": "next build", no project.toml and TypeScript as a devDependency, and serves
 // its page: Paketo's npm-install hands the build script NODE_ENV=development, under which next build
@@ -136,6 +149,7 @@ func TestEndToEndBuildsAndServesAStockNextApp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v\n%s", err, tail(log.String(), 60))
 	}
+	fromItsLockfile(t, log.String())
 	defer exec.Command("docker", "image", "rm", "-f", strings.TrimPrefix(res.Image, "canyon/next-stock@")).Run()
 	run, err := e.Run(ctx, RunRequest{App: "next-stock", Target: "preview", Image: res.Image, Network: "canyon-app-next-stock"})
 	must(t, err)
@@ -159,6 +173,7 @@ func TestEndToEndBuildsAndServesAStockNext16App(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v\n%s", err, tail(log.String(), 60))
 	}
+	fromItsLockfile(t, log.String())
 	defer exec.Command("docker", "image", "rm", "-f", strings.TrimPrefix(res.Image, "canyon/next16-stock@")).Run()
 	if !strings.Contains(log.String(), "Next.js 16.3.8 (Turbopack)") {
 		t.Fatalf("the build did not run Turbopack, the bundler a stock Next 16 builds with:\n%s", tail(log.String(), 60))

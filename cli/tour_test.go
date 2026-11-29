@@ -99,7 +99,7 @@ func TestTourPrintsTheChapterForAnAgentAndForAPerson(t *testing.T) {
 func TestTourPlantWritesTheAppAndSaysWhatIsPlanted(t *testing.T) {
 	tour := tourIn(t, &tourHost{})
 	out, errs, code := tour("plant")
-	if code != exitOK || errs != "" || !strings.Contains(out, "Wrote 4 files into ./canyon-tour") || !strings.Contains(out, "PLANTED: the tour wrote this app") {
+	if code != exitOK || errs != "" || !strings.Contains(out, "Wrote 5 files into ./canyon-tour") || !strings.Contains(out, "PLANTED: the tour wrote this app") {
 		t.Fatalf("exit %d, stderr %q, printed\n%s", code, errs, out)
 	}
 	if _, err := os.Stat(filepath.Join(tourDir, "components.json")); err == nil {
@@ -244,7 +244,7 @@ func TestTourSkipLandsOnAChapterThatStandsAlone(t *testing.T) {
 		t.Fatalf("skip: exit %d, stderr %q, stdout %q", code, errs, out)
 	}
 	out, errs, code := tour("plant")
-	if code != exitOK || errs != "" || !strings.Contains(out, "Wrote 6 files into ./canyon-tour") || !strings.Contains(out, "PLANTED: server.js now has a search") {
+	if code != exitOK || errs != "" || !strings.Contains(out, "Wrote 7 files into ./canyon-tour") || !strings.Contains(out, "PLANTED: server.js now has a search") {
 		t.Fatalf("chapter 2's plant after a skip: exit %d, stderr %q, printed\n%s", code, errs, out)
 	}
 	for _, name := range []string{"package.json", "components.json", "public/canyon.css"} {
@@ -267,7 +267,7 @@ func TestTourSkipToProductionPlantsTheFinishedApp(t *testing.T) {
 	tour("skip")
 	tour("skip")
 	out, errs, code := tour("plant")
-	if code != exitOK || errs != "" || !strings.Contains(out, "Wrote 6 files into ./canyon-tour") || !strings.Contains(out, "It has no planted flaw.") {
+	if code != exitOK || errs != "" || !strings.Contains(out, "Wrote 7 files into ./canyon-tour") || !strings.Contains(out, "It has no planted flaw.") {
 		t.Fatalf("chapter 3's plant after two skips: exit %d, stderr %q, printed\n%s", code, errs, out)
 	}
 	body, err := os.ReadFile(filepath.Join(tourDir, "server.js"))

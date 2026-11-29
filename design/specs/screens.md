@@ -471,9 +471,9 @@ the same list, from what Canyon recorded before, counting every app env that fol
 its via, says Canyon can't know all of it, and asks first. The
 app's Outbound card says each environment's mode and whose it is; an owner sets the environment stricter
 (`Allowlist`) or back to the org's, an admin either way, with the same list and question for that
-environment alone, and a contributor reads `Only an owner can change this environment's mode.` Beside
+environment alone, and a contributor reads `Only an owner or an admin can change this environment's mode.` Beside
 each destination the environment's mode refuses, a contributor and up has `Allow`. An environment's egress
-requests lead it, under `Refused`, pending first with `Allow` and `Dismiss`, then dismissed ones with `Allow`;
+requests lead it, under `Needs a person`, pending first with `Allow` and `Dismiss`, then dismissed ones with `Allow`;
 under Production while it runs an allowlist, what preview connected to that it doesn't hold, each with `Allow`
 (design/EGRESS.md §8.3; #2125). For an admin the page ends on each gateway replica's policy age.
 
@@ -697,14 +697,15 @@ One line under the app's name, beside Owner, for its team and admins (the projec
 `repository`):
 
 - linked: `Source github.com/<full_name>`, and ` · <folder>` for a folder, linked to the repository
-  on GitHub; an admin sees `Unlink` after it;
+  on GitHub; a contributor and up sees `Unlink` after it (design/PERMISSIONS.md, *Link a repository*);
 - `deleted`: `<full_name> was deleted on GitHub. Every version is still in Canyon.`
 - `archived`: `<full_name> is archived on GitHub, so it's read-only. Unarchive it there, or unlink it.`
 - `removed`: `Canyon's App can't reach <full_name> any more. Add it back under the App's repository
   access on GitHub.`
-- after any of these three an admin sees `Unlink` too, to link the app again, or to another repository;
-- no link: `Source Kept in Canyon only`, and an admin sees `Link a repository`, which opens Settings ›
-  GitHub.
+- after any of these three a contributor and up sees `Unlink` too, to link the app again, or to another repository;
+- no link: `Source Kept in Canyon only`, and a contributor and up sees `Link a repository`, which opens its form
+  under the line: `Repository` (`github.com/` and `owner/name`), `Your own GitHub account must be able to read it.`,
+  `Folder, if the app is one folder of it`, then `Link` and `Cancel`.
 - kept by Canyon (#1926): `Source Kept by Canyon in github.com/<full_name>`, then ` · commit <7 hex>`
   of `kept_commit` once there is one, nothing before; while the repository is `pending`, `Kept by Canyon in GitHub · the repository
   isn't made yet`; a `kept_error` is a second line under it, in the host's words. Its owners and admins
@@ -1111,7 +1112,6 @@ name. Canyon keeps each in its vault and never shows one back.`
 - **Logs, metrics, traces, restart button.** All of it is a PaaS control panel. Not the story. (Secrets, above, are
   the one exception, for a person whose agent has no CLI: design/specs/mcp.md §10.1.)
 - **A severity filter / sort control.** Three findings.
-- **A "share" button.** Nobody shares in minute five.
 
 ---
 

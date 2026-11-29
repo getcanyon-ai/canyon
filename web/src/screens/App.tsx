@@ -943,10 +943,10 @@ function More({ id, name, preview, prod, manage, stop, live, done }: { id: strin
         </div>
       )}
       {/* Deleting is over the page, the page dimmed and the keyboard kept in it (#102) */}
-      {env === "delete" && <Modal label={TEARDOWN.deleteButton.replace("<app>", () => id)} close={close}><DeleteApp id={id} live={live} cancel={close} /></Modal>}
+      {env === "delete" && <Modal label={TEARDOWN.deleteButton.replace("<app>", () => name)} close={close}><DeleteApp id={id} name={name} live={live} cancel={close} /></Modal>}
       {(env === "preview" || env === "prod") && (
         <Modal label={TEARDOWN.takeOffline.replace("<env>", env === "prod" ? "production" : "preview")} close={close}>
-          <TakeOffline key={env} id={id} env={env} done={async () => { await done(); setEnv(null); }} cancel={close} />
+          <TakeOffline key={env} id={id} name={name} env={env} done={async () => { await done(); setEnv(null); }} cancel={close} />
         </Modal>
       )}
       {env === "rename" && (

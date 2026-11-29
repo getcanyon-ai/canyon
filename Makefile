@@ -6,7 +6,7 @@ RUN ?= .
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 SARIF_SCHEMA_URL ?= https://json.schemastore.org/sarif-2.1.0.json
 
-.PHONY: setup build builder-node cli cli-release images-release install-test lint test test-all test-rest test-shards test-affected test-bounds tidy-check demo demo-down demo-check demo-check-steps tour-check preflight vendor-sarif pack-fetch pack-install test-kube test-e2e test-cluster-unit e2e-cluster-egress e2e-up e2e-down e2e e2e-ui e2e-ui-typecheck e2e-handoff e2e-handoff-repo e2e-cluster-handoff-repo tokens tokens-check deploy-bundle-check third-party-notices third-party-notices-check images-load web web-dev web-test opengrep-rules-test vendor-sast-rules vendor-runtime-dates docs-links docs-site docs-cli telemetry-docs
+.PHONY: setup build builder-node cli cli-release images-release install-test lint fixture-locks test test-all test-rest test-shards test-affected test-bounds tidy-check demo demo-down demo-check demo-check-steps tour-check preflight vendor-sarif pack-fetch pack-install test-kube test-e2e test-cluster-unit e2e-cluster-egress e2e-up e2e-down e2e e2e-ui e2e-ui-typecheck e2e-handoff e2e-handoff-repo e2e-cluster-handoff-repo tokens tokens-check deploy-bundle-check third-party-notices third-party-notices-check images-load web web-dev web-test opengrep-rules-test vendor-sast-rules vendor-runtime-dates docs-links docs-site docs-cli telemetry-docs
 
 setup: ## Go modules + the pinned linter
 	go mod download
@@ -146,6 +146,9 @@ install-test: ## bin/release/install.sh against a local copy of this platform's 
 
 lint: ## golangci-lint (includes gofmt + goimports)
 	$(GOBIN)/golangci-lint run ./...
+
+fixture-locks: ## every fixture app a test or the demo builds, with dependencies, carries its package-lock.json, so npm ci installs it (#291)
+	@git ls-files 'executor/testdata/apps/*/package.json' 'cli/testdata/tour/*/package.json' 'demo/apps/*/package.json' 'e2e/fixtures/*/package.json' | while read -r f; do jq -e '(.dependencies // {}) + (.devDependencies // {}) | length == 0' "$$f" >/dev/null || test -f "$$(dirname "$$f")/package-lock.json" || echo "no package-lock.json beside $$f"; done | { ! grep .; }
 
 test: ## one package / one test: make test PKG=./cmd/canyon-server RUN=TestServer, COUNT=20 to run it 20 times
 	go test -race -run '$(RUN)' $(if $(COUNT),-count=$(COUNT)) $(PKG)

@@ -17,7 +17,7 @@ export const S = {
   telemetryTurnOn: "Turn on",
   telemetryOn: "Telemetry is on: Canyon sends one report a day.",
   telemetryOffDone: "Telemetry is off: Canyon sends nothing.",
-  telemetryOffEnv: "Telemetry is off: this server's environment turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).",
+  telemetryOffEnv: "Telemetry is off: Canyon's server configuration turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).",
   telemetryOffAdmin: "Telemetry is off: an admin turned it off.",
   telemetryOffUnreachable: "Telemetry is off: it couldn't reach Canyon's collector.",
   telemetryRetrying: "Telemetry is on, but no report has reached Canyon's collector yet. Canyon tries again after <when>, and gives up by <day>.",
@@ -45,7 +45,7 @@ export const S = {
   featureGroups: "Access by sign-in group",
   licencePaste: "Paste a licence",
   licenceSave: "Save licence",
-  licenceFromEnv: "CANYON_LICENSE sets this server's licence, so it can't be changed in the dashboard.",
+  licenceFromEnv: "Canyon's server configuration sets the licence, as CANYON_LICENSE, so it can't be changed here.",
   licenceAdmin: "Only an admin can see and change the licence.",
   // The fleet's Needs attention, an admin's, for the licence in grace, lapsed or invalid (org_needs, licence), and for
   // patching the server is set to do that no licence unlocks (patching_unlicensed; #2881).
@@ -442,6 +442,9 @@ export const S = {
   modeOwn: "<mode>, set for this app",
   modeFollow: "Same as the org: <mode>",
   modeOwner: "Only an owner or an admin can change this environment's mode.",
+  // The env's choices, said where a person sees them, and why an owner's Observe is disabled (D6; #300).
+  envModeLegend: "What <env> may call",
+  modeObserveAdmin: "Only an admin can choose Observe for this environment.",
   envModeAsk: "Refuse <n> destinations in <env> now? Canyon refuses its calls to them until they're allowed.",
   envModeAskOne: "Refuse 1 destination in <env> now? Canyon refuses its calls to it until it's allowed.",
   // The question before an env's mode changes to one that refuses nothing more (D16), and its answer.
@@ -500,6 +503,8 @@ export const S = {
   answered3xx: "redirected (3xx)",
   answered4xx: "refused by the destination (4xx)",
   answered5xx: "failed at the destination (5xx)",
+  // A tunnel Envoy flagged as failed, in words: never its response flags (#300).
+  tunnelFailed: "couldn't connect",
   // Under an env's table holding one of those rows: prod.egress-allowed's how-to-fix (gate/policy/canonical.go), byte for byte.
   egressHowToFix: "A person allows each host name in Canyon's dashboard; anything else has to change in the code.",
   // The Outbound card's own line under its heading while the app's calls may go around Canyon, by the host's runtime (#2723).

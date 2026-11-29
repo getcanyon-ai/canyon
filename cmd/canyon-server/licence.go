@@ -86,7 +86,7 @@ func (a *app) putLicence(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.ee.licence.SetByOperator() {
-		writeErr(w, http.StatusConflict, "set_by_operator", "CANYON_LICENSE sets this server's licence, so it can't be changed in the dashboard.", nil)
+		writeErr(w, http.StatusConflict, "set_by_operator", "Canyon's server configuration sets the licence, as CANYON_LICENSE, so it can't be changed here.", nil)
 		return
 	}
 	text := strings.TrimSpace(*body.Licence)

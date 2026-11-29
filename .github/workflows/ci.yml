@@ -311,6 +311,7 @@ jobs:
           .github/fetch.sh "https://github.com/golangci/golangci-lint/releases/download/v$v/golangci-lint-$v-linux-arm64.tar.gz" "$GOLANGCI_LINT_SHA256" golangci-lint.tar.gz
           tar -xzf golangci-lint.tar.gz --strip-components=1 -C "$(go env GOPATH)/bin" "golangci-lint-$v-linux-arm64/golangci-lint"
       - run: make lint
+      - run: make fixture-locks # every fixture app a test builds installs from its lockfile (#291)
       - run: python3 designsystem/canyon/validate.py
       - run: make tokens-check
       - run: python3 -m pip install --break-system-packages jsonschema==4.23.0 # a throwaway VM: Ubuntu's PEP 668 guard has nothing to protect

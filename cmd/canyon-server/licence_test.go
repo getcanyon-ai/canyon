@@ -268,7 +268,7 @@ func TestTheLicenceIsAnAdminsToSetInTheDashboard(t *testing.T) {
 	}
 
 	licensed(t, base).Env = good
-	if code, _, _ := do(t, dana, http.MethodPut, at, body(good)); code != 409 || lastBody != `{"error":"set_by_operator","message":"CANYON_LICENSE sets this server's licence, so it can't be changed in the dashboard."}` {
+	if code, _, _ := do(t, dana, http.MethodPut, at, body(good)); code != 409 || lastBody != `{"error":"set_by_operator","message":"Canyon's server configuration sets the licence, as CANYON_LICENSE, so it can't be changed here."}` {
 		t.Errorf("a PUT while CANYON_LICENSE is set: %d %s", code, lastBody)
 	}
 }

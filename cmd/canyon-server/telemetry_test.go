@@ -503,7 +503,7 @@ func TestTelemetrysAIReviewNeedsAModel(t *testing.T) {
 // having to see it first, and there is no route to say one has (the owner's decision, 2026-11-12). Turning it on
 // starts the sends again, so it is a person's in the dashboard: the admin's CLI session is 403 dashboard_required,
 // and turns it off as a browser does (#2807). Off is an admin's off, on lifts it, and the
-// server's environment keeps it off whatever an admin sets. A body that is not {enabled} is 400.
+// server's configuration keeps it off whatever an admin sets. A body that is not {enabled} is 400.
 func TestTelemetryIsAnAdminsReadAndSwitch(t *testing.T) {
 	withOIDC(t)
 	pool, ctx := migrated(t)

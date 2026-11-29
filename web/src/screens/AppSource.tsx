@@ -8,7 +8,7 @@ import { useUnsaved } from "../ui/Unsaved";
 import { isAdmin } from "./OrgSettings";
 
 // Where the app's code lives (design/specs/screens.md, A2; #1917): one line under its name, from the
-// project read's repository. Linking and unlinking are an admin's, so the actions are theirs alone.
+// project read's repository. Linking and unlinking are a contributor's and up (design/PERMISSIONS.md, Link a repository).
 export function AppSource({ id, link, autoDeploy, owner, team, changed }: { id: string; link: RepoLink | null; autoDeploy: boolean; owner: boolean; team: boolean; changed: () => void }) {
   const [admin, setAdmin] = useState(false);
   const [linking, setLinking] = useState(false); // the link form, opened from the line

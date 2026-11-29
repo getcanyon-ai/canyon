@@ -1,8 +1,9 @@
 
-  ✓ Wrote 6 files into ./canyon-tour
+  ✓ Wrote 7 files into ./canyon-tour
 
     canyon.toml
     components.json
+    package-lock.json
     package.json
     public/canyon.css
     public/index.html

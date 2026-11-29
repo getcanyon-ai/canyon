@@ -656,8 +656,9 @@ waits on the refetch for its caller (§3.2), which gives up at 4 s, so a cold pa
   (`kubernetes.io.pod.name`), on Docker its address on `canyon-egress-ctl`. egress-control asks **every 5 s**,
   sending the version it holds. Each ask is a row (`egress_replicas`), in the database so a restart or a second
   server sees it: the version the replica holds, when it asked, and `current_at` — the last time its version was
-  the current one, or was served it while it was. Settings › Outbound calls lists each replica asked in the last
-  day, its policy's age `now − current_at`.
+  the current one, or was served it while it was. Settings › Outbound calls lists each replica live now, by the
+  convergence wait's 30 s below, its policy's age `now − current_at` (**amended 2026-11-29**, #328: listed for a day, a
+  replica a rollout replaced read as a proxy on old rules).
 - **Static stability — 30 s.** A replica serves its last policy **with no expiry** for the envs and allowlists
   it knows; it denies only what it cannot answer (unknown env, unknown caller). **Callers are not static**
   (#2113, the security review): a replica forgets every caller once its policy is more than 30 s old — six of

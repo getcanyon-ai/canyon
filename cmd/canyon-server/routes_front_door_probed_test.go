@@ -13,12 +13,14 @@ import (
 )
 
 // unprobedFixture is contracts/testdata/front-door/meridian.json's get_unprobed: a choice 1 saved beside a platform
-// webhook while the probe found the cluster unenforced (#2438).
-func unprobedFixture(t *testing.T) map[string]any {
+// webhook while the probe found the cluster unenforced (#2438), and get_member, that door as a member reads it, without
+// its cookie (#342).
+func unprobedFixture(t *testing.T) (admin, member map[string]any) {
 	t.Helper()
 	raw, err := os.ReadFile("../../contracts/testdata/front-door/meridian.json")
 	var f struct {
 		GetUnprobed map[string]any `json:"get_unprobed"`
+		GetMember   map[string]any `json:"get_member"`
 	}
 	if err == nil {
 		err = json.Unmarshal(raw, &f)
@@ -26,7 +28,7 @@ func unprobedFixture(t *testing.T) map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return f.GetUnprobed
+	return f.GetUnprobed, f.GetMember
 }
 
 // notEnforcingLine is D5's not-enforcing line (design/EXPERIENCE.md; #2507): probe_note's lead while the stored door's
@@ -46,7 +48,7 @@ func TestAChoice1ThatFailsTheProbeIsSavedUnprobedBesideAWebhook(t *testing.T) {
 	servesHandOff(t)
 	dana := signedIn(t, ctx, pool, base, "dana@meridian.example", "dana@meridian.example", false)
 	carol := signedIn(t, ctx, pool, base, "sub-carol", "carol@meridian.example", false)
-	want := unprobedFixture(t)
+	want, member := unprobedFixture(t)
 	fix := strings.TrimPrefix(want["probe_note"].(string), notEnforcingLine+" ")
 	fake.ProbeAnswers(executor.ProbeResult{NetworkPolicy: "not_enforced", Certificate: "ok", Fix: fix})
 	if code, body, _ := do(t, dana, http.MethodPut, base+doorPath, unprobedPut); code != 409 || body["error"] != "probe_failed" || body["message"] != fix {
@@ -68,11 +70,12 @@ func TestAChoice1ThatFailsTheProbeIsSavedUnprobedBesideAWebhook(t *testing.T) {
 		t.Fatalf("a choice 1 beside a webhook: %d %s", code, lastBody)
 	}
 	want["front_door"].(map[string]any)["set_by"], want["front_door"].(map[string]any)["set_at"] = door["set_by"], door["set_at"]
+	member["front_door"].(map[string]any)["set_by"], member["front_door"].(map[string]any)["set_at"] = door["set_by"], door["set_at"]
 	if !reflect.DeepEqual(saved, want) {
 		t.Fatalf("the save answers the fixture's unprobed read:\n%s", lastBody)
 	}
-	if code, read, _ := do(t, carol, http.MethodGet, base+doorPath, ""); code != 200 || !reflect.DeepEqual(read, want) {
-		t.Fatalf("a member reads it, the note included: %d %s", code, lastBody)
+	if code, read, _ := do(t, carol, http.MethodGet, base+doorPath, ""); code != 200 || !reflect.DeepEqual(read, member) {
+		t.Fatalf("a member reads it, the note included and the cookie left out (#342): %d %s", code, lastBody)
 	}
 	if code, body := putPreferences(t, dana, base, `{"run_by":"org"}`); code != 200 || body["run_by"] != "org" {
 		t.Fatalf("hand-off behind the unprobed door: %d %s", code, lastBody)

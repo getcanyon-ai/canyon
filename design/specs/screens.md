@@ -386,7 +386,8 @@ promotes; only an admin or a security responder approves a blocking finding.`, a
 *Add* puts the cursor in the row it adds, a field wide enough for a whole address (amended 2026-10-15,
 #2258) — and the groups claim; on a host with sign-in off, one line saying so and no
 form), **Agents** (`#/settings/agents`: *Connect an agent*, then *Signed in now*, the sessions list),
-**Hosting** (`#/settings/hosting`, *How people reach apps*: the front door, then whether people may open
+**Hosting** (`#/settings/hosting`, *How people reach apps*: the front door, whose Save asks first on a door already
+saved when who signs people in or the address shape changes for every app (#324), then whether people may open
 database sessions), **Patching** (`#/settings/patching`, below), **GitHub**, **Outbound calls**
 (`#/settings/outbound`), **Notifications** (`#/settings/notifications`, the chat channels), **Telemetry** and
 **Licence**. Patching, GitHub, Notifications, Telemetry and Licence are an admin's alone: a member sees no tab

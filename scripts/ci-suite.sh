@@ -400,6 +400,14 @@ egress() {
   listed stack "^Test($1)" ./e2e/ 30m skip
 }
 
+# tunnel_measure is #86's measure on a throwaway pull request, closed unmerged: TestEnvoyTunnelIsItsRowWhileOpen 10 times in
+# one stack, on each of the two egress jobs, 20 in all, inside their 55 minutes; -v says each run's PASS or FAIL
+tunnel_measure() {
+  docker run --rm --network host --cap-add NET_ADMIN busybox@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e ip addr add 198.51.100.200/32 dev lo || return
+  make e2e-up || return
+  go test -tags stack -count=10 -timeout 45m -v -run '^TestEnvoyTunnelIsItsRowWhileOpen$' ./e2e/
+}
+
 # oidc_suite is the team setup's stack, with e2e/ui's projects that run as each person, and its tests: $1 the tags, $2 the
 # -run pattern, $3 the timeout
 oidc_suite() {
@@ -434,8 +442,7 @@ case $suite in
   kind-kindnet) kind kind_kindnet ;;
   kind-canyon) kind kind_canyon ;;
   handoff-argocd | handoff-flux) kind handoff "${suite#handoff-}" ;;
-  egress-floor) stack egress 'Connect|Floor|Envoy|Control' ;;
-  egress-layer3) stack egress 'Interception$|ForgedInterceptHeaderRejected$|ARouteCredentialReachesItsUpstream$|ForcedHTTP2CarriesTheRouteCredential$|GRPCCarriesTheRouteCredential$|PassThroughDestinationIsNeverDecrypted$' ;;
+  egress-floor | egress-layer3) stack tunnel_measure ;; # #86's measure, never merged: the two egress jobs run it, 10 each
   oidc) stack oidc_suite oidc . 30m ;;
   patch) stack oidc_suite oidc,patch '^TestRebasePatch' 65m ;;
   tour) pack_cli && make tour-check ;;

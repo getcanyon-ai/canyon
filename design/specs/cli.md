@@ -3847,7 +3847,7 @@ yyyy> at <hh:mm>.`, from `last_sent_at` in this machine's time, or `No report ha
 (**amended 2026-11-29**, #4: someone deciding whether to turn it off reads whether one already went). While no report
 has reached the collector, the line below says so, and no `No report…` line follows it.
 
-When it is off, the line says why, then `It would send:` and the report: `Telemetry is off: this server's environment
+When it is off, the line says why, then `It would send:` and the report: `Telemetry is off: Canyon's server configuration
 turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).` · `Telemetry is off: an admin turned it off.` · `Telemetry
 is off: it couldn't reach Canyon's collector. An admin turns it back on in Canyon's dashboard: Settings ›
 Telemetry.` A reason this build doesn't know prints as `Telemetry is off (<reason>).`
@@ -3857,8 +3857,8 @@ report has reached Canyon's collector yet. Canyon tries again after 24 Nov 15:04
 send:`, in this machine's time.
 
 **`canyon telemetry off`** prints `✓ Telemetry is off: Canyon sends nothing.`, and **`canyon telemetry on`** `✓
-Telemetry is on: Canyon sends one report a day.`, or, while the server's environment keeps it off, `! Telemetry is
-off: this server's environment turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).` On a host with sign-in, turning
+Telemetry is on: Canyon sends one report a day.`, or, while the server's configuration keeps it off, `! Telemetry is
+off: Canyon's server configuration turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).` On a host with sign-in, turning
 it on is a person's, in the dashboard: the host answers `on` `403 dashboard_required`, and it prints `! An admin turns
 telemetry on in Canyon's dashboard: Settings › Telemetry.` and exits `2` (**amended 2026-11-12**, #2807). `--format
 json` prints the host's answer as it came: `{enabled, off_because?, next_try_at?, gives_up_at?, report, last_sent_at, last_report}`.

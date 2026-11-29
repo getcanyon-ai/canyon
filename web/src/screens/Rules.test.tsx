@@ -38,7 +38,7 @@ const impact = golden.production_apply.response.would_block;
 const scheduled = golden.policies.policies.find((one) => one.scheduled !== undefined)!;
 // The sample preview's line: the apps it would hold, then how many more no review checked with the rule on (#155).
 const { would_block: held, unchecked } = golden.preview.response;
-const IMPACT = `${held.length} apps could not promote today: ${held.map((one) => one.project).join(", ")}. `
+const IMPACT = `${held.length} apps could not reach preview today: ${held.map((one) => one.project).join(", ")}. `
   + `Canyon can't tell yet whether this affects ${unchecked.length} more app${unchecked.length === 1 ? "" : "s"}: ${unchecked.length === 1 ? "its" : "their"} latest review ran while this rule was Off.`;
 const DEPS_IMPACT = `${impact.length} app could not promote today: ${impact.map((one) => one.project).join(", ")}`;
 
@@ -164,8 +164,8 @@ describe("Guardrails › Rules", () => {
     const ask = await asking("Before preview", rule.name, rule.name);
     expect(await ask.findByText(IMPACT)).toBeDefined();
     expect(ask.getByText(`${rule.name}, ${WORD[rule.state]} → ${WORD[golden.preview.request.state]}`)).toBeDefined();
-    expect(ask.getByText(RULES.tightens)).toBeDefined();
-    expect(ask.queryByText(RULES.loosens)).toBeNull();
+    expect(ask.getByText(RULES.tightens.preview)).toBeDefined();
+    expect(ask.queryByText(RULES.loosens.preview)).toBeNull();
     expect(previewed(sent, RULE)).toContain(`PUT ${RULE} ${JSON.stringify(golden.preview.request)}`);
     expect(applied(sent)).toHaveLength(0);
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));
@@ -192,7 +192,7 @@ describe("Guardrails › Rules", () => {
     choose("Before preview", loose.name, "off");
     const ask = await asking("Before preview", loose.name, loose.name);
     expect(await ask.findByText("Canyon doesn't check which apps this lets through.")).toBeDefined();
-    expect(ask.getByText(RULES.loosens)).toBeDefined();
+    expect(ask.getByText(RULES.loosens.preview)).toBeDefined();
     expect(await ask.findByRole("button", { name: RULES.now })).toBeDefined();
     expect(ask.queryByRole("button", { name: RULES.later })).toBeNull();
   });
@@ -318,8 +318,12 @@ describe("Guardrails › Rules", () => {
     const sent = server(routes);
     await drawn();
     fireEvent.click(place(deps.name));
-    // It goes there at its state before preview, named for that gate, and its question stands in that row.
+    // It goes there at its state before preview, named for that gate, and its question stands in that row. Advisory blocks
+    // nothing there, so nothing waits 14 days (#330).
     expect(shown("Before production", there(deps.name))).toBe(deps.state);
+    const placed = await asking("Before production", there(deps.name), deps.name);
+    await placed.findByRole("button", { name: RULES.now });
+    expect(placed.queryByRole("button", { name: RULES.later })).toBeNull();
     expect(gate("Before production").queryByRole("radiogroup", { name: deps.name })).toBeNull();
     choose("Before production", there(deps.name), golden.production_apply.request.production!);
     const ask = await asking("Before production", there(deps.name), deps.name);
@@ -359,7 +363,7 @@ describe("Guardrails › Rules", () => {
     choose("Before production", there(deps.name), "blocking");
     choose("Before preview", deps.name, "off");
     const ask = await asking("Before preview", deps.name, deps.name);
-    await ask.findByText(DEPS_IMPACT);
+    await ask.findByText(DEPS_IMPACT.replace("could not promote today", "could not reach preview or production today")); // a change of both gates names both (#330)
     expect(ask.getByText(`${deps.name} blocks before production. It is Off before preview.`)).toBeDefined();
     expect(ask.queryByRole("button", { name: RULES.later })).toBeNull();
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));

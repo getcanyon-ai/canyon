@@ -37,11 +37,11 @@ describe("a rule change's impact", () => {
   });
   it("says what it knows once every app is reviewed with the rule on", () => {
     expect(said({ state: "advisory" }, { state: "blocking" })).toBe(NONE);
-    expect(said({}, { state: "blocking" }, [{ project: "claims-portal", findings: 2 }])).toBe("1 app could not promote today: claims-portal");
+    expect(said({}, { state: "blocking" }, [{ project: "claims-portal", findings: 2 }])).toBe("1 app could not reach preview today: claims-portal");
   });
   it("says what is known and how many apps aren't, when some were reviewed since and some not", () => {
     expect(said({ state: "advisory" }, { state: "blocking" }, [{ project: "claims-portal", findings: 2 }], ["ledger", "quote-engine"]))
-      .toBe("1 app could not promote today: claims-portal. Canyon can't tell yet whether this affects 2 more apps: their latest review ran while this rule was Off.");
+      .toBe("1 app could not reach preview today: claims-portal. Canyon can't tell yet whether this affects 2 more apps: their latest review ran while this rule was Off.");
   });
   it("names before production an app whose review had the rule off among those it holds, as the server does", () => {
     expect(said({ production: "advisory" }, { production: "blocking" }, [{ project: "ledger", findings: 0 }])).toBe("1 app could not promote today: ledger");
@@ -63,7 +63,15 @@ describe("a rule change's impact", () => {
   it("says a rule that comes to warn blocks nothing", () => {
     expect(said({}, { state: "advisory" })).toBe(WARNS);
   });
-  it("names the apps a change would hold, as before", () => {
-    expect(said({ state: "advisory" }, { state: "blocking" }, [{ project: "claims-portal", findings: 2 }])).toBe("1 app could not promote today: claims-portal");
+  // #330: what a rule holds names the gate its preview judges, as the row the rule is in says it: before preview it keeps
+  // a version out of preview, before production it stops a promotion, and a preview of both gates names both.
+  it("names the gate it would hold apps at: preview, production, or both", () => {
+    const one = [{ project: "claims-portal", findings: 2 }];
+    expect(said({ state: "advisory" }, { state: "blocking" }, one)).toBe("1 app could not reach preview today: claims-portal");
+    expect(said({ state: "advisory" }, { production: "blocking" }, one)).toBe("1 app could not promote today: claims-portal");
+    expect(said({ state: "advisory" }, { state: "blocking", production: "blocking" }, one)).toBe("1 app could not reach preview or production today: claims-portal");
+    expect(said({ id: "platform.known-vuln", state: "advisory" }, { state: "blocking" }, one)).toBe("1 app could not promote today: claims-portal"); // a go-live rule's state is production's
+    expect(said({ state: "blocking" }, undefined, one)).toBe("1 app could not reach preview today: claims-portal"); // today, before preview alone
+    expect(said({ state: "blocking", production: "blocking" }, undefined, one)).toBe("1 app could not reach preview or production today: claims-portal"); // and placed before production
   });
 });

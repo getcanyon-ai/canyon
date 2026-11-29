@@ -1384,8 +1384,18 @@ export const RULES = {
   now: "Change now",
   later: "Change in 14 days",
   checking: "Checking what this blocks…",
-  loosens: "Apps with these findings will be able to reach production.",
-  tightens: "Apps already in production keep running: policies gate promotion, never running apps.",
+  // Each names the gate its rule's preview judges (#330): preview, production, or both at once.
+  held: { preview: "could not reach preview today:", production: "could not promote today:", both: "could not reach preview or production today:" },
+  loosens: {
+    preview: "Apps with these findings will be able to reach preview.",
+    production: "Apps with these findings will be able to reach production.",
+    both: "Apps with these findings will be able to reach preview and production.",
+  },
+  tightens: {
+    preview: "Apps already in preview keep running: rules gate deploys, never running apps.",
+    production: "Apps already in production keep running: rules gate promotion, never running apps.",
+    both: "Apps already running keep running: rules gate deploys and promotion, never running apps.",
+  },
   // A gate's apps' additions, folded apart from the org's rules, which alone are its count (#321); `(<n>)` follows it.
   addedByApps: "Added by apps",
 } as const;

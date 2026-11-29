@@ -203,11 +203,11 @@ Canyon's settings for this org, as canyon manifest prints them. They are in this
 
 Canyon host: https://canyon.example.com
 
-Policies that block:
+Rules that block:
 - No secrets in the code
   To pass: Read each secret from an environment variable and store it with canyon secret set NAME.
 
-Policies that only warn:
+Rules that only warn:
 - No hand-built SQL from user input (blocks production)
   To pass: Pass the user's input to the query as a bound parameter; never build SQL text from it.
   In languages Canyon's scanners cover, it only warns, and blocks production; in the rest only the AI review checks it, if one is set up, and it only warns.
@@ -223,7 +223,7 @@ Policies that only warn:
 - Opengrep's findings
 - Trivy's findings
 
-Policies for production only:
+Rules for production only:
 - Production needs a passing review (blocks)
   To pass: Fix every finding that blocks, then deploy to preview again: production needs a passing review.
 - Approved stacks only (only warns)

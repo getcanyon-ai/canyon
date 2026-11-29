@@ -38,7 +38,7 @@ and how to fix them.
 
 Moving a rule's control saves nothing yet. Under the rule, Canyon asks "Change" and the rule's name,
 and first works out what the change would block today, from each app's latest review: how many apps
-could not promote and which, or "No app is affected today."
+could not reach preview, or could not promote, and which, or "No app is affected today."
 
 Some changes it can't work out, and it says so. While a rule is Off, reviews may not check it, so an
 app whose latest review ran while it was Off is counted apart, as one Canyon can't tell about yet,

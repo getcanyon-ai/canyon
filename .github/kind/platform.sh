@@ -43,10 +43,12 @@ fetch https://github.com/external-secrets/external-secrets/releases/download/hel
   4b584136b7311c0af8c8719d377cc5b1a7ef12c2de18f1fdb30614eab75bdeb3 "$work/external-secrets.tgz"
 
 helm template external-secrets "$work/external-secrets.tgz" -n external-secrets >"$work/external-secrets.yaml"
-named platform "$work/cnpg.yaml" "$work/external-secrets.yaml"
+named platform "$work/cnpg.yaml" "$work/external-secrets.yaml" "$repo/.github/kind/cnpg-config.yaml"
 pull platform
 
 kubectl apply --server-side -f "$work/gateway-api.yaml" >/dev/null
+kubectl create namespace cnpg-system >/dev/null
+kubectl apply -f "$repo/.github/kind/cnpg-config.yaml" >/dev/null # before the operator, which reads it as it starts
 kubectl apply --server-side -f "$work/cnpg.yaml" >/dev/null
 helm install external-secrets "$work/external-secrets.tgz" -n external-secrets --create-namespace --wait --timeout 5m >/dev/null
 kubectl -n cnpg-system rollout status deploy/cnpg-controller-manager --timeout=5m

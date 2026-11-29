@@ -1,0 +1,10 @@
+# CloudNativePG's operator settings for the hand-off suites (.github/kind/platform.sh; #311): a Cluster with no
+# imageName, as deploy/gitops's has none, runs Postgres's minimal image, 83 MB where the default system image is 270 MB.
+# The journeys need Postgres and nothing the system image adds. The operator reads this as it starts.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cnpg-controller-manager-config
+  namespace: cnpg-system
+data:
+  POSTGRES_IMAGE_NAME: ghcr.io/cloudnative-pg/postgresql:18.6-minimal-trixie

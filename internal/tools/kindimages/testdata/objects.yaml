@@ -1,5 +1,6 @@
 # A Deployment with an init container, a CronJob's pod deep in its spec, a Pod's ephemeral container, the same image
-# twice, and a CustomResourceDefinition whose schema has a containers property, which runs nothing.
+# twice, a CustomResourceDefinition whose schema has a containers property, which runs nothing, and CloudNativePG's
+# operator setting naming the Postgres image a Cluster with no imageName runs.
 apiVersion: apps/v1
 kind: Deployment
 metadata: {name: web}
@@ -44,3 +45,9 @@ spec:
             containers:
               type: array
               items: {properties: {image: {type: string}}}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: cnpg-controller-manager-config, namespace: cnpg-system}
+data:
+  POSTGRES_IMAGE_NAME: example.test/postgresql:18-minimal

@@ -680,3 +680,24 @@ func TestCommitPagesThatNeverEndFail(t *testing.T) {
 		t.Errorf("a commit listed twice in place of another: got %v, want the check failed", err)
 	}
 }
+
+var claude = &user{Login: "claude", ID: 81847}
+
+// An AI tool's account named as a co-author signs nothing: it cannot be a party to the CLA, and the opener, who
+// always signs, submits the work. A commit authored as that account still needs its signature, as any author does.
+func TestAnAIToolCoAuthorSignsNothingButAnAIToolAuthorDoes(t *testing.T) {
+	f := coAuthored("Fix it\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n", fakeActor{"noreply@anthropic.com", claude})
+	if err := check(f.serve(t), "pull_request_target", opened()); err != nil {
+		t.Errorf("alice signed, claude her co-author: %v", err)
+	}
+	f = &fakeGitHub{signed: signedBy(alice)}
+	f.add(1, claude, "Claude", "noreply@anthropic.com")
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) || !strings.Contains(f.posted[0], "- `claude`\n") {
+		t.Errorf("a commit authored as claude: got %v, comment %q, want red for claude", err, f.posted)
+	}
+	f = coAuthored("Fix it\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n", fakeActor{"noreply@anthropic.com", claude})
+	f.add(1, claude, "Claude", "noreply@anthropic.com")
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) {
+		t.Errorf("claude a co-author of one commit and the author of the next: got %v, want red", err)
+	}
+}

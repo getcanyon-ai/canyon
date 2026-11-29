@@ -42,6 +42,9 @@ test("H1 the admin saves the webhook and the front door, and stores the two valu
   await page.getByLabel("Session cookie", { exact: true }).fill("_gw");
   await page.getByLabel("Domain", { exact: true }).fill(env("HANDOFF_DOMAIN"));
   await page.getByRole("button", { name: "Save how people reach apps" }).click();
+  // A saved door whose sign-in or address shape changes for every app asks first (#324).
+  const ask1 = page.getByRole("group", { name: "Change how people reach every app?" });
+  if (await ask1.isVisible()) await ask1.getByRole("button", { name: "Change it for every app" }).click();
   await expect(page.getByText("Saved. Apps change at their next deploy.")).toBeVisible({ timeout: 180_000 }); // the probe takes its time
   await expect(page.getByRole("heading", { name: "✓ Your sign-in proxy signs people in" })).toBeVisible();
 });

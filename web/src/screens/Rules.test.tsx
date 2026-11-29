@@ -442,6 +442,23 @@ describe("Guardrails › Rules", () => {
     expect(gate("Before preview").queryByRole("region", { name })).toBeNull();
   });
 
+  // A gate's count is the org's rules, never an app's additions (#321): on a host with many apps they outnumbered the
+  // rules an admin set. A gate's additions fold apart under `Added by apps (<n>)`, closed; a gate with none has no group.
+  it("counts a gate's rules apart from apps' additions, which fold under their own group", async () => {
+    const added = golden.app_policy_put.response.policy;
+    const one = added.additions![0]!;
+    server({ ...routes, [`GET ${POLICIES}`]: reading(added) });
+    await drawn();
+    const goLive = golden.policies.policies.filter((rule) => GO_LIVE.some((id) => id === rule.id)).length;
+    const line = within(screen.getByRole("navigation", { name: "Gates" }));
+    expect(line.getByRole("button", { name: `Before production (${goLive})` })).toBeDefined();
+    expect(line.getByRole("button", { name: `Before preview (${golden.policies.policies.length - goLive})` })).toBeDefined();
+    const group = gate("Before production").getByText(`${RULES.addedByApps} (1)`).closest("details")!;
+    expect(group.open).toBe(false);
+    expect(within(group).getByRole("region", { name: `${added.name}, ${one.project} only`, hidden: true })).toBeDefined();
+    expect(gate("Before preview").queryByText(new RegExp(RULES.addedByApps))).toBeNull(); // no addition there, no group
+  });
+
   // design/EXPERIENCE.md D5 (#2384): platform.known-vuln is beta, its row marked beside its name; no other row is.
   it("marks platform.known-vuln's row Beta, with what beta means, and no other row", async () => {
     server(routes);

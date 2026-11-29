@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccessRead, App as AppRead, AuditPage, Earlier, Env, Finding, FleetPage, ImageRead, Need, Package, Preferences, ProjectEgress, Receipt, RunRead, Secret, Status, TimelineRow } from "../api";
-import { AUTH, LIBRARIES, RENAME as RENAME_WORDS, S } from "../strings";
+import { AUTH, KNOWN_VULN, LIBRARIES, RENAME as RENAME_WORDS, S } from "../strings";
 import { RailContext } from "../ui/Rail";
 import { forAgent } from "../ui/Finding";
 import { App } from "./App";
@@ -231,7 +231,7 @@ describe("the app page", () => {
     const note = await within(checked).findByText("Off in the laptop demo. canyon demo up --with-trivy turns it on.");
     const row = note.closest("li");
     expect(row).not.toBeNull();
-    expect(within(row as HTMLElement).getByText("trivy")).toBeDefined();
+    expect(within(row as HTMLElement).getByText("Trivy")).toBeDefined();
     expect(within(row as HTMLElement).getByText("skipped")).toBeDefined(); // the word, the note never repeating it
     expect(within(checked).getAllByText("Off in the laptop demo. canyon demo up --with-trivy turns it on.")).toHaveLength(1);
   });
@@ -994,17 +994,22 @@ describe("the app page", () => {
     await waitFor(() => expect(sent()).toContain(`${PROMOTE} {"gate_run":"${open.promote_run}"}`));
   });
 
-  it("the promote question names the app, the version and what it replaces", async () => {
+  // D5's question before production changes, the same everywhere (#329): then what production runs now, and nothing the
+  // card above it already says.
+  it("the promote question is D5's, then says what production runs now", async () => {
     server({ ...reads(() => open), [PROMOTE]: { body: page.promotion } });
     const { unmount } = render(<App id="claims-portal" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));
-    expect(screen.getByText("Promotes claims-portal v1.3. Nothing runs in production.")).toBeDefined();
+    const question = screen.getByText("Promote claims-portal v1.3 to production?");
+    expect(question.nextElementSibling?.textContent).toBe("Production runs nothing yet.");
+    expect(screen.queryByText(/^Promotes /)).toBeNull();
+    expect(within(question.parentElement!).queryByText(S.promoteConfirm)).toBeNull();
     unmount();
     const live = { ...open, envs: { ...open.envs, prod: { ...open.envs.preview!, package: "pkg_9e40", label: "v1.2", url: "http://claims-portal.prod.localhost:7777" } } } as Status;
     server({ ...reads(() => live), [PROMOTE]: { body: page.promotion } });
     render(<App id="claims-portal" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));
-    expect(screen.getByText("Promotes claims-portal v1.3, replacing v1.2.")).toBeDefined();
+    expect(screen.getByText("Promote claims-portal v1.3 to production?").nextElementSibling?.textContent).toBe("It replaces v1.2 in production.");
   });
 
   it("a question that couldn't read production's secrets warns, and its button says anyway", async () => {
@@ -1019,10 +1024,10 @@ describe("the app page", () => {
     const sent = server({ ...reads(() => open), [PROMOTE]: { body: page.promotion } });
     render(<App id="claims-portal" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));
-    expect(screen.getByText(S.promoteConfirm)).toBeDefined();
+    expect(screen.getByText("Promote claims-portal v1.3 to production?")).toBeDefined();
     expect(sent().filter((request) => request.startsWith(PROMOTE))).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByText(S.promoteConfirm)).toBeNull();
+    expect(screen.queryByText("Promote claims-portal v1.3 to production?")).toBeNull();
     expect(sent().filter((request) => request.startsWith(PROMOTE))).toHaveLength(0);
   });
 
@@ -1048,7 +1053,7 @@ describe("the app page", () => {
     expect(sent()).toContain(`${PUT} {"value":"x","env":"prod","where":"runtime"}`);
     await waitFor(() => expect(screen.queryByText(/is set for preview but not production/)).toBeNull()); // read again
     fireEvent.click(back);
-    expect(screen.getByText(S.promoteConfirm)).toBeDefined(); // the question, still open
+    expect(screen.getByText("Promote claims-portal v1.3 to production?")).toBeDefined(); // the question, still open
     expect(within(screen.getByRole("complementary", { name: "Promote" })).getByRole("button", { name: "Cancel" })).toBe(document.activeElement); // its safe answer, as when it opened
   });
 
@@ -1093,7 +1098,7 @@ describe("the app page", () => {
       server({ ...reads(() => quiet), [PROMOTE]: { body: page.promotion } });
       const { unmount: gone } = render(<App id="claims-portal" auth="oidc" />);
       fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));
-      expect(screen.getByText(S.promoteConfirm)).toBeDefined();
+      expect(screen.getByText("Promote claims-portal v1.3 to production?")).toBeDefined();
       expect(screen.queryByText(/^Production will refuse/)).toBeNull();
       gone();
     }
@@ -1341,7 +1346,7 @@ describe("the app page", () => {
     const review = within(await screen.findByRole("region", { name: "Review" }));
     const cards = await review.findAllByRole("article", { name: "SQL injection in the claims search" });
     expect(cards).toHaveLength(1);
-    expect(within(cards[0]!).getByText("Found by opengrep (2 rules)")).toBeDefined();
+    expect(within(cards[0]!).getByText("Found by Opengrep (2 rules)")).toBeDefined();
     expect(screen.getAllByText(BLOCKED).length).toBeGreaterThan(0);
     expect(review.getByRole("heading", { level: 3 }).textContent).toMatch(/1$/);
     fireEvent.click(within(cards[0]!).getByRole("button", { name: "Approve with a reason" }));
@@ -1396,7 +1401,7 @@ describe("the app page", () => {
     render(<App id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("article", { name: HEAD }));
     fireEvent.click(card.getByRole("button", { name: "Approve all 5 for lodash 4.17.4" }));
-    expect(card.getByText("Approves these 5 blocking findings of lodash 4.17.4, found by trivy:")).toBeDefined();
+    expect(card.getByText("Approves these 5 blocking findings of lodash 4.17.4, found by Trivy:")).toBeDefined();
     expect(card.getByText("After that date the problems come back in the checklist.")).toBeDefined();
     fireEvent.change(card.getByLabelText("Reason"), { target: { value: lodash.approve_findings.reason } });
     pick(card.getByLabelText("Approval expires"), lodash.approve_findings.expires_at.slice(0, 10));
@@ -1516,17 +1521,17 @@ describe("the app page", () => {
     }));
     render(<App id="claims-portal" auth="oidc" />);
     fireEvent.click(await vi.waitFor(() => screen.getByRole("button", { name: "Promote v1.3 to production" })));
-    expect(screen.getByText(S.promoteConfirm)).toBeDefined();
+    expect(screen.getByText("Promote claims-portal v1.3 to production?")).toBeDefined();
     // Each poll's answer is drawn inside act, never by a waitFor whose checks move the fake clock: on a
     // loaded machine fewer checks fit in its second, and the hold never ran out (#2189).
     receipt = blocked.receipt;
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
-    expect(screen.queryByText(S.promoteConfirm)).toBeNull();
+    expect(screen.queryByText("Promote claims-portal v1.3 to production?")).toBeNull();
     receipt = open.receipt;
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
     await act(async () => { await vi.advanceTimersByTimeAsync(UNLOCK_MS); });
     expect(screen.getByRole("button", { name: "Promote v1.3 to production" }).hasAttribute("disabled")).toBe(false);
-    expect(screen.queryByText(S.promoteConfirm)).toBeNull();
+    expect(screen.queryByText("Promote claims-portal v1.3 to production?")).toBeNull();
   });
 
   it("the verdict of a review the page has left is never shown as current", async () => {
@@ -2037,7 +2042,7 @@ describe("the app page", () => {
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...run, state: "running", blocking: 0, findings: [] } } }, [TIMELINE]: { body: { rows: going, next: 2 } },
       "GET /api/v1/gate-runs/gr_8f2a/timeline?after=2": { body: { rows: [], next: 2 } } });
     render(<App id="claims-portal" auth="oidc" />);
-    expect(await within(await screen.findByRole("region", { name: "Where it stands" })).findByText(/^1 of 2 checks done\. trivy is waiting its turn on this host\./)).toBeDefined();
+    expect(await within(await screen.findByRole("region", { name: "Where it stands" })).findByText(/^1 of 2 checks done\. Trivy is waiting its turn on this host\./)).toBeDefined();
     expect(await screen.findByRole("region", { name: "Progress" })).toBeDefined();
     const row = within(screen.getByRole("table", { name: "Versions" })).getByRole("rowheader", { name: /^v1\.4/ }).closest("[role=row]") as HTMLElement;
     expect(within(row).getByRole("cell", { name: "Review" }).textContent).toMatch(/1 of 2$/);
@@ -2847,7 +2852,7 @@ describe("the app page's System libraries", () => {
     render(<App id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: LIBRARIES.title }));
     const preview = within(card.getByRole("region", { name: "Preview system libraries" }));
-    expect(preview.getByText(`· ${platform.why}`)).toBeDefined();
+    expect(preview.getByText(platform.why)).toBeDefined(); // no mark where it found something: never a stray "· " (#326)
     expect(preview.getByText(/^Packages listed .* · checked against vulnerability data from /)).toBeDefined();
     const libssl = within(preview.getByRole("article", { name: "libssl3 3.0.13-0ubuntu3.4: 1 known vulnerability" }));
     expect(libssl.getByText(LIBRARIES.inOs)).toBeDefined();
@@ -2861,6 +2866,26 @@ describe("the app page's System libraries", () => {
     const prod = within(card.getByRole("region", { name: "Production system libraries" }));
     expect(prod.getByText(`✓ ${patched.why}`)).toBeDefined();
     expect(prod.getByText("Fixed by Canyon · libssl3 3.0.13-0ubuntu3.4 → 3.0.13-0ubuntu3.5 · CVE-2024-5535 · system libraries")).toBeDefined();
+  });
+
+  // Each vulnerability once, and the list folded (#326): a package two layers hold, as Go's standard library in two
+  // binaries, is one card with each of its vulnerabilities once; a fix in the build tools is said in D5's words, never a
+  // buildpack or the app launcher; the cards wait under a fold, as the notes do.
+  it("lists a package two layers hold once, each vulnerability once, folded, in plain words", async () => {
+    const twice = platform.findings.flatMap((one) => one.dependency.name === "stdlib" ? [one, { ...one, dependency: { ...one.dependency, layer: "sha256:8888888888888888888888888888888888888888888888888888888888888888" } }] : [one]);
+    server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, findings: twice } } });
+    render(<App id="claims-portal" auth="oidc" />);
+    const preview = within(await screen.findByRole("region", { name: "Preview system libraries" }));
+    const fold = preview.getByText("3 packages with known vulnerabilities").closest("details")!;
+    expect(fold.open).toBe(false);
+    const stdlib = within(preview.getByRole("article", { name: "stdlib v1.22.5: 2 known vulnerabilities" }));
+    expect(fold.contains(stdlib.getByText("CVE-2024-34155 · fixed in 1.22.7, 1.23.1"))).toBe(true);
+    expect(stdlib.getAllByText(/^CVE-2024-3415[56] · /).map((one) => one.textContent)).toEqual(["CVE-2024-34156 · fixed in 1.22.7, 1.23.1", "CVE-2024-34155 · fixed in 1.22.7, 1.23.1"]);
+    expect(stdlib.getByText(KNOWN_VULN.toolsFix)).toBeDefined();
+    expect(within(preview.getByRole("article", { name: "cross-spawn 7.0.3: 1 known vulnerability" })).getByText(KNOWN_VULN.toolsFix)).toBeDefined();
+    for (const internal of [/paketo-buildpacks/, /app launcher/]) expect(preview.queryAllByText(internal)).toEqual([]);
+    // the system libraries' own fix says what Canyon does, as the server words it
+    expect(within(preview.getByRole("article", { name: "libssl3 3.0.13-0ubuntu3.4: 1 known vulnerability" })).getByText(/^Canyon fixes this: it updates libssl3/)).toBeDefined();
   });
 
   // A rebuild's fixes (#2631): one line per package, its vulnerabilities together, and where it was by its class — a

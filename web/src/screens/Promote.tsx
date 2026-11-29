@@ -173,8 +173,8 @@ export function Promote({ id, name = id, replaces, shown, live, receipt, hold, a
   // It warns: of what preview answered, what production will refuse, or a secret it lacks or could not read. Its button
   // then says anyway and is never the main one; only what preview answered is an override the server is sent.
   const warns = odd !== null || refuse.length > 0 || lacks instanceof Error || (lacks ?? []).length > 0;
-  const says = (replaces === null ? S.promoteFirst : S.promoteReplaces.replace("<old>", () => replaces))
-    .replace("<app>", () => name).replace("<version>", () => shown ?? "this version");
+  const question = S.promoteAsk.replace("<app>", () => name).replace(" <version>", () => (shown === null ? "" : ` ${shown}`));
+  const now = replaces === null ? S.promoteFirst : S.promoteReplaces.replace("<old>", () => replaces);
   // Holding the reason that has just gone is why the line doesn't blink blank for 160ms.
   const why = blocked ?? held;
   const ask = async () => {
@@ -193,8 +193,8 @@ export function Promote({ id, name = id, replaces, shown, live, receipt, hold, a
         : asking
           ? (
             <div className="flex flex-col items-start gap-1.5">
-              <p className="text-md text-text">{says}</p>
-              <p className="text-md text-text-dim">{S.promoteConfirm}</p>
+              <p className="text-md font-medium text-text">{question}</p>
+              <p className="text-md text-text-dim">{now}</p>
               {odd !== null && <p className="text-md text-amber">{`${shown ?? "This version"} ${odd} on preview. Check the app before promoting it.`}</p>}
               {refuse.map((line) => <p key={line} className="text-md text-amber">{line}</p>)}
               {lacks instanceof Error ? <p className="text-md text-amber">{`Couldn't check production's secrets: ${lacks.message}`}</p>

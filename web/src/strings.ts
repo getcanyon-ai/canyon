@@ -153,9 +153,10 @@ export const S = {
     "No auth in demo mode. Anyone who can reach this port is an admin — bound to localhost only.",
   bannerExposed: "This Canyon is reachable from the network and has no authentication.",
   promoteConfirm: "Production runs the same image as preview, with production's own secrets. Nothing is rebuilt.",
-  // What the promotion's question says first: the app, its version, and what that replaces (#145).
-  promoteReplaces: "Promotes <app> <version>, replacing <old>.",
-  promoteFirst: "Promotes <app> <version>. Nothing runs in production.",
+  // The promotion's question, D5's before production changes everywhere, then what production runs now (#145, #329).
+  promoteAsk: "Promote <app> <version> to production?",
+  promoteReplaces: "It replaces <old> in production.",
+  promoteFirst: "Production runs nothing yet.",
   promoteAnyway: "Promote <version> anyway",
   inProduction: "<version> is in production.",
   promoted: "Promotion of <app> started. Production shows the new version here once it is live.",
@@ -348,6 +349,7 @@ export const S = {
   aiOn: "AI review is on: a model is set up on this Canyon.",
   aiOff: "AI review is off: no model is set up on this Canyon. Scanners still run.",
   frontDoorAdmin: "Only an admin can change how people reach apps.",
+  frontDoorSetBy: "Set by <who>, <ago>",
   // Guardrails › Scanners: a scanner's data a day before it turns stale, or once it has (D5; #2743).
   scannerStaleSoon: "<data> goes stale in <left>, and reviews can't check with <tool> after that. Canyon couldn't refresh it: its logs say why.",
   scannerStale: "<data> is over 5 days old, so reviews can't check with <tool> until Canyon refreshes it. Canyon's logs say why it couldn't.",
@@ -461,6 +463,8 @@ export const S = {
   viaAskOn: "Send apps' calls through Canyon?",
   viaAskOff: "Let apps call out directly?",
   viaYesOff: "Let apps call out directly",
+  // Off loosens a protection: what stops, and when running apps follow (D16; #328).
+  viaOffMeans: "Canyon stops recording and refusing apps' calls, so allowlists and the credentials Canyon adds stop applying. Running apps follow at their next deploy, or once they restart on the new setting.",
   allow: "Allow",
   allowed: "Allowed <destination>",
   allowlist: "Allowlist: <entries>",
@@ -527,6 +531,8 @@ export const S = {
   replicasHeading: "Outbound proxies",
   replicasNote: "A proxy with old rules has stopped, or can't reach Canyon and is refusing every call.",
   replicaCurrent: "rules up to date",
+  // Each outbound proxy by its number in the list, never its pod's name (#328), which its hover keeps for an operator.
+  replicaName: "Outbound proxy <n>",
   replicaAge: "rules <age> old",
   replicaNone: "no rules yet",
   // Settings › Outbound calls' limits, an admin's (#2691): each app environment's, its range under each.
@@ -570,15 +576,15 @@ export const S = {
   routeMoved: "Moved <secret> into a credential for <destination>.",
   keysHeading: "Credential certificates",
   keysNote: "To add a credential to a call, Canyon opens it with a certificate the app trusts, signed under one of these.",
-  keysNone: "No root yet: Canyon makes one when an app first needs it.",
+  keysNone: "No certificate yet: Canyon makes one when an app first needs it.",
   keysCanyon: "Canyon's own certificate",
   keysByo: "Your company's certificate (a sub-CA)",
   keysSigning: "in use",
   keysDates: "made <created> · valid until <until> · in use until <ends>",
-  keysRotatesAt: "Canyon replaces its root on <date>, and apps trust both for 60 days.",
+  keysRotatesAt: "Canyon replaces its certificate on <date>, and apps trust both for 60 days.",
   keysByoEnds: "Your certificate ends on <date>. Canyon doesn't replace it on its own: bring a new one, or switch back to Canyon's own certificate, before then.",
-  keysRotate: "Replace Canyon's root now",
-  keysRotateAsk: "Replace the root? Apps trust the new one from their next deploy or promotion, and the old one keeps working for 60 days.",
+  keysRotate: "Replace Canyon's certificate now",
+  keysRotateAsk: "Replace Canyon's certificate for apps? Apps trust the new one from their next deploy or promotion, and the old one keeps working for 60 days.",
   keysByoHeading: "Use your company's certificate",
   keysByoNote: "Your company's certificate (a sub-CA) that your devices already trust, limited to the destinations Canyon adds credentials to (name-constrained), with no IP addresses.",
   keysKeyNote: "Canyon never shows the key again.",
@@ -609,6 +615,11 @@ export const S = {
   checking: "Checking this cluster and the certificate…",
   frontDoorSave: "Save how people reach apps",
   frontDoorSavedThen: "Apps change at their next deploy.",
+  // A saved door's change that reaches every app asks first (D16; #324): who signs people in, or the address shape.
+  doorAsk: "Change how people reach every app?",
+  doorYes: "Change it for every app",
+  doorSigninMeans: "Who signs people in changes for every app at its next deploy, so people may have to sign in again.",
+  doorFormMeans: "Every app's address changes at its next deploy, to addresses like <example>, so people must use the new ones.",
   // Where apps run: Canyon, or the org's platform (design/HAND-OFF.md §1; #2439).
   runWhere: "Where apps run",
   runCanyon: "Canyon runs apps on this cluster",
@@ -1335,6 +1346,8 @@ export const LIBRARIES = {
   inOs: "system libraries",
   inTools: "build tools",
   advisory: "<vulnerability> · fixed in <fixed>",
+  packages: "<n> packages with known vulnerabilities",
+  packagesOne: "1 package with known vulnerabilities",
   notes: "<n> notes",
   notesOne: "1 note",
   note: { no_fix: "no fix published", unknown: "Canyon can't tell what put it there", not_checked: "not checked", unplaced: "Canyon can't tell which part of the image it's in" } as Record<string, string>,
@@ -1373,6 +1386,8 @@ export const RULES = {
   checking: "Checking what this blocks…",
   loosens: "Apps with these findings will be able to reach production.",
   tightens: "Apps already in production keep running: policies gate promotion, never running apps.",
+  // A gate's apps' additions, folded apart from the org's rules, which alone are its count (#321); `(<n>)` follows it.
+  addedByApps: "Added by apps",
 } as const;
 
 // Taking an environment offline and deleting the app (design plan F1): not D5's, so not in S.

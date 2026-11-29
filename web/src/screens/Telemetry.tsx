@@ -43,8 +43,9 @@ export function TelemetrySettings() {
     <section aria-label="Telemetry" className="grid gap-3">
       <p className="text-base">{statusLine(state)}</p>
       <div className="flex flex-wrap gap-2">
-        {state.enabled && <Button variant="ghost" size="sm" onClick={() => set(false)}>{S.telemetryTurnOff}</Button>}
-        {canTurnOn && <Button variant="ghost" size="sm" onClick={() => set(true)}>{S.telemetryTurnOn}</Button>}
+        {/* A choice, drawn as a button, never a ghost that reads as text (#332). */}
+        {state.enabled && <Button variant="secondary" size="sm" onClick={() => set(false)}>{S.telemetryTurnOff}</Button>}
+        {canTurnOn && <Button variant="secondary" size="sm" onClick={() => set(true)}>{S.telemetryTurnOn}</Button>}
       </div>
       {turn.line()}
       <div className={CARD}>

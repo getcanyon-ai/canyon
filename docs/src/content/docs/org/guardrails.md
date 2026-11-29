@@ -230,7 +230,8 @@ a CLI sign-in. [Who can do what](/org/who-can-do-what/) lists every role and wha
 
 An app's owner can make a rule stricter for their app alone, through
 [Canyon's API](/reference/api/#make-a-rule-stricter-for-one-app); the dashboard has no screen for it. A stricter rule can only add to the org's rules, never weaken them. Rules shows
-each one as a dashed row: the rule, then the app's name with "only", and who added it.
+them under each gate, folded under "Added by apps", each a dashed row: the rule, then the app's name with
+"only", and who added it. The count beside each gate under the tabs is the org's rules alone.
 
 ## Scanners
 

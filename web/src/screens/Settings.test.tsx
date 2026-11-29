@@ -14,6 +14,7 @@ const golden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contr
 };
 const prefs = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/guardrails/preferences.json"), "utf8")) as { preferences_admin: Preferences; preferences_member: Preferences };
 const unset: FrontDoorRead = { ...golden.get, front_door: null, warning: "" };
+const BY = /^Set by Dana Whitfield, \d+ (days?|months?) ago$/; // the door's byline, in words (#331)
 const ARN = "arn:aws:elasticloadbalancing:eu-central-1:123456789012:loadbalancer/app/canyon/0123456789abcdef";
 // The probe's switch sentence (contracts/executor.md, POST /probe) and D5's probe_unavailable message.
 const NETWORK_POLICY = 'This cluster does not enforce NetworkPolicy, so an app\'s port could be reached without signing in. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on) and save again.';
@@ -252,6 +253,8 @@ describe("Settings › Hosting", () => {
     type("JWKS URL", "https://sso.meridian.example/jwks");
     type("Session cookie", "_pomerium");
     fireEvent.click(save());
+    // the saved door's sign-in changes for every app, so it asks first (#324)
+    fireEvent.click(within(screen.getByRole("group", { name: S.doorAsk })).getByRole("button", { name: S.doorYes }));
     expect(await screen.findByText(S.checking)).toBeDefined();
     expect(screen.getByRole("group", { name: "Who signs people in" })).toHaveProperty("disabled", true);
     await act(async () => answer({ body: golden.get_unprobed }));
@@ -277,6 +280,7 @@ describe("Settings › Hosting", () => {
     expect(screen.getByLabelText("Session cookie")).toHaveProperty("value", "AWSELBAuthSessionCookie");
     type("Load balancer ARN", ARN);
     fireEvent.click(save());
+    fireEvent.click(within(screen.getByRole("group", { name: S.doorAsk })).getByRole("button", { name: S.doorYes })); // a saved door's sign-in changes (#324)
     await screen.findByText(`${SAVE.saved} ${S.frontDoorSavedThen}`);
     expect(sent()).toEqual([
       { choice: 1, gateway: "oidc", issuer: "https://sso.meridian.example", audience: "canyon", jwks_url: "https://sso.meridian.example/jwks", cookie: "_pomerium", domain: "apps.meridian.example", form: "app.env.domain" },
@@ -294,20 +298,53 @@ describe("Settings › Hosting", () => {
     fireEvent.click(screen.getByRole("radio", { name: "AWS load balancer sign-in" }));
     expect(screen.getByText(S.idpResponse.replace("<app address>", "<app>.<env>.canyon.meridian.example"))).toBeDefined();
     type("Domain", "apps.meridian.example");
-    fireEvent.click(screen.getByRole("radio", { name: "https://claims-portal-preview.apps.meridian.example" }));
+    fireEvent.click(screen.getByRole("radio", { name: "https://<app>-preview.apps.meridian.example" }));
     expect(screen.getByText(S.idpResponse.replace("<app address>", "<app>-<env>.apps.meridian.example"))).toBeDefined();
     fireEvent.click(screen.getByRole("radio", { name: "A sign-in proxy that speaks OpenID Connect (OIDC)" }));
     expect(screen.queryByText(/oauth2\/idpresponse/)).toBeNull();
   });
 
   it("shows an app's address under each form and the certificate it needs, as the domain is typed", async () => {
-    server(unset);
+    const sent = server(unset);
     render(<Settings />);
-    expect(await screen.findByRole("radio", { name: "https://claims-portal.preview.canyon.meridian.example" })).toHaveProperty("checked", true);
+    expect(await screen.findByRole("radio", { name: "https://<app>.preview.canyon.meridian.example" })).toHaveProperty("checked", true);
     expect(screen.getByText(S.certificate.replace("<names>", "*.preview.canyon.meridian.example and *.prod.canyon.meridian.example"))).toBeDefined();
     type("Domain", "apps.meridian.example");
-    fireEvent.click(screen.getByRole("radio", { name: "https://claims-portal-preview.apps.meridian.example" }));
+    fireEvent.click(screen.getByRole("radio", { name: "https://<app>-preview.apps.meridian.example" }));
     expect(screen.getByText(S.certificate.replace("<names>", "*.apps.meridian.example"))).toBeDefined();
+    expect(sent()).toEqual([]); // a choice in a typed section waits for its Save (D16)
+  });
+
+  // On a door already saved, changing who signs people in or the address shape reaches every app at its next deploy:
+  // its Save asks first, saying what changes and only that (D16; #324). Cancel keeps what was typed; a domain alone, or
+  // a door's first save, saves as it did.
+  it("asks before a saved door's sign-in or address shape changes for every app, and not for a domain", async () => {
+    const sent = server(golden.get, { body: golden.get });
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole("radio", { name: S.gateway }));
+    fireEvent.click(save());
+    const ask = within(screen.getByRole("group", { name: S.doorAsk }));
+    expect(ask.getByText(S.doorSigninMeans)).toBeDefined();
+    expect(ask.queryByText(/address changes/)).toBeNull();
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(sent()).toEqual([]);
+    expect(screen.getByRole("radio", { name: S.gateway })).toHaveProperty("checked", true); // what was chosen stays
+    fireEvent.click(screen.getByRole("radio", { name: S.proxy }));
+    fireEvent.click(screen.getByRole("radio", { name: "https://<app>-preview.canyon.meridian.example" }));
+    fireEvent.click(save());
+    const shape = within(screen.getByRole("group", { name: S.doorAsk }));
+    expect(shape.getByText(S.doorFormMeans.replace("<example>", "https://<app>-preview.canyon.meridian.example"))).toBeDefined();
+    expect(shape.queryByText(S.doorSigninMeans)).toBeNull();
+    fireEvent.click(shape.getByRole("button", { name: S.doorYes }));
+    await waitFor(() => expect(sent()).toHaveLength(1));
+    expect(sent()[0]).toMatchObject({ choice: 2, form: "app-env.domain" });
+    cleanup();
+    const plain = server(golden.get, { body: golden.get });
+    render(<Settings />);
+    type(await screen.findByLabelText("Domain").then(() => "Domain"), "apps.meridian.example");
+    fireEvent.click(save());
+    expect(screen.queryByRole("group", { name: S.doorAsk })).toBeNull();
+    await waitFor(() => expect(plain()).toHaveLength(1));
   });
 
   it("never fills the secret in: a stored one is named and kept, and replacing it starts from an empty field", async () => {
@@ -364,8 +401,8 @@ describe("Settings › Hosting", () => {
     expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
     expect(screen.getByText(S.proxy)).toBeDefined();
     expect(screen.getByText("Client ID: canyon-apps")).toBeDefined();
-    expect(screen.getByText("https://claims-portal.preview.canyon.meridian.example")).toBeDefined();
-    expect(screen.getByText("Dana W.")).toBeDefined();
+    expect(screen.getByText("App addresses: https://<app>.preview.canyon.meridian.example")).toBeDefined(); // labelled, as each line above it is
+    expect(screen.getByText(BY)).toBeDefined();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(within(screen.getByRole("main")).queryByRole("button")).toBeNull(); // the rail's menu button is not the page's
@@ -452,17 +489,28 @@ describe("Settings › Hosting", () => {
 
   // An alb's issuer is known only from a request it signs: its door always says when person grants apply,
   // to a member too, who still reads that only an admin changes it.
-  it("a load balancer's door says when person grants apply, to a member as to an admin", async () => {
-    server({ ...golden.get, warning: "", grants_note: ALB_ONLY, front_door: { choice: 1, gateway: "alb", alb_arn: ARN, domain: "canyon.meridian.example", form: "app.env.domain", set_by: golden.get.front_door!.set_by, set_at: golden.get.front_door!.set_at, probed: true, enforcing: true } }, { status: 404 }, prefs.preferences_member);
+  // The load balancer's ARN, which names the cloud account, and its session cookie are an admin's detail (#331): a member
+  // reads the door without them, at the same level (design/PERMISSIONS.md, Settings).
+  it("a load balancer's door says when person grants apply, to a member as to an admin; its ARN and cookie are the admin's", async () => {
+    const alb = { ...golden.get, warning: "", grants_note: ALB_ONLY, front_door: { choice: 1, gateway: "alb", alb_arn: ARN, domain: "canyon.meridian.example", form: "app.env.domain", set_by: golden.get.front_door!.set_by, set_at: golden.get.front_door!.set_at, probed: true, enforcing: true } } as FrontDoorRead;
+    server(alb, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
     expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
     expect((await screen.findByRole("note")).textContent).toBe(ALB_ONLY);
+    expect(screen.getByText("Sign-in proxy: AWS load balancer sign-in")).toBeDefined();
+    expect(screen.queryByText(/arn:aws|123456789012|AWSELBAuthSessionCookie|Load balancer ARN|Session cookie/)).toBeNull();
+    cleanup();
+    server(alb, { status: 404 });
+    render(<Settings />);
+    expect((await screen.findByRole("note")).textContent).toBe(ALB_ONLY);
+    expect(screen.getByLabelText("Load balancer ARN")).toHaveProperty("value", ARN);
+    expect(screen.getByLabelText("Session cookie")).toHaveProperty("value", "AWSELBAuthSessionCookie");
   });
 
   it("no warning, no amber line", async () => {
     server({ ...golden.get, warning: "" });
     render(<Settings />);
-    expect(await screen.findByText("Dana W.")).toBeDefined();
+    expect(await screen.findByText(BY)).toBeDefined();
     expect(screen.queryByRole("note")).toBeNull();
   });
 
@@ -671,6 +719,10 @@ describe("Settings › Outbound calls", () => {
     const { sent } = host([{ body: admin }], { "PUT /api/v1/egress": { body: { ...admin, via: "off", networks_to_recreate: ["case-files"] } } });
     await open();
     fireEvent.click(await screen.findByRole("radio", { name: "Off" }));
+    // Off loosens a protection: its question says what stops and when running apps follow (#328; D16 ¶2).
+    const ask = within(screen.getByRole("group", { name: S.viaAskOff }));
+    expect(ask.getByText(S.viaOffMeans)).toBeDefined();
+    expect(ask.getByRole("button", { name: VIA_YES }).className).toContain("text-critical");
     fireEvent.click(screen.getByRole("button", { name: VIA_YES }));
     expect(await screen.findByText("case-files")).toBeDefined();
     expect((screen.getByRole("radio", { name: "Off" }) as HTMLInputElement).checked).toBe(true);
@@ -880,10 +932,13 @@ describe("Settings › Outbound calls' replicas", () => {
     ] });
     const page = within(await open());
     expect(await page.findByText(S.replicasHeading)).not.toBeNull();
+    // Each proxy by its number, never its Kubernetes pod name (#328), which only its hover keeps for an operator.
     const line = (name: string) => page.getByText(name).parentElement?.textContent;
-    expect(line("canyon-egress-a")).toBe("canyon-egress-arules up to date");
-    expect(line("canyon-egress-b")).toBe("canyon-egress-brules 47m old");
-    expect(line("canyon-egress-c")).toBe("canyon-egress-cno rules yet");
+    expect(line("Outbound proxy 1")).toBe("Outbound proxy 1rules up to date");
+    expect(line("Outbound proxy 2")).toBe("Outbound proxy 2rules 47m old");
+    expect(line("Outbound proxy 3")).toBe("Outbound proxy 3no rules yet");
+    expect(page.queryByText(/canyon-egress-/)).toBeNull();
+    expect(page.getByText("Outbound proxy 2").getAttribute("title")).toBe("canyon-egress-b");
   });
 
   it("draws no heading with no replica", async () => {

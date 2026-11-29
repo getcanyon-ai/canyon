@@ -225,7 +225,11 @@ grants stay on record; an admin adds a successor as owner.
 
 **The org's own records** (decided 2026-10-07, the owner). The audit trail answers someone who is not an
 admin the rows of the apps they are contributor or owner on and, of the rows naming no app, only
-their own sign-ins, sign-outs and refused attempts. An app's access requests are its owners' (*Access
+their own sign-ins, sign-outs and refused attempts. An agent they connected or disconnected, and a session of their
+own they ended, are sign-ins and sign-outs of theirs too: the rows they are the actor of that name no other person
+(amended 2026-11-29, getcanyon-ai/canyon#325). So is Canyon ending their agent's session because its refresh token
+came back after it was replaced: the row names them, and the token may have been copied, which only they can act on.
+An admin's disconnect of their agent, and Canyon's for someone no longer allowed to sign in, stay an admin's. An app's access requests are its owners' (*Access
 requests*, above; 2026-10-26, #2500), and so are its grants and its refusals (2026-10-26, the owner; #2505):
 the `share app` and `unshare app` rows name who holds what on the app, which only *Manage access*
 reads, and the `denied` rows naming it say who tried something on it and was turned away. A

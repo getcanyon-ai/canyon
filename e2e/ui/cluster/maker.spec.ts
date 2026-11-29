@@ -43,7 +43,7 @@ test("M5 promote with approvals, then the prod address", async ({ page }) => {
 
   await page.goto(`/#/apps/${app}`);
   await page.getByRole("button", { name: /^Promote .*to production$/ }).click();
-  await expect(page.getByText("Production runs the same image as preview, with production's own secrets. Nothing is rebuilt.")).toBeVisible();
+  await expect(page.getByText(/^Promote .+ to production\?$/)).toBeVisible(); // D5's question (#329)
   await page.getByRole("button", { name: /^Promote \S+$/ }).click();
   const prodHost = `${app}.prod.${process.env.E2E_APPS_DOMAIN}`.replaceAll(".", "\\.");
   await expect(page.getByRole("link", { name: "Open production" })).toHaveAttribute("href", new RegExp(`^https://${prodHost}/?$`), { timeout: 5 * 60_000 });

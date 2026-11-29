@@ -17,7 +17,7 @@ export const S = {
   telemetryTurnOn: "Turn on",
   telemetryOn: "Telemetry is on: Canyon sends one report a day.",
   telemetryOffDone: "Telemetry is off: Canyon sends nothing.",
-  telemetryOffEnv: "Telemetry is off: this server's environment turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).",
+  telemetryOffEnv: "Telemetry is off: Canyon's server configuration turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).",
   telemetryOffAdmin: "Telemetry is off: an admin turned it off.",
   telemetryOffUnreachable: "Telemetry is off: it couldn't reach Canyon's collector.",
   telemetryRetrying: "Telemetry is on, but no report has reached Canyon's collector yet. Canyon tries again after <when>, and gives up by <day>.",
@@ -45,7 +45,7 @@ export const S = {
   featureGroups: "Access by sign-in group",
   licencePaste: "Paste a licence",
   licenceSave: "Save licence",
-  licenceFromEnv: "CANYON_LICENSE sets this server's licence, so it can't be changed in the dashboard.",
+  licenceFromEnv: "Canyon's server configuration sets the licence, as CANYON_LICENSE, so it can't be changed here.",
   licenceAdmin: "Only an admin can see and change the licence.",
   // The fleet's Needs attention, an admin's, for the licence in grace, lapsed or invalid (org_needs, licence), and for
   // patching the server is set to do that no licence unlocks (patching_unlicensed; #2881).

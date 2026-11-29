@@ -143,7 +143,7 @@ function Editor({ rule, taken, done, cancel }: { rule?: CustomRule; taken: strin
     <section aria-label={rule ? `Edit ${rule.name}` : "New rule"} className={CARD}>
       <label className="text-md text-text-dim" htmlFor={`${id}-name`}>Name</label>
       <input id={`${id}-name`} aria-describedby={`${id}-name-count`} className={`${FIELD} mt-1 w-full`} maxLength={NAME_MAX} value={name} onChange={(event) => setName(event.target.value)} />
-      <span id={`${id}-name-count`} className="text-sm text-text-faint">{`${name.length} / ${NAME_MAX}${rule || slug === "" ? "" : ` · its id: custom.${slug}`}`}</span>
+      <span id={`${id}-name-count`} className="text-sm text-text-faint">{`${name.length} / ${NAME_MAX}${rule || slug === "" ? "" : ` · agents and the CLI call it custom.${slug}`}`}</span>
       <label className="mt-2 block text-md text-text-dim" htmlFor={`${id}-text`}>What should Canyon check?</label>
       <textarea id={`${id}-text`} aria-describedby={`${id}-text-count`} className={`${FIELD} mt-1 w-full`} rows={5} maxLength={TEXT_MAX} value={text} onChange={(event) => setText(event.target.value)}
         placeholder="Describe one problem in one app's code. Say what counts and what doesn't. Example: Flag code that writes a customer's email address to a database column or file without encrypting it. Hashing for lookup is fine." />

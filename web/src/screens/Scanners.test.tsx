@@ -84,11 +84,31 @@ describe("Guardrails → Scanners", () => {
     expect(card("Grype").getByRole("link", { name: "Its findings: Advisory, set on Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=sarif.grype");
     configure("Grype");
     fireEvent.click(card("Grype").getByRole("checkbox", { name: "Canyon runs Grype" }));
-    fireEvent.change(card("Grype").getByLabelText("Paths to skip (one per line)"), { target: { value: "" } });
+    fireEvent.change(card("Grype").getByLabelText("Paths to skip, one per line"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Grype" }));
     await card("Grype").findByText("Saved.");
     expect(bodyOf(sent(), apply("grype"))).toEqual([{ run: false, settings: {} }]);
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+  });
+
+  // D16: a tool's Save shows only while what Canyon runs or its settings differ from what is saved, and leaving with a
+  // change not saved asks first; a tool not yet added shows it once anything is chosen, since saving adds it.
+  it("shows a tool's Save only while its card differs from what is saved", async () => {
+    const rule: Policy = { id: "sarif.grype", name: "Grype's findings", state: "advisory", run: true, settings: { skip_paths: ["vendor"] } };
+    await show([rule]);
+    configure("Grype");
+    expect(card("Grype").queryByRole("button", { name: "Save Grype" })).toBeNull();
+    const paths = card("Grype").getByLabelText("Paths to skip, one per line");
+    fireEvent.change(paths, { target: { value: "vendor\nnode_modules" } });
+    expect(card("Grype").getByRole("button", { name: "Save Grype" })).toBeDefined();
+    fireEvent.change(paths, { target: { value: "vendor" } });
+    expect(card("Grype").queryByRole("button", { name: "Save Grype" })).toBeNull();
+    fireEvent.click(card("Grype").getByRole("checkbox", { name: "Canyon runs Grype" }));
+    expect(card("Grype").getByRole("button", { name: "Save Grype" })).toBeDefined();
+    // not added: its settings open, nothing chosen yet, nothing to save
+    expect(card("Trivy").getByRole("checkbox", { name: "Canyon runs Trivy" })).toBeDefined();
+    expect(card("Trivy").queryByRole("button", { name: "Save Trivy" })).toBeNull();
+    expect(card("Opengrep").queryByRole("button", { name: "Save Opengrep" })).toBeNull();
   });
 
   it("names Opengrep's rules repo at a commit, beside Canyon's bundled rules", async () => {
@@ -105,7 +125,7 @@ describe("Guardrails → Scanners", () => {
     await show([{ id: "sarif.eslint", name: "ESLint's findings", state: "advisory", run: true }]);
     configure("ESLint");
     expect((card("ESLint").getByRole("checkbox", { name: "Canyon runs ESLint" }) as HTMLInputElement).checked).toBe(true);
-    expect(card("ESLint").getByLabelText("Paths to skip (one per line)")).toBeDefined();
+    expect(card("ESLint").getByLabelText("Paths to skip, one per line")).toBeDefined();
   });
 
   // The rules folders go as the rules' paths, one per line; none leaves paths out, so every rules file is read.
@@ -137,6 +157,7 @@ describe("Guardrails → Scanners", () => {
   it("a refusal is the server's own sentence, and Saved. does not show", async () => {
     const message = 'settings "scanners": a non-empty set of vuln, misconfig and secret';
     await show([], { [`PUT ${apply("grype")}`]: { status: 400, body: { error: "invalid_settings", message } } });
+    findings("Grype", "Advisory");
     fireEvent.click(screen.getByRole("button", { name: "Save Grype" }));
     expect(await card("Grype").findByText(message)).toBeDefined();
     expect(card("Grype").queryByText("Saved.")).toBeNull();
@@ -162,6 +183,7 @@ describe("Opengrep's credential", () => {
     configure("Opengrep");
     expect(await card("Opengrep").findByText(S.credentialAsk)).toBeDefined();
     expect(card("Opengrep").getByLabelText("Token").getAttribute("type")).toBe("password");
+    for (const label of ["Username", "Token"]) expect(card("Opengrep").getByText(label).tagName).toBe("LABEL"); // seen, not only heard
     fireEvent.change(card("Opengrep").getByLabelText("Username"), { target: { value: "rules-bot" } });
     fireEvent.change(card("Opengrep").getByLabelText("Token"), { target: { value: "ghp_example" } });
     fireEvent.click(screen.getByRole("button", { name: "Save credential" }));
@@ -170,7 +192,16 @@ describe("Opengrep's credential", () => {
     expect(screen.queryByDisplayValue("ghp_example")).toBeNull();
     // The clicked button is gone; the control that replaced it has the keyboard.
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove the credential" })));
+    // Removing it can't simply be put back, and a private repo can't be fetched without it: it asks first (D16). Cancel
+    // sends nothing and hands the keyboard back to Remove.
     fireEvent.click(screen.getByRole("button", { name: "Remove the credential" }));
+    const ask = within(card("Opengrep").getByRole("group", { name: S.credentialRemoveAsk.replace("<repo>", REPO) }));
+    expect(ask.getByText(S.credentialRemoveMeans)).toBeDefined();
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(sent()).not.toContain(`DELETE ${CREDENTIAL}`);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove the credential" })));
+    fireEvent.click(screen.getByRole("button", { name: "Remove the credential" }));
+    fireEvent.click(within(card("Opengrep").getByRole("group", { name: S.credentialRemoveAsk.replace("<repo>", REPO) })).getByRole("button", { name: S.credentialRemoveYes }));
     expect(await card("Opengrep").findByText(S.credentialAsk)).toBeDefined();
     expect(sent()).toContain(`DELETE ${CREDENTIAL}`);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Username")));

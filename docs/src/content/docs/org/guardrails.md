@@ -7,8 +7,8 @@ Guardrails is where an admin decides which rules block a deploy, which only warn
 where on the way to production each one is checked; which scanners run; and what coding agents are
 told before they write code.
 
-**Guardrails** in the dashboard is "What every app must pass before it reaches production, and what
-coding agents are told." Only an admin can open it. A member who follows a link there is told "Only
+**Guardrails** in the dashboard is "What every app must pass before preview and before production, how
+your org builds, and what coding agents are told." Only an admin can open it. A member who follows a link there is told "Only
 an admin can open Guardrails." What an app must pass is on that app's page.
 
 It has four pages, and opens on the first:
@@ -262,8 +262,9 @@ adds SQL injection rules for Ruby, PHP and Java. Its licence carries the Commons
 selling software built on it, so whether your organization may use it is your decision.
 
 A private rules repository needs a username and token, saved once. Canyon never shows the token
-again, only that a credential is set, for which repository, by whom and when. "Remove" deletes it,
-and so does changing the repository.
+again, only that a credential is set, for which repository, by whom and when. "Remove" asks first,
+since Canyon can't fetch a private repository without it, then deletes it. Changing the repository
+deletes it too.
 
 ## Playbooks
 

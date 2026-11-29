@@ -1,7 +1,7 @@
 import { useState, type Ref } from "react";
-import { guardrailsSetup, said, type SetupMessage, type SetupProposal, type SetupWrite } from "../api";
+import { guardrailsSetup, said, type SetupMessage, type SetupProposal, type SetupWrite, type Stack } from "../api";
 import { Button } from "../ui/Button";
-import { POLICY_STATE as WORD } from "../strings";
+import { POLICY_STATE as WORD, RULES, SAVE, SETUP } from "../strings";
 import { setPolicy } from "./PolicyChange";
 
 const H2 = "mt-5 text-2xl font-semibold";
@@ -16,25 +16,41 @@ const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 type Item = SetupMessage | { write: SetupWrite } | { proposal: SetupProposal };
 const isMessage = (one: Item): one is SetupMessage => "role" in one;
 
-// A row by shape, not by tool: the dispatcher grows tools this bundle has not heard of, and a
-// per-tool sentence would be prose invented here about values the server typed.
-function Row({ item }: { item: Item }) {
+// A write in words, for the two tools the contract names (contracts/schema/guardrails.schema.json, set_stacks and
+// set_design_system; #299); a tool this bundle has not heard of, or a value of another shape, is shown as the server
+// typed it, never guessed at.
+function written(w: SetupWrite): string {
+  const raw = `wrote: ${w.tool} — ${JSON.stringify(w.before)} → ${JSON.stringify(w.after)}`;
+  if (w.tool === "set_stacks" && Array.isArray(w.after)) {
+    const stacks = w.after as Stack[];
+    if (!stacks.every((one) => typeof one?.language === "string" && Array.isArray(one.frameworks))) return raw;
+    return stacks.length === 0 ? SETUP.stacksCleared
+      : SETUP.stacksSet.replace("<stacks>", () => stacks.map((one) => (one.frameworks.length === 0 ? one.language : `${one.language} (${one.frameworks.join(", ")})`)).join(", "));
+  }
+  if (w.tool === "set_design_system") {
+    if (w.after === null) return SETUP.designCleared;
+    const name = (w.after as { name?: unknown }).name;
+    return typeof name === "string" ? SETUP.designSet.replace("<name>", () => name) : raw;
+  }
+  return raw;
+}
+
+function Row({ item, names }: { item: Item; names: Record<string, string> }) {
   if (isMessage(item)) {
     // The person's line and the model's differ by weight only. No prefix and no name: a label the
     // model could type itself is a label that can lie about who said something.
     return <p className={`mt-2.5 text-base break-words ${item.role === "user" ? "text-text-dim" : ""}`}>{item.content}</p>;
   }
   if ("write" in item) {
-    const w = item.write;
-    return <p className="mt-2.5 font-mono text-sm break-all text-text-faint">{`wrote: ${w.tool} — ${JSON.stringify(w.before)} → ${JSON.stringify(w.after)}`}</p>;
+    return <p className="mt-2.5 text-md break-words text-text-dim">{written(item.write)}</p>;
   }
-  return <Proposal p={item.proposal} />;
+  return <Proposal p={item.proposal} name={names[item.proposal.rule] ?? item.proposal.rule} />;
 }
 
 // The model has no apply tool: the admin's click on this card applies the change, and it applies
-// exactly what was proposed — the rule, the state and the grace — so the card offers the one Set
-// button that says so and nothing to adjust. Only admins reach this panel.
-function Proposal({ p }: { p: SetupProposal }) {
+// exactly what was proposed — the rule, the state and the grace — so the card offers the one button that says so, in
+// the Rules question's words, and nothing to adjust. The rule is named as Rules names it. Only admins reach this panel.
+function Proposal({ p, name }: { p: SetupProposal; name: string }) {
   const [sending, setSending] = useState(false);
   const [done, setDone] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -53,11 +69,11 @@ function Proposal({ p }: { p: SetupProposal }) {
     }
   };
 
-  const label = grace === 0 ? `Set to ${WORD[p.state]}` : `Set to ${WORD[p.state]} in ${grace} days`;
+  const label = grace === 0 ? RULES.now : SETUP.changeIn.replace("<n>", String(grace));
   return (
     <div className={CARD}>
-      <p className={LABEL}>Proposed policy change</p>
-      <p className="text-base">{`${p.rule} → ${p.state}${p.grace_days === undefined ? "" : ` after ${p.grace_days} days`}`}</p>
+      <p className={LABEL}>{SETUP.proposed}</p>
+      <p className="text-base">{(grace === 0 ? SETUP.proposal : SETUP.proposalIn).replace("<rule>", () => name).replace("<state>", WORD[p.state]).replace("<n>", String(grace))}</p>
       {p.would_block.length > 0 && (
         <>
           <p className={`${LABEL} mt-3`}>Would block today</p>
@@ -67,13 +83,13 @@ function Proposal({ p }: { p: SetupProposal }) {
         </>
       )}
       {done ? (
-        <p role="status" className="mt-2.5 text-md text-ok">Set. <a className="text-link" href="#/guardrails/rules">See it in Rules</a></p>
+        <p role="status" className="mt-2.5 text-md text-ok">{`${SAVE.saved} `}<a className="text-link" href="#/guardrails/rules">{SETUP.seeIt}</a></p>
       ) : (
         <>
           <p className="mt-2.5 text-md text-text-dim">Nothing has changed yet. Nothing currently in production is taken down.</p>
           <span className="mt-3 flex flex-wrap gap-2">
             {sending
-              ? <Button disabled reason="Setting it.">{label}</Button>
+              ? <Button disabled reason="Saving…">{label}</Button>
               : <Button variant="primary" onClick={() => void set()}>{label}</Button>}
           </span>
         </>
@@ -87,7 +103,7 @@ function Proposal({ p }: { p: SetupProposal }) {
 // model. It holds the conversation — the server stores none of it, so a reload empties this and the
 // form above is still the record. No poll, no read on mount, and nothing here is bounded: the
 // bounds are the server's and the admin reads them in the server's own sentence.
-export function SetupPanel({ box, refresh }: { box: Ref<HTMLTextAreaElement>; refresh: () => Promise<void> }) {
+export function SetupPanel({ box, refresh, names }: { box: Ref<HTMLTextAreaElement>; refresh: () => Promise<void>; names: Record<string, string> }) {
   const [items, setItems] = useState<Item[]>([]);
   const [draft, setDraft] = useState("");
   const [empty, setEmpty] = useState(false); // an empty box was sent
@@ -126,7 +142,7 @@ export function SetupPanel({ box, refresh }: { box: Ref<HTMLTextAreaElement>; re
     <section aria-label="Set up with Canyon">
       <h2 className={H2}>Set up with Canyon</h2>
       <p className={SUB}>Say what your teams build. Canyon writes it into the form below, and the form is the record.</p>
-      {items.map((item, i) => <Row key={i} item={item} />)}
+      {items.map((item, i) => <Row key={i} item={item} names={names} />)}
       {refusal !== null && <p role="status" className="mt-2.5 text-base text-critical">{refusal}</p>}
       {/* A textarea, and no Enter-to-send: a newline is content the server counts. */}
       <label className={`${LABEL} mt-3`} htmlFor="setup-message">Your message</label>

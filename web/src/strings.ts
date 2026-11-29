@@ -192,6 +192,10 @@ export const S = {
   rulesFolders: "Only the rules files in these folders of the repo are read; none, and every rules file is.",
   communityRules: "The community rules add Ruby, PHP and Java SQL injection. They carry the Commons Clause, so whether your organization may use them is its decision; Canyon does not ship them.",
   credentialAsk: "A private rules repo is read with the username and token set here. Canyon never shows the token again.",
+  // Removing it asks first (D16): a private rules repo can't be fetched without it, so reviews can't check with Opengrep.
+  credentialRemoveAsk: "Remove the credential for <repo>?",
+  credentialRemoveYes: "Remove the credential",
+  credentialRemoveMeans: "Canyon can't fetch a private rules repo without it, so reviews say they couldn't check with Opengrep until you set one again.",
   credentialSet: "A credential is set for <repo>.",
   // Who can open an app (design/PERMISSIONS.md). `…` is what follows "Shared with" in the shared line.
   private: "Private: only its owners and admins can open it.",
@@ -1339,6 +1343,21 @@ export const ACCESS_WORD = { owner: "owner", contributor: "contributor", viewer:
 
 // A rule's state in the screens' words (the policies and the scanners on Guardrails).
 export const POLICY_STATE = { off: "Off", advisory: "Advisory", blocking: "Blocking" } as const;
+
+// The setup chat on Guardrails › Agent instructions (#299): what a turn wrote, in words, and a proposed rule change named
+// as Rules names it, its button in the Rules question's words. `<rule>` is the rule's name, `<state>` Off, Advisory or
+// Blocking, `<n>` the days of grace.
+export const SETUP = {
+  stacksSet: "Changed the stacks to build with: <stacks>",
+  stacksCleared: "Cleared the stacks to build with",
+  designSet: "Set the default design system to <name>",
+  designCleared: "Cleared the default design system",
+  proposed: "Proposed rule change",
+  proposal: "<rule>: <state>",
+  proposalIn: "<rule>: <state>, in <n> days",
+  changeIn: "Change in <n> days",
+  seeIt: "See it in Rules",
+} as const;
 
 // Guardrails › Rules (#277): a rule's change asks first under the rule, saying what it would keep from production today
 // (D16), in place of the save bars Policies and Pipeline had. `<rule>` is the rule's name.

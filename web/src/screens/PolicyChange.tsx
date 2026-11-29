@@ -132,7 +132,12 @@ function nobody(rule: Policy, one: Change | undefined): string {
 const unknown = (apps: string[], more: boolean) =>
   `Canyon can't tell yet whether this affects ${plural(apps.length, more ? "more app" : "app")}: ${apps.length === 1 ? "its" : "their"} latest review ran while this rule was Off.`;
 
+// How many apps a held line names before it says how many more (#327): a question that named all 265 pushed its buttons
+// off the screen.
+const NAMED = 5;
+
 export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?: Preview | string }) {
+  const [all, setAll] = useState(false);
   const one = flow.of(rule.id);
   const read = one === undefined ? today : one.preview;
   if (read === undefined) return null;
@@ -145,10 +150,14 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
     return unchecked.length === 0 ? <span className="text-md text-text-dim">{nobody(rule, one)}</span>
       : <span className="text-md text-text-dim" title={names}>{`${unknown(unchecked, false)} No other app is affected today.`}</span>;
   }
-  const held = `${plural(blocked.length, "app")} could not promote today: ${blocked.map((app) => app.project).join(", ")}`;
+  const cut = !all && blocked.length > NAMED;
+  const shown = (cut ? blocked.slice(0, NAMED) : blocked).map((app) => app.project).join(", ");
+  const held = `${plural(blocked.length, "app")} could not promote today: ${shown}${cut ? RULES.andMore.replace("<n>", () => String(blocked.length - NAMED)) : ""}`;
   return (
     <span className="text-md font-medium text-critical" title={[...blocked.map((app) => `${app.project}: ${plural(app.findings, "finding")}`), ...(names === undefined ? [] : [names])].join("\n")}>
-      {unchecked.length === 0 ? held : `${held}. ${unknown(unchecked, true)}`}
+      {held}
+      {cut && <> <button type="button" className="font-normal text-link hover:underline" onClick={() => setAll(true)}>{RULES.showAll.replace("<n>", () => String(blocked.length))}</button></>}
+      {unchecked.length > 0 && `. ${unknown(unchecked, true)}`}
     </span>
   );
 }

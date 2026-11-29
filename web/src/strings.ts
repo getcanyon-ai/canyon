@@ -1370,6 +1370,9 @@ export const RULES = {
   ask: "Change <rule>?",
   now: "Change now",
   later: "Change in 14 days",
+  // A held line past its first five apps (#327): how many more, and the button that names them all in place.
+  andMore: " and <n> more",
+  showAll: "Show all <n>",
   checking: "Checking what this blocks…",
   loosens: "Apps with these findings will be able to reach production.",
   tightens: "Apps already in production keep running: policies gate promotion, never running apps.",

@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Blocked, Policy, PolicyChange, PolicyState } from "../api";
 import { Impact, type Flow } from "./PolicyChange";
@@ -65,5 +65,22 @@ describe("a rule change's impact", () => {
   });
   it("names the apps a change would hold, as before", () => {
     expect(said({ state: "advisory" }, { state: "blocking" }, [{ project: "claims-portal", findings: 2 }])).toBe("1 app could not promote today: claims-portal");
+  });
+
+  // Many apps keep the question short (#327): the first five by name, then how many more, and Show all names every one
+  // in place; five or fewer are all named, with nothing to show.
+  it("names the first five apps and how many more, and shows them all on asking", () => {
+    const apps = Array.from({ length: 265 }, (_, at) => ({ project: `app-${String(at + 1).padStart(3, "0")}`, findings: 1 }));
+    const policy = { id: "sql.string-concat", name: "No hand-built SQL", state: "off" as PolicyState } as Policy;
+    const flow = { of: () => ({ rule: policy, change: { state: "blocking" }, preview: { would_block: apps } }) } as unknown as Flow;
+    const { container } = render(<Impact flow={flow} rule={policy} />);
+    expect(container.textContent).toBe("265 apps could not promote today: app-001, app-002, app-003, app-004, app-005 and 260 more Show all 265");
+    fireEvent.click(screen.getByRole("button", { name: "Show all 265" }));
+    expect(container.textContent).toBe(`265 apps could not promote today: ${apps.map((app) => app.project).join(", ")}`);
+    expect(screen.queryByRole("button")).toBeNull();
+    const five = apps.slice(0, 5);
+    expect(said({ state: "advisory" }, { state: "blocking" }, five)).toBe("5 apps could not promote today: app-001, app-002, app-003, app-004, app-005");
+    expect(said({ state: "advisory" }, { state: "blocking" }, apps.slice(0, 6), ["x", "y"]))
+      .toBe("6 apps could not promote today: app-001, app-002, app-003, app-004, app-005 and 1 more Show all 6. Canyon can't tell yet whether this affects 2 more apps: their latest review ran while this rule was Off.");
   });
 });

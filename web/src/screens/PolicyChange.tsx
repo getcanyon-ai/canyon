@@ -170,7 +170,7 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
   return (
     <span className="text-md font-medium text-critical" title={[...blocked.map((app) => `${app.project}: ${plural(app.findings, "finding")}`), ...(names === undefined ? [] : [names])].join("\n")}>
       {held}
-      {cut && <> <button type="button" className="font-normal text-link hover:underline" onClick={() => setAll(true)}>{RULES.showAll.replace("<n>", () => String(blocked.length))}</button></>}
+      {cut && <> <button type="button" className="font-regular text-link hover:underline" onClick={() => setAll(true)}>{RULES.showAll.replace("<n>", () => String(blocked.length))}</button></>}
       {unchecked.length > 0 && `. ${unknown(unchecked, true)}`}
     </span>
   );

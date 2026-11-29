@@ -397,8 +397,8 @@ changes what apps can do, typed values with their section's Save, and leaving wi
 
 **Patching**, on App hosting, is an admin's alone (design/PERMISSIONS.md, *Platform patches*; #2105): a member
 sees none of it and the page never reads the identities for them. Marked Beta: the `patching` switch as two
-choices, `Canyon doesn't patch apps` · `Canyon patches previews and asks before production`, saved as it is
-changed; the system libraries image Canyon uses and `<n> apps wait for newer system libraries: <apps>`, each app named and linked
+choices, `Canyon doesn't patch apps` · `Canyon patches previews and asks before production`, each asking
+first (D16); the system libraries image Canyon uses and `<n> apps wait for newer system libraries: <apps>`, each app named and linked
 to its page (the read's `projects`; an admin sees every app), or `No app waits for newer system libraries`, or `Canyon
 can't tell which system libraries it uses now, or whether apps wait for newer ones.` when the read can't tell; then each
 platform identity, its system libraries image, wave and apps — paused, `Canyon paused patching with <image>: <n> apps
@@ -458,8 +458,8 @@ shows, before anything is sent, that it applies to running apps within seconds, 
 would refuse — one an app env that follows the org's mode and runs through Canyon called in the last 30 days,
 its last call allowed, that neither the env's allowlist nor the platform destinations allow — by app and
 environment, as the app's Outbound card lists them (destination, last seen, calls), each with `Allow`, so an
-admin allows what apps need before switching. Its Save turns into a question in the page, `Switch to
-allowlist` beside `Cancel`; going back to `Observe` widens and saves with no question. A read the list needs
+admin allows what apps need before switching. Choosing it asks in the page, `Switch to
+allowlist` beside `Cancel`; going back to `Observe` asks too, `Switch to Observe` (D16). A read the list needs
 that fails says so and the question is still asked: fail closed, never "nothing would be refused". Saving
 `Through Canyon` while the org's mode is `allowlist` starts refusing too, at each app's next deploy: it shows
 the same list, from what Canyon recorded before, counting every app env that follows the org's mode whatever
@@ -625,6 +625,12 @@ The two horrors from the seed — the unauthenticated `/admin` route on `adjuste
 **Purpose:** Make the block legible, specific, and obviously correct.
 
 **Emotional beat:** *"it stopped it."* Immediately followed by *"…and it's right."* The second half is what converts.
+
+Every control on this page saves as design/EXPERIENCE.md D16 says (amended 2026-11-28, #274): a level change,
+a removal of someone's access, an allowlist entry or a credential, Unlink, auto-deploy and an environment's
+outbound mode each ask first, saying what changes or stops; an Allow, and adding a person who asked, act on one
+click with Undo beside them, which takes back all of it; typed forms (share, secrets, credentials, rename, link)
+have their own Save, and leaving with typing not saved asks `Discard your changes?`.
 
 ### Layout
 

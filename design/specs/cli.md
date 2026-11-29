@@ -2336,9 +2336,9 @@ $ canyon status
 An environment Canyon routes through its egress gateway reads `recorded` (under allowlist, amended below,
 `only allowed destinations`) and how many destinations it called in the last 7 days — its rows last seen in the window. The other values, in §8.1's words: `runs on
 your own platform` where the org's platform runs it, whatever the floor; `may skip Canyon until an admin
-recreates its network in Settings › Outbound` wherever the app's `floor` is not `enforced` — `not_enforced`, a value this build
+restarts it on the new setting in Settings › Outbound` (amended 2026-11-28, #274) wherever the app's `floor` is not `enforced` — `not_enforced`, a value this build
 does not know, or none at all under via `canyon` (fail closed: it never reads `recorded`), as Settings ›
-Outbound lists the network to recreate — on Kubernetes (the front door's `runtime`, the read status already
+Outbound lists the app to restart on the new setting — on Kubernetes (the front door's `runtime`, the read status already
 makes), which has no network to recreate, `may skip Canyon until its next deploy or promotion`
 instead (#2286), its floor each env's own pod's: under `not_enforced` an env run under `canyon` reads
 `recorded` and only one that is not takes these words; a floor this build does not know, or none under via

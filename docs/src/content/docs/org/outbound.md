@@ -44,9 +44,9 @@ the API refuses the CLI's session with `dashboard_required` ([Calling Canyon's A
    next deploy, Canyon refuses every destination not on its allowlist." Allow what apps need, then
    click **Turn on Through Canyon**.
 
-It reaches each app environment at its next deploy or promotion. On a Docker host, apps whose network
-was made before are listed under *Networks to recreate*. **Recreate** restarts that app, production
-included, on the network the setting gives it.
+It reaches each app environment at its next deploy or promotion. On a Docker host, apps started
+before the change are listed under *Apps to restart on the new setting*. **Restart** asks first, then
+restarts that app, production included, on the new setting.
 
 On Kubernetes, Canyon refuses *Through Canyon* while the front door signs people in at a sign-in
 provider served only through your cluster's own gateway: apps whose calls go through Canyon couldn't

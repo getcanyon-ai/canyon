@@ -110,7 +110,7 @@ func TestTheRunnerPromotesAsThePersonOnlyAfterAPromotionThatWaited(t *testing.T)
 		if err := os.MkdirAll(filepath.Join(home, "bin"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(home, "bin", "canyon"), []byte("#!/bin/sh\necho \"$@\"\n"), 0o700); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "bin", "canyon"), []byte("#!/bin/sh\necho \"$@\"\n"), 0o700); err != nil { //nolint:gosec // a stand-in binary the runner runs: it must be executable
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(dir, "turn-1.jsonl"), []byte(c.turn), 0o600); err != nil {

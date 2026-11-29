@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { allowDestination, ApiError, disallowDestination, caOf, getAuthConfig, getEgress, getFrontDoor, getPreferences, getProject, getProjectEgress, listProjectIds, putEgress, putFrontDoor, recreateNetwork, reduced, said, type AddressForm, type EgressDestination, type EgressCaps, type EgressMode, type EgressSetting, type FrontDoor, type FrontDoorEdit, type FrontDoorRead, type Preferences } from "../api";
 import { S } from "../strings";
-import { Actor } from "../ui/Actor";
-import { Age, age } from "../ui/Age";
+import { actorName } from "../ui/Actor";
+import { age, ago } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
@@ -31,7 +31,7 @@ const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 
 // The load balancer's own session cookie, which a PUT leaves out (contracts/routes.md, the front-door row).
 const ALB_COOKIE = "AWSELBAuthSessionCookie";
-const SAMPLE = "claims-portal";
+const SAMPLE = "<app>"; // the example address names no app this host may not have (#331)
 const CHOICES = [[1, S.gateway, S.gatewayNote], [2, S.proxy, S.proxyNote]] as const;
 const GATEWAYS = [["oidc", "A sign-in proxy that speaks OpenID Connect (OIDC)"], ["alb", "AWS load balancer sign-in"]] as const;
 const FORMS: AddressForm[] = ["app.env.domain", "app-env.domain"];
@@ -179,7 +179,7 @@ export function Settings() {
                   {!admin && <p className={NOTE}>{S.frontDoorAdmin}</p>}
                   {read.front_door === null
                     ? <p className={NOTE}>{S.frontDoorNone}</p>
-                    : <p className={NOTE}><Actor actor={read.front_door.set_by} /> · <Age at={read.front_door.set_at} /></p>}
+                    : <p className={NOTE}>{S.frontDoorSetBy.replace("<who>", () => actorName(read.front_door!.set_by)).replace("<ago>", () => ago(read.front_door!.set_at))}</p>}
                   {/* The probe's warning in plain words, the docs a link away (#118): its whole text, ports and all, is canyon status's. */}
                   {read.warning !== "" && <p role="note" className="text-md text-amber">{S.reachesNode} <a className="text-link no-underline hover:underline" href={FIREWALL_DOCS} target="_blank" rel="noreferrer">{S.reachesNodeHow}</a></p>}
                   {read.grants_note !== "" && <p role="note" className="text-md text-amber">{read.grants_note}</p>}
@@ -204,17 +204,17 @@ export function Settings() {
   );
 }
 
-// A member's read: what is set, and no control, since the PUT answers them 403.
+// A member's read: what is set, and no control, since the PUT answers them 403. The load balancer's ARN, which names
+// the cloud account, and its session cookie are an admin's detail, left out here at the same level (#331).
 function Stored({ door }: { door: FrontDoor }) {
   const rows = door.choice === 2
     ? [["Issuer", door.signin?.issuer], ["Client ID", door.signin?.client_id]]
-    : [["Sign-in proxy", GATEWAYS.find(([one]) => one === door.gateway)?.[1]], ["Issuer", door.issuer], ["Audience", door.audience], ["JWKS URL", door.jwks_url],
-      ["Load balancer ARN", door.alb_arn], ["Session cookie", door.cookie ?? (door.gateway === "alb" ? ALB_COOKIE : undefined)]];
+    : [["Sign-in proxy", GATEWAYS.find(([one]) => one === door.gateway)?.[1]], ["Issuer", door.issuer], ["Audience", door.audience], ["JWKS URL", door.jwks_url]];
   return (
     <div className={CARD}>
       <p className="text-base font-semibold">{door.choice === 2 ? S.proxy : S.gateway}</p>
       {rows.filter(([, value]) => value !== undefined).map(([label, value]) => <p key={label} className="mt-1 font-mono text-sm">{`${label}: ${value}`}</p>)}
-      <p className="mt-1 font-mono text-sm">{example(door.form, door.domain)}</p>
+      <p className="mt-1 font-mono text-sm">{`App addresses: ${example(door.form, door.domain)}`}</p>
       <p className={NOTE}>{certificate(door.form, door.domain)}</p>
     </div>
   );

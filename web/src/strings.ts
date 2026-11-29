@@ -348,6 +348,7 @@ export const S = {
   aiOn: "AI review is on: a model is set up on this Canyon.",
   aiOff: "AI review is off: no model is set up on this Canyon. Scanners still run.",
   frontDoorAdmin: "Only an admin can change how people reach apps.",
+  frontDoorSetBy: "Set by <who>, <ago>",
   // Guardrails › Scanners: a scanner's data a day before it turns stale, or once it has (D5; #2743).
   scannerStaleSoon: "<data> goes stale in <left>, and reviews can't check with <tool> after that. Canyon couldn't refresh it: its logs say why.",
   scannerStale: "<data> is over 5 days old, so reviews can't check with <tool> until Canyon refreshes it. Canyon's logs say why it couldn't.",

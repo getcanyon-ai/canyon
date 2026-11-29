@@ -96,7 +96,7 @@ test("A2 front door, choice 2: the probe passes", async ({ page }) => {
   await door.getByLabel("Client ID").fill(bed("E2E_OIDC_CLIENT_ID"));
   await door.getByLabel("Client secret").fill(secret);
   await door.getByLabel("Domain").fill(bed("E2E_APPS_DOMAIN"));
-  await door.getByRole("radio", { name: `https://claims-portal.preview.${bed("E2E_APPS_DOMAIN")}` }).check(); // the app.env.domain form, by its example address
+  await door.getByRole("radio", { name: `https://<app>.preview.${bed("E2E_APPS_DOMAIN")}` }).check(); // the app.env.domain form, by its example address
   await door.getByRole("button", { name: "Save how people reach apps" }).click();
   // A saved door whose sign-in or address shape changes for every app asks first (#324).
   const ask1 = page.getByRole("group", { name: "Change how people reach every app?" });

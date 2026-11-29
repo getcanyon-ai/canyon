@@ -9,8 +9,11 @@ import { shortDate } from "./Verdict";
 // A producer in the words a person reads, the CLI's words (cli.md §3.1: plain names): the reviewer
 // is the AI review, the custom-rules agent is the custom rules, Canyon's own scanners say so, and a
 // tool is the tool — trivy finds more than dependencies, so it is never renamed for one of them.
+// Each tool is named as Guardrails › Scanners names it (#329), one name everywhere.
 const PLAIN: Record<string, string> = { "canyon-review": "AI review", "custom-rules": "custom rules", "canyon/scanners": "Canyon's scanners" };
-export const plainName = (producer: string) => PLAIN[producer] ?? (producer.startsWith("sarif/") ? producer.slice("sarif/".length) : producer);
+const TOOL: Record<string, string> = { trivy: "Trivy", opengrep: "Opengrep", eslint: "ESLint", grype: "Grype", checkov: "Checkov", gitleaks: "Gitleaks" };
+const toolName = (tool: string) => TOOL[tool] ?? tool;
+export const plainName = (producer: string) => PLAIN[producer] ?? toolName(producer.startsWith("sarif/") ? producer.slice("sarif/".length) : producer);
 
 const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const LABEL = "mb-1 text-md font-medium text-text-dim"; // sentence case, as every form's label (#102)
@@ -104,10 +107,10 @@ function named(entry: FindingRead[]): string {
 }
 
 // foundBy is an entry's found-by line when several of its tools' rules found it (cli.md §3.3): the tools in order,
-// and how many of their rules agreed — `Found by opengrep (2 rules)`, `Found by eslint and opengrep (3 rules)`.
+// and how many of their rules agreed — `Found by Opengrep (2 rules)`, `Found by ESLint and Opengrep (3 rules)`.
 function foundBy(entry: FindingRead[]): string {
   const rules = rulesOf(entry);
-  const tools = [...new Set(rules.map((one) => one.tool))];
+  const tools = [...new Set(rules.map((one) => toolName(one.tool)))];
   const agreed = new Set(rules.map((one) => `${one.tool}\u0000${one.rule}`)).size;
   return `Found by ${tools.length > 1 ? `${tools.slice(0, -1).join(", ")} and ${tools.at(-1)}` : tools[0]}${agreed > 1 ? ` (${agreed} rules)` : ""}`;
 }
@@ -204,7 +207,7 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
       {approval === undefined && !unread && !blocks && atProduction && <p className="mt-1.5 text-md text-text-dim">{S.blocksAtProduction}</p>}
       {approval !== undefined && <p className="mt-1.5 text-base text-text-dim">{approval.reason}</p>}
       {also.length > 0 ? <p className="mt-1.5 text-base text-text-dim">{foundBy([finding, ...also])}</p>
-        : from !== undefined ? <p className="mt-1.5 text-base text-text-dim">{`Found by ${from.tool} · rule ${from.rule}`}</p>
+        : from !== undefined ? <p className="mt-1.5 text-base text-text-dim">{`Found by ${toolName(from.tool)} · rule ${from.rule}`}</p>
         : finding.tool !== undefined && <p className="mt-1.5 text-base text-text-dim">{`Found by ${plainName(finding.tool)}`}</p>}
       {!unread && (
         <>

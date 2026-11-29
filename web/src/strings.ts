@@ -153,9 +153,10 @@ export const S = {
     "No auth in demo mode. Anyone who can reach this port is an admin — bound to localhost only.",
   bannerExposed: "This Canyon is reachable from the network and has no authentication.",
   promoteConfirm: "Production runs the same image as preview, with production's own secrets. Nothing is rebuilt.",
-  // What the promotion's question says first: the app, its version, and what that replaces (#145).
-  promoteReplaces: "Promotes <app> <version>, replacing <old>.",
-  promoteFirst: "Promotes <app> <version>. Nothing runs in production.",
+  // The promotion's question, D5's before production changes everywhere, then what production runs now (#145, #329).
+  promoteAsk: "Promote <app> <version> to production?",
+  promoteReplaces: "It replaces <old> in production.",
+  promoteFirst: "Production runs nothing yet.",
   promoteAnyway: "Promote <version> anyway",
   inProduction: "<version> is in production.",
   promoted: "Promotion of <app> started. Production shows the new version here once it is live.",
@@ -1335,6 +1336,8 @@ export const LIBRARIES = {
   inOs: "system libraries",
   inTools: "build tools",
   advisory: "<vulnerability> · fixed in <fixed>",
+  packages: "<n> packages with known vulnerabilities",
+  packagesOne: "1 package with known vulnerabilities",
   notes: "<n> notes",
   notesOne: "1 note",
   note: { no_fix: "no fix published", unknown: "Canyon can't tell what put it there", not_checked: "not checked", unplaced: "Canyon can't tell which part of the image it's in" } as Record<string, string>,

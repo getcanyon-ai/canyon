@@ -40,13 +40,13 @@ describe("a review as it goes", () => {
     render(<Harness going />);
     await vi.waitFor(() => expect(screen.getByRole("list", { name: "Review" })).toBeDefined());
     expect(steps("Review")).toEqual([
-      "gitleaks nothing found3 s",
-      "trivy Waiting its turn: 2nd in line on this hostqueued",
-      "opengrep running22 s",
+      "Gitleaks nothing found3 s",
+      "Trivy Waiting its turn: 2nd in line on this hostqueued",
+      "Opengrep running22 s",
       "AI review 1 finding2 min 0 s", // whole seconds, never "1 min 60 s"
     ]);
     expect(steps("After review")).toEqual(["Build Waiting its turn on this hostqueued"]);
-    expect(screen.getByText("2 of 4 checks done. trivy is waiting its turn on this host.")).toBeDefined();
+    expect(screen.getByText("2 of 4 checks done. Trivy is waiting its turn on this host.")).toBeDefined();
   });
 
   // A deploy that reuses an image runs no build: its one build.log row says so (contracts/events.md,

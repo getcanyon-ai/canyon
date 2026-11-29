@@ -122,8 +122,8 @@ describe("Finding", () => {
 
   // A card names what found it, from the run read's tool, in the words the review list uses (the test cluster
   // audit: an AI finding couldn't be told from a scanner's on the card itself).
-  it("says which tool found it", () => {
-    for (const [tool, said] of [["canyon-review", "Found by AI review"], ["sarif/opengrep", "Found by opengrep"]] as const) {
+  it("says which tool found it, by the name Guardrails › Scanners gives it", () => {
+    for (const [tool, said] of [["canyon-review", "Found by AI review"], ["sarif/opengrep", "Found by Opengrep"], ["sarif/trivy", "Found by Trivy"], ["sarif/checkov", "Found by Checkov"], ["sarif/eslint", "Found by ESLint"], ["sarif/gitleaks", "Found by Gitleaks"]] as const) {
       render(<Finding finding={{ ...blocking, tool }} app="claims-portal" />);
       expect(screen.getByText(said)).toBeDefined();
       cleanup();

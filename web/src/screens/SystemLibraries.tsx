@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ApiError, getImage, said, waiting, type ImageFinding, type ImageRead, type Status } from "../api";
-import { LIBRARIES as L, S } from "../strings";
+import { KNOWN_VULN, LIBRARIES as L, S } from "../strings";
 import { ago } from "../ui/Age";
 import { Chip } from "../ui/Chip";
 
@@ -19,14 +19,21 @@ const placeOf = (cls: string) => (cls === "os" ? L.inOs : L.inTools);
 const fill = (text: string, values: Record<string, string>) => text.replace(/<(\w+)>/g, (all, key: string) => values[key] ?? all);
 
 // A package's counted findings together, in the read's order: most severe first, so its first is its severity.
+// Each package by its name and version, each of its vulnerabilities once (#326): one package two layers hold, as Go's
+// standard library in two binaries, is one finding per layer, and one vulnerability to a person.
 function byPackage(findings: ImageFinding[]): ImageFinding[][] {
   const out = new Map<string, ImageFinding[]>();
   for (const one of findings) {
     const key = `${one.dependency.name}\u0000${one.dependency.version}`;
-    out.set(key, [...(out.get(key) ?? []), one]);
+    const held = out.get(key) ?? [];
+    if (!held.some((other) => other.dependency.vulnerability === one.dependency.vulnerability)) out.set(key, [...held, one]);
   }
   return [...out.values()];
 }
+
+// What fixes it, in D5's words (#326): the system libraries' own fix as the server says it, and the build tools' next
+// update, never the buildpack or launcher that brings it.
+const fixOf = (one: ImageFinding) => (one.class === "os" ? one.properties.canyon.fix : KNOWN_VULN.toolsFix);
 
 // What Canyon's patches fixed, one line per package, its vulnerabilities together and where it was (#2631): patched[]
 // names one fix per vulnerability.
@@ -48,7 +55,7 @@ function PackageCard({ findings }: { findings: ImageFinding[] }) {
   const { severity } = first.properties.canyon;
   const head = fill(findings.length === 1 ? L.headOne : L.head, { name, version, n: String(findings.length) });
   const places = [...new Set(findings.map((one) => placeOf(one.class)))];
-  const fixes = [...new Set(findings.map((one) => one.properties.canyon.fix))];
+  const fixes = [...new Set(findings.map(fixOf))];
   return (
     <article aria-label={head} className="rounded-xl border border-border bg-surface px-3.5 py-3">
       <div className="flex flex-wrap items-baseline gap-2">
@@ -65,17 +72,26 @@ function PackageCard({ findings }: { findings: ImageFinding[] }) {
 }
 
 function EnvRead({ name, read }: { name: string; read: ImageRead }) {
-  const mark = read.state === "could_not_check" ? "✗" : read.state === "checked" && read.findings.length === 0 ? "✓" : "·";
-  const tone = mark === "✗" ? "text-critical" : mark === "✓" ? "text-ok" : "text-text-dim";
+  const mark = read.state === "could_not_check" ? "✗ " : read.state === "checked" && read.findings.length === 0 ? "✓ " : ""; // no mark, never a stray "· " (#326)
+  const tone = mark === "✗ " ? "text-critical" : mark === "✓ " ? "text-ok" : "text-text-dim";
+  const packages = byPackage(read.findings);
   return (
     <section aria-label={`${name} system libraries`} className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h3 className="text-md font-semibold">{name}</h3>
-      <p className={`text-base ${tone}`}>{`${mark} ${read.why}`}</p>
+      <p className={`text-base ${tone}`}>{`${mark}${read.why}`}</p>
       {read.state === "checked" && read.scanned_at !== null && read.db_built_at !== null && (
         <p className="text-md text-text-faint">{fill(L.checked, { listed: ago(read.scanned_at), data: ago(read.db_built_at) })}</p>
       )}
       {fixedLines(read.patched ?? []).map((line) => <p key={line} className="text-md text-ok">{line}</p>)}
-      {byPackage(read.findings).map((findings) => <PackageCard key={`${findings[0]!.dependency.name} ${findings[0]!.dependency.version}`} findings={findings} />)}
+      {/* folded, as the notes are (#326): the why above counts them */}
+      {packages.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-md text-text-dim">{packages.length === 1 ? L.packagesOne : fill(L.packages, { n: String(packages.length) })}</summary>
+          <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
+            {packages.map((findings) => <PackageCard key={`${findings[0]!.dependency.name} ${findings[0]!.dependency.version}`} findings={findings} />)}
+          </div>
+        </details>
+      )}
       {read.notes.length > 0 && (
         <details>
           <summary className="cursor-pointer text-md text-text-dim">{read.notes.length === 1 ? L.notesOne : fill(L.notes, { n: String(read.notes.length) })}</summary>

@@ -804,7 +804,7 @@ blocking findings that are one dependency's from one tool — the run read's `de
 stood, among what blocks while any of them is not approved and among the rest once all are:
 
 > `blocks` `Critical` **lodash 4.17.4: 5 known vulnerabilities**
-> Found by trivy
+> Found by Trivy
 > `package-lock.json:17 · lodash 4.17.4`
 >
 > Lodash: Prototype pollution in utilities function
@@ -818,7 +818,8 @@ stood, among what blocks while any of them is not approved and among the rest on
 > `[ Copy for your agent ]` `[ Approve all 5 for lodash 4.17.4 ]`
 
 - **Its head** is the highest severity among them and `<name> <version>: <n> known vulnerabilities`
-  (`1 known vulnerability` for one), `<n>` counting its findings, then `Found by <tool>`.
+  (`1 known vulnerability` for one), `<n>` counting its findings, then `Found by <tool>`, each tool by the name
+  Guardrails › Scanners gives it: `Trivy`, `Opengrep`, `ESLint`, `Grype`, `Checkov`, `Gitleaks` (#329).
 - **No snippet.** A dependency's region is a lockfile entry, hidden whole (finding.md), so the card
   shows one line in its place: `<file>:<line> · <name> <version>`, the first finding's line in each
   file its findings name, one line a file.
@@ -856,7 +857,7 @@ read numbers each finding's entry (contracts/finding.md, *One problem, one entry
 joins by that number alone: the findings of one entry are one card where the first stood. A
 package's CVEs are the dependency card above, blocking or advisory; one Canyon rule on one line found
 by several tools' rules is one finding card, the first finding's title, place and excerpt, its
-`Found by` line naming each tool and how many of their rules agreed (`Found by opengrep (2 rules)`),
+`Found by` line naming each tool and how many of their rules agreed (`Found by Opengrep (2 rules)`),
 and its approval acts on every finding of it together. Every count — the headline's `<n> blocking
 findings`, the verdict, the Review cell, `What blocks <version> <n>`, each advisory group's,
 `Doesn't block <n> findings` and the fleet's details panel's headline — counts entries, open while
@@ -1019,14 +1020,17 @@ adds under the app's own code: system libraries such as OpenSSL, and the build t
 and start the app.` Under `Preview` and `Production`, each its own region:
 
 - the read's `why`, the server's words, after `✓` when it checked and counts nothing, `✗` in red when it `could not
-  check`, else `·`; then, when it checked, `Packages listed <ago> · checked against vulnerability data from <ago>`
+  check`, else with no mark (#326); then, when it checked, `Packages listed <ago> · checked against vulnerability data from <ago>`
   (`scanned_at`, `db_built_at`);
 - each package `patched[]` names, once, `Fixed by Canyon · <name> <from> → <to> · <vulnerability> · <place>`, its
   vulnerabilities joined by `, ` and `<place>` where it was, as below (amended 2026-11-03, #2631);
-- each counted package one card, its findings together: its severity, `<name> <version>: <n> known vulnerabilities`,
-  where it is — `system libraries` for the `os` class, `build tools` for `runtime` and `lifecycle`, never the class's
-  own name — each `<vulnerability> · fixed in <fixed>`, and the finding's fix. No `Copy for your agent` and no
-  approval: nothing in it is the app's to change;
+- each counted package one card, folded under `<n> packages with known vulnerabilities` (`1 package with known
+  vulnerabilities`), closed until opened (#326), its findings together: its severity, `<name> <version>: <n> known
+  vulnerabilities`, where it is — `system libraries` for the `os` class, `build tools` for `runtime` and `lifecycle`,
+  never the class's own name — each `<vulnerability> · fixed in <fixed>` once, however many layers hold the package
+  (Go's standard library in two binaries is one card and each vulnerability once, `<n>` counting them), and what fixes
+  it: an `os` finding's own fix, and for the build tools `Waits for Canyon's next build tools update` (D5), never the
+  buildpack or launcher that brings it. No `Copy for your agent` and no approval: nothing in it is the app's to change;
 - the notes folded under `<n> notes`, each `<name> <version> · <why>` — `no fix published`, `Canyon can't tell what
   put it there`, `not checked` — and where it is, when Canyon can tell.
 
@@ -1167,12 +1171,13 @@ If only one animation in Canyon gets built carefully, it's this one.
 
 Click → a small confirm inline in the same panel, not a modal:
 
-> Promotes claims-portal v1.4, replacing v1.3.
-> Production runs the same image as preview, with production's own secrets. Nothing is rebuilt.
+> **Promote claims-portal v1.4 to production?**
+> It replaces v1.3 in production.
 > `[ Promote v1.4 ]`  `Cancel`
 
-With nothing in production the first line reads `Promotes claims-portal v1.4. Nothing runs in
-production.` The keyboard lands on `Cancel`, so the Enter that asked can't also answer (amended
+The question is D5's before production changes, the same as the CLI's and the approval page's; under it, what
+production runs now, never again what the card above it says (amended 2026-11-29, #329). With nothing in production
+the second line reads `Production runs nothing yet.` The keyboard lands on `Cancel`, so the Enter that asked can't also answer (amended
 2026-11-23, #145). Where the question warns, of what preview answered, what production will refuse,
 or a secret production lacks or that couldn't be read, the button reads `Promote v1.4 anyway`, secondary.
 

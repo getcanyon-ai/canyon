@@ -160,10 +160,11 @@ type egressReplica struct {
 	CurrentAt *time.Time `json:"current_at"`
 }
 
-// egressReplicas is every replica that asked for the policy in the last day, by name.
+// egressReplicas is every replica live now, as the convergence wait counts one (runs.ReplicaLive), by name: one a
+// rollout replaced is gone from the list, never a proxy whose rules grow old (#328).
 func egressReplicas(ctx context.Context, q querier) ([]egressReplica, error) {
 	rows, err := q.Query(ctx, `SELECT replica, CASE WHEN have_seq IS NOT NULL THEN have_epoch || ':' || have_seq END, date_trunc('second', seen_at), date_trunc('second', current_at)
-		FROM egress_replicas WHERE seen_at > now() - interval '1 day' ORDER BY replica COLLATE "C"`)
+		FROM egress_replicas WHERE seen_at > now() - make_interval(secs => $1) ORDER BY replica COLLATE "C"`, runs.ReplicaLive.Seconds())
 	if err != nil {
 		return nil, err
 	}

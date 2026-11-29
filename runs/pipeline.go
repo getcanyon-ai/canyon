@@ -1912,10 +1912,11 @@ func SetNetworkTx(ctx context.Context, tx pgx.Tx, project string, internal *bool
 	return err
 }
 
-// replicaLive is how recently an egress-control replica must have asked for the policy to count as live: egress-control's
+// ReplicaLive is how recently an egress-control replica must have asked for the policy to count as live: egress-control's
 // own callersKept, as long as a replica cut off from the server still serves the policy it holds (design/EGRESS.md
-// §3.2; #2789's review): one seen 16 s ago may still let through what a change refuses, so it is waited for.
-const replicaLive = 30 * time.Second
+// §3.2; #2789's review): one seen 16 s ago may still let through what a change refuses, so it is waited for. Settings ›
+// Outbound calls lists the replicas live by it (#328).
+const ReplicaLive = 30 * time.Second
 
 // converge narrows env's trusted roots, before its /run, to those it trusted already that the /run carries too —
 // old and new instances may both serve until the old are gone (contracts/routes.md, Interception, Trust) — and,
@@ -1959,7 +1960,7 @@ func (p *Pipeline) converge(ctx context.Context, app, env string, roots []string
 // and an outbound rule's alike (design/EGRESS.md §3.2, Convergence; #2789).
 const EgressConverge = 30 * time.Second
 
-// EgressBehind waits, at most max, until every egress-control replica live within replicaLive holds version target
+// EgressBehind waits, at most max, until every egress-control replica live within ReplicaLive holds version target
 // of the policy's epoch, or a later one: "" once none is behind, else the first behind at max, by name. With no
 // replica live — read so, never assumed — none is behind. A replica holding another epoch's version, or none it could
 // say, is behind. An error reading the version or the replicas, or ctx's, is answered: the wait is never skipped.
@@ -1969,7 +1970,7 @@ func EgressBehind(ctx context.Context, pool *pgxpool.Pool, target int64, max tim
 	for {
 		var behind *string
 		if err := pool.QueryRow(ctx, `SELECT min(replica COLLATE "C") FROM egress_replicas WHERE seen_at > now() - make_interval(secs => $1)
-			AND (have_epoch IS DISTINCT FROM (SELECT epoch FROM egress_policy) OR have_seq IS NULL OR have_seq < $2)`, replicaLive.Seconds(), target).Scan(&behind); err != nil {
+			AND (have_epoch IS DISTINCT FROM (SELECT epoch FROM egress_policy) OR have_seq IS NULL OR have_seq < $2)`, ReplicaLive.Seconds(), target).Scan(&behind); err != nil {
 			return "", err
 		}
 		if behind == nil {

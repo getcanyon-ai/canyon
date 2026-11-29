@@ -247,7 +247,7 @@ func TestRunWaitsForEveryReplica(t *testing.T) {
 			}
 		}
 	}
-	// a holds a version later than any here and b the one before the env, both seen within replicaLive of the bound: a
+	// a holds a version later than any here and b the one before the env, both seen within runs.ReplicaLive of the bound: a
 	// that had to poll its way to the version within the bound would be behind itself on a slow runner, and named first
 	began := time.Now()
 	_, _, _, err := pipe.RunApp(ctx, "gr_8f2a", "claims-portal", "preview", image, runs.Egress{Via: "canyon"}, "")

@@ -1,6 +1,6 @@
 {{- /* The bootstrap Job (files/bootstrap.py): Pocket ID's users, group and clients, then Canyon's
      preferences and, once setup is finished, its front door, from values. It signs in to Canyon as the first Pocket ID user, so it needs the
-     bundled Pocket ID; without it, set the front door on Settings › App hosting. */}}
+     bundled Pocket ID; without it, set the front door on Settings › Hosting. */}}
 {{- if and .Values.bootstrap.enabled .Values.auth.pocketId.enabled }}
 {{- $p := .Values.auth.pocketId }}
 {{- $d := include "canyon.domain" . }}

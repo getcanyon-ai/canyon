@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { endSession, listSessions, putPreferences, said, type ListedSession, type Overridable, type Preferences, type PreferencesEdit } from "../api";
-import { APPROVAL, S, SESSIONS } from "../strings";
+import { S, SESSIONS } from "../strings";
 import { Button } from "../ui/Button";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 import { AskFirst } from "../ui/AskFirst";
-import { useSaveChoice } from "../ui/Saved";
 import { SaveSection } from "../ui/SaveSection";
 
 const H2 = "mt-5 text-2xl font-semibold";
@@ -248,7 +247,7 @@ function ResponderFields({ record, emails, setEmails, claim, setClaim, value, se
   );
 }
 
-// Settings › Organisation: the org's name, saved on its own. A pinned name has no Save: its only answer is set_by_operator.
+// Settings › General: the org's name, saved on its own. A pinned name has no Save: its only answer is set_by_operator.
 export function OrganisationSettings({ record, adopt }: { record: Preferences; adopt: (answer: Preferences) => void }) {
   const draft = useOrgDraft(record);
   const admin = isAdmin(record);
@@ -264,7 +263,7 @@ export function OrganisationSettings({ record, adopt }: { record: Preferences; a
   );
 }
 
-// Settings › People & sign-in: who may sign in, who administers Canyon, and the groups claim — the
+// Settings › People: who may sign in, who administers Canyon, and the groups claim — the
 // same fields as onboarding's steps, in the same order and the same words, because an org changing
 // its membership a year later should meet the form it already filled in (design/ONBOARDING.md §3).
 // One Save for the page, sending only the keys that changed: a key the environment pins is never
@@ -300,11 +299,6 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
   }
   const grouping: PreferencesEdit = admin && !groupsPinned && differs(record.groups_claim, groups) ? { groups_claim: groups } : {};
   const send = (edit: PreferencesEdit, took: (answer: Preferences) => void) => () => putPreferences(edit).then((answer) => { adopt(answer); took(answer); });
-  // The production switch decides whether agents may promote with no person, the biggest protection there is, so it
-  // asks first either way, saying what changes (D16).
-  const production = useSaveChoice();
-  const [approving, setApproving] = useState<boolean | null>(null); // the state asked about, before yes
-  const approve = (on: boolean) => void production.save(() => putPreferences({ prod_approval: on }).then((answer) => { adopt(answer); setApproving(null); }));
 
   return (
     <>
@@ -346,22 +340,6 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
                 : <Values values={record.groups_claim === "" ? [] : [record.groups_claim]} empty="No group claim is set." />}
           <p className={NOTE}>The claim in a person's sign-in that lists their groups, often groups. Once it's set, owners can share an app with a group. Canyon reads it each time someone signs in.</p>
           <SaveSection label="Save the group claim" changed={has(grouping)} save={send(grouping, (answer) => setGroups(answer.groups_claim))} />
-        </section>
-        <section aria-label="Production">
-          <h2 className={H2}>Production</h2>
-          <label className="mt-3 flex items-center gap-2 text-base">
-            <input type="checkbox" checked={approving ?? record.prod_approval} disabled={!admin || production.sending}
-              onChange={(event) => { production.clear(); setApproving(event.target.checked === record.prod_approval ? null : event.target.checked); }} />
-            {APPROVAL.switchLabel}
-          </label>
-          <p className={NOTE}>{APPROVAL.switchNote}</p>
-          {approving !== null && (
-            <AskFirst question={approving ? APPROVAL.askOn : APPROVAL.askOff} yes={approving ? APPROVAL.yesOn : APPROVAL.yesOff} danger={!approving}
-              busy={production.sending} onYes={() => approve(approving)} onNo={() => setApproving(null)}>
-              <p className="text-md">{approving ? APPROVAL.meansOn : APPROVAL.meansOff}</p>
-            </AskFirst>
-          )}
-          {production.line()}
         </section>
       </section>
     </>

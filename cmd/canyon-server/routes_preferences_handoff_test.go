@@ -167,7 +167,7 @@ func TestTheAuditRowCarriesRunByAndAccessGraceBeforeAndAfter(t *testing.T) {
 }
 
 // The front door's read names what this server lacks to serve run_by: org, in the PUT's order, so
-// Settings › App hosting can say why before anyone tries (#2010); a Docker host lacks nothing it could use.
+// Settings › Hosting can say why before anyone tries (#2010); a Docker host lacks nothing it could use.
 func TestTheFrontDoorReadNamesWhatHandOffNeedsOfTheServer(t *testing.T) {
 	pool, _ := migrated(t)
 	docker, _ := start(t, pool, time.Hour)

@@ -285,7 +285,7 @@ func TestAPatchBehindAnUnprobedDoorShowsTheLineAndRunsNothing(t *testing.T) {
 	if state != "failed" || reason != "error" || f.Runs.Load() != runs {
 		t.Fatalf("a patch behind an unprobed door: %s/%s, %d /run(s) after the deploy's %d", state, reason, f.Runs.Load(), runs)
 	}
-	if lines := lastLines(t, ctx, p, run); len(lines) == 0 || lines[len(lines)-1] != "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › App hosting." {
+	if lines := lastLines(t, ctx, p, run); len(lines) == 0 || lines[len(lines)-1] != "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › Hosting." {
 		t.Fatalf("its last line: %q", lines)
 	}
 }

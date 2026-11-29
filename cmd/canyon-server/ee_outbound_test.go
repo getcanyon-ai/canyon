@@ -502,7 +502,7 @@ func TestCredentialRoutesGateRoutesAndTrust(t *testing.T) {
 			t.Errorf("%s reads the setting: %d %s, want credential_routes false", who, code, lastBody)
 		}
 	}
-	const off = `{"error":"credential_routes_off","message":"Canyon adds no credentials to apps' calls until an admin turns them on in Settings › Outbound"}`
+	const off = `{"error":"credential_routes_off","message":"Canyon adds no credentials to apps' calls until an admin turns them on in Settings › Outbound calls"}`
 	if code, _, _ := do(t, h.carl, http.MethodPut, h.base+routePath("preview", "api.stripe.com"), routeBody("Authorization", "bearer", routeValue)); code != 409 || lastBody != off {
 		t.Errorf("a route while credential routes are off: %d %s, want 409 %s", code, lastBody, off)
 	}

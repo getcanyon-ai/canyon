@@ -1,11 +1,9 @@
 import { useEffect, useId, useState } from "react";
-import { dryRunCustomRule, getCustomRules, getPlaybooks, putCustomRule, said, type CustomRule, type DryRunApp, type PlaybookEntry, type Policy, type PolicyState } from "../api";
+import { dryRunCustomRule, getCustomRules, getPlaybooks, putCustomRule, said, type CustomRule, type DryRunApp, type PlaybookEntry } from "../api";
 import { S } from "../strings";
 import { shortDate } from "../ui/Verdict";
 import { actorName } from "../ui/Actor";
 import { Button } from "../ui/Button";
-import { Dial } from "../ui/Dial";
-import { Impact, Scheduled, type Flow } from "./PolicyChange";
 
 const H3 = "mt-6 text-base font-semibold";
 const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
@@ -19,9 +17,9 @@ export const slugOf = (name: string) =>
   name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-+/, "").slice(0, 40).replace(/-+$/, "");
 
 
-// The org's own rules, written in plain words and checked on every review, by code where Canyon can and
-// by its AI otherwise: each one installs Off and takes the policies' dial.
-export function CustomRules({ policies, flow, saved }: { policies: Policy[]; flow: Flow; saved: () => void }) {
+// The org's own rules, written in plain words and checked on every review, by code where Canyon can and by its AI
+// otherwise: each one installs Off, and its Dial is its row in the gates above, as every rule's is (#277).
+export function CustomRules({ saved }: { saved: () => void }) {
   const [rules, setRules] = useState<CustomRule[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [editing, setEditing] = useState<CustomRule | "new" | null>(null);
@@ -51,18 +49,14 @@ export function CustomRules({ policies, flow, saved }: { policies: Policy[]; flo
   };
   return (
     <section aria-label="Custom rules">
-      <h3 className={H3}>Custom rules</h3>
+      <h2 className={H3}>Custom rules</h2>
       <p className="mt-1 text-md text-text-dim">Your org's own rules, checked on every review: by code where what Canyon reads of an app decides the rule, and by Canyon's AI otherwise. A new rule starts Off: start in Advisory to see what it finds.</p>
       {refusal !== null && <p className="mt-2.5 text-base text-critical">{refusal}</p>}
       {rules?.map((rule) => {
-        const policy = policies.find((one) => one.id === rule.rule);
         if (editing !== "new" && editing?.rule === rule.rule) return <Editor key={rule.rule} rule={rule} taken={[]} done={done} cancel={() => setEditing(null)} />;
         return (
-          <section key={rule.rule} id={`rule-${rule.rule}`} aria-label={rule.name} className={CARD}>
-            <span className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-base">{rule.name}</span>
-              {policy !== undefined && <Dial name={rule.name} value={flow.state(policy)} change={(state: PolicyState) => void flow.ask(policy, { state })} />}
-            </span>
+          <section key={rule.rule} aria-label={rule.name} className={CARD}>
+            <span className="text-base">{rule.name}</span>
             <p className="mt-2 text-md break-words whitespace-pre-wrap">{rule.instructions}</p>
             <p className="mt-1 text-md">{rule.check.by === "code" ? S.checkedByCode.replace("<says>", rule.check.says ?? "") : S.checkedByAI}</p>
             {rule.playbook !== null && <p className="mt-1 text-md">{S.rulePlaybookLine.replace("<slug>", rule.playbook)}</p>}
@@ -75,8 +69,6 @@ export function CustomRules({ policies, flow, saved }: { policies: Policy[]; flo
               {rule.check.by === "code" && <button type="button" className="text-link" aria-label={`${S.dryRun}: ${rule.name}`} onClick={() => tryOn(rule.rule)}>{S.dryRun}</button>}
               <a className="text-link no-underline hover:underline" href={`#/audit?rule=${encodeURIComponent(rule.rule)}`}>History</a>
             </span>
-            {policy !== undefined && <Scheduled rule={policy} flow={flow} />}
-            {policy !== undefined && <Impact flow={flow} rule={policy} />}
           </section>
         );
       })}

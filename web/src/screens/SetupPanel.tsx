@@ -67,7 +67,7 @@ function Proposal({ p }: { p: SetupProposal }) {
         </>
       )}
       {done ? (
-        <p role="status" className="mt-2.5 text-md text-ok">Set. <a className="text-link" href="#/guardrails/policies">See it in Policies</a></p>
+        <p role="status" className="mt-2.5 text-md text-ok">Set. <a className="text-link" href="#/guardrails/rules">See it in Rules</a></p>
       ) : (
         <>
           <p className="mt-2.5 text-md text-text-dim">Nothing has changed yet. Nothing currently in production is taken down.</p>

@@ -105,7 +105,7 @@ func TestTheChatChannelsAreAnAdminsAlone(t *testing.T) {
 	agent := signedIn(t, ctx, pool, base, "dana@meridian.example", "dana@meridian.example", false)
 	asAgent(t, ctx, pool, agent, base)
 	if code, _, _ := do(t, agent, http.MethodPut, path, `{"name":"#all-hands","kind":"slack"}`); code != 403 ||
-		lastBody != `{"error":"person_required","message":"A person adds or changes a chat channel in Canyon's dashboard: Settings › Integrations."}` {
+		lastBody != `{"error":"person_required","message":"A person adds or changes a chat channel in Canyon's dashboard: Settings › Notifications."}` {
 		t.Fatalf("an agent under the admin changed a channel: %d %s", code, lastBody)
 	}
 	if n := count(t, ctx, pool, "SELECT count(*) FROM audit_events WHERE action = 'denied' AND project_id IS NULL AND detail->>'action' LIKE 'PUT /api/v1/integrations/channels/%' AND detail->>'error' IN ('person_required', 'dashboard_required')"); n != 3 {

@@ -68,7 +68,7 @@ database client must connect, `canyon db connect` prints a url that carries a
 token: never paste it anywhere but that client.
 
 If `canyon db` answers `db_sessions_off`, pass its sentence to the user: an
-admin turns database sessions on in Settings › Databases. Don't look for another
+admin turns database sessions on in Settings › Hosting. Don't look for another
 way into the database.
 
 An app that gives its users roles declares each one, with a line saying what the

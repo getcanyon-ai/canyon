@@ -1,0 +1,327 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { BETA, getAuthConfig, getPolicies, getPreferences, GO_LIVE, previewPolicy, putPreferences, said, type Addition, type Policy, type PolicyState, type Preferences, type Preview } from "../api";
+import { APPROVAL, S } from "../strings";
+import { AskFirst } from "../ui/AskFirst";
+import { Chip } from "../ui/Chip";
+import { Dial } from "../ui/Dial";
+import { Icon } from "../ui/Icon";
+import { useSaveChoice } from "../ui/Saved";
+import { CustomRules } from "./CustomRules";
+import { Impact, RuleQuestion, Scheduled, usePolicyChanges, type Flow, type Gate } from "./PolicyChange";
+import { hashQuery } from "./query";
+
+// One sentence of what each shipped rule is about, beside its name on Guardrails › Rules. A rule with no line here (a
+// newer server's) shows its name alone.
+export const POLICY_MEANING: Record<string, string> = {
+  "secrets.client-bundle": "A live key in code that people download or that ships in the image.",
+  "sql.string-concat": "Queries made by pasting user input into SQL.",
+  "prod.clean-gate": "Only versions that passed review reach production.",
+  "prod.human-approval": "A person promotes, or their agent from the CLI. The switch above can have a person approve each promotion in the dashboard.",
+  "auth.unauthenticated-route": "App routes anyone can reach without signing in.",
+  "deps.known-vuln": "Packages with published security advisories.",
+  "stack.blessed": "Apps built on a stack the org approved.",
+  "owner.required": "Someone who gets asked when it breaks.",
+  "perf.unbounded-refetch": "Lists that read everything again on every keystroke.",
+  "design.org-system": "Apps use components from the org's design system.",
+  "code.injection": "User input that reaches commands, files, pages or URLs.",
+  "iac.misconfig": "Dockerfiles, Kubernetes and Terraform that fail their benchmark checks.",
+  "sarif.gitleaks": "Keys, tokens and passwords written into the code.",
+};
+
+// The three places a version can be, in order, and who moves it there; each sits before its gate.
+const STAGES = [["Upload", "agent or person", "order-1"], ["Preview", "agents deploy", "order-3"], ["Production", "people promote", "order-5"]] as const;
+const GATE = { "Before preview": "gate-preview", "Before production": "gate-production" } as const;
+const CARD = "relative flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3";
+const ROW = "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 max-[520px]:flex-wrap";
+const TEXT = "grid min-w-0 flex-1 gap-0.5 max-[520px]:basis-[calc(100%-24px)]";
+// The row a link names (?rule=): marked, so the reader sees which of the rows they were sent to.
+const LINKED = "bg-accent-dim shadow-[inset_3px_0_0_var(--color-accent)]";
+
+// One gate: its name, its line (D14), and its checks. It takes the focus of the line that links it.
+function Card({ title, line, children, place }: { title: keyof typeof GATE; line: string; children: ReactNode; place: string }) {
+  return (
+    <section id={GATE[title]} aria-label={title} tabIndex={-1} className={`${CARD} ${place}`}>
+      <h2 className="flex items-center gap-2 text-base font-semibold"><Icon name="guardrails" />{title}</h2>
+      <p className="mb-1 text-md text-text-dim">{line}</p>
+      {children}
+    </section>
+  );
+}
+
+// The way to a gate from under the tabs (#118): the second starts far below the fold. A button, since a screen's hash is its route.
+const toGate = (title: keyof typeof GATE) => {
+  const gate = document.getElementById(GATE[title]);
+  gate?.scrollIntoView?.({ block: "start" });
+  gate?.focus();
+};
+
+// One org rule in one gate: what it is, its Dial there, named `label` (a rule in both gates is named for the gate in its
+// second), what it blocks today, and the question a change to it asks. A rule before preview also carries, under its
+// Dial, the checkbox that places it before production or takes it out again. The rule a link names (?rule=) is marked,
+// and the id it is found by is its row before preview, or its only row.
+function Check({ rule, gate, label, flow, today, linked, here, place, more }: {
+  rule: Policy; gate: Gate; label: string; flow: Flow; today?: Preview | string; linked: boolean; here: boolean;
+  place?: { placed: boolean; toggle: () => void }; more?: ReactNode;
+}) {
+  const asked = flow.of(rule.id);
+  const first = gate === "state";
+  return (
+    <section id={first ? `rule-${rule.id}` : undefined} aria-label={label} aria-current={linked && first ? "true" : undefined}
+      className={`${ROW} border-border ${linked && first ? LINKED : "bg-surface"}`}>
+      <span className={TEXT}>
+        <span className="flex flex-wrap items-center gap-x-2 text-base font-medium">{rule.name}{BETA.includes(rule.id) && <Chip tone="beta">{S.beta}</Chip>}</span>
+        {POLICY_MEANING[rule.id] !== undefined && <span className="text-md text-text-dim">{POLICY_MEANING[rule.id]}</span>}
+        {more}
+        <Scheduled rule={rule} gate={gate} flow={flow} />
+        {/* What it blocks today, said once it has something to say (#118): a column of "No app is affected today." is noise. */}
+        {asked === undefined && first && today !== undefined && (typeof today === "string" || today.would_block.length > 0) && <Impact flow={flow} rule={rule} today={today} />}
+        <RuleQuestion flow={flow} rule={rule} here={here} />
+      </span>
+      <span className="flex flex-col items-start gap-1">
+        <Dial name={label} value={flow.state(rule, gate)} change={(state) => void flow.ask(rule, { [gate]: state })} />
+        {/* A checkbox, ticked while the check is there (#118). */}
+        {place !== undefined && (
+          <label className="flex items-center gap-1.5 text-md text-text-dim">
+            <input type="checkbox" aria-label={`Also before production: ${rule.name}`} checked={place.placed} onChange={place.toggle} />
+            Also before production
+          </label>
+        )}
+      </span>
+    </section>
+  );
+}
+
+// An app's addition, drawn dashed and read here: its owner adds and removes it on the app.
+function Added({ rule, one, state }: { rule: Policy; one: Addition; state: PolicyState }) {
+  const name = `${rule.name}, ${one.project} only`;
+  return (
+    <section aria-label={name} className={`${ROW} border-dashed border-border-strong bg-surface-2`}>
+      <span className={TEXT}>
+        <span className="text-base font-medium">{rule.name}</span>
+        <span className="text-md text-text-dim">{`${one.project} only · added by ${one.set_by.display}`}</span>
+      </span>
+      <Dial name={name} value={state} />
+    </section>
+  );
+}
+
+// Guardrails › Rules (D14; #277): the two gates every version passes, Upload → Before preview → Preview → Before
+// production → Production, each rule one row at its state in that gate, with what it is about, what it blocks today, and
+// the apps' additions dashed beside them. The stages stack: pages stop growing at 1280px, so side by side the gates never
+// had room for a rule's name (#118). An admin places a rule before production with its checkbox and sets it in either
+// gate with its Dial, and each change asks first, under its rule, with what it would keep from production today (D16).
+// Before production also holds whether a person approves each promotion; the org's own rules are written below.
+export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Preferences) => void }) {
+  const [rows, setRows] = useState<Policy[] | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  // A rule saved here replaces its row; a custom rule saved below joins them, Off, on the next read.
+  const flow = usePolicyChanges((policy) => setRows((list) => list && (list.some((one) => one.id === policy.id) ? list.map((one) => (one.id === policy.id ? policy : one)) : [...list, policy])));
+  const [reads, setReads] = useState(0);
+  useEffect(() => {
+    let live = true;
+    getPolicies().then((answer) => { if (live) { setRows(answer.policies); setFailure(null); } }, (err: unknown) => { if (live) setFailure(said(err)); });
+    return () => { live = false; };
+  }, [reads]);
+
+  // What each rule blocks today before preview, or in its only gate: the server's preview of the rule at its own state,
+  // one per row, read again whenever the rows are. A preview that fails says why in its row.
+  // ponytail: one preview per rule per read; a count on GET /api/v1/policies if the rules grow many.
+  const [today, setToday] = useState<Record<string, Preview | string>>({});
+  useEffect(() => {
+    if (rows === null) return;
+    let live = true;
+    setToday({});
+    for (const rule of rows) {
+      previewPolicy(rule.id, rule.production === undefined ? { state: rule.state } : { state: rule.state, production: rule.production }).then(
+        (answer) => { if (live) setToday((all) => ({ ...all, [rule.id]: answer })); },
+        (err: unknown) => { if (live) setToday((all) => ({ ...all, [rule.id]: said(err) })); },
+      );
+    }
+    return () => { live = false; };
+  }, [rows]);
+
+  // A checklist row on an app links here as #/guardrails?rule=<id>, and lands on that rule's row once the rows are in:
+  // once, not again on every save.
+  const ready = rows !== null;
+  const linked = new URLSearchParams(hashQuery()).get("rule");
+  useEffect(() => {
+    if (ready && linked !== null) document.getElementById(`rule-${linked}`)?.scrollIntoView?.({ block: "center" });
+  }, [ready]);
+
+  const goLive = (rule: Policy) => GO_LIVE.some((id) => id === rule.id);
+  // Saved before production: in force there, or scheduled to be.
+  const saved = (rule: Policy) => rule.production !== undefined || rule.scheduled_production !== undefined;
+  // Before production lists the go-live rules and every rule saved or asked there, Off included, so a change taking one
+  // out is drawn where it happens.
+  const listed = (rule: Policy) => goLive(rule) || saved(rule) || flow.of(rule.id)?.change.production !== undefined;
+  // In the gate as the screen shows it: what is asked of it there, else what is saved.
+  const there = (rule: Policy) => {
+    const asked = flow.of(rule.id)?.change.production;
+    return asked === undefined ? saved(rule) : asked !== "off";
+  };
+  // Taking a rule out sets it Off there, withdrawing an edit scheduled there too. Putting back one that was saved there
+  // asks for what is saved, so the change drops to nothing; one never placed goes there at its state before preview,
+  // Advisory where that is Off, and its Dial there sets it.
+  const toggle = (rule: Policy) => {
+    const preview = flow.state(rule);
+    void flow.ask(rule, { production: there(rule) ? "off" : saved(rule) ? rule.production : preview === "off" ? "advisory" : preview });
+  };
+  // The additions in a gate, each at its state there: on a go-live rule an addition's `state` is before production, as
+  // the rule's is.
+  const added = (list: Policy[], production: boolean) => list.flatMap((rule) => (rule.additions ?? []).flatMap((one) => {
+    const state = goLive(rule) ? (production ? one.state : undefined) : production ? one.production : one.state;
+    return state === undefined ? [] : [<Added key={`${rule.id} ${one.project}`} rule={rule} one={one} state={state} />];
+  }));
+  // What a rule's row says under its meaning, before preview: the buildpacks Approved stacks only accepts (#99), and a
+  // pointer to the design system design.org-system checks, while none is picked.
+  const more = (rule: Policy) => rule.id === "stack.blessed" ? <Buildpacks record={record} adopt={adopt} />
+    : rule.id === "design.org-system" && record.design_system === null
+      ? <span className="text-md text-text-dim">Checks nothing until you <a className="text-link" href="#/guardrails/instructions">pick a default design system</a>.</span>
+      : undefined;
+
+  const all = rows ?? [];
+  const preview = all.filter((rule) => !goLive(rule));
+  const production = all.filter(listed);
+  const gates = [["Before preview", preview.length + added(all, false).length], ["Before production", production.length + added(all, true).length]] as const;
+
+  return (
+    <section aria-label="Rules" className="grid gap-3">
+      {failure !== null && <p className="text-base text-critical">{failure}</p>}
+      {rows !== null && (
+        <div className="relative grid items-start gap-3">
+          {/* The line the stages sit on. Every stage and gate is positioned after it, so each is drawn over it. */}
+          <span aria-hidden="true" className="absolute inset-y-0 left-8 w-px bg-border-strong" />
+          <nav aria-label="Gates" className="relative flex flex-wrap items-center gap-x-2 bg-bg pb-1 text-md">
+            {gates.map(([title, count], i) => (
+              <span key={title} className="flex items-center gap-2">
+                {i > 0 && <span aria-hidden="true" className="text-text-faint">·</span>}
+                <button type="button" className="text-link hover:underline" onClick={() => toGate(title)}>{`${title} (${count})`}</button>
+              </span>
+            ))}
+          </nav>
+          <ol aria-label="Stages" className="contents">
+            {STAGES.map(([stage, who, place]) => (
+              <li key={stage} className={`${place} relative flex items-center gap-2`}>
+                <span className="rounded-full border border-border-strong bg-surface px-3 py-1 text-base font-semibold">{stage}</span>
+                <span className="text-sm text-text-dim">{who}</span>
+              </li>
+            ))}
+          </ol>
+          <Card title="Before preview" line={S.beforePreview} place="order-2">
+            {preview.map((rule) => (
+              <Check key={rule.id} rule={rule} gate="state" label={rule.name} flow={flow} today={today[rule.id]} linked={rule.id === linked}
+                here={flow.at === "state" || !listed(rule)} place={{ placed: there(rule), toggle: () => toggle(rule) }} more={more(rule)} />
+            ))}
+            {added(rows, false)}
+            {/* Not a rule: what Canyon does when a scanner can't open a file, and no setting changes it (contracts/finding.md:
+                gate.unreadable is the gate's own rule, never a policy). Shown, locked, beside the rules. */}
+            <section aria-label="Files Canyon can't read" className={`${ROW} border-border bg-surface`}>
+              <span className={TEXT}>
+                <span className="text-base font-medium">Files Canyon can't read</span>
+                <span className="text-md text-text-dim">A file the scanners can't open is never waved through.</span>
+              </span>
+              <span className="flex items-center gap-1.5 text-md text-text-dim"><Icon name="locked" size={14} />Always blocks until a person approves</span>
+            </section>
+            <PushApprovers />
+          </Card>
+          <Card title="Before production" line={S.beforeProduction} place="order-4">
+            <ProductionApproval record={record} adopt={adopt} />
+            {production.map((rule) => (
+              <Check key={rule.id} rule={rule} gate={goLive(rule) ? "state" : "production"} label={goLive(rule) ? rule.name : `${rule.name}, before production`} flow={flow}
+                today={today[rule.id]} linked={rule.id === linked} here={flow.at === (goLive(rule) ? "state" : "production")} more={goLive(rule) ? more(rule) : undefined} />
+            ))}
+            {added(rows, true)}
+          </Card>
+        </div>
+      )}
+      {rows !== null && <CustomRules saved={() => setReads((n) => n + 1)} />}
+    </section>
+  );
+}
+
+// Whether a person approves each promotion to production, here in Canyon (design/AUTH.md): the biggest protection
+// there is, so it asks first either way, saying what changes (D16). An admin's, as all of Guardrails is.
+function ProductionApproval({ record, adopt }: { record: Preferences; adopt: (row: Preferences) => void }) {
+  const production = useSaveChoice();
+  const [approving, setApproving] = useState<boolean | null>(null); // the state asked about, before yes
+  const approve = (on: boolean) => void production.save(() => putPreferences({ prod_approval: on }).then((answer) => { adopt(answer); setApproving(null); }));
+  return (
+    <section aria-label={APPROVAL.switchLabel} className={`${ROW} flex-col border-border bg-surface`}>
+      <label className="flex items-center gap-2 text-base font-medium">
+        <input type="checkbox" checked={approving ?? record.prod_approval} disabled={production.sending}
+          onChange={(event) => { production.clear(); setApproving(event.target.checked === record.prod_approval ? null : event.target.checked); }} />
+        {APPROVAL.switchLabel}
+      </label>
+      <p className="text-md text-text-dim">{APPROVAL.switchNote}</p>
+      {approving !== null && (
+        <AskFirst question={approving ? APPROVAL.askOn : APPROVAL.askOff} yes={approving ? APPROVAL.yesOn : APPROVAL.yesOff} danger={!approving}
+          busy={production.sending} onYes={() => approve(approving)} onNo={() => setApproving(null)}>
+          <p className="text-md">{approving ? APPROVAL.meansOn : APPROVAL.meansOff}</p>
+        </AskFirst>
+      )}
+      {production.line()}
+    </section>
+  );
+}
+
+// The buildpacks Approved stacks only accepts (#99): every one an app's build ran, and any accepted that none runs now,
+// each by its builder's name where it has one, else its id, ticked when accepted. Saved as it is ticked (D16), sorted by
+// id; a refused save says the server's words and keeps the record as it was.
+function Buildpacks({ record, adopt }: { record: Preferences; adopt: (next: Preferences) => void }) {
+  const choice = useSaveChoice();
+  const approved = record.approved_buildpacks ?? [];
+  const named = new Map((record.buildpacks_seen ?? []).map((bp) => [bp.id, bp.name ?? bp.id]));
+  const offered = [...new Set([...(record.buildpacks_seen ?? []).map((bp) => bp.id), ...approved])].sort();
+  const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: next }).then(adopt));
+  return (
+    <span className="mt-2 grid gap-1">
+      <span className="text-md text-text-dim">Buildpacks this rule accepts. Canyon lists the ones it has seen apps build with.</span>
+      {offered.length === 0 && <span className="text-md text-text-faint">No app has been built yet.</span>}
+      {offered.map((id) => (
+        <label key={id} className="flex items-center gap-2 text-md">
+          <input type="checkbox" checked={approved.includes(id)} disabled={choice.sending} onChange={(event) => choose(event.target.checked ? [...approved, id].sort() : approved.filter((one) => one !== id))} />
+          {named.get(id) ?? id}
+        </label>
+      ))}
+      {choice.line()}
+    </span>
+  );
+}
+
+// Not a rule either: who approves a GitHub push's blocking finding (#2342). Off by default; saved as it is changed (D16),
+// an admin's from a browser, and never turned on with sign-in off, where nobody links an account.
+function PushApprovers() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [signIn, setSignIn] = useState(true);
+  const [failure, setFailure] = useState<string | null>(null);
+  const choice = useSaveChoice();
+  useEffect(() => {
+    let live = true;
+    Promise.all([getPreferences(), getAuthConfig()]).then(([record, config]) => {
+      if (live) { setOn(record.push_approvers_linked); setSignIn(config.auth === "oidc"); }
+    }, (err: unknown) => { if (live) setFailure(said(err)); });
+    return () => { live = false; };
+  }, []);
+  const choose = (next: boolean) => void choice.save(() => putPreferences({ push_approvers_linked: next }).then((record) => setOn(record.push_approvers_linked)));
+  return (
+    <section aria-label={S.pushApproversTitle} className={`${ROW} border-border bg-surface`}>
+      <span className={TEXT}>
+        <span className="text-base font-medium">{S.pushApproversTitle}</span>
+        <span className="text-md text-text-dim">{S.pushApproversMeaning}</span>
+        {failure !== null && <span className="text-md text-critical">{failure}</span>}
+        {choice.line()}
+      </span>
+      {on === null ? <span /> : !signIn && !on ? <span className="text-md text-text-dim">Needs sign-in</span> : (
+        // Off or On, drawn as a rule's Dial is drawn: one segmented choice, a radio group under the row's name
+        <span role="radiogroup" aria-label={S.pushApproversTitle} className="inline-flex flex-none self-start justify-self-start rounded-[7px] border border-border-strong bg-surface p-0.5">
+          {([false, true] as const).map((state) => (
+            <label key={String(state)} className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent max-[860px]:py-2 ${state === on ? `font-semibold ${state ? "bg-accent-dim text-accent" : "bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--color-border-strong)]"}` : "font-medium text-text-faint hover:text-text"}`}>
+              <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={choice.sending} onChange={() => choose(state)} />
+              {state ? "On" : "Off"}
+            </label>
+          ))}
+        </span>
+      )}
+    </section>
+  );
+}

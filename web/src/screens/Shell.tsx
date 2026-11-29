@@ -147,13 +147,35 @@ function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "
 // #/signin and #/setup-required are where a refused callback sends the browser. Only the callback
 // navigates to #/signin — a 401 shows the sign-in page without moving the hash — so arriving on
 // the route is itself the failure, and there is no marker in the URL to read.
+// A page's address from before it was renamed (#277) goes to the page that holds it now, its query kept, so a link
+// printed or bookmarked before still lands. Replaced, never pushed: Back doesn't return to an address that moves on.
+const MOVED: Record<string, string> = {
+  "#/settings/organisation": "#/settings/general",
+  "#/settings/ai": "#/settings/general",
+  "#/settings/databases": "#/settings/hosting",
+  "#/settings/integrations": "#/settings/notifications",
+  "#/guardrails/policies": "#/guardrails/rules",
+  "#/guardrails/pipeline": "#/guardrails/rules",
+  "#/guardrails/agents": "#/guardrails/instructions",
+};
+export const moved = (hash: string) => {
+  const at = hash.indexOf("?");
+  const to = MOVED[at === -1 ? hash : hash.slice(0, at)];
+  return to === undefined ? hash : to + (at === -1 ? "" : hash.slice(at));
+};
+const arrived = () => {
+  const to = moved(window.location.hash);
+  if (to !== window.location.hash) window.history.replaceState(null, "", to);
+  return to;
+};
+
 export function Shell() {
   // Routing is hash-based (contracts/routes.md, Open group): the server has no fallback, so every
   // screen lives after the #. No hash is where the callback lands: a sign-in begun on the device or
   // a no-access page goes back there, and anything else opens on the fleet.
   const [hash, setHash] = useState(() => {
     if (window.location.hash === "") window.history.replaceState(null, "", takeReturn() ?? "#/fleet");
-    return window.location.hash;
+    return arrived();
   });
   // Why the sign-in page shows: a sign-out the person chose, a session that ended, or none yet. The
   // server answers the same 401 for no session and a dead one, so only a tab whose read was answered
@@ -171,7 +193,7 @@ export function Shell() {
         return;
       }
       setLeaving(null);
-      setHash(window.location.hash);
+      setHash(arrived());
     };
     // A chosen sign-out sticks: a poll already on its way answers 401 after it.
     const out = (event: Event) => {

@@ -478,7 +478,7 @@ func TestEachEndHasItsLine(t *testing.T) {
 		"closed":          "Database session ended: you ended it.",
 		"expired":         "Database session ended: it reached its time limit, 8 h.",
 		"access_changed":  "Database session ended: your access to claims-portal changed.",
-		"setting_changed": "Database session ended: an admin changed Settings › Production data.",
+		"setting_changed": "Database session ended: an admin changed Settings › Hosting.",
 		"database_gone":   "Database session ended: the app's database isn't available any more.",
 		"held":            "Database session ended: production was put on hold.",
 		"replaced":        "Database session ended: a read-write session replaced it.",

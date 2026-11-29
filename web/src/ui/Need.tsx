@@ -266,7 +266,7 @@ export function OrgNeedLine({ need }: { need: Need }) {
         <b className="font-semibold text-text">{known ? fill(S.needNotifyFailing, { channel: need.channel ?? "" }) : S.needUnknown}</b>
         {known && ` ${fill(S.needNotifyFailingWhy, { age: ago(need.since) })}`}
       </p>
-      {known && <span className="max-[620px]:col-start-2"><a className={LINK} href="#/settings/integrations" aria-label={`${S.openSettingsIntegrations}: ${need.channel ?? ""}`}>{S.openSettingsIntegrations}</a></span>}
+      {known && <span className="max-[620px]:col-start-2"><a className={LINK} href="#/settings/notifications" aria-label={`${S.openSettingsNotifications}: ${need.channel ?? ""}`}>{S.openSettingsNotifications}</a></span>}
     </li>
   );
 }

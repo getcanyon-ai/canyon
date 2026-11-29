@@ -53,8 +53,8 @@ async function playbooks(page: Page, who: string) {
 
 // The custom rule editor's Playbook picker: Guardrails is an admin's, so the admin alone has it.
 async function picker(page: Page) {
-  await page.goto("/#/guardrails/policies");
-  const rule = page.getByRole("region", { name: env("RELEASE_RULE"), exact: true });
+  await page.goto("/#/guardrails/rules");
+  const rule = page.getByRole("region", { name: "Custom rules" }).getByRole("region", { name: env("RELEASE_RULE"), exact: true });
   await expect(rule).toContainText(`Its findings tell the agent to read the playbook ${env("RELEASE_SLUG")}.`);
   await rule.getByRole("button", { name: "Edit" }).click();
   await expect(page.getByLabel("Playbook")).toHaveValue(env("RELEASE_SLUG"));
@@ -102,7 +102,7 @@ async function approval(page: Page, who: string, screen: string, question: RegEx
   await walked(page, screen, who);
 }
 
-// Settings › People & sign-in: an admin's to change; a member reads it, and not the responders.
+// Settings › People: an admin's to change; a member reads it, and not the responders.
 async function people(page: Page, who: string) {
   await page.goto("/#/settings/people");
   await expect(page.getByRole("region", { name: "Who may sign in" })).toBeVisible();
@@ -135,7 +135,7 @@ async function consentPage(page: Page, who: string, request: string, scope: "rea
 const READ_SCOPE = "See your org's rules, and the apps you can see: their status, and logs where you're a contributor";
 const ACT_SCOPE = "Check, deploy and promote the apps you contribute to";
 
-// Settings › Agents: the Connect an agent panel, the same for everyone, then Sessions with the person's own
+// Settings › Agents: the Connect an agent panel, the same for everyone, then Signed in now with the person's own
 // agent listed and Disconnect, which ends it. Only an admin sees everyone's sessions, and the rail's Guardrails (#52).
 async function sessions(page: Page, who: string) {
   await page.goto("/#/settings/agents");
@@ -144,13 +144,13 @@ async function sessions(page: Page, who: string) {
   await expect(connect.getByRole("textbox", { name: "Canyon's address for agents", exact: true })).toHaveValue(`${env("E2E_CANYON_URL")}/mcp`);
   await expect(connect.getByText("Claude Code on the web", { exact: true })).toBeVisible();
   await expect(connect.getByText("claude mcp add", { exact: false })).toHaveCount(0);
-  // directly above Sessions, so an agent is connected and disconnected in one place (screens.md, Connect an agent)
-  expect(await connect.evaluate((panel) => panel.nextElementSibling?.getAttribute("aria-label"))).toBe("Sessions");
+  // directly above Signed in now, so an agent is connected and disconnected in one place (screens.md, Connect an agent)
+  expect(await connect.evaluate((panel) => panel.nextElementSibling?.getAttribute("aria-label"))).toBe("Signed in now");
   await connect.scrollIntoViewIfNeeded();
   await walked(page, "connect", who);
   await expect(page.getByRole("navigation", { name: "Canyon" }).getByRole("link", { name: "Guardrails" })).toHaveCount(who === "admin" ? 1 : 0);
 
-  const list = page.getByRole("region", { name: "Sessions" });
+  const list = page.getByRole("region", { name: "Signed in now" });
   const mine = list.getByRole("row").filter({ hasText: `${env("RELEASE_AGENT")} (MCP)` });
   await expect(mine).toHaveCount(1);
   await expect(list.getByRole("columnheader", { name: "Person" })).toHaveCount(who === "admin" ? 1 : 0);

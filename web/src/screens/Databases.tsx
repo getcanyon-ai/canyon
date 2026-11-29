@@ -7,7 +7,7 @@ import { useSaveChoice } from "../ui/Saved";
 
 const NOTE = "mt-1 text-md text-text-dim";
 
-// Settings › Databases (design/DATABASE-SESSIONS.md §5; #2835): whether people may open database sessions at all. An
+// Settings › Hosting (design/DATABASE-SESSIONS.md §5; #2835): whether people may open database sessions at all. An
 // admin turns them on, from this browser alone, as the server requires, or off, which ends every open one; a member
 // reads which it is. Either way asks first (D16): turning them on opens a way into apps' databases, and turning them
 // off ends every open session.

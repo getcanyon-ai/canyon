@@ -39,7 +39,7 @@ func TestEgressCaps(t *testing.T) {
 		}
 		a := r.connect(t, preview, "one-too-many.example.com:443")
 		refused(t, "past the share", "rate_limited", a)
-		if a.body != "Canyon refused this call: claims-portal preview called more than 7 new destinations this minute. It can call them from the next minute, or an admin can raise the limit in Settings › Outbound." {
+		if a.body != "Canyon refused this call: claims-portal preview called more than 7 new destinations this minute. It can call them from the next minute, or an admin can raise the limit in Settings › Outbound calls." {
 			t.Errorf("body %q, want it to name the policy's cap", a.body)
 		}
 		if strings.Contains(r.logs.String(), "sends no caps") {

@@ -183,6 +183,8 @@ export const S = {
   reviewReading: "Reading the review…",
   // Guardrails → Scanners: the tools Canyon runs itself (contracts/finding.md, Canyon-run tools).
   scanners: "Canyon runs these tools itself on every review, on this host.",
+  // An added tool's findings, set on Guardrails › Rules (#277), a link to its row there; <state> is Off, Advisory or Blocking.
+  scannerOnRules: "Its findings: <state>, set on Rules",
   runsWhile: "Canyon runs it only while its findings are advisory or blocking.",
   trivyDefault: "Leave all unticked for vulnerabilities and misconfiguration.",
   skipBlinds: "A skipped path is never scanned: a pattern like ** skips everything, and the tool finds nothing.",
@@ -272,12 +274,12 @@ export const S = {
   // An upload forced past stale_base (detail.forced): the copy recorded another base, or none, so it replaced the app's
   // current version without starting from it (contracts/routes.md, the packages row; cli.md §3.6), after the upload's words.
   auditForced: ", replacing a version it didn't start from",
-  // Settings › People & sign-in, above who the security responders are (design/OPERATIONS.md §3.5).
+  // Settings › People, above who the security responders are (design/OPERATIONS.md §3.5).
   responders: "Security responders can stop any app's production and approve its blocking findings. They never deploy, promote or change secrets.",
   asked: "Asked. <owner> will see your request.",
   askedNoOwner: "Asked. A Canyon admin will see your request.",
   askedGroup: "Asked. Members of the <group> group will see your request.",
-  // Settings › App hosting (contracts/routes.md, /api/v1/front-door).
+  // Settings › Hosting (contracts/routes.md, /api/v1/front-door).
   frontDoor: "This decides the address each app answers at, and who signs people in before they reach it.",
   // A pull request's version on preview (#1947).
   prDeploy: "Deploy this pull request to preview",
@@ -337,16 +339,18 @@ export const S = {
   sourceArchived: "<repo> is archived on GitHub, so it's read-only. Unarchive it there, or unlink it.",
   sourceRemoved: "Canyon's App can't reach <repo> any more. Add it back under the App's repository access on GitHub.",
   frontDoorDocker: "This Canyon runs apps on Docker and serves them itself, so there's nothing to set here.",
-  // Settings › People & sign-in on a host with sign-in off, and Settings › AI review.
+  // Settings › People on a host with sign-in off, and Settings › General's line on AI review.
   signInOff: "Sign-in is off on this Canyon, so anyone who can reach it can open every app and change every setting. Whoever installed Canyon turns it on.",
   aiOn: "AI review is on: a model is set up on this Canyon.",
   aiOff: "AI review is off: no model is set up on this Canyon. Scanners still run.",
   frontDoorAdmin: "Only an admin can change how people reach apps.",
-  // Settings › App hosting, an admin's: a scanner's data a day before it turns stale, or once it has (D5; #2743).
+  // Guardrails › Scanners: a scanner's data a day before it turns stale, or once it has (D5; #2743).
   scannerStaleSoon: "<data> goes stale in <left>, and reviews can't check with <tool> after that. Canyon couldn't refresh it: its logs say why.",
   scannerStale: "<data> is over 5 days old, so reviews can't check with <tool> until Canyon refreshes it. Canyon's logs say why it couldn't.",
   githubAdmin: "Only an admin can change how Canyon connects to GitHub.",
-  // Settings › Integrations, an admin's (contracts/routes.md, the channels row; #2725).
+  // Settings › Patching, an admin's alone (design/PERMISSIONS.md, Platform patches), to a member who follows a link to it.
+  patchingAdmin: "Only an admin can see and change how Canyon patches apps.",
+  // Settings › Notifications, an admin's (contracts/routes.md, the channels row; #2725).
   integrationsAdmin: "Only an admin can see and change the channels Canyon posts to.",
   integrationsEveryone: "Everyone in this channel will see your apps' names and what production can't reach.",
   integrationsNote: "Canyon posts to these channels when something in production needs a person, and again when it no longer does.",
@@ -367,7 +371,7 @@ export const S = {
   integrationsRemoveYes: "Remove the channel",
   integrationsFailing: "Canyon stopped posting here <age>: the webhook URL answered <status>, so it no longer works. Change it to a working one.",
   integrationsFull: "Canyon posts to at most 5 channels. Remove one first.",
-  // Settings › Outbound, an admin's (design/EGRESS.md §8.3; #2099).
+  // Settings › Outbound calls, an admin's (design/EGRESS.md §8.3; #2099).
   outboundAdmin: "Only an admin can change how apps call out.",
   via: "How apps call out",
   viaOff: "Off",
@@ -495,18 +499,18 @@ export const S = {
   // Under an env's table holding one of those rows: prod.egress-allowed's how-to-fix (gate/policy/canonical.go), byte for byte.
   egressHowToFix: "A person allows each host name in Canyon's dashboard; anything else has to change in the code.",
   // The Outbound card's own line under its heading while the app's calls may go around Canyon, by the host's runtime (#2723).
-  floorCard: "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can restart it on the new setting in Settings › Outbound.",
+  floorCard: "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can restart it on the new setting in Settings › Outbound calls.",
   floorCardKube: "This app's calls may skip Canyon, so Canyon may not record or refuse them. Its next deploy or promotion fixes this.",
   floorCardUnread: "This app's calls may skip Canyon, so Canyon may not record or refuse them.",
-  // The same line to an admin, who recreates it: Settings › Outbound is a link (#2774).
-  floorCardAdmin: "This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound.",
-  // The card under Off while the app's network still sends its calls through Canyon, as Settings › Outbound says (#2774):
+  // The same line to an admin, who recreates it: Settings › Outbound calls is a link (#2774).
+  floorCardAdmin: "This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound calls.",
+  // The card under Off while the app's network still sends its calls through Canyon, as Settings › Outbound calls says (#2774):
   // an admin's, with the link; anyone else's; and the note beside the 30 days' destinations.
-  offStillThrough: "Outbound is Off, but this app's calls still go through Canyon until you restart it on the new setting in Settings › Outbound.",
+  offStillThrough: "Outbound is Off, but this app's calls still go through Canyon until you restart it on the new setting in Settings › Outbound calls.",
   offStillThroughAsk: "Outbound is Off, but this app's calls still go through Canyon until it restarts on the new setting. Ask an admin to restart it.",
   outboundOffNote: "Outbound is Off",
   prodRefuses: "Preview connected to these in the last 30 days, and production doesn't allow them:",
-  // Settings › Outbound's fold over the limits, the gateway replicas and the certificates (#118).
+  // Settings › Outbound calls' fold over the limits, the gateway replicas and the certificates (#118).
   advanced: "Advanced",
   advancedWhat: "Limits, outbound proxies and credential certificates",
   // On the folded Advanced while a limit typed there differs from the saved one (#139).
@@ -516,7 +520,7 @@ export const S = {
   replicaCurrent: "rules up to date",
   replicaAge: "rules <age> old",
   replicaNone: "no rules yet",
-  // Settings › Outbound's limits, an admin's (#2691): each app environment's, its range under each.
+  // Settings › Outbound calls' limits, an admin's (#2691): each app environment's, its range under each.
   capsHeading: "Limits",
   capsNote: "Each environment of each app gets the full limit.",
   capNewNames: "New destinations a minute",
@@ -528,15 +532,15 @@ export const S = {
   capRange: "<min> to <max>",
   capsSave: "Save limits",
   // In place of the Outbound card while nothing of the app goes through Canyon (#2561).
-  outboundOff: "Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound.",
+  outboundOff: "Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound calls.",
   // Layer 3's screens (#2145): an env's credentials on the Outbound card, never a value, and the roots Canyon signs under
-  // in Settings › Outbound, an admin's.
+  // in Settings › Outbound calls, an admin's.
   routesHeading: "Credentials Canyon adds",
   routesNone: "Canyon adds no credential to this environment's calls.",
   routePlaceholder: "The app gets canyon-adds-the-real-key in <variable>.",
   routeFromSecret: "moved from a secret",
   routeWaitHost: "Canyon isn't adding it: apps here don't call out through Canyon.",
-  routeWaitCredentials: "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound.",
+  routeWaitCredentials: "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound calls.",
   routeWaitSecret: "Canyon isn't adding it: the app's secret <secret> sets its own certificates. Delete that secret first.",
   routeWaitRedeploy: "Canyon starts adding it at this environment's next deploy or promotion.",
   routeOwnerOnly: "Only an owner of the app or an admin can change a credential moved from a secret.",
@@ -740,7 +744,7 @@ export const S = {
   running: "Running",
   repoUndelivered: "Canyon couldn't commit the release",
   repoRefused: "Your deploy repo refused the release",
-  // The two gates' lines on Guardrails › Pipeline (D14).
+  // The two gates' lines on Guardrails › Rules (D14).
   beforePreview: "Runs on every check and deploy. A Blocking check keeps the version out of preview.",
   beforeProduction: "Checked when a person clicks Promote. A Blocking check keeps the button disabled.",
   // What needs a person, as the fleet's Needs you lists it, one line a need in the server's order (D15; #2724).
@@ -836,8 +840,8 @@ export const S = {
   needUnownedAssign: "Assign one so someone gets its alerts.",
   needNeverReviewed: "<app> has never been reviewed.",
   needNeverReviewedFix: "Deploy or check it so Canyon reviews it.",
-  needRecreateOpen: "<app>'s calls out may skip Canyon until an admin restarts it on the new setting in Settings › Outbound.",
-  needRecreateInternal: "<app> still goes through Canyon until an admin restarts it on the new setting in Settings › Outbound.",
+  needRecreateOpen: "<app>'s calls out may skip Canyon until an admin restarts it on the new setting in Settings › Outbound calls.",
+  needRecreateInternal: "<app> still goes through Canyon until an admin restarts it on the new setting in Settings › Outbound calls.",
   needRecreateUnknown: "Canyon can't tell how <app> calls out: a restart on the new setting is under way, or one didn't finish.",
   needBlockedProdOne: "<app> <version> can't go to production: 1 finding blocks production.",
   needBlockedProdMany: "<app> <version> can't go to production: <n> findings block production.",
@@ -852,11 +856,11 @@ export const S = {
   needWillRefuseCode: "Nobody can allow <destinations>: the code has to change.",
   allowInProduction: "Allow in production",
   needRecreateUnknownStopped: "If one didn't finish, the app stays stopped until an admin restarts it again.",
-  openSettingsOutbound: "Open Settings › Outbound",
+  openSettingsOutbound: "Open Settings › Outbound calls",
   // The org's own need on the fleet's Needs attention, an admin's (the fleet read's org_needs; #2725).
   needNotifyFailing: "Canyon can't post to <channel>.",
   needNotifyFailingWhy: "Its webhook stopped working <age>, so the channel gets nothing from Canyon until an admin sets a new webhook URL.",
-  openSettingsIntegrations: "Open Settings › Integrations",
+  openSettingsNotifications: "Open Settings › Notifications",
   // The row's own line under the app's name: its first need, short, and how many more.
   needRowMore: " · and <n> more",
   needRowHeld: "Production is held",
@@ -1025,7 +1029,7 @@ export const CONSENT = {
 
 // Settings › Agents, the sessions list.
 export const SESSIONS = {
-  title: "Sessions",
+  title: "Signed in now",
   line: "Where you're signed in. Admins see everyone's.",
   person: "Person",
   how: "How",
@@ -1042,7 +1046,7 @@ export const SESSIONS = {
 } as const;
 
 // The production approval screen (design/specs/screens.md, "The production approval screen") and the
-// switch on Settings › People & sign-in that turns it on (design/AUTH.md §4.5).
+// switch on Settings › People that turns it on (design/AUTH.md §4.5).
 export const APPROVAL = {
   eyebrow: "Production approval",
   // The question names what ships, as the CLI's and canyon_promote's do, byte for byte (design/EXPERIENCE.md D5).
@@ -1087,7 +1091,7 @@ export const APPROVAL = {
   yesOff: "Turn off approval in Canyon",
 } as const;
 
-// Settings › Databases (design/DATABASE-SESSIONS.md §5; #2835): the switch for database sessions as a whole.
+// Settings › Hosting (design/DATABASE-SESSIONS.md §5; #2835): the switch for database sessions as a whole.
 export const DATABASES = {
   title: "Database sessions",
   on: "On. An app's owners, contributors and admins can query its preview databases and connect a database client to them, each as themselves.",
@@ -1102,7 +1106,7 @@ export const DATABASES = {
 } as const;
 
 // Canyon's patches as people see them (design/PATCHING.md §8; #2105): the approval page's patch variant, the fleet's
-// second line and Settings › App hosting for admins. `watchPassed` is the contract's own words, byte for byte
+// second line and Settings › Patching for admins. `watchPassed` is the contract's own words, byte for byte
 // (contracts/routes.md, Patch runs' passed line), as the approval read's proof is; the rest are D5's (design/EXPERIENCE.md).
 export const PATCHING = {
   approvalTitle: "Promote Canyon's patch of <app> to production?",
@@ -1283,7 +1287,7 @@ export const SECRETS = {
 // EXPERIENCE.md D5): every member's, its org-managed snippets an admin's alone.
 export const CONNECT = {
   title: "Connect an agent",
-  about: "Give your coding agents Canyon's tools. An agent acts as the person who connects it, and each one you connect is listed under Sessions, where you can disconnect it.",
+  about: "Give your coding agents Canyon's tools. An agent acts as the person who connects it, and each one you connect is listed under Signed in now, where you can disconnect it.",
   laptop: "On your laptop",
   stepInstall: "Install the CLI",
   stepLogin: "Sign in to this Canyon",
@@ -1335,6 +1339,17 @@ export const ACCESS_WORD = { owner: "owner", contributor: "contributor", viewer:
 
 // A rule's state in the screens' words (the policies and the scanners on Guardrails).
 export const POLICY_STATE = { off: "Off", advisory: "Advisory", blocking: "Blocking" } as const;
+
+// Guardrails › Rules (#277): a rule's change asks first under the rule, saying what it would keep from production today
+// (D16), in place of the save bars Policies and Pipeline had. `<rule>` is the rule's name.
+export const RULES = {
+  ask: "Change <rule>?",
+  now: "Change now",
+  later: "Change in 14 days",
+  checking: "Checking what this blocks…",
+  loosens: "Apps with these findings will be able to reach production.",
+  tightens: "Apps already in production keep running: policies gate promotion, never running apps.",
+} as const;
 
 // Taking an environment offline and deleting the app (design plan F1): not D5's, so not in S.
 // `<env>` is "preview" or "production"; a resource is named "<type> <name> in <env>".

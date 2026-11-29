@@ -48,7 +48,7 @@ var door = map[string]any{"choice": 1, "gateway": "alb", "domain": domain, "form
 
 // notEnforced is D5's line (design/EXPERIENCE.md), byte for byte: the last build.log line of a deploy on a cluster
 // Canyon hasn't seen enforce NetworkPolicy.
-const notEnforced = `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › App hosting.`
+const notEnforced = `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › Hosting.`
 
 // notEnforcing is D5's probe_note while the stored door is not enforcing (contracts/routes.md, the front-door row).
 const notEnforcing = "Not checked on this cluster: Canyon builds nothing here until a save finds NetworkPolicy enforced, so no deploy goes through, whoever runs the apps."

@@ -54,8 +54,8 @@ const (
 // off, the app's floor null; or, on Docker, the app on its old network, which a deploy via canyon is refused on. Under
 // Off a null floor is an open network or one Canyon can't tell, so the first names the setting, never the network (#2774).
 const (
-	egressDirect      = "could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound."
-	egressOpenNetwork = "could not check: preview may skip Canyon until an admin recreates its network in Settings › Outbound."
+	egressDirect      = "could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound calls."
+	egressOpenNetwork = "could not check: preview may skip Canyon until an admin restarts it on the new setting in Settings › Outbound calls."
 )
 
 // egressRead is the rule's read of the app the receipt is for, nil while the rule is off.

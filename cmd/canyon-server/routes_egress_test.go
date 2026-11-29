@@ -1022,7 +1022,7 @@ func TestRecreateNetworksNeverStarvesThePool(t *testing.T) {
 
 // With a sign-in served through the cluster's own gateway, PUT canyon is 409 with D5's line while the front door signs in
 // there — a floored app's sidecars could not reach it — and the admin's read says so in canyon_refused, so
-// Settings › Outbound shows it above the choice; at another provider it is taken. A member is refused first,
+// Settings › Outbound calls shows it above the choice; at another provider it is taken. A member is refused first,
 // admin_required, as on every host (#2316, the owner's decision).
 func TestPutEgressCanyonIsRefusedAtASigninBehindTheGateway(t *testing.T) {
 	withOIDC(t) // dana is the admin
@@ -1139,7 +1139,7 @@ func TestGatewaySigninIsAnHTTPSIssuer(t *testing.T) {
 }
 
 // The admin's settings read names each app networks_to_recreate lists with its network now, internal, open or unknown
-// (a recreation under way or one that failed), so Settings › Outbound reads them in this one call (#2767).
+// (a recreation under way or one that failed), so Settings › Outbound calls reads them in this one call (#2767).
 func TestTheSettingsReadNamesEachAppsNetwork(t *testing.T) {
 	pool, ctx, base, c, _ := previewed(t)
 	pipe.EgressProxy = "http://canyon-egress:3128"

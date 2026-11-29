@@ -37,7 +37,7 @@ const (
 	teamsURLSaid  = "The webhook URL must be an https address of a Teams workflow, on logic.azure.com, webhook.office.com or powerplatform.com."
 	tooManySaid   = "Canyon posts to at most 5 channels. Remove one first."
 	summaryLead   = "Canyon will post here when production needs a person."
-	channelPerson = "A person adds or changes a chat channel in Canyon's dashboard: Settings › Integrations."
+	channelPerson = "A person adds or changes a chat channel in Canyon's dashboard: Settings › Notifications."
 )
 
 // notifyTransport carries a post to a channel; nil is http.DefaultTransport. A test points it at its own server.

@@ -6,7 +6,7 @@ import { Button } from "../ui/Button";
 import { Saved } from "../ui/Saved";
 import { useUnsaved } from "../ui/Unsaved";
 
-// Settings › Outbound's roots, an admin's (design/EGRESS.md §4.5, §8.3; contracts/routes.md, POST
+// Settings › Outbound calls' roots, an admin's (design/EGRESS.md §4.5, §8.3; contracts/routes.md, POST
 // /api/v1/egress/ca/rotate; #2145): each root Canyon signs credentials' certificates under, its key dates, never a key;
 // a rotation Canyon starts now; and an admin's own sub-CA in its place.
 //
@@ -33,13 +33,13 @@ function Root({ root, signing }: { root: EgressRoot; signing: boolean }) {
   );
 }
 
-// The org's own sub-CA, while it ends within 60 days: warned of here, and what opens Settings › Outbound's Advanced (#118).
+// The org's own sub-CA, while it ends within 60 days: warned of here, and what opens Settings › Outbound calls' Advanced (#118).
 export function subCAEnding(setting: EgressSetting, now = Date.now()) {
   const newest = caOf(setting)?.roots[0];
   return newest?.byo === true && Date.parse(newest.ends_at) - now < 60 * DAY ? newest : null;
 }
 
-// `setting` is the admin's read Settings › Outbound holds, and `adopt` takes the read a rotation answers. `now` is when the
+// `setting` is the admin's read Settings › Outbound calls holds, and `adopt` takes the read a rotation answers. `now` is when the
 // page reads it: a sub-CA's end is warned of from 60 days before it.
 export function OutboundKeys({ setting, adopt, now = Date.now() }: { setting: EgressSetting; adopt: (answer: EgressSetting) => void; now?: number }) {
   const ca = caOf(setting);

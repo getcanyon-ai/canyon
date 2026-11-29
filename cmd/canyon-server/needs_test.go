@@ -343,7 +343,7 @@ func TestAGoLiveRuleThatCouldNotCheckIsANeed(t *testing.T) {
 		{"its record is short", receiptInput{rules: rules(gatepolicy.Blocking), preview: preview, egress: &egressRead{unread: egressNoRecord}},
 			`unchecked prod {"checks":[{"fix":"review","reason":"Canyon doesn't have a full record of preview's connections. Deploy to preview again. If this persists, ask an admin.","tool":"prod.egress-allowed"}],"count":1,"version":"v1.4"}`},
 		{"Outbound is Off", receiptInput{rules: rules(gatepolicy.Blocking), preview: preview, egress: &egressRead{unread: egressDirect}},
-			`unchecked prod {"checks":[{"fix":"host","reason":"Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound.","tool":"prod.egress-allowed"}],"count":1,"version":"v1.4"}`},
+			`unchecked prod {"checks":[{"fix":"host","reason":"Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound calls.","tool":"prod.egress-allowed"}],"count":1,"version":"v1.4"}`},
 		{"advisory", receiptInput{rules: rules(gatepolicy.Advisory), preview: preview, egress: &egressRead{unread: egressNoRecord}}, ""},
 		{"the org's platform runs preview", receiptInput{rules: rules(gatepolicy.Blocking), preview: preview, egress: &egressRead{orgRuns: true}}, ""},
 	} {

@@ -191,7 +191,7 @@ run 1 demo tour next
 says "Chapter 1 isn't done: its files are not planted. Run canyon demo tour plant.$"
 run 0 fleet
 
-step "chapter 1, the visitor's one click: Apps use the org's design system to Blocking, on Policies' marked row"
+step "chapter 1, the visitor's one click: Apps use the org's design system to Blocking, on Rules' marked row"
 person PUT '/api/v1/policies/design.org-system?apply=true' '{"state":"blocking"}'
 run 0 manifest
 says "^- Apps use the org's design system$"

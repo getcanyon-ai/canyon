@@ -23,9 +23,9 @@ function server(answer: Preferences) {
 
 afterEach(cleanup);
 
-// Settings › Databases (#2835): an admin turns database sessions on, and the screen shows what it now is; a member
+// Settings › Hosting (#2835): an admin turns database sessions on, and the screen shows what it now is; a member
 // reads whether they are on, with nothing to change.
-describe("Settings › Databases", () => {
+describe("Settings › Hosting", () => {
   it("an admin turns database sessions on", async () => {
     const sent = server({ ...golden.preferences_admin, db_sessions: "on" });
     let row: Preferences = golden.preferences_admin;

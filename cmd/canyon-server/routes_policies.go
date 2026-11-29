@@ -54,7 +54,7 @@ func (a *app) policyInDashboard(next http.HandlerFunc) http.HandlerFunc {
 			next(w, r)
 			return
 		}
-		writeErr(w, http.StatusForbidden, "dashboard_required", "While production is approved in Canyon's dashboard, policies are changed there too: "+a.public+"/#/guardrails/policies", nil)
+		writeErr(w, http.StatusForbidden, "dashboard_required", "While production is approved in Canyon's dashboard, policies are changed there too: "+a.public+"/#/guardrails/rules", nil)
 		deny(ctx, "dashboard_required", "")
 	}
 }

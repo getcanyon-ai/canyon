@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CustomRule, PlaybookEntry, Policy } from "../api";
-import { Policies } from "./Policies";
+import type { CustomRule, PlaybookEntry, Policy, Preferences } from "../api";
+import { Rules } from "./Rules";
 
 const read = (path: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata", path), "utf8")) as unknown;
 const golden = read("policies/meridian.json") as { policies: { policies: Policy[] }; custom_rules: { custom_rules: CustomRule[] } };
-const { playbooks } = read("guardrails/preferences.json") as { playbooks: { playbooks: PlaybookEntry[] } };
+const { playbooks, preferences_admin: record } = read("guardrails/preferences.json") as { playbooks: { playbooks: PlaybookEntry[] }; preferences_admin: Preferences };
 const [email, pii] = golden.custom_rules.custom_rules as [CustomRule, CustomRule];
 
 function server(routes: Record<string, unknown>) {
@@ -23,7 +23,8 @@ const routes = {
   "GET /api/v1/custom-rules": golden.custom_rules,
   "GET /api/v1/playbooks": playbooks,
 };
-const card = (name: string) => within(screen.getByRole("region", { name }));
+// A rule's card under Custom rules, once the cards are read: its row before preview has the same name.
+const card = async (name: string) => within(await within(await screen.findByRole("region", { name: "Custom rules" })).findByRole("region", { name }));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -33,16 +34,15 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("A custom rule's playbook", () => {
   it("names the playbook a rule points at on its card, and none on a rule with none", async () => {
     server(routes);
-    render(<Policies />);
-    await screen.findByRole("region", { name: email.name });
-    expect(card(email.name).getByText(`Its findings tell the agent to read the playbook ${email.playbook}.`)).toBeDefined();
-    expect(card(pii.name).queryByText(/read the playbook/)).toBeNull();
+    render(<Rules record={record} adopt={() => undefined} />);
+    expect((await card(email.name)).getByText(`Its findings tell the agent to read the playbook ${email.playbook}.`)).toBeDefined();
+    expect((await card(pii.name)).queryByText(/read the playbook/)).toBeNull();
   });
 
   it("keeps a rule's playbook on a save of its text, and lists the standing playbooks or none", async () => {
     const sent = server({ ...routes, [`PUT /api/v1/custom-rules/${email.rule.slice("custom.".length)}`]: { custom_rule: email } });
-    render(<Policies />);
-    fireEvent.click(within(await screen.findByRole("region", { name: email.name })).getByRole("button", { name: "Edit" }));
+    render(<Rules record={record} adopt={() => undefined} />);
+    fireEvent.click((await card(email.name)).getByRole("button", { name: "Edit" }));
     const field = screen.getByLabelText("Playbook") as HTMLSelectElement;
     await waitFor(() => expect([...field.options].map((one) => one.text)).toEqual(["None", ...playbooks.playbooks.map((one) => one.name)]));
     expect(field.value).toBe(email.playbook);
@@ -53,16 +53,16 @@ describe("A custom rule's playbook", () => {
   it("points a rule at a playbook, and at none", async () => {
     const slug = pii.rule.slice("custom.".length);
     const sent = server({ ...routes, [`PUT /api/v1/custom-rules/${slug}`]: { custom_rule: pii } });
-    render(<Policies />);
-    fireEvent.click(within(await screen.findByRole("region", { name: pii.name })).getByRole("button", { name: "Edit" }));
+    render(<Rules record={record} adopt={() => undefined} />);
+    fireEvent.click((await card(pii.name)).getByRole("button", { name: "Edit" }));
     const save = await screen.findByRole("button", { name: `Save ${pii.name}` });
     fireEvent.change(screen.getByLabelText("Playbook"), { target: { value: "incident-notes" } });
     fireEvent.click(save);
     await waitFor(() => expect(sent()).toContain(`PUT /api/v1/custom-rules/${slug} ${JSON.stringify({ name: pii.name, instructions: pii.instructions, playbook: "incident-notes" })}`));
     const unlink = server({ ...routes, [`PUT /api/v1/custom-rules/customer-email-encrypted`]: { custom_rule: email } });
     cleanup();
-    render(<Policies />);
-    fireEvent.click(within(await screen.findByRole("region", { name: email.name })).getByRole("button", { name: "Edit" }));
+    render(<Rules record={record} adopt={() => undefined} />);
+    fireEvent.click((await card(email.name)).getByRole("button", { name: "Edit" }));
     const again = await screen.findByRole("button", { name: `Save ${email.name}` });
     fireEvent.change(screen.getByLabelText("Playbook"), { target: { value: "" } });
     fireEvent.click(again);

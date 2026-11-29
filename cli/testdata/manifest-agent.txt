@@ -34,7 +34,7 @@ Your org's playbooks, how it builds, written by its admins. Before a task, read 
 
 Resources an app can declare in canyon.toml: postgres, s3
 
-Approved stacks:
+Stacks to build with:
 - TypeScript: React, Vite
 - Python: FastAPI
 

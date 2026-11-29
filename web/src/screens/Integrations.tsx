@@ -21,7 +21,7 @@ export function idFor(name: string, taken: string[]): string {
   return id;
 }
 
-// Settings › Integrations (design/INTEGRATIONS.md; #2725): the org's chat channels, an admin's alone. Each says where it
+// Settings › Notifications (design/INTEGRATIONS.md; #2725): the org's chat channels, an admin's alone. Each says where it
 // posts by host and the URL's last four characters, never the URL; a save posts the summary first, and a failing one says so.
 export function IntegrationsSettings() {
   const [channels, setChannels] = useState<Channel[] | null>(null);
@@ -33,7 +33,7 @@ export function IntegrationsSettings() {
   if (channels === null) return failure === null ? null : <p className="text-base text-critical">{failure}</p>;
   const done = (line: string) => { setStatus(line); setEditing(null); void load(); };
   return (
-    <section aria-label="Integrations" className="grid min-w-0 gap-3">
+    <section aria-label="Notifications" className="grid min-w-0 gap-3">
       <p className={NOTE}>{S.integrationsNote}</p>
       {failure !== null && <p role="alert" className="text-base text-critical">{failure}</p>}
       {status !== null && <p role="status" className="text-base text-text">{status}</p>}

@@ -338,7 +338,7 @@ func (l *dbListener) endLine(reason string) string {
 	case "access_changed":
 		return "Database session ended: your access to " + cell(l.app) + " changed."
 	case "setting_changed":
-		return "Database session ended: an admin changed Settings › Production data."
+		return "Database session ended: an admin changed Settings › Hosting."
 	case "database_gone":
 		return "Database session ended: the app's database isn't available any more."
 	case "held":

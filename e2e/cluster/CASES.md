@@ -51,7 +51,7 @@ finish, alice at `$E2E_CANYON_URL` lands on `/#/setup-required` reading `Canyon 
 Ask whoever installed it.` and `GET /api/v1/audit` holds no `sign in` row for her. *Cleanup*: none.
 
 **A2 · front door, choice 2: the probe passes.** UI + API + cluster. *Given* A1. *Steps*: Settings
-→ App hosting shows `Nobody can reach an app until this is set, so no app can run on this Canyon yet.`;
+→ Settings › Hosting shows `Nobody can reach an app until this is set, so no app can run on this Canyon yet.`;
 choose `Canyon signs people in`; the note `A sign-in proxy runs beside each app, against your
 identity provider.` and the callbacks note are visible; enter issuer `$E2E_OIDC_ISSUER`, client id
 `$E2E_OIDC_CLIENT_ID`, secret `$E2E_OIDC_CLIENT_SECRET`, domain `$E2E_APPS_DOMAIN`, form
@@ -64,7 +64,7 @@ JSON for the value); cluster: no object labelled `canyon.probe` remains in `cany
 
 **A3 · the front door, outbound and playbooks refuse a member.** UI + API. *Given* A2. As alice: the front door reads
 `Only an admin can change how people reach apps.` with no form; `PUT /api/v1/front-door` as alice is
-`403 {error:"admin_required"}` and writes no audit row. Settings › Outbound reads `Only an admin can
+`403 {error:"admin_required"}` and writes no audit row. Settings › Outbound calls reads `Only an admin can
 change how apps call out.` above how apps call out, read-only, with no choice and no button; `PUT
 /api/v1/egress {mode}` as alice is `403 {error:"admin_required"}` (#2422). Guardrails › Playbooks is the admins-only page,
 `Only an admin can open Guardrails.`; `GET /api/v1/playbooks` as alice is `200`, and `PUT /api/v1/playbooks/:slug`
@@ -72,7 +72,7 @@ as alice is `403 {error:"admin_required"}` and saves nothing (design/specs/mcp.m
 
 **A5 · apps call out through Canyon.** UI + API. *Given* A3, before any deploy: every app of the run is
 floored from its first pod, so choice 2's and choice 1's pods starting at all is what proves they start on the
-floor (choice 1 `oidc`, which the test cluster has no gateway for, is `TestKindChoice1OIDCPodStartsUnderEmptyAllowlist`'s). *Steps*: as admin, Settings › Outbound, `Through Canyon`, `Save how
+floor (choice 1 `oidc`, which the test cluster has no gateway for, is `TestKindChoice1OIDCPodStartsUnderEmptyAllowlist`'s). *Steps*: as admin, Settings › Outbound calls, `Through Canyon`, `Save how
 apps call out`. *Assert*: `GET /api/v1/egress` is `via: canyon`, `mode: observe`, `receiver: true`, `canyon_refused:
 null`; the newest audit row is `egress.set`. *Cleanup*: none: the next fresh install starts off.
 
@@ -409,7 +409,7 @@ asked. It is not yet in `TestSuite`, so run it by hand. *Given*:
   code and the same dependencies with <newer>. A rebuild is a new program, not a copy of what production runs, so
   a person on your team decides.` (`<newer>` is `a newer Node.js` only when every fix is in node-engine's layers,
   else `newer build tools`). `GET /api/v1/patching/identities` reads the identity with `kind: "rebuild"`, and
-  Settings › App hosting names it `Newest build tools` with no **Approve for every app**.
+  Settings › Patching names it `Newest build tools` with no **Approve for every app**.
 - **A person approves.** bob, a contributor, approves it in the browser at `/#/approve?code=<code>`, which
   answers `202 {run}`. Production then reads `patched`, and its image read's `image_digest` equals preview's.
 

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { allowDestination, ApiError, disallowDestination, caOf, getAuthConfig, getEgress, getFrontDoor, getPreferences, getProject, getProjectEgress, getScannerData, listProjectIds, putEgress, putFrontDoor, recreateNetwork, reduced, said, type AddressForm, type EgressDestination, type EgressCaps, type EgressMode, type EgressSetting, type FrontDoor, type FrontDoorEdit, type FrontDoorRead, type Preferences, type ScanDB } from "../api";
+import { allowDestination, ApiError, disallowDestination, caOf, getAuthConfig, getEgress, getFrontDoor, getPreferences, getProject, getProjectEgress, listProjectIds, putEgress, putFrontDoor, recreateNetwork, reduced, said, type AddressForm, type EgressDestination, type EgressCaps, type EgressMode, type EgressSetting, type FrontDoor, type FrontDoorEdit, type FrontDoorRead, type Preferences } from "../api";
 import { S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { Age, age } from "../ui/Age";
@@ -70,24 +70,23 @@ function bodyOf(draft: Draft, defaultDomain: string): FrontDoorEdit {
 // The docs on closing an app's way to its own node, Host firewall (#118).
 const FIREWALL_DOCS = "https://www.getcanyon.ai/docs/self-host/kubernetes/#host-firewall";
 
-// The pages of Settings (the redesign): who the org is, who may sign in and who administers it, how
-// people reach apps, whether AI review is on, and, for admins, the GitHub organizations. Each is #/settings/<page>; the bare route
-// is the first.
+// The pages of Settings, each named for what a person comes to it for (#277). Each is #/settings/<page>; the bare route
+// is the first, and Shell sends an old page's address to the page that holds it now.
 const PAGES = [
-  ["organisation", "Organization"], // the address keeps its old spelling, so links to it work (#118)
-  ["people", "People & sign-in"],
+  ["general", "General"], // the org's name, and whether AI review is on
+  ["people", "People"], // who may sign in, who administers Canyon, the security responders
   ["agents", "Agents"], // every member's: connecting an agent, and the sessions to disconnect one (#100's review)
-  ["hosting", "App hosting"],
-  ["ai", "AI review"],
+  ["hosting", "Hosting"], // how people reach apps, and database sessions (#2835): every member reads it, an admin changes it
+  ["patching", "Patching"], // admins' alone (design/PERMISSIONS.md, Platform patches)
   ["github", "GitHub"], // admins' alone (#1914)
-  ["outbound", "Outbound"], // every member reads it, an admin changes it (design/EGRESS.md §8.3; #2422)
-  ["integrations", "Integrations"], // admins' alone (design/INTEGRATIONS.md; #2725)
+  ["outbound", "Outbound calls"], // every member reads it, an admin changes it (design/EGRESS.md §8.3; #2422)
+  ["notifications", "Notifications"], // admins' alone (design/INTEGRATIONS.md; #2725)
   ["telemetry", "Telemetry"], // admins' alone (#2807): a member's screen never asks its routes
   ["licence", "Licence"], // admins' alone (#2879): a member's screen never asks its routes
-  ["databases", "Databases"], // every member reads it, an admin turns it on or off (#2835)
 ] as const;
+const ADMINS: readonly Page[] = ["patching", "github", "notifications", "telemetry", "licence"];
 type Page = (typeof PAGES)[number][0];
-const pageOf = (hash: string): Page => PAGES.find(([key]) => hash.startsWith(`#/settings/${key}`))?.[0] ?? "organisation";
+const pageOf = (hash: string): Page => PAGES.find(([key]) => hash.startsWith(`#/settings/${key}`))?.[0] ?? "general";
 
 
 // toFrontDoor takes the checklist's step to the front door below it: scrolled to and focused, never a link, since
@@ -129,7 +128,7 @@ export function Settings() {
       <main className="mx-auto grid max-w-[1280px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
         <h1 className="text-title font-semibold tracking-tight">Settings</h1>
         <nav aria-label="Settings" className="flex gap-5 overflow-x-auto border-b border-border max-[860px]:-mx-4 max-[860px]:px-4 max-[520px]:gap-4">
-          {PAGES.filter(([key]) => (key !== "github" && key !== "integrations" && key !== "telemetry" && key !== "licence") || admin).map(([key, label]) => (
+          {PAGES.filter(([key]) => !ADMINS.includes(key) || admin).map(([key, label]) => (
             <a key={key} href={`#/settings/${key}`} aria-current={page === key ? "page" : undefined} aria-describedby={key === "outbound" ? "settings-outbound-beta" : undefined}
               className={`flex items-center gap-1.5 py-2.5 text-base font-medium whitespace-nowrap no-underline ${page === key ? "text-text shadow-[inset_0_-2px_0_var(--color-accent)]" : "text-text-faint hover:text-text"}`}>
               {label}
@@ -143,9 +142,16 @@ export function Settings() {
             <Button variant="ghost" size="sm" onClick={() => void load()}>Retry</Button>
           </span>
         )}
-        {record !== null && page === "organisation" && <OrganisationSettings record={record} adopt={setRecord} />}
+        {record !== null && page === "general" && (
+          <>
+            <OrganisationSettings record={record} adopt={setRecord} />
+            <section aria-label="AI review">
+              <p className={NOTE}>{record.ai_review ? S.aiOn : S.aiOff}</p>
+            </section>
+          </>
+        )}
         {record !== null && page === "people" && (
-          <section aria-label="People & sign-in">
+          <section aria-label="People">
             {/* With sign-in off there is nobody to admit and every caller is an admin: forms here
                 would do nothing (the audit's C9). */}
             {auth === "off" ? <p className={NOTE}>{S.signInOff}</p> : <PeopleSettings record={record} adopt={setRecord} />}
@@ -185,61 +191,16 @@ export function Settings() {
               )}
           </section>
         )}
+        {page === "hosting" && record !== null && <DatabasesSettings record={record} admin={admin} adopt={setRecord} />}
         {/* Patching is an admin's to read and change (design/PERMISSIONS.md, Platform patches): a member sees none of it. */}
-        {record !== null && page === "hosting" && admin && <ScannerData />}
-        {record !== null && page === "hosting" && admin && <PatchingSettings record={record} adopt={setRecord} />}
+        {record !== null && page === "patching" && (admin ? <PatchingSettings record={record} adopt={setRecord} /> : <p className={NOTE}>{S.patchingAdmin}</p>)}
         {page === "github" && (admin ? <GitHubSettings /> : record !== null && <p className={NOTE}>{S.githubAdmin}</p>)}
         {page === "outbound" && record !== null && (admin ? <OutboundSettings /> : <OutboundRead />)}
-        {page === "integrations" && (admin ? <IntegrationsSettings /> : record !== null && <p className={NOTE}>{S.integrationsAdmin}</p>)}
+        {page === "notifications" && (admin ? <IntegrationsSettings /> : record !== null && <p className={NOTE}>{S.integrationsAdmin}</p>)}
         {page === "telemetry" && (admin ? <TelemetrySettings /> : record !== null && <p className={NOTE}>{S.telemetryAdmin}</p>)}
         {page === "licence" && (admin ? <LicenceSettings /> : record !== null && <p className={NOTE}>{S.licenceAdmin}</p>)}
-        {page === "databases" && record !== null && <DatabasesSettings record={record} admin={admin} adopt={setRecord} />}
-        {record !== null && page === "ai" && (
-          <section aria-label="AI review">
-            <p className={NOTE}>{record.ai_review ? S.aiOn : S.aiOff}</p>
-          </section>
-        )}
       </main>
     </div>
-  );
-}
-
-// SCAN_DATA is each vulnerability database by the name a person knows it by, and the tool a review names (D5).
-const SCAN_DATA: Record<string, [string, string]> = {
-  "trivy": ["trivy's vulnerability data", "trivy"],
-  "trivy-java": ["trivy's Java data", "trivy"],
-  "grype": ["grype's vulnerability data", "grype"],
-};
-
-// staleWords is what an admin is told of a database that turns stale within a day of now, or is stale, as canyon
-// status says it (D5; #2743): null for any other, one with no age and a tool this screen doesn't know.
-export function staleWords(db: ScanDB, now: number): string | null {
-  const names = SCAN_DATA[db.tool];
-  const stale = db.stale_at === undefined ? NaN : Date.parse(db.stale_at);
-  if (names === undefined || Number.isNaN(stale) || stale - now > DAY) return null;
-  const said = (line: string) => line.replace("<data>", names[0]).replace("<tool>", names[1]);
-  if (now >= stale) return said(S.scannerStale);
-  const minutes = Math.round((stale - now) / 60_000);
-  return said(S.scannerStaleSoon).replace("<left>", minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h`);
-}
-const DAY = 24 * 60 * 60 * 1000;
-
-// ScannerData warns an admin, first on App hosting, of each scanner's data about to turn stale or stale: a database
-// more than 5 days old makes every review "could not check" with its tool (#2743). A read that fails says nothing,
-// as an older host's does: the reviews themselves still say why they couldn't check.
-function ScannerData() {
-  const [dbs, setDbs] = useState<ScanDB[]>([]);
-  useEffect(() => {
-    let live = true;
-    getScannerData().then((read) => { if (live) setDbs(read.databases ?? []); }, () => {});
-    return () => { live = false; };
-  }, []);
-  const lines = dbs.map((db) => staleWords(db, Date.now())).filter((line): line is string => line !== null);
-  if (lines.length === 0) return null;
-  return (
-    <section aria-label="Scanner data">
-      {lines.map((line) => <p key={line} className="mt-1 text-md text-amber">{line}</p>)}
-    </section>
   );
 }
 
@@ -418,7 +379,7 @@ async function refusals(anyVia: boolean): Promise<Refused[]> {
   });
 }
 
-// Settings › Outbound (design/EGRESS.md §8.3), an admin's: the host's via, the org's mode, and the networks
+// Settings › Outbound calls (design/EGRESS.md §8.3), an admin's: the host's via, the org's mode, and the networks
 // to recreate, each with its Recreate, asked first — it stops the app. One change at a time (a ref, so a
 // second click sends nothing), every Save and Recreate off meanwhile; after any recreation's answer the list
 // is read again, as a failed one may have changed what is listed, and so is the setting after a Save that
@@ -603,7 +564,7 @@ function OutboundSettings() {
   );
   const reading = impact === "reading" || impact === null;
   return (
-    <section aria-label="Outbound">
+    <section aria-label="Outbound calls">
       {refusal !== null && held !== null && <div role="alert" className="grid gap-1 text-base text-critical"><p>{held}</p><p>{refusal}</p></div>}
       {refusal !== null && held === null && refusal !== read?.canyon_refused && <p role="alert" className="text-base text-critical">{refusal}</p>}
       {read !== null && (
@@ -770,14 +731,14 @@ function OutboundSettings() {
   );
 }
 
-// The limits Settings › Outbound shows, in order, each with its line and its range, 0130's (#2691).
+// The limits Settings › Outbound calls shows, in order, each with its line and its range, 0130's (#2691).
 const CAPS: [keyof EgressCaps, string, string, [number, number]][] = [
   ["new_names", S.capNewNames, S.capNewNamesNote, [1, 600]],
   ["destinations", S.capDestinations, S.capDestinationsNote, [50, 5000]],
   ["pending", S.capPending, S.capPendingNote, [1, 500]],
 ];
 
-// What in a read needs a person, and opens Settings › Outbound's Advanced (#118): a replica that doesn't hold the current
+// What in a read needs a person, and opens Settings › Outbound calls' Advanced (#118): a replica that doesn't hold the current
 // policy, or the org's own sub-CA ending.
 const needsPerson = (read: EgressSetting, now: number) => (read.replicas ?? []).some((one) => policyAge(one.current_at, now) !== S.replicaCurrent) || subCAEnding(read, now) !== null;
 
@@ -788,7 +749,7 @@ const policyAge = (currentAt: string | null, now: number) => {
   return now - new Date(currentAt).getTime() < 60_000 ? S.replicaCurrent : S.replicaAge.replace("<age>", () => age(currentAt));
 };
 
-// Settings › Outbound for a member (design/PERMISSIONS.md, Outbound, Host settings): the host's via and the
+// Settings › Outbound calls for a member (design/PERMISSIONS.md, Outbound, Host settings): the host's via and the
 // org's mode, read-only (setting_member), under who changes them. The mode only while calls go through Canyon,
 // where it applies. Fail closed: a value this build does not know is not read.
 function OutboundRead() {
@@ -811,7 +772,7 @@ function OutboundRead() {
     </div>
   );
   return (
-    <section aria-label="Outbound">
+    <section aria-label="Outbound calls">
       <p className={NOTE}>{S.outboundAdmin}</p>
       {(failure !== null || unread) && <p role="alert" className="mt-2 text-base text-critical">{failure ?? "Outbound couldn't be read."}</p>}
       {!unread && via !== undefined && shown("egress-via-read", S.via, via)}

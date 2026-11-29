@@ -65,17 +65,17 @@ const made = { name: created.name, namespace: created.namespace, registry_url: c
 const region = (name: string) => within(screen.getByRole("region", { name }));
 // Every assertion about the manifest goes through this scope: its labels are the same words as two
 // of the form's headings, and its URLs are the same strings as the form's.
-const skill = () => region("What agents are told");
+const skill = () => region("Agent instructions");
 // The text an agent reads, as the tab shows it, all of it.
 const told = () => { const more = skill().queryByRole("button", { name: /^Show all / }); if (more !== null) fireEvent.click(more); return skill().getByTestId("told").textContent ?? ""; };
 const picker = () => screen.getByLabelText("Default design system") as HTMLSelectElement;
 const options = () => within(picker()).getAllByRole("option").map((one) => one.textContent);
 const value = (scope: ReturnType<typeof region>, label: string) => (scope.getByLabelText(label) as HTMLInputElement).value;
 const loaded = async () => { render(<Guardrails />); await screen.findByRole("button", { name: "Add a stack" }); };
-// The bar's Save, which only a change brings up (#99).
-const save = () => fireEvent.click(within(screen.getByRole("region", { name: "Unsaved changes" })).getByRole("button", { name: "Save" }));
-// A change that a Save sends as it was: the default design system, picked again after another.
-const touch = () => { const was = picker().value; fireEvent.change(picker(), { target: { value: "" } }); fireEvent.change(picker(), { target: { value: was === "" ? golden.design_systems.design_systems[0]!.id : "" } }); };
+// The stacks' Save, which only typing brings up (D16).
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Save the stacks" }));
+// A choice that saves on click (D16): the default design system, another than the one set.
+const pick = () => fireEvent.change(picker(), { target: { value: picker().value === "" ? golden.design_systems.design_systems[0]!.id : "" } });
 const fill = (body: { name: string; namespace: string; registry_url: string; tokens_url?: string }) => {
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: body.name } });
   fireEvent.change(screen.getByLabelText("Namespace"), { target: { value: body.namespace } });
@@ -104,7 +104,7 @@ afterEach(() => {
 
 describe("the guardrails screen", () => {
   // The stacks, the design system and what agents are told are the third tab's.
-  beforeEach(() => { window.location.hash = "#/guardrails/agents"; });
+  beforeEach(() => { window.location.hash = "#/guardrails/instructions"; });
   afterEach(() => { window.location.hash = ""; });
   it("a bound the server keeps is the server's refusal, not the form's", async () => {
     const sent = server({ ...reads, [`PUT ${PREFERENCES}`]: { status: 400, body: { error: "invalid_stacks", message: STACKS_RULE } } });
@@ -157,9 +157,8 @@ describe("the guardrails screen", () => {
     const sent = server({ ...reads, [`PUT ${PREFERENCES}`]: { body: golden.preferences_put.response } });
     await loaded();
     fireEvent.change(picker(), { target: { value: "" } });
-    save();
     await screen.findByText("Saved.");
-    expect(sent()).toContain(`PUT ${PREFERENCES} ${JSON.stringify({ stacks: golden.preferences.stacks, design_system_id: null })}`);
+    expect(sent()).toContain(`PUT ${PREFERENCES} ${JSON.stringify({ design_system_id: null })}`);
     cleanup();
     const posted = server({ ...fresh, [`POST ${SYSTEMS}`]: { body: golden.design_system_create.response } });
     await loaded();
@@ -185,17 +184,19 @@ describe("the guardrails screen", () => {
     expect(section.queryByText(/flagged, never blocked/)).toBeNull();
   });
 
-  it("the design system agents are told is the record's, not the picker's draft", async () => {
-    server(reads);
+  // A choice saves on click (D16): a pick the server refuses leaves the record's, in the picker and in what agents are told.
+  it("the design system agents are told is the record's, and a refused pick says why and changes nothing", async () => {
+    server({ ...reads, [`PUT ${PREFERENCES}`]: { status: 400, body: { error: "invalid_design_system", message: "no design system has that id" } } });
     await loaded();
     const other = golden.design_systems.design_systems.find((row) => row.id !== golden.preferences.design_system?.id);
     fireEvent.change(picker(), { target: { value: other?.id } });
-    expect(picker().value).toBe(other?.id);
+    expect(await region("Design system").findByText("no design system has that id")).toBeDefined();
+    expect(picker().value).toBe(golden.preferences.design_system?.id);
     expect(told()).toContain(golden.manifest.design_system?.registry_url ?? "");
     expect(told()).not.toContain(other?.registry_url ?? "");
   });
 
-  it("a registered system is selectable at once and the org's only after Save", async () => {
+  it("a registered system is selectable at once and the org's only once picked", async () => {
     const sent = server({ ...fresh, [`POST ${SYSTEMS}`]: { body: golden.design_system_create.response }, [`PUT ${PREFERENCES}`]: { body: golden.preferences_put.response } });
     await loaded();
     register();
@@ -203,11 +204,11 @@ describe("the guardrails screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "Register" }));
     await waitFor(() => expect(screen.queryByLabelText("Name")).toBeNull());
     expect(options()).toContain(`${created.name} · ${created.namespace}`);
-    expect(picker().value).toBe(created.id);
+    expect(picker().value).toBe("");
     expect(sent().filter((request) => request.startsWith("PUT"))).toHaveLength(0);
-    save();
+    fireEvent.change(picker(), { target: { value: created.id } });
     await screen.findByText("Saved.");
-    expect(sent()).toContain(`PUT ${PREFERENCES} ${JSON.stringify({ stacks: golden.preferences.stacks, design_system_id: created.id })}`);
+    expect(sent()).toContain(`PUT ${PREFERENCES} ${JSON.stringify({ design_system_id: created.id })}`);
   });
 
   it("removing a stack renumbers the ones after it", async () => {
@@ -221,7 +222,7 @@ describe("the guardrails screen", () => {
     expect(value(region(`Stack ${before}`), "Language")).toBe("Go");
   });
 
-  // Whether AI review is on is Settings' now (Settings › AI review); Guardrails is only the rules.
+  // Whether AI review is on is Settings' now (Settings › General); Guardrails is only the rules.
   it("says nothing about the model, and draws none of the organisation's forms", async () => {
     server(reads);
     await loaded();
@@ -313,7 +314,7 @@ describe("the guardrails screen", () => {
     await screen.findByText(STACKS_RULE);
     say(golden.setup.request.messages[0]?.content ?? "");
     await settled();
-    expect(screen.queryByText(STACKS_RULE)).toBeNull(); // it described input the re-read replaced
+    await waitFor(() => expect(screen.queryByText(STACKS_RULE)).toBeNull()); // it described input the re-read replaced
   });
 
   it("Send stays working until the form is current", async () => {
@@ -407,7 +408,7 @@ describe("the guardrails screen", () => {
     expect(sent().filter((one) => one.startsWith("PUT "))).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Set to Blocking" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: `Set to Blocking in ${card.grace_days} days` }));
-    expect((await screen.findByRole("link", { name: "See it in Policies" })).getAttribute("href")).toBe("#/guardrails/policies");
+    expect((await screen.findByRole("link", { name: "See it in Rules" })).getAttribute("href")).toBe("#/guardrails/rules");
     const writes = sent().filter((one) => one.startsWith(`PUT ${APPLY} `));
     expect(writes).toHaveLength(1);
     expect(JSON.parse(writes[0]!.slice(`PUT ${APPLY} `.length))).toEqual({ state: card.state, grace_days: card.grace_days });
@@ -467,7 +468,7 @@ describe("the guardrails screen", () => {
     expect(told()).toBe(handed(golden.manifest, true));
     // Read-only: nothing on it edits, and it links only to where its other parts are changed.
     expect(skill().queryByRole("textbox")).toBeNull();
-    expect(skill().getAllByRole("link").map((one) => one.getAttribute("href"))).toEqual(["#/guardrails/policies", "#/guardrails/playbooks"]);
+    expect(skill().getAllByRole("link").map((one) => one.getAttribute("href"))).toEqual(["#/guardrails/rules", "#/guardrails/playbooks"]);
   });
 
   it("the section says how big it is, counted the way an agent is handed it", async () => {
@@ -475,7 +476,7 @@ describe("the guardrails screen", () => {
     await loaded();
     // The fixture as §7.4 renders it for an agent, cli/testdata/manifest-agent.txt without its last
     // newline: tokens as characters over four. Recorded, not recomputed: a wrong count is meant to fail here.
-    expect(skill().getByText("49 lines · ~742 tokens")).toBeDefined();
+    expect(skill().getByText("49 lines · ~743 tokens")).toBeDefined();
     expect(skill().queryByText(/^Over 500 lines\./)).toBeNull();
   });
 
@@ -495,7 +496,7 @@ describe("the guardrails screen", () => {
       cleanup();
       server({ ...reads, [`GET ${EGRESS}`]: egress });
       await loaded();
-      expect(skill().getByText("47 lines · ~633 tokens")).toBeDefined(); // the fixture's text without the line
+      expect(skill().getByText("47 lines · ~634 tokens")).toBeDefined(); // the fixture's text without the line
     }
   });
 
@@ -551,10 +552,9 @@ describe("the guardrails screen", () => {
       [`PUT ${PREFERENCES}`]: { body: golden.preferences_put.response },
     });
     await loaded();
-    touch();
-    save();
+    pick();
     await screen.findByText("Saved.");
-    expect(told()).not.toContain("Approved stacks:");
+    expect(told()).not.toContain("Stacks to build with:");
     expect(told()).not.toContain("Design system:");
     expect(sent().filter((one) => one.startsWith(`GET ${MANIFEST}`))).toHaveLength(2);
   });
@@ -567,11 +567,11 @@ describe("the guardrails screen", () => {
       [`POST ${SETUP}`]: { body: golden.setup.response },
     });
     await loaded();
-    expect(told()).not.toContain("Approved stacks:");
+    expect(told()).not.toContain("Stacks to build with:");
     say(golden.setup.request.messages[0]?.content ?? "");
     await settled();
     // The chat wrote the row: the form moved, and so did what the agents are handed.
-    expect(told()).toContain(`Approved stacks:\n- ${golden.manifest.stacks[0]?.language ?? ""}`);
+    expect(told()).toContain(`Stacks to build with:\n- ${golden.manifest.stacks[0]?.language ?? ""}`);
     expect(sent().filter((one) => one.startsWith(`GET ${MANIFEST}`))).toHaveLength(2);
   });
 
@@ -591,12 +591,11 @@ describe("the guardrails screen", () => {
       [`PUT ${PREFERENCES}`]: { body: golden.preferences_put.response },
     });
     await loaded();
-    touch();
-    save();
+    pick();
     await screen.findByText("Saved.");
     // The save landed and the manifest read after it did not: both sentences, as the brief says.
     expect(screen.getByText(READ_FAILED)).toBeDefined();
-    touch();
+    fireEvent.change(region("Stack 1").getByLabelText("Language"), { target: { value: "Elixir" } });
     save();
     await waitFor(() => expect(screen.queryByText(READ_FAILED)).toBeNull());
     expect(sent().filter((one) => one.startsWith(`GET ${MANIFEST}`))).toHaveLength(3);
@@ -616,7 +615,7 @@ describe("the guardrails screen", () => {
 // handed, exactly, collapsed to fourteen lines, copied whole; then the stacks and the design system, saved from a bar that
 // shows only once something changed.
 describe("what agents are told, first", () => {
-  beforeEach(() => { window.location.hash = "#/guardrails/agents"; });
+  beforeEach(() => { window.location.hash = "#/guardrails/instructions"; });
   afterEach(() => { window.location.hash = ""; });
   const ready = async () => { render(<Guardrails />); await screen.findByRole("button", { name: "Add a stack" }); };
   const text = handed(golden.manifest, true);
@@ -644,37 +643,45 @@ describe("what agents are told, first", () => {
     expect(writeText).toHaveBeenCalledWith(text);
   });
 
-  it("sends policies and playbooks to their tabs, and comes before the settings", async () => {
+  it("sends rules and playbooks to their tabs, and comes before the settings", async () => {
     server(reads);
     await ready();
-    expect(skill().getByRole("link", { name: "Policies" }).getAttribute("href")).toBe("#/guardrails/policies");
+    expect(skill().getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules");
     expect(skill().getByRole("link", { name: "playbooks" }).getAttribute("href")).toBe("#/guardrails/playbooks");
-    const told = screen.getByRole("region", { name: "What agents are told" });
-    const stacks = screen.getByRole("region", { name: "Stacks agents are told to use" });
+    const told = screen.getByRole("region", { name: "Agent instructions" });
+    const stacks = screen.getByRole("region", { name: "Stacks to build with" });
     expect(told.compareDocumentPosition(stacks) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Approved buildpacks" })).toBeNull(); // Policies' now, on its rule's row
+    expect(screen.queryByRole("region", { name: "Approved buildpacks" })).toBeNull(); // Rules' now, on its rule's row
   });
 
-  it("offers Save only once something changed, and Discard puts the record back", async () => {
+  // D16: typing gets its section's Save, shown only while the stacks differ from what is saved, and no save bar.
+  it("offers Save the stacks only while they differ from what is saved, and no save bar", async () => {
     server(reads);
     await ready();
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+    const was = golden.preferences.stacks[0]?.language ?? "";
     fireEvent.change(region("Stack 1").getByLabelText("Language"), { target: { value: "Elixir" } });
-    const bar = within(screen.getByRole("region", { name: "Unsaved changes" }));
-    expect(bar.getByRole("button", { name: "Save" })).toBeDefined();
-    fireEvent.click(bar.getByRole("button", { name: "Discard" }));
-    expect(value(region("Stack 1"), "Language")).toBe(golden.preferences.stacks[0]?.language);
+    expect(region("Stacks to build with").getByRole("button", { name: "Save the stacks" })).toBeDefined();
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+    fireEvent.change(region("Stack 1").getByLabelText("Language"), { target: { value: was } });
+    expect(screen.queryByRole("button", { name: "Save the stacks" })).toBeNull();
   });
 
-  it("saves the stacks and the design system, and nothing of the buildpacks", async () => {
-    const sent = server({ ...reads, [`PUT ${PREFERENCES}`]: { body: golden.preferences_put.response } });
+  // Each section sends its own key alone: the stacks never carry the design system, a pick never the stacks being typed,
+  // and neither the buildpacks, which are Rules'.
+  it("saves the stacks and the design system each alone, and nothing of the buildpacks", async () => {
+    const sent = server({ ...reads, [`PUT ${PREFERENCES}`]: { body: golden.preferences } });
     await ready();
+    fireEvent.change(region("Stack 1").getByLabelText("Language"), { target: { value: "Elixir" } });
     fireEvent.change(picker(), { target: { value: "" } });
-    fireEvent.click(within(screen.getByRole("region", { name: "Unsaved changes" })).getByRole("button", { name: "Save" }));
-    expect(await screen.findByText("Saved.")).toBeDefined();
-    expect(sent()).toContain(`PUT ${PREFERENCES} ${JSON.stringify({ stacks: golden.preferences.stacks, design_system_id: null })}`);
+    expect(await region("Design system").findByText("Saved.")).toBeDefined();
+    expect(sent()).toContain(`PUT ${PREFERENCES} ${JSON.stringify({ design_system_id: null })}`);
+    expect(value(region("Stack 1"), "Language")).toBe("Elixir"); // the pick's answer took nothing typed
+    save();
+    expect(await region("Stacks to build with").findByText("Saved.")).toBeDefined();
+    const stacks = golden.preferences.stacks.map((one, i) => (i === 0 ? { ...one, language: "Elixir" } : one));
+    expect(sent()).toContain(`PUT ${PREFERENCES} ${JSON.stringify({ stacks })}`);
   });
 
   // On a phone the tabs scroll sideways: the tab shown is brought into view (#100's review), as Settings does.
@@ -684,21 +691,21 @@ describe("what agents are told, first", () => {
     try {
       server(reads);
       await ready();
-      expect(scrolled.mock.contexts).toContain(screen.getByRole("link", { name: "What agents are told", current: "page" }));
+      expect(scrolled.mock.contexts).toContain(screen.getByRole("link", { name: "Agent instructions", current: "page" }));
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     }
   });
 
-  it("shows what to say in the chat, and links Policies from the design system", async () => {
+  it("shows what to say in the chat, and links Rules from the design system", async () => {
     server(reads);
     await ready();
     fireEvent.click(screen.getByRole("button", { name: "Set up with Canyon" }));
     expect(screen.getByLabelText("Your message").getAttribute("placeholder")).toBe("Our teams build React with Vite and Python with FastAPI, using our design system.");
-    expect(region("Design system").getByRole("link", { name: "Policies" }).getAttribute("href")).toBe("#/guardrails?rule=design.org-system");
+    expect(region("Design system").getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=design.org-system");
   });
 
-  // A new stack takes the typing at once, scrolled clear of the save bar its change brings up (#100's review).
+  // A new stack takes the typing at once, scrolled into view (#100's review).
   it("Add a stack puts the cursor in the new row's language", async () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
@@ -727,38 +734,37 @@ describe("what agents are told, first", () => {
   });
 });
 
-// Policies leads the strip, the page Guardrails opens on (#118); Pipeline is the second.
-it("orders the tabs Policies first", async () => {
+// Rules leads the strip, the page Guardrails opens on (#118; #277).
+it("orders the tabs Rules first", async () => {
   window.location.hash = "#/guardrails";
   server({ ...reads, "GET /api/v1/policies": { body: { policies: [] } }, "GET /api/v1/custom-rules": { body: { custom_rules: [] } } });
   render(<Guardrails />);
   const tabs = within(await screen.findByRole("navigation", { name: "Guardrails" })).getAllByRole("link").map((one) => one.textContent);
-  expect(tabs).toEqual(["Policies", "Pipeline", "Scanners", "Playbooks", "What agents are told"]);
+  expect(tabs).toEqual(["Rules", "Scanners", "Playbooks", "Agent instructions"]);
   window.location.hash = "";
 });
 
-// Guardrails' five tabs: each is its own route, the bare one is Pipeline, a rule's link is the tab its
-// row is on, and only the page shown is read.
+// Guardrails' four tabs: each is its own route, the bare one is Rules, as is a rule's link, scanners' rules among them,
+// and only the page shown is read.
 describe("the guardrails tabs", () => {
   afterEach(() => { window.location.hash = ""; });
   const policies = { "GET /api/v1/policies": { body: { policies: [] } }, "GET /api/v1/custom-rules": { body: { custom_rules: [] } }, "GET /api/v1/playbooks": { body: { playbooks: [] } } };
   const current = () => screen.getByRole("navigation", { name: "Guardrails" }).querySelector("[aria-current=page]")?.textContent;
 
   it.each([
-    ["#/guardrails", "Policies", "Policies"], // Guardrails opens on Policies (#118)
-    ["#/guardrails/pipeline", "Pipeline", "Pipeline"],
-    ["#/guardrails/policies", "Policies", "Policies"],
-    ["#/guardrails?rule=prod.clean-gate", "Policies", "Policies"], // the app's checklist and the receipt link here
+    ["#/guardrails", "Rules", "Rules"], // Guardrails opens on Rules (#118)
+    ["#/guardrails/rules", "Rules", "Rules"],
+    ["#/guardrails?rule=prod.clean-gate", "Rules", "Rules"], // the app's checklist and the receipt link here
+    ["#/guardrails/rules?rule=sarif.trivy", "Rules", "Rules"], // a tool's findings are its rule's row, as every rule's
     ["#/guardrails/scanners", "Scanners", "Scanners"],
     ["#/guardrails/playbooks", "Playbooks", "Playbooks"],
-    ["#/guardrails/agents", "What agents are told", "Stacks agents are told to use"],
-    ["#/guardrails?rule=sarif.trivy", "Scanners", "Scanners"], // a tool's rule lives on the Scanners tab
+    ["#/guardrails/instructions", "Agent instructions", "Stacks to build with"],
   ])("%s shows %s", async (hash, tab, section) => {
     window.location.hash = hash;
     server({ ...reads, ...policies });
     render(<Guardrails />);
     expect(await screen.findByRole("region", { name: section })).toBeDefined();
     expect(current()).toBe(tab);
-    for (const other of ["Pipeline", "Policies", "Scanners", "Playbooks", "Stacks agents are told to use"].filter((one) => one !== section)) expect(screen.queryByRole("region", { name: other })).toBeNull();
+    for (const other of ["Rules", "Scanners", "Playbooks", "Stacks to build with"].filter((one) => one !== section)) expect(screen.queryByRole("region", { name: other })).toBeNull();
   });
 });

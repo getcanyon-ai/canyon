@@ -628,7 +628,7 @@ func TestAIRendersEveryFailureAsItsGolden(t *testing.T) {
 	built = append(built, "\x1b[34m\x1b[1mPaketo Buildpack for CA Certificates\x1b[0m\x1b[34m 3.14.0\x1b[0m",
 		"ERROR: failed to build: src/app/page.tsx:14:8 - Type error: Property 'total' does not exist on type 'Expense[]'.",
 		"the build step exited 51")
-	frontDoor := append(buildLines[:1:1], "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › App hosting.")
+	frontDoor := append(buildLines[:1:1], "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › Hosting.")
 	stopped := append(slices.Clone(buildLines), "postgres db: ready", "node: error while loading shared libraries: libatomic.so.1: cannot open shared object file",
 		"the app did not stay up: its container restarted (Error, exit 127)")
 	for _, c := range []struct {

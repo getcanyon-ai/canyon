@@ -16,7 +16,9 @@ export function SaveSection({ label, changed, save, then, pending = null }: {
   const [saved, setSaved] = useState(false);
   const [sending, setSending] = useState(false);
   useUnsaved(changed);
-  useEffect(() => { if (changed) setSaved(false); }, [changed]);
+  // Typing again makes "Saved." stale; a section back at what is saved, by a read again or by hand, leaves its refusal
+  // describing nothing on screen.
+  useEffect(() => { if (changed) setSaved(false); else setRefusal(null); }, [changed]);
   const send = async () => {
     if (sending) return;
     setSending(true);

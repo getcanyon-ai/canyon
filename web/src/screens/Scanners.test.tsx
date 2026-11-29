@@ -75,42 +75,20 @@ describe("Guardrails → Scanners", () => {
   // An added tool's findings change as a policy's do (PolicyChange.tsx): previewed with the apps they
   // would block, then saved from the save bar, tightening now or in 14 days; its own Save then sends
   // run and settings alone, {} clearing them.
-  it("changes an added tool's findings through the save bar and the grace, and clears its settings apart", async () => {
+  // Scanners is setup alone (#277): an added tool's findings are its rule's row on Rules, as every rule's are, and its
+  // Save sends what Canyon runs and its settings, never a state.
+  it("links an added tool's findings to its row on Rules, and saves its settings alone", async () => {
     const rule: Policy = { id: "sarif.grype", name: "Findings from grype", state: "advisory", run: true, settings: { skip_paths: ["vendor"] } };
-    const later: Policy = { ...rule, scheduled: { state: "blocking", effective_at: "2026-10-10T00:00:00Z" } };
-    const { sent } = await show([rule], {
-      "PUT /api/v1/policies/sarif.grype": { body: { would_block: [{ project: "claims-portal", findings: 2 }] } },
-      [`PUT ${apply("grype")}`]: [{ body: { policy: later, would_block: [] } }, { body: { policy: { ...later, run: undefined, settings: undefined }, would_block: [] } }],
-    });
-    findings("Grype", "Blocking");
-    expect(await card("Grype").findByText("1 app could not promote today: claims-portal")).toBeDefined();
-    const bar = within(screen.getByRole("region", { name: "Unsaved changes" }));
-    expect(bar.getByText("Grype, Advisory → Blocking")).toBeDefined();
-    expect(bodyOf(sent(), apply("grype"))).toEqual([]); // the preview writes nothing
-    fireEvent.click(bar.getByRole("button", { name: "Save, tightening in 14 days" }));
-    expect(await card("Grype").findByText(/^Becomes Blocking on /)).toBeDefined();
-    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+    const { sent } = await show([rule], { [`PUT ${apply("grype")}`]: { body: { policy: { ...rule, run: undefined, settings: undefined }, would_block: [] } } });
+    expect(card("Grype").queryByRole("radiogroup")).toBeNull();
+    expect(card("Grype").getByRole("link", { name: "Its findings: Advisory, set on Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=sarif.grype");
     configure("Grype");
     fireEvent.click(card("Grype").getByRole("checkbox", { name: "Canyon runs Grype" }));
     fireEvent.change(card("Grype").getByLabelText("Paths to skip (one per line)"), { target: { value: "" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Grype" }));
     await card("Grype").findByText("Saved.");
-    expect(bodyOf(sent(), apply("grype"))).toEqual([{ state: "blocking", grace_days: 14 }, { run: false, settings: {} }]);
-  });
-
-  it("keeps the state in force instead of a scheduled change, with no grace offered", async () => {
-    const rule: Policy = { id: "sarif.checkov", name: "Findings from checkov", state: "advisory", scheduled: { state: "blocking", effective_at: "2026-10-07T08:30:00Z" } };
-    const { sent } = await show([rule], {
-      "PUT /api/v1/policies/sarif.checkov": { body: { would_block: [] } },
-      [`PUT ${apply("checkov")}`]: { body: { policy: { ...rule, scheduled: undefined }, would_block: [] } },
-    });
-    fireEvent.click(card("Checkov").getByRole("button", { name: "Keep Advisory: Checkov" }));
-    const bar = within(await screen.findByRole("region", { name: "Unsaved changes" }));
-    expect(bar.getByText("Checkov, keep Advisory")).toBeDefined();
-    expect(bar.queryByRole("button", { name: /in 14 days/ })).toBeNull();
-    fireEvent.click(bar.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(card("Checkov").queryByText(/^Becomes /)).toBeNull());
-    expect(bodyOf(sent(), apply("checkov"))).toEqual([{ state: "advisory" }]);
+    expect(bodyOf(sent(), apply("grype"))).toEqual([{ run: false, settings: {} }]);
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
   });
 
   it("names Opengrep's rules repo at a commit, beside Canyon's bundled rules", async () => {
@@ -201,7 +179,7 @@ describe("Opengrep's credential", () => {
   it("is not asked about while no rules repo is saved, and a refusal is the server's sentence", async () => {
     const routes = { [`GET ${CREDENTIAL}`]: { body: { credential: null } }, [`PUT ${CREDENTIAL}`]: { status: 400, body: { error: "invalid_credential", message: "a credential is a repo, a username and a token" } } };
     const { sent, unmount } = await show([], routes);
-    expect(sent()).toEqual(["GET /api/v1/policies"]);
+    expect(sent().filter((one) => one !== "GET /api/v1/scanners/data")).toEqual(["GET /api/v1/policies"]);
     unmount();
     await show([opengrep], routes);
     configure("Opengrep");
@@ -211,5 +189,35 @@ describe("Opengrep's credential", () => {
     // The form stays, with what was typed, so the person can correct it and try again.
     expect(screen.getByRole("button", { name: "Save credential" })).toBeDefined();
     expect(screen.getByDisplayValue("rules-bot")).toBeDefined();
+  });
+});
+
+// Scanners warns an admin of each scanner's data about to turn stale, or stale, in canyon status's words (D5;
+// contracts/routes.md, GET /api/v1/scanners/data; #2743): a database more than 5 days old makes every review "could not
+// check" with its tool. Guardrails is an admin's alone, so a member is never shown this tab, nor sent its reads.
+describe("Guardrails → Scanners' data", () => {
+  const now = Date.now();
+  const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString().replace(/\.\d+Z$/, "Z");
+  const databases = [
+    { tool: "grype", built_at: at(-102), stale_at: at(18.2) },
+    { tool: "trivy", built_at: at(-48), stale_at: at(72) },
+    { tool: "trivy-java", built_at: at(-121), stale_at: at(-1) },
+  ];
+
+  it("says each database within a day of turning stale, or stale, and nothing of one with longer left", async () => {
+    await show([], { "GET /api/v1/scanners/data": { body: { databases } } });
+    const section = within(await screen.findByRole("region", { name: "Scanner data" }));
+    const lines = section.getAllByText(/./);
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "grype's vulnerability data goes stale in 18h, and reviews can't check with grype after that. Canyon couldn't refresh it: its logs say why.",
+      "trivy's Java data is over 5 days old, so reviews can't check with trivy until Canyon refreshes it. Canyon's logs say why it couldn't.",
+    ]);
+    expect(lines[0]!.className).toContain("text-amber");
+  });
+
+  it("says nothing when the read fails", async () => {
+    const { sent } = await show([], { "GET /api/v1/scanners/data": { status: 500, body: { error: "internal", message: "internal error" } } });
+    await waitFor(() => expect(sent()).toContain("GET /api/v1/scanners/data"));
+    expect(screen.queryByRole("region", { name: "Scanner data" })).toBeNull();
   });
 });

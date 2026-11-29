@@ -27,7 +27,7 @@ import (
 //     read-only viewer, and no one without access;
 //   - the production approval page, asking the version question and then the put-back question: owner, contributor and
 //     admin may decide, a viewer and no one else may not;
-//   - Settings › People & sign-in: what each reads there today.
+//   - Settings › People: what each reads there today.
 func TestTheReleaseScreensAtEachLevel(t *testing.T) {
 	var config struct{ Auth string }
 	if code := get(t, &http.Client{Timeout: 10 * time.Second}, host+"/auth/config", &config); code != http.StatusOK || config.Auth != "oidc" {

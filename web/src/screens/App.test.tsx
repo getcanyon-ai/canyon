@@ -1089,7 +1089,7 @@ describe("the app page", () => {
     expect(within(screen.getByRole("region", { name: "Go-live checklist" })).getByText("Production doesn't allow example.com yet. Nobody can allow 1.1.1.1, example.com:8443: the code has to change.")).toBeDefined();
     expect(screen.queryByText(/a line the page never reads/)).toBeNull();
     unmount();
-    for (const quiet of [egress("could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound."), egress("production allows everything v1.3 has connected to so far", true)]) {
+    for (const quiet of [egress("could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound calls."), egress("production allows everything v1.3 has connected to so far", true)]) {
       server({ ...reads(() => quiet), [PROMOTE]: { body: page.promotion } });
       const { unmount: gone } = render(<App id="claims-portal" auth="oidc" />);
       fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));

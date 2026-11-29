@@ -137,7 +137,7 @@ func TestEachMessageIsD5s(t *testing.T) {
 		"claims-portal has a secret in its code.",
 		"endorsement-hub · production keeps restarting. Since 9 Nov 14:10 UTC.",
 		"claims-portal · production's calls to api.stripe.com no longer need a person.",
-		"Canyon can't post to Risk team: its webhook no longer works. An admin can fix it in Settings › Integrations. Since 9 Nov 15:00 UTC.",
+		"Canyon can't post to Risk team: its webhook no longer works. An admin can fix it in Settings › Notifications. Since 9 Nov 15:00 UTC.",
 		"7 more messages about production: open Canyon.",
 	}
 	if len(golden.Messages) != len(want) {

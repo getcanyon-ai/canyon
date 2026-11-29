@@ -37,7 +37,7 @@ condition = "AND"
 paths = ['''webhook/sign_test\.go''', '''cmd/canyon-server/routes_platform_webhook_test\.go''']
 regexes = ['''wh_sec_[A-Za-z0-9_]+''']
 [[rules.allowlists]]
-description = "Settings › Outbound's sub-CA test (#2145): a PKCS #8 key's shape, the fixed ASN.1 header every 2048-bit RSA key starts with and no key, as is and in base64, which the test proves never reaches the page"
+description = "Settings › Outbound calls' sub-CA test (#2145): a PKCS #8 key's shape, the fixed ASN.1 header every 2048-bit RSA key starts with and no key, as is and in base64, which the test proves never reaches the page"
 condition = "AND"
 paths = ['''web/src/screens/OutboundKeys\.test\.tsx''']
 regexes = ['''MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQC''', '''TUlJRXZnSUJBREFOQmdrcWhraUc5dzBCQVFFRkFBU0NCS2d3Z2dTa0FnRUFBb0lCQVFD''']

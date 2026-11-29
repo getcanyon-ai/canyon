@@ -315,9 +315,9 @@ func TestWhatTheRuleCannotReadNeverPasses(t *testing.T) {
 		{"no spec recorded", func(f *egressFacts) { f.via = nil }, egressNoRecord},
 		{"under via off", func(f *egressFacts) { f.via = &off }, egressNoRecord},
 		// The fix the Outbound card gives, never a deploy to preview, which goes around Canyon again (#2723).
-		{"on an open network", func(f *egressFacts) { f.floor = &open }, "could not check: preview may skip Canyon until an admin recreates its network in Settings › Outbound."},
-		{"no floor at all: the host's via is off", func(f *egressFacts) { f.floor = nil }, "could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound."},
-		{"via off and no first go-live", func(f *egressFacts) { f.floor, f.firstLive = nil, nil }, "could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound."},
+		{"on an open network", func(f *egressFacts) { f.floor = &open }, "could not check: preview may skip Canyon until an admin restarts it on the new setting in Settings › Outbound calls."},
+		{"no floor at all: the host's via is off", func(f *egressFacts) { f.floor = nil }, "could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound calls."},
+		{"via off and no first go-live", func(f *egressFacts) { f.floor, f.firstLive = nil, nil }, "could not check: Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound calls."},
 		{"past the records' keep", func(f *egressFacts) {
 			f.wentLive, f.firstLive, f.configAt, f.now, f.heartbeat = old, &old, &old, goLive, &goLive
 		}, egressNoRecord},

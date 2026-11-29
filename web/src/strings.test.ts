@@ -30,7 +30,7 @@ const texts = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
   return found;
 });
 
-// A settings path has one separator, the menu's: Settings › Outbound, never Settings → Outbound (#2848).
+// A settings path has one separator, the menu's: Settings › Outbound calls, never Settings → Outbound (#2848).
 describe("a settings path", () => {
   it("is written Settings › X in every text the dashboard shows", () => {
     expect(texts(new URL(".", import.meta.url).pathname).filter((text) => text.includes("Settings →"))).toEqual([]);

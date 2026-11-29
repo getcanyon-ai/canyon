@@ -182,7 +182,7 @@ func (a *app) dbProd(ctx context.Context, q querier) (string, error) {
 
 // dbSessionsOff is the refusal while an admin has database sessions off (#2835): its message names where they turn
 // them on.
-const dbSessionsOff = "Database sessions are off on this Canyon. An admin turns them on in Settings › Databases."
+const dbSessionsOff = "Database sessions are off on this Canyon. An admin turns them on in Settings › Hosting."
 
 // dbSessionsOn is whether database sessions are on, as the preferences row holds it: off by default (#2835).
 func (a *app) dbSessionsOn(ctx context.Context, q querier) (bool, error) {

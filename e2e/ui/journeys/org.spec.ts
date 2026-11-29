@@ -11,8 +11,8 @@ journey("rename the organization, then name it back", {
   },
   steps: [
     {
-      name: "open Settings › Organization",
-      do: async (page) => { await page.goto("/#/settings/organisation"); },
+      name: "open Settings › General",
+      do: async (page) => { await page.goto("/#/settings/general"); },
       see: async (page, { was }) => { await expect(page.getByLabel("Organization name")).toHaveValue(was); },
     },
     {
@@ -33,7 +33,7 @@ journey("rename the organization, then name it back", {
     {
       name: "name it back",
       do: async (page, { was }) => {
-        await page.goto("/#/settings/organisation");
+        await page.goto("/#/settings/general");
         await page.getByLabel("Organization name").fill(was);
         await page.getByRole("region", { name: "Organization" }).getByRole("button", { name: "Save the organization name" }).click();
       },

@@ -85,7 +85,7 @@ export function handed(m: Manifest & { app_additions?: Held[] }, outbound = fals
   const books = m.playbooks ?? []; // the org's playbooks, by slug, never a body (cli.md §7.4)
   if (books.length > 0) sections.push(["Your org's playbooks, how it builds, written by its admins. Before a task, read each one whose when fits it: call canyon_playbook with its slug where Canyon's tools are loaded, or run canyon playbook <slug>.", ...books.map((one) => `- ${one.slug}: ${one.name}. When: ${one.when}`)]);
   if (m.component_types.length > 0) sections.push([`Resources an app can declare in canyon.toml: ${m.component_types.join(", ")}`]);
-  if (m.stacks.length > 0) sections.push(["Approved stacks:", ...m.stacks.map((one) => `- ${one.language}${one.frameworks.length > 0 ? `: ${one.frameworks.join(", ")}` : ""}`)]);
+  if (m.stacks.length > 0) sections.push(["Stacks to build with:", ...m.stacks.map((one) => `- ${one.language}${one.frameworks.length > 0 ? `: ${one.frameworks.join(", ")}` : ""}`)]);
   const ds = m.design_system;
   if (ds !== null) sections.push([`Design system: ${ds.name} (${ds.namespace})`, `- registry: ${ds.registry_url}`, ...(ds.tokens_url !== undefined ? [`- tokens: ${ds.tokens_url}`] : [])]);
   if (outbound) sections.push(["Outbound: an app's environment may be under an allowlist, where Canyon refuses calls to any outside service not on it. Only a person on the app's team can allow a new one, in Canyon's dashboard; you cannot. Never try to reach a refused service another way. Canyon also refuses any call out to the internet to an IP address, a one-word host name or a port other than 80 and 443, and no one can allow it: call a host name on 80 or 443."]); // once, where calls go through Canyon: agents never widen it (cli.md §7.4)
@@ -96,7 +96,7 @@ export function handed(m: Manifest & { app_additions?: Held[] }, outbound = fals
   return sections.map((one) => one.join("\n")).join("\n\n");
 }
 
-// What agents are told (#99; design/specs/mcp.md §12): the text an agent is handed, exactly, so an admin reads what an
+// Agent instructions (#99; #277; design/specs/mcp.md §12): the text an agent is handed, exactly, so an admin reads what an
 // agent reads. Its first SHOWN lines, then all of it on request; Copy takes all of it whichever is on screen.
 export function SkillSection({ manifest, org, outbound }: { manifest: Manifest; org: string; outbound: boolean }) {
   const [open, setOpen] = useState(false);
@@ -108,9 +108,9 @@ export function SkillSection({ manifest, org, outbound }: { manifest: Manifest; 
   // navigator.clipboard is absent outside a secure context: that is a failure too, said in place.
   const copy = () => void Promise.resolve().then(() => navigator.clipboard.writeText(text)).then(() => setCopied(true), () => setCopied(false));
   return (
-    <section aria-label="What agents are told" className="mt-5 grid gap-2">
+    <section aria-label="Agent instructions" className="mt-5 grid gap-2">
       <span className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">What agents are told</h2>
+        <h2 className="text-xl font-semibold">Agent instructions</h2>
         <span className="flex items-center gap-2">
           <span aria-live="polite" className="text-md text-ok">{copied === true ? "Copied" : ""}</span>
           <Button size="sm" onClick={copy}>Copy</Button>
@@ -125,7 +125,7 @@ export function SkillSection({ manifest, org, outbound }: { manifest: Manifest; 
       </pre>
       <span className="flex flex-wrap items-center justify-between gap-2">
         {folds ? <button type="button" className="text-md text-link hover:underline" onClick={() => setOpen(!open)}>{open ? "Show fewer" : `Show all ${lines.length} lines`}</button> : <span />}
-        <span className="text-md text-text-dim"><a className="text-link no-underline hover:underline" href="#/guardrails/policies">Policies</a> and <a className="text-link no-underline hover:underline" href="#/guardrails/playbooks">playbooks</a>: change them on their tabs.</span>
+        <span className="text-md text-text-dim"><a className="text-link no-underline hover:underline" href="#/guardrails/rules">Rules</a> and <a className="text-link no-underline hover:underline" href="#/guardrails/playbooks">playbooks</a>: change them on their tabs.</span>
       </span>
     </section>
   );

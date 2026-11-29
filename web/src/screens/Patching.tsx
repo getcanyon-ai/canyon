@@ -30,7 +30,7 @@ function Reference({ label, image }: { label: string; image: string }) {
 // of these left — nothing to patch, every app patched, reverted or held, or paused — gives it nothing to decide.
 const left = (identity: Identity) => identity.apps.planned + identity.apps.patched_preview + identity.apps.asked;
 
-// Settings › App hosting's patching, an admin's alone (design/PATCHING.md §8; design/PERMISSIONS.md, Platform patches): the
+// Settings › Patching, an admin's alone (design/PATCHING.md §8; design/PERMISSIONS.md, Platform patches): the
 // org's switch, the system libraries image Canyon uses now and whether apps wait for a newer one, and each platform identity — paused
 // or stalled with Resume, and Approve for every app — and what Canyon's last check said of each app. The page renders it for an admin only, so a member never reads the
 // identities, which the server refuses them anyway. With sign-in off the identities are not served (a 404): only the

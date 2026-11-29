@@ -3,12 +3,13 @@ import { createDesignSystem, getDesignSystems, getEgress, getPreferences, getSki
 import { Button } from "../ui/Button";
 import { shownIntoView } from "../ui/media";
 import { Rail } from "../ui/Rail";
+import { useSaveChoice } from "../ui/Saved";
+import { SaveSection } from "../ui/SaveSection";
 import { isAdmin } from "./OrgSettings";
-import { Pipeline } from "./Pipeline";
 import { Playbooks } from "./Playbooks";
-import { Policies } from "./Policies";
 import { hashQuery } from "./query";
-import { SCANNER_RULES, Scanners } from "./Scanners";
+import { Rules } from "./Rules";
+import { Scanners } from "./Scanners";
 import { SetupPanel } from "./SetupPanel";
 import { SkillSection } from "./SkillSection";
 
@@ -62,32 +63,30 @@ function Register({ done, close }: { done: (row: DesignSystemRow) => void; close
   );
 }
 
-// Guardrails' pages (the redesign: "Only the rules live here now"): the policies, the pipeline, the scanners, the
-// playbooks and what coding agents are told. Each is #/guardrails/<page>; the bare route is the first, Policies (#118),
-// and a link to a rule's row (?rule=) is the tab that rule's row is on.
-const PAGES = [["policies", "Policies"], ["pipeline", "Pipeline"], ["scanners", "Scanners"], ["playbooks", "Playbooks"], ["agents", "What agents are told"]] as const;
+// Guardrails' pages, each named for what a person comes to it for (#277): the rules in each gate, the scanners' setup,
+// the playbooks, and what coding agents are told. Each is #/guardrails/<page>; the bare route is the first, Rules, and so
+// is a link to a rule's row (?rule=), since every rule's row is there. Shell sends an old page's address here.
+const PAGES = [["rules", "Rules"], ["scanners", "Scanners"], ["playbooks", "Playbooks"], ["instructions", "Agent instructions"]] as const;
 const pageOf = (hash: string) => {
-  const rule = new URLSearchParams(hashQuery()).get("rule");
-  if (rule !== null) return SCANNER_RULES.includes(rule) ? "scanners" : "policies";
-  return PAGES.find(([key]) => hash.startsWith(`#/guardrails/${key}`))?.[0] ?? "policies"; // Guardrails opens on Policies (#118)
+  if (new URLSearchParams(hashQuery()).get("rule") !== null) return "rules";
+  return PAGES.find(([key]) => hash.startsWith(`#/guardrails/${key}`))?.[0] ?? "rules";
 };
 
-// The org's guardrails: the rules every app must pass, the stacks every agent is handed, and the
-// registry their components come from. Nothing on this form is checked here — the bounds and the refusals are the server's, and the
-// admin reads them in the server's own sentence.
+// The org's guardrails: the rules every app must pass, the stacks every agent is handed, and the registry their
+// components come from. Nothing here is checked in the browser: the bounds and the refusals are the server's, and the
+// admin reads them in the server's own sentence. Every control saves by D16: a choice on click, typing by its section's
+// Save, and a rule's change after its question.
 export function Guardrails() {
   const [record, setRecord] = useState<Preferences | null>(null);
   const [rows, setRows] = useState<DesignSystemRow[] | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [outbound, setOutbound] = useState(false);
   const [stacks, setStacks] = useState<Stack[]>([]);
-  const [chosen, setChosen] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [chatting, setChatting] = useState(false);
-  // The row Add a stack made, whose language takes the typing, scrolled clear of the save bar it brings up.
+  const design = useSaveChoice();
+  // The row Add a stack made, whose language takes the typing, scrolled into view.
   const [added, setAdded] = useState<number | null>(null);
   useEffect(() => {
     if (added === null) return;
@@ -96,24 +95,19 @@ export function Guardrails() {
     field?.scrollIntoView?.({ block: "center" });
     setAdded(null);
   }, [added]);
-  const sending = useRef(false);
   // The panel's box, held here: the parent owns the button that moves focus to it.
   const box = useRef<HTMLTextAreaElement>(null);
-  // Keyed on the drafts, not the record, so the line goes the moment Add a stack is clicked and
-  // never claims "nothing" while a design system is set.
+  const chosen = record?.design_system?.id ?? "";
+  // Keyed on the stacks being typed, so the line goes the moment Add a stack is clicked and never claims "nothing" while
+  // a design system is set.
   const nothing = stacks.length === 0 && chosen === "";
-  // What a Save would change: the drafts against the record, so Discard and a Save both take the bar away.
-  const changed = record !== null && (JSON.stringify(stacks) !== JSON.stringify(record.stacks) || chosen !== (record.design_system?.id ?? ""));
   const admin = record !== null && isAdmin(record);
   const page = pageOf(window.location.hash);
 
-  // The answer is the record. The read on mount and the answer to a save both land here, so the form
-  // holds what the server stored and never what was typed at it.
-  const adopt = (answer: Preferences) => {
-    setRecord(answer);
-    setStacks(answer.stacks);
-    setChosen(answer.design_system?.id ?? "");
-  };
+  // The read on mount and a read again after a setup turn land here: the stacks shown are what the server stored. A
+  // save's answer is the record too, and takes only its own section's draft (D16): the stacks' Save the stacks, the
+  // design system's choice nothing typed.
+  const adopt = (answer: Preferences) => { setRecord(answer); setStacks(answer.stacks); };
 
   // Read once. No poll: this screen is a form, and an interval would overwrite the row being typed.
   // Retry beside a failed read is the same four reads, run again by hand. A read that lands after
@@ -139,41 +133,21 @@ export function Guardrails() {
   // The chat opened by its button takes the typing at once: the button says where it goes.
   useEffect(() => { if (chatting) box.current?.focus(); }, [chatting]);
 
-  const put = (at: number, next: Stack) => {
-    setStacks((list) => list.map((one, i) => (i === at ? next : one)));
-    setSaved(false);
-  };
-  const drop = (at: number) => { setStacks((list) => list.filter((_, i) => i !== at)); setSaved(false); };
+  const put = (at: number, next: Stack) => setStacks((list) => list.map((one, i) => (i === at ? next : one)));
+  const drop = (at: number) => setStacks((list) => list.filter((_, i) => i !== at));
 
-  // One Save for the whole form, both keys every time; the buildpacks are Policies' (#99). A failed save keeps what
-  // was typed: you need it to fix what the server refused.
-  const save = async () => {
-    if (sending.current) return;
-    sending.current = true;
-    try {
-      adopt(await putPreferences({ stacks, design_system_id: chosen === "" ? null : chosen }));
-      setRefusal(null);
-      setFailure(null); // a read that failed before this save is stale: the manifest is read again below
-      // The PUT's answer is the record, so the form needs no read; the manifest is built from the
-      // row that PUT just wrote, so it does. It cannot reject: a manifest that fails leaves its
-      // sentence above a form that still says Saved., because the save did land.
-      await pullManifest();
-      setSaved(true);
-    } catch (err) {
-      setSaved(false); // a refusal and "Saved." never share the line
-      setRefusal(said(err));
-    } finally {
-      sending.current = false;
-    }
-  };
+  // The stacks are typed, so they save by their Save; the buildpacks are Rules' (#99). The PUT's answer is the record, so
+  // the form needs no read; the manifest is built from the row that PUT just wrote, so it does, and a read that failed
+  // before the save is stale. A refusal keeps what was typed: you need it to fix what the server refused.
+  const saveStacks = () => putPreferences({ stacks }).then((answer) => { adopt(answer); setFailure(null); return pullManifest(); });
+  // The default design system is a choice, saved on click (D16): it changes what agents are told and what
+  // design.org-system checks, never a running app.
+  const choose = (id: string) => void design.save(() => putPreferences({ design_system_id: id === "" ? null : id }).then((answer) => { setRecord(answer); setFailure(null); return pullManifest(); }));
 
   // After every setup turn, whatever it answered: the form is the record, and a turn that failed can
-  // still have written. It replaces the form's draft — unsaved typing is lost when a turn lands, and
-  // the person just asked the chat to change the same row. A failed re-read says so above a form
-  // that stays.
+  // still have written. It replaces the stacks being typed: the person just asked the chat to change
+  // the same row. A failed re-read says so above a form that stays.
   const reread = () => {
-    setSaved(false);
-    setRefusal(null); // the form's refusal described input the re-read replaces
     setFailure(null); // cleared here, so neither read clears it and the failing one's sentence stays
     return Promise.all([pullPreferences(), pullManifest()]).then(() => undefined);
   };
@@ -212,17 +186,16 @@ export function Guardrails() {
             <Button variant="ghost" size="sm" onClick={() => void load()}>Retry</Button>
           </span>
         )}
-        {record !== null && page === "pipeline" && <div className="mt-4"><Pipeline /></div>}
-        {record !== null && page === "policies" && <div className="mt-4"><Policies /></div>}
+        {record !== null && page === "rules" && <div className="mt-4"><Rules record={record} adopt={setRecord} /></div>}
         {record !== null && page === "scanners" && <div className="mt-4"><Scanners /></div>}
         {record !== null && page === "playbooks" && <div className="mt-4"><Playbooks /></div>}
-        {record !== null && rows !== null && page === "agents" && (
+        {record !== null && rows !== null && page === "instructions" && (
           <>
             {/* What agents read first, then what sets it (#99): the tab is named for the text. */}
             {manifest !== null && <SkillSection manifest={manifest} org={record.org_name} outbound={outbound} />}
-            <section aria-label="Stacks agents are told to use" className="mt-8 border-t border-border pt-5">
+            <section aria-label="Stacks to build with" className="mt-8 border-t border-border pt-5">
               <span className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className={H2}>Stacks agents are told to use</h2>
+                <h2 className={H2}>Stacks to build with</h2>
                 {/* The same words as the panel's heading, on purpose: the button says where it goes. */}
                 {record.setup_available && <Button variant={nothing ? "primary" : "secondary"} size="sm" onClick={() => { if (chatting) box.current?.focus(); else setChatting(true); }}>Set up with Canyon</Button>}
               </span>
@@ -252,35 +225,25 @@ export function Guardrails() {
                 ))}
               </div>
               <span className="mt-2.5 flex">
-                <Button size="sm" onClick={() => { setAdded(stacks.length); setStacks((list) => [...list, { language: "", frameworks: [""] }]); setSaved(false); }}>Add a stack</Button>
+                <Button size="sm" onClick={() => { setAdded(stacks.length); setStacks((list) => [...list, { language: "", frameworks: [""] }]); }}>Add a stack</Button>
               </span>
+              <SaveSection label="Save the stacks" changed={JSON.stringify(stacks) !== JSON.stringify(record.stacks)} save={saveStacks} />
             </section>
             <section aria-label="Design system" className="mt-8 border-t border-border pt-5">
               <h2 className={H2}>Design system</h2>
-              <p className={SUB}>Components come from this registry. Each review checks that an app's package.json lists it (its components.json, for shadcn/ui and Canyon); an app that doesn't gets an advisory finding, unless <a className="text-link no-underline hover:underline" href="#/guardrails?rule=design.org-system">Policies</a> makes the rule blocking.</p>
+              <p className={SUB}>Components come from this registry. Each review checks that an app's package.json lists it (its components.json, for shadcn/ui and Canyon); an app that doesn't gets an advisory finding, unless <a className="text-link no-underline hover:underline" href="#/guardrails/rules?rule=design.org-system">Rules</a> makes the rule blocking.</p>
               <span className="mt-3 flex flex-wrap items-center gap-3">
                 <label className="sr-only" htmlFor="org-default">Default design system</label>
-                <select id="org-default" className={FIELD} value={chosen} onChange={(event) => { setChosen(event.target.value); setSaved(false); }}>
+                <select id="org-default" className={FIELD} value={chosen} disabled={design.sending} onChange={(event) => choose(event.target.value)}>
                   <option value="">None</option>
                   {rows.map((row) => <option key={row.id} value={row.id}>{`${row.name} · ${row.namespace}`}</option>)}
                 </select>
-                {!registering && <button type="button" className="text-base text-link" onClick={() => setRegistering(true)}>Add a design system</button>}
+                {!registering && <button type="button" className="text-base text-link" onClick={() => { design.clear(); setRegistering(true); }}>Add a design system</button>}
               </span>
-              {registering && <Register close={() => setRegistering(false)} done={(row) => { setRows([...rows, row]); setChosen(row.id); setSaved(false); setRegistering(false); }} />}
+              {design.line()}
+              {/* Registering adds a row to the registry, never the org's default: picking it is the choice that saves. */}
+              {registering && <Register close={() => setRegistering(false)} done={(row) => { setRows([...rows, row]); setRegistering(false); }} />}
             </section>
-            {/* Policies' bar, in its words: only a change brings it up, and a Save or a Discard takes it away. */}
-            {changed || refusal !== null ? (
-              <div role="region" aria-label="Unsaved changes" className="sticky bottom-4 z-10 mt-6 flex flex-wrap items-center gap-3 rounded-[10px] border border-border-strong bg-surface px-4 py-3 text-base shadow-overlay">
-                <span aria-live="polite" className="min-w-0 flex-1 basis-[240px]">
-                  <b className="font-semibold">Unsaved changes</b>
-                  {refusal !== null && <span role="alert" className="block text-md font-medium text-critical">{refusal}</span>}
-                </span>
-                <span className="flex flex-wrap items-center gap-2">
-                  <Button variant="ghost" onClick={() => { adopt(record); setRefusal(null); }}>Discard</Button>
-                  <Button variant="primary" onClick={() => void save()}>Save</Button>
-                </span>
-              </div>
-            ) : saved && <p role="status" className="mt-6 text-base text-ok">Saved.</p>}
           </>
         )}
       </main>

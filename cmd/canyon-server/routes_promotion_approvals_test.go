@@ -428,7 +428,7 @@ func TestWithProductionApprovalOnOnlyTheDashboardChangesAPolicy(t *testing.T) {
 	if _, err := pool.Exec(ctx, "UPDATE org_preferences SET prod_approval = true"); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"error":"dashboard_required","message":"While production is approved in Canyon's dashboard, policies are changed there too: http://localhost:7777/#/guardrails/policies"}`
+	want := `{"error":"dashboard_required","message":"While production is approved in Canyon's dashboard, policies are changed there too: http://localhost:7777/#/guardrails/rules"}`
 	for _, tc := range [][2]string{{"?apply=true", `{"state":"off"}`}, {"", `{"state":"off"}`}, {"?apply=true", "{}"}} { // {}: refused before the body is read
 		if got, _, _ := do(t, cli, http.MethodPut, base+policyPath+tc[0], tc[1]); got != 403 || lastBody != want {
 			t.Fatalf("the CLI changes a policy %s %s: %d %s", tc[0], tc[1], got, lastBody)

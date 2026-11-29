@@ -9,7 +9,7 @@ outcome: nothing was deployed.
 
 --- LAST LINES ---------------------------------------------------------------
   Paketo Buildpack for Node Engine 1.2.3
-  No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › App hosting.
+  No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › Hosting.
 
 NEXT STEPS:
 1. Stop. Tell the user Canyon itself failed, and quote the reason line and any last lines above.

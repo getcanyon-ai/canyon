@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { journey } from "../harness/factory";
 import { api } from "../harness/seed";
 
-// Settings › Outbound's mode (#2422): an admin sends apps' calls through Canyon, switches the org to allowlist
+// Settings › Outbound calls' mode (#2422): an admin sends apps' calls through Canyon, switches the org to allowlist
 // through the page's question, back to observe with none, and calls out directly again. The stack runs
 // CANYON_AUTH=demo, so every caller is an admin; a member's read-only page is the cluster's A3 (e2e/cluster/CASES.md).
 // Each change is one egress.set row, the setting's row and the policy's version (egress_policy, its trigger).
@@ -18,7 +18,7 @@ async function putBack() {
 }
 test.afterEach(putBack);
 const set = { egress_settings: { changed: 1 }, egress_policy: { changed: 1 }, audit_events: { added: 1, actions: ["egress.set"] } };
-const region = (page: Page) => page.getByRole("region", { name: "Outbound" });
+const region = (page: Page) => page.getByRole("region", { name: "Outbound calls" });
 const radio = (page: Page, name: string) => region(page).getByRole("radio", { name, exact: true });
 const saved = "Saved. Running apps follow it within seconds.";
 // A change answers once every gateway replica holds it (contracts/routes.md, A change waits for the gateway; #2789):
@@ -32,7 +32,7 @@ journey("set the org's outbound mode to allowlist and back", {
   },
   steps: [
     {
-      name: "open Settings › Outbound: the mode is off while calls don't go through Canyon",
+      name: "open Settings › Outbound calls: the mode is off while calls don't go through Canyon",
       do: async (page) => { await page.goto("/#/settings/outbound"); },
       see: async (page) => {
         await expect(region(page).getByText("Turn on Through Canyon first: the mode applies only to calls that go through Canyon.")).toBeVisible();

@@ -198,11 +198,35 @@ describe("the shell", () => {
     await waitFor(() => expect(sent()).toContain("GET /api/v1/front-door"));
   });
 
+  // #277: a page's address from before its rename lands on the page that holds it now, its query kept, and Back has no
+  // step that moves on again: on the first page drawn, and on a link followed later.
+  it("sends each renamed page's old address to the page that holds it now", async () => {
+    const MOVES = [
+      ["#/settings/organisation", "#/settings/general"], ["#/settings/ai", "#/settings/general"],
+      ["#/settings/databases", "#/settings/hosting"], ["#/settings/integrations", "#/settings/notifications"],
+      ["#/guardrails/policies", "#/guardrails/rules"], ["#/guardrails/pipeline", "#/guardrails/rules"], ["#/guardrails/agents", "#/guardrails/instructions"],
+    ];
+    server(prefs, () => answer(404, { error: "not_found" })); // what each page reads is its own test's: this one is the address
+    for (const [old, now] of MOVES) {
+      window.location.hash = `${old}?from=cli`;
+      const steps = window.history.length;
+      const { unmount } = render(<Shell />);
+      expect(window.location.hash).toBe(`${now}?from=cli`);
+      expect(window.history.length).toBe(steps);
+      unmount();
+    }
+    window.location.hash = "#/fleet";
+    render(<Shell />);
+    act(() => { window.location.hash = "#/settings/ai"; });
+    await waitFor(() => expect(window.location.hash).toBe("#/settings/general"));
+    expect(await screen.findByRole("link", { name: "General", current: "page" })).toBeDefined();
+  });
+
   // D16: leaving a page with typing not saved asks first. The address goes back to the page, Keep editing keeps the typing,
   // and Discard goes where the person was going; with nothing typed, leaving asks nothing. A reload or a closed tab asks
   // the browser's own question.
   it("asks before leaving a page with typing not saved, and only then", async () => {
-    window.location.hash = "#/settings/organisation";
+    window.location.hash = "#/settings/general";
     server(prefs, () => answer(200, signedIn));
     const { unmount } = render(<Shell />);
     const field = await screen.findByRole("textbox", { name: "Organization name" });
@@ -212,7 +236,7 @@ describe("the shell", () => {
     expect(unload()).toBe(true);
     act(() => { window.location.hash = "#/fleet"; });
     const question = await screen.findByRole("dialog", { name: "Discard your changes?" });
-    expect(window.location.hash).toBe("#/settings/organisation");
+    expect(window.location.hash).toBe("#/settings/general");
     fireEvent.click(within(question).getByRole("button", { name: "Keep editing" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("textbox", { name: "Organization name" })).toHaveProperty("value", "Meridian Group");
@@ -221,7 +245,7 @@ describe("the shell", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Meridian Insurance" })).toBeDefined();
     expect(window.location.hash).toBe("#/fleet");
     expect(unload()).toBe(false);
-    act(() => { window.location.hash = "#/settings/organisation"; });
+    act(() => { window.location.hash = "#/settings/general"; });
     expect(await screen.findByRole("textbox", { name: "Organization name" })).toBeDefined();
     act(() => { window.location.hash = "#/fleet"; });
     expect(await screen.findByRole("heading", { level: 1, name: "Meridian Insurance" })).toBeDefined();

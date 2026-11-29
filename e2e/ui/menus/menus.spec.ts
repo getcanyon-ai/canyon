@@ -113,9 +113,9 @@ for (const [width, height] of WINDOWS) {
     test("the tab shown is whole", async ({ page }) => {
       // the fonts late, as on a first load: the strip is drawn, and its tab brought in, before they come
       await page.route(/\.woff2?(\?|$)/, async (route) => { await new Promise((done) => setTimeout(done, 700)); await route.continue(); });
-      await page.goto("/#/settings/databases");
+      await page.goto("/#/settings/licence");
       const strip = page.getByRole("navigation", { name: "Settings" });
-      await expect(strip.getByRole("link", { name: "Databases" })).toBeVisible();
+      await expect(strip.getByRole("link", { name: "Licence" })).toBeVisible();
       await page.evaluate(async () => { await document.fonts.ready; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); });
       const at = await strip.evaluate((nav) => {
         const words = document.createRange();

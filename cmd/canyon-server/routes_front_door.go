@@ -44,7 +44,7 @@ const (
 	grantsOtherIssuer = "People sign in at this front door through another issuer than Canyon's, so an app shared with a person won't let them in. Sharing with a group or with everyone still does."
 	grantsALB         = "An app shared with a person lets them in only if the load balancer signs people in through Canyon's own sign-in. Sharing with a group or with everyone works either way."
 	// Whether apps routed through Canyon reach the front door's sign-in: not one served through the cluster's own gateway (#2316).
-	egressGatewayNote = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody can sign in to them. Use another sign-in provider here, or turn off Through Canyon in Settings › Outbound."
+	egressGatewayNote = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody can sign in to them. Use another sign-in provider here, or turn off Through Canyon in Settings › Outbound calls."
 	discoveryNote     = "Canyon couldn't read your sign-in provider's discovery document yet and keeps trying every minute; until it does, apps whose outbound mode is allowlist can't sign people in."
 	// The daily read of a recorded discovery failing: the hosts it recorded stand, a moved endpoint's not among them (#2389).
 	discoveryRefreshFailed = "Canyon couldn't read your sign-in provider's discovery document in its daily check, and keeps trying every minute. If your provider moved an endpoint, apps whose outbound mode is allowlist can't sign people in until Canyon reads it again."

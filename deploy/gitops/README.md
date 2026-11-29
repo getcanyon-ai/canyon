@@ -2,7 +2,7 @@
 
 What a platform team applies once so Canyon can hand releases to its cluster through a deploy repo
 (`delivery: repo`, design/HAND-OFF.md §3b). Canyon's dashboard shows Argo CD's filled in for the host
-(Settings › App hosting › *For your platform team*); Canyon's kind leg (.github/workflows/kube.yml, `handoff-repo`)
+(Settings › Hosting › *For your platform team*); Canyon's kind leg (.github/workflows/kube.yml, `handoff-repo`)
 applies them as they are here, once under Argo CD and once under Flux; the docs explain each (self-host: *Your deploy repo*, *Argo CD*, *Flux*,
 *External Secrets*).
 

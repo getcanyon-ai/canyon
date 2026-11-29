@@ -415,7 +415,7 @@ describe("the fleet screen", () => {
     render(<Fleet org="Meridian Insurance" />);
     const banner = (await screen.findByText(S.bannerExposed)).parentElement as HTMLElement;
     expect(banner.className).toContain("text-critical");
-    expect(within(banner).getByRole("link", { name: "Turn on sign-in →" }).getAttribute("href")).toBe("#/settings");
+    expect(within(banner).getByRole("link", { name: "Turn on sign-in →" }).getAttribute("href")).toBe("#/settings/people");
   });
 
 
@@ -790,10 +790,10 @@ describe("what needs a person, on the fleet", () => {
     await screen.findByRole("region", { name: "Needs attention" });
     await waitFor(() => expect(items()).toEqual([
       expect.stringMatching(/^alpha can't reach api\.stripe\.com/),
-      `Canyon can't post to Risk team. Its webhook stopped working 2 hours ago, so the channel gets nothing from Canyon until an admin sets a new webhook URL.${S.openSettingsIntegrations}`,
+      `Canyon can't post to Risk team. Its webhook stopped working 2 hours ago, so the channel gets nothing from Canyon until an admin sets a new webhook URL.${S.openSettingsNotifications}`,
       S.needUnknown,
     ]));
-    expect(box().getByRole("link", { name: `${S.openSettingsIntegrations}: Risk team` }).getAttribute("href")).toBe("#/settings/integrations");
+    expect(box().getByRole("link", { name: `${S.openSettingsNotifications}: Risk team` }).getAttribute("href")).toBe("#/settings/notifications");
   });
 
   // The licence in grace, lapsed or invalid is an admin's need (the fleet read's org_needs, licence; #2879): what it means

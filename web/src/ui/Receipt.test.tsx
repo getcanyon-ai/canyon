@@ -36,9 +36,9 @@ describe("the go-live checklist", () => {
     expect(row(container).className).not.toContain("flip-row");
   });
 
-  it("names each rule as a link to its row under Policies", () => {
+  it("names each rule as a link to its row under Rules", () => {
     render(<Receipt receipt={receipt(false)} />);
-    expect(screen.getByRole("link", { name: "Production needs a passing review" }).getAttribute("href")).toBe("#/guardrails?rule=prod.clean-gate");
+    expect(screen.getByRole("link", { name: "Production needs a passing review" }).getAttribute("href")).toBe("#/guardrails/rules?rule=prod.clean-gate");
   });
 
   // Guardrails is an admin's screen (design/specs/screens.md, the blocked promote button): a member reads the name, with nowhere to go.

@@ -296,7 +296,7 @@ func (d decision) body() string {
 	case "misdirected":
 		return "Canyon refused this call: this connection goes to " + d.destination + ", but the request is for another host."
 	default: // rate_limited
-		return "Canyon refused this call: " + d.app + " " + d.env + " called more than " + strconv.Itoa(d.limit) + " new destinations this minute. It can call them from the next minute, or an admin can raise the limit in Settings › Outbound."
+		return "Canyon refused this call: " + d.app + " " + d.env + " called more than " + strconv.Itoa(d.limit) + " new destinations this minute. It can call them from the next minute, or an admin can raise the limit in Settings › Outbound calls."
 	}
 }
 

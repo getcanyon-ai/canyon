@@ -72,7 +72,7 @@ export function Receipt({ receipt, framed = false, patch, approveBuiltApp, refus
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
               {/* The rule's row under Policies, to an admin; Guardrails is an admin's screen (design/specs/screens.md, the blocked promote button). */}
               {admin
-                ? <a className={`font-medium no-underline hover:text-link hover:underline ${rule.unset ? "text-text-dim" : "text-text"}`} href={`#/guardrails?rule=${encodeURIComponent(rule.id)}`}>{rule.name}</a>
+                ? <a className={`font-medium no-underline hover:text-link hover:underline ${rule.unset ? "text-text-dim" : "text-text"}`} href={`#/guardrails/rules?rule=${encodeURIComponent(rule.id)}`}>{rule.name}</a>
                 : <span className={`font-medium ${rule.unset ? "text-text-dim" : "text-text"}`}>{rule.name}</span>}
               {BETA.includes(rule.id) && <Chip tone="beta">{S.beta}</Chip>}
               <span className="basis-full text-text-dim">{rule.id === "prod.egress-allowed" && !rule.passed && refusing(refuses, S.needWillRefuseAllowable).length > 0 ? refusing(refuses, S.needWillRefuseAllowable).join(" ") : rule.why}</span>

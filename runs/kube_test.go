@@ -122,7 +122,7 @@ func TestAKubernetesDeployWithoutAFrontDoorFailsBeforeTheExecutor(t *testing.T) 
 	}
 	var line string
 	if err := p.QueryRow(ctx, "SELECT data->>'line' FROM timeline_rows WHERE run_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1", run.ID, events.BuildLog).Scan(&line); err != nil ||
-		line != "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › App hosting." {
+		line != "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › Hosting." {
 		t.Fatalf("the last build.log line: %q (%v)", line, err)
 	}
 }
@@ -148,7 +148,7 @@ func TestADeployWithNoPreferencesRowBehindAnUnprobedDoorFails(t *testing.T) {
 	}
 	var line string
 	if err := p.QueryRow(ctx, "SELECT data->>'line' FROM timeline_rows WHERE run_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1", run.ID, events.BuildLog).Scan(&line); err != nil ||
-		line != "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › App hosting." {
+		line != "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › Hosting." {
 		t.Fatalf("the last build.log line: %q (%v)", line, err)
 	}
 }
@@ -226,7 +226,7 @@ func deployEnforced(t *testing.T, enforced, stale bool) {
 	}
 	var line string
 	if err := p.QueryRow(ctx, "SELECT data->>'line' FROM timeline_rows WHERE run_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1", run.ID, events.BuildLog).Scan(&line); err != nil ||
-		line != `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › App hosting.` {
+		line != `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › Hosting.` {
 		t.Fatalf("the last build.log line: %q (%v)", line, err)
 	}
 }
@@ -253,7 +253,7 @@ func TestACanyonDeployBehindAProbedDoorNotSeenEnforcingBuildsNothing(t *testing.
 	}
 	var line string
 	if err := p.QueryRow(ctx, "SELECT data->>'line' FROM timeline_rows WHERE run_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1", run.ID, events.BuildLog).Scan(&line); err != nil ||
-		line != `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › App hosting.` {
+		line != `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › Hosting.` {
 		t.Fatalf("the last build.log line: %q (%v)", line, err)
 	}
 }
@@ -280,7 +280,7 @@ func TestAKubernetesDeployBehindAnUnprobedDoorFailsBeforeTheExecutor(t *testing.
 	}
 	var line string
 	if err := p.QueryRow(ctx, "SELECT data->>'line' FROM timeline_rows WHERE run_id = $1 AND kind = $2 ORDER BY id DESC LIMIT 1", run.ID, events.BuildLog).Scan(&line); err != nil ||
-		line != "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › App hosting." {
+		line != "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › Hosting." {
 		t.Fatalf("the last build.log line: %q (%v)", line, err)
 	}
 	if _, _, _, err := pipe.RunApp(ctx, "run_unprobed", project, "preview", "registry.example/canyon/claims-portal@sha256:aa", Egress{Via: "off"}, ""); !errors.Is(err, errDoorUnchecked) || f.Runs.Load() != 0 {

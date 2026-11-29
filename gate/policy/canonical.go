@@ -60,7 +60,7 @@ func defaults() Snapshot {
 // howToPass is one line per Canyon rule on how to pass it, taken from the "How to fix it" of the rule's
 // docs page (docs/src/content/docs/rules/<id>.md). GET /skill/manifest hands it under each Canyon rule
 // that blocks, so an agent knows how to meet a rule before a deploy blocks on it, and the dashboard's
-// "What agents are told" shows the same words (contracts/routes.md; #2622). TestEveryRuleSaysHowToPassIt
+// "Agent instructions" shows the same words (contracts/routes.md; #2622). TestEveryRuleSaysHowToPassIt
 // holds it to the rules: a rule can't ship without its line.
 var howToPass = map[string]string{
 	"secrets.client-bundle":      "Read each secret from an environment variable and store it with canyon secret set NAME.",

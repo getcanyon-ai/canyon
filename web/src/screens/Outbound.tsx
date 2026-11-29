@@ -53,8 +53,8 @@ const prodRefuses = (egress: ProjectEgress) => {
   return [...new Set(preview.destinations.filter((row) => allowable(row, prod, egress.platform) && !asked.has(row.destination)).map((row) => row.destination))].sort();
 };
 const modeWord = (mode: EgressMode) => (mode === "allowlist" ? S.modeAllowlist : S.modeObserve);
-// Settings › Outbound in a line, a link to it for an admin, who recreates networks there (#2774).
-const SETTINGS = "Settings › Outbound";
+// Settings › Outbound calls in a line, a link to it for an admin, who recreates networks there (#2774).
+const SETTINGS = "Settings › Outbound calls";
 const linked = (line: string, admin: boolean) => {
   if (!admin || !line.includes(SETTINGS)) return line;
   const [before, after] = line.split(SETTINGS);

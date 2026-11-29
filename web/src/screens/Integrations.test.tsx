@@ -22,7 +22,7 @@ function server(channels: Channel[], write: (method: string, url: string) => { s
 }
 afterEach(() => vi.unstubAllGlobals());
 
-// Settings › Integrations (design/INTEGRATIONS.md; #2725): the org's chat channels, by host and tail, never a URL.
+// Settings › Notifications (design/INTEGRATIONS.md; #2725): the org's chat channels, by host and tail, never a URL.
 describe("IntegrationsSettings", () => {
   it("lists each channel by host and tail, and says which one is failing", async () => {
     server([alerts, risk]);

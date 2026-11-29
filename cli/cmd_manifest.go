@@ -318,7 +318,7 @@ func renderManifest(m manifest) string {
 	for _, t := range m.ComponentTypes {
 		types.add(cell(t))
 	}
-	stacks := section{label: "Approved stacks"}
+	stacks := section{label: "Stacks to build with"}
 	for _, s := range m.Stacks {
 		stacks.add(cell(s.Language))
 		for _, f := range s.Frameworks {
@@ -600,7 +600,7 @@ func agentManifest(m manifest, hook bool) string {
 		b.WriteString("\nResources an app can declare in canyon.toml: " + strings.Join(types, ", ") + "\n")
 	}
 	if len(m.Stacks) > 0 {
-		b.WriteString("\nApproved stacks:\n")
+		b.WriteString("\nStacks to build with:\n")
 		for _, s := range m.Stacks {
 			line := "- " + cell(s.Language)
 			if len(s.Frameworks) > 0 {

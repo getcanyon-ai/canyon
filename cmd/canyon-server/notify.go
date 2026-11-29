@@ -62,7 +62,7 @@ var openSaid = map[string]string{ //nolint:gosec // D5's lines: "secret" names a
 	"approval":       "<app> · <version> waits for a person to approve it for production.",
 	"patch":          "<app> · a patch of <version> waits for a person to approve it for production.",
 	"secret":         "<app> has a secret in its code.",
-	"notify_failing": "Canyon can't post to <channel>: its webhook no longer works. An admin can fix it in Settings › Integrations.",
+	"notify_failing": "Canyon can't post to <channel>: its webhook no longer works. An admin can fix it in Settings › Notifications.",
 }
 
 var clearedSaid = map[string]string{ //nolint:gosec // as openSaid
@@ -165,7 +165,7 @@ func (a *app) messageOf(app string, n need) message {
 	link := a.public + "/#/apps/" + app
 	switch {
 	case app == "":
-		link = a.public + "/#/settings/integrations"
+		link = a.public + "/#/settings/notifications"
 	case n.kind == "refused" || n.kind == "refused_code":
 		link += "/outbound"
 	}

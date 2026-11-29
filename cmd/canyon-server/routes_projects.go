@@ -529,7 +529,7 @@ func (a *app) deleteProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if slices.Contains(vias, "webhook") && !hooked { // never marked deleting to wait on a remove that cannot be sent
-		writeErr(w, http.StatusConflict, "webhook_required", "this app's data is on your platform, and no platform webhook is set to tell it to delete it: set one in Settings › App hosting first", nil)
+		writeErr(w, http.StatusConflict, "webhook_required", "this app's data is on your platform, and no platform webhook is set to tell it to delete it: set one in Settings › Hosting first", nil)
 		return
 	}
 	if slices.Contains(vias, "repo") && !repoed {

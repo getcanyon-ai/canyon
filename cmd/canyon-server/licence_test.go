@@ -278,7 +278,7 @@ func TestTheLicenceIsAnAdminsToSetInTheDashboard(t *testing.T) {
 // platform_patching writes patching off, and says once that CANYON_PATCHING turns nothing on; one with such a
 // licence, or one that already has an app, keeps patching as it is, whatever its licence.
 func TestANewInstallStartsPatchingOffWithoutALicence(t *testing.T) {
-	const said = "canyon-server: CANYON_PATCHING is on, but Canyon patches nothing: patching is off in Settings › App hosting, and turning it on needs a licence, which an admin adds in Settings › Licence"
+	const said = "canyon-server: CANYON_PATCHING is on, but Canyon patches nothing: patching is off in Settings › Patching, and turning it on needs a licence, which an admin adds in Settings › Licence"
 	for _, c := range []struct {
 		name          string
 		env           string

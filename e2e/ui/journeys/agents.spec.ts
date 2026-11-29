@@ -15,8 +15,8 @@ async function shownInStrip(page: Page, strip: string) {
   }, strip)).toBe("inside");
 }
 
-// Every rule's name on a tab of Guardrails reads in at most two lines (#118): at 1280 Pipeline's gates squeezed names over
-// four to six, and at 861 Policies' columns over nine. The name's own text is measured, at every width: on a phone the Beta
+// Every rule's name on Guardrails › Rules reads in at most two lines (#118): at 1280 the old Pipeline's gates squeezed names
+// over four to six, and at 861 the old Policies' columns over nine. The name's own text is measured, at every width: on a phone the Beta
 // chip sits on a line of its own under a two-line name.
 async function namesFit(page: Page, tab: string) {
   await expect.poll(() => page.evaluate((label) => {
@@ -35,7 +35,7 @@ async function namesFit(page: Page, tab: string) {
 // Each rule's dial sits on its rule's row, beside its name (#118): with nothing affected the dials once fell under the names.
 async function dialsBeside(page: Page) {
   await expect.poll(() => page.evaluate(() => {
-    const rows = [...document.querySelectorAll('section[aria-label="Policies"] > div > section[id^="rule-"]')];
+    const rows = [...document.querySelectorAll('section[aria-label="Rules"] section[id^="rule-"]')];
     if (rows.length === 0) return "no rules";
     const off = rows.filter((row) => {
       const [name, dial] = [row.children[0]!.getBoundingClientRect(), row.children[1]!.getBoundingClientRect()];
@@ -50,7 +50,7 @@ async function dialsBeside(page: Page) {
 journey("read what agents are told, then how to connect one", {
   steps: [
     {
-      name: "open Guardrails, which opens on Policies, its first tab",
+      name: "open Guardrails, which opens on Rules, its first tab",
       do: async (page) => {
         // every preview answers that no app is affected, so "Affects today" isn't drawn; the journey changes no rule
         await page.route("**/api/v1/policies/*", (route) => (route.request().method() === "PUT" ? route.fulfill({ json: { would_block: [] } }) : route.continue()));
@@ -59,32 +59,21 @@ journey("read what agents are told, then how to connect one", {
       see: async (page) => {
         const size = page.viewportSize()!;
         if (size.width > 860) await dialsBeside(page); // a phone stacks them
-        for (const width of size.width > 860 ? [861, 900, 1024, 1100] : [size.width]) { // stacked below 1100, where the columns leave a name too little
+        // pages stop growing at 1280px wide, so a wider window doesn't widen a name
+        for (const width of size.width > 860 ? [861, 900, 1024, 1100, 1280, 1440, 1920] : [size.width]) {
           await page.setViewportSize({ ...size, width });
-          await namesFit(page, "Policies");
+          await namesFit(page, "Rules");
         }
         await page.setViewportSize(size);
-        await expect(page.getByRole("navigation", { name: "Guardrails" }).getByRole("link", { name: "Policies", exact: true })).toHaveAttribute("aria-current", "page");
+        await expect(page.getByRole("navigation", { name: "Guardrails" }).getByRole("link", { name: "Rules", exact: true })).toHaveAttribute("aria-current", "page");
         await shownInStrip(page, "Guardrails");
       },
     },
     {
-      name: "open Guardrails › Pipeline",
-      do: async (page) => { await page.goto("/#/guardrails/pipeline"); },
+      name: "open Guardrails › Agent instructions",
+      do: async (page) => { await page.goto("/#/guardrails/instructions"); },
       see: async (page) => {
-        const size = page.viewportSize()!;
-        for (const width of size.width > 860 ? [1280, 1440, 1920] : [size.width]) { // pages stop growing at 1280px wide, so a wider window doesn't widen a name
-          await page.setViewportSize({ ...size, width });
-          await namesFit(page, "Pipeline");
-        }
-        await page.setViewportSize(size);
-      },
-    },
-    {
-      name: "open Guardrails › What agents are told",
-      do: async (page) => { await page.goto("/#/guardrails/agents"); },
-      see: async (page) => {
-        await expect(page.getByRole("region", { name: "What agents are told" })).toBeVisible();
+        await expect(page.getByRole("region", { name: "Agent instructions" })).toBeVisible();
         await shownInStrip(page, "Guardrails"); // the last of Guardrails' tabs
       },
     },
@@ -94,8 +83,8 @@ journey("read what agents are told, then how to connect one", {
       see: async (page) => { await expect(page.getByRole("region", { name: "Connect an agent" })).toBeVisible(); },
     },
     {
-      name: "open Settings › Databases, the last of Settings' tabs",
-      do: async (page) => { await page.goto("/#/settings/databases"); },
+      name: "open Settings › Licence, the last of Settings' tabs",
+      do: async (page) => { await page.goto("/#/settings/licence"); },
       see: async (page) => { await shownInStrip(page, "Settings"); },
     },
   ],

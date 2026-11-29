@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Preferences } from "../api";
-import { APPROVAL, S } from "../strings";
+import { S } from "../strings";
 import { OrganisationSettings, PeopleSettings } from "./OrgSettings";
 
 // Every address, domain and variable on this page comes from the golden at runtime; nothing here
@@ -57,7 +57,7 @@ const withBoth = (over: Partial<Preferences> = {}): Preferences => ({ ...ADMIN, 
 
 afterEach(cleanup);
 
-describe("Settings › Organisation and People & sign-in", () => {
+describe("Settings › General and People", () => {
   // THE RED. Taking somebody off the allowed list has to reach the server as a list without them:
   // membership is checked per request against the stored email, so the write is the whole of the
   // removal and there is no revoke step (design/ONBOARDING.md §3). A screen that dropped the row
@@ -97,40 +97,11 @@ describe("Settings › Organisation and People & sign-in", () => {
   // Whether a person approves each promotion decides whether agents may promote with no person, so it asks first either
   // way, saying what changes, then saves that key alone and says "Saved." (D16); a member reads it without being able to
   // move it (design/AUTH.md §4.5).
-  it("the production approval switch asks first either way, and a member cannot change it", async () => {
-    const sent = server({ body: { ...ADMIN, prod_approval: true } });
+  // The production approval switch is Guardrails › Rules' now, under Before production (#277): People holds none of it.
+  it("holds no production approval switch", () => {
     show(ADMIN);
-    const production = region("Production");
-    expect(production.getByText("On: the CLI and agents only ask, and a person on the app's team approves it here in Canyon. Off: anyone on the app's team can promote, and so can an agent they ask, through the CLI or Canyon's tools.")).toBeTruthy();
-    const box = production.getByRole("checkbox", { name: "A person approves each promotion to production, here in Canyon" }) as HTMLInputElement;
-    expect(box.checked).toBe(false);
-    fireEvent.click(box);
-    const on = within(production.getByRole("group", { name: APPROVAL.askOn }));
-    expect(on.getByText(APPROVAL.meansOn)).toBeTruthy();
-    expect(sent()).toHaveLength(0);
-    fireEvent.click(on.getByRole("button", { name: "Cancel" }));
-    expect(box.checked).toBe(false);
-    expect(sent()).toHaveLength(0);
-    fireEvent.click(box);
-    fireEvent.click(within(production.getByRole("group", { name: APPROVAL.askOn })).getByRole("button", { name: APPROVAL.yesOn }));
-    await waitFor(() => expect(sent()).toHaveLength(1));
-    expect(sent()[0]).toEqual({ prod_approval: true });
-    expect(await production.findByText("Saved.")).toBeTruthy();
-    expect(box.checked).toBe(true);
-    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
-    cleanup();
-    const off = server({ body: { ...ADMIN, prod_approval: false } });
-    show({ ...ADMIN, prod_approval: true });
-    fireEvent.click(region("Production").getByRole("checkbox", { name: APPROVAL.switchLabel }));
-    const ask = within(region("Production").getByRole("group", { name: APPROVAL.askOff }));
-    expect(ask.getByText(APPROVAL.meansOff)).toBeTruthy();
-    expect(off()).toHaveLength(0);
-    fireEvent.click(ask.getByRole("button", { name: APPROVAL.yesOff }));
-    await waitFor(() => expect(off()).toEqual([{ prod_approval: false }]));
-    cleanup();
-    show({ ...MEMBER, prod_approval: true });
-    const read = region("Production").getByRole("checkbox", { name: "A person approves each promotion to production, here in Canyon" }) as HTMLInputElement;
-    expect(read.checked && read.disabled).toBe(true);
+    expect(screen.queryByRole("checkbox", { name: "A person approves each promotion to production, here in Canyon" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Production" })).toBeNull();
   });
 
   // A member reads the row and changes nothing: no Save anywhere, no editable field, and one line
@@ -341,11 +312,11 @@ describe("Settings › Organisation and People & sign-in", () => {
   });
 });
 
-// Settings › People & sign-in, the security responders (design/PERMISSIONS.md, Security responders): an
+// Settings › People, the security responders (design/PERMISSIONS.md, Security responders): an
 // admin's alone to read and to set — the server answers the three keys to an admin only — by address,
 // or by a sign-in claim whose pair goes both or neither, as the admin pair does (contracts/routes.md,
 // the preferences row).
-describe("Settings › People & sign-in, the security responders", () => {
+describe("Settings › People, the security responders", () => {
   const RESPONDERS = "Security responders";
   const RHEA = ADMIN.responder_emails![0]!;
   const COPY = "Security responders can stop any app's production and approve its blocking findings. They never deploy, promote or change secrets.";

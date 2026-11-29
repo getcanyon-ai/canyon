@@ -1,5 +1,5 @@
 {
-  "about": "How an agent's manifest says an AI twin's policy (design/specs/cli.md §7.4, #2694): each case's manifest, and its policy sections as `canyon manifest --format ai` and the dashboard's What agents are told both print them. cli/manifest_test.go and web/src/screens/Guardrails.test.tsx read this one table, so the two renderings cannot drift.",
+  "about": "How an agent's manifest says an AI twin's policy (design/specs/cli.md §7.4, #2694): each case's manifest, and its policy sections as `canyon manifest --format ai` and the dashboard's Agent instructions both print them. cli/manifest_test.go and web/src/screens/Guardrails.test.tsx read this one table, so the two renderings cannot drift.",
   "cases": [
     {
       "name": "the scanner rule blocks and its twin only warns",

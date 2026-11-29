@@ -32,7 +32,7 @@ Component types
 postgres
 s3
 
-Approved stacks
+Stacks to build with
 TypeScript
   React
   Vite

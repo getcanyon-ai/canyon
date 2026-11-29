@@ -11,7 +11,7 @@ const egress = golden<{ project_read: ProjectEgress }>("egress/claims-portal.jso
 const page = golden<{ status: Status; promotion: { promotion: NonNullable<Status["envs"]["prod"]> } }>("app-page/claims-portal.json");
 const envs: Status["envs"] = { ...page.status.envs, prod: page.promotion.promotion };
 // The card's own line under its heading, the app its subject; the env's label keeps the fragment canyon status says (#2723).
-const FLOOR = "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can restart it on the new setting in Settings › Outbound.";
+const FLOOR = "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can restart it on the new setting in Settings › Outbound calls.";
 const FLOOR_KUBE = "This app's calls may skip Canyon, so Canyon may not record or refuse them. Its next deploy or promotion fixes this.";
 const FLOOR_UNREAD = "This app's calls may skip Canyon, so Canyon may not record or refuse them.";
 const AGAIN = "not yet through Canyon: deploy again";
@@ -162,7 +162,7 @@ describe("the Outbound card", () => {
     expect(screen.queryByRole("note")).toBeNull();
   });
 
-  // Under Off, an app whose network still sends its calls through Canyon says so, as Settings › Outbound does, and the way
+  // Under Off, an app whose network still sends its calls through Canyon says so, as Settings › Outbound calls does, and the way
   // out is recreating its network: a link for an admin, ask an admin for anyone else; never deploy again, which doesn't
   // change the network. The 30 days' destinations say Outbound is Off (#2774).
   it("says under Off that the app still goes through Canyon until its network is recreated", async () => {
@@ -170,13 +170,13 @@ describe("the Outbound card", () => {
     for (const [level, line] of [
       ["contributor", "Outbound is Off, but this app's calls still go through Canyon until it restarts on the new setting. Ask an admin to restart it."],
       ["owner", "Outbound is Off, but this app's calls still go through Canyon until it restarts on the new setting. Ask an admin to restart it."],
-      ["admin", "Outbound is Off, but this app's calls still go through Canyon until you restart it on the new setting in Settings › Outbound."],
+      ["admin", "Outbound is Off, but this app's calls still go through Canyon until you restart it on the new setting in Settings › Outbound calls."],
     ] as const) {
       server(stuck, "off");
       const { unmount } = render(<Outbound id="claims-portal" envs={envs} level={level} />);
       await settle();
       expect(screen.getByRole("note").textContent).toBe(line);
-      expect(screen.queryByRole("link", { name: "Settings › Outbound" })?.getAttribute("href") ?? null).toBe(level === "admin" ? "#/settings/outbound" : null);
+      expect(screen.queryByRole("link", { name: "Settings › Outbound calls" })?.getAttribute("href") ?? null).toBe(level === "admin" ? "#/settings/outbound" : null);
       expect(screen.queryByText(AGAIN)).toBeNull();
       expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Destinations called in the last 30 days · Outbound is Off");
       unmount();
@@ -217,13 +217,13 @@ describe("the Outbound card", () => {
     expect(screen.getByRole("region", { name: "Outbound" }).textContent).not.toMatch(/still go(es)? through Canyon/);
   });
 
-  // To an admin, who recreates it, the floor's line links to Settings › Outbound; anyone else reads who can (#2774).
+  // To an admin, who recreates it, the floor's line links to Settings › Outbound calls; anyone else reads who can (#2774).
   it("links an admin to recreate a network that isn't enforced", async () => {
     server({ ...egress, floor: "not_enforced" });
     const { unmount } = render(<Outbound id="claims-portal" envs={envs} level="admin" />);
     await settle();
-    expect(screen.getByRole("note").textContent).toBe("This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound.");
-    expect(screen.getByRole("link", { name: "Settings › Outbound" }).getAttribute("href")).toBe("#/settings/outbound");
+    expect(screen.getByRole("note").textContent).toBe("This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound calls.");
+    expect(screen.getByRole("link", { name: "Settings › Outbound calls" }).getAttribute("href")).toBe("#/settings/outbound");
     unmount();
     server({ ...egress, floor: "not_enforced" });
     render(<Outbound id="claims-portal" envs={envs} level="owner" />);
@@ -303,7 +303,7 @@ describe("the Outbound card", () => {
     expect(within(card).getByRole("heading", { level: 2 }).textContent).toMatch(/^Outbound/);
     // floor null under Off is an open network or one Canyon can't tell (a recreation under way or failed): the line
     // claims nothing about the network, never that the app calls out directly (#2774)
-    expect(within(card).getAllByRole("paragraph").map((one) => one.textContent)).toEqual(["Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound."]);
+    expect(within(card).getAllByRole("paragraph").map((one) => one.textContent)).toEqual(["Outbound is Off on this Canyon, so it records none of this app's calls. An admin can turn it on in Settings › Outbound calls."]);
     expect(card.textContent).not.toMatch(/directly/);
     expect(within(card).queryByRole("region")).toBeNull();
     expect(within(card).queryByRole("button")).toBeNull();

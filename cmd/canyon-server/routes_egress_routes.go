@@ -335,7 +335,7 @@ func (a *app) routeRefused(ctx context.Context, w http.ResponseWriter, tx pgx.Tx
 		return err
 	}
 	if !on {
-		writeErr(w, http.StatusConflict, "credential_routes_off", "Canyon adds no credentials to apps' calls until an admin turns them on in Settings › Outbound", nil)
+		writeErr(w, http.StatusConflict, "credential_routes_off", "Canyon adds no credentials to apps' calls until an admin turns them on in Settings › Outbound calls", nil)
 		return errAnswered
 	}
 	if held, err := a.heldProd(ctx, w, tx, id, env); err != nil || held {

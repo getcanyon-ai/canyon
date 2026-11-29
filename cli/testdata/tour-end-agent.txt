@@ -13,7 +13,7 @@ shows it.
 Then offer these four ways on, once, each as one line, and let the user pick or stop:
 
   1. Try this on my own app. First set the design-system rule back to Advisory, at the host's address
-     followed by /#/guardrails/policies?rule=design.org-system: it is still Blocking, and blocks an
+     followed by /#/guardrails/rules?rule=design.org-system: it is still Blocking, and blocks an
      app with a page of its own. Then in their project: canyon skill install, which prints every
      file it writes, then ask their coding agent to deploy. It goes to this same Canyon.
   2. Put this in my pipeline. Connect GitHub and make Canyon gate a required check on the default

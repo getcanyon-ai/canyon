@@ -142,7 +142,7 @@ func (a *app) patchingAtStart(ctx context.Context, patches bool, logger *log.Log
 	case patches && a.ee.patching == nil:
 		logger.Print("canyon-server: CANYON_PATCHING is on, but this Canyon is built without Canyon Enterprise, so it patches nothing")
 	case patches && off:
-		logger.Print("canyon-server: CANYON_PATCHING is on, but Canyon patches nothing: patching is off in Settings › App hosting, and turning it on needs a licence, which an admin adds in Settings › Licence")
+		logger.Print("canyon-server: CANYON_PATCHING is on, but Canyon patches nothing: patching is off in Settings › Patching, and turning it on needs a licence, which an admin adds in Settings › Licence")
 	}
 	return nil
 }

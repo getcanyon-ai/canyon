@@ -373,7 +373,7 @@ export function Fleet({ org }: { org: string | null }) {
           <div className={`flex flex-wrap items-center gap-2.5 rounded-[9px] px-3.5 py-2.5 text-base font-medium ${BANNER[page.banner].tone}`}>
             <Icon name="alert" />
             <span>{BANNER[page.banner].line}</span>
-            <a className="ml-auto text-link no-underline hover:underline" href="#/settings">Turn on sign-in →</a>
+            <a className="ml-auto text-link no-underline hover:underline" href="#/settings/people">Turn on sign-in →</a>
           </div>
         )}
         <div className="flex flex-wrap items-end justify-between gap-4">

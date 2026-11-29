@@ -130,9 +130,9 @@ test("A3 the front door, outbound and playbooks refuse a member", async ({ page 
   expect((await audit(session))[0]?.id, "the refused PUT wrote an audit row").toBe(newest);
   expect(((await raw(session, "GET", "/api/v1/front-door")).json as FrontDoor).front_door?.choice).toBe(2);
 
-  // Settings › Outbound is every member's to read and an admin's to change (#2422; design/PERMISSIONS.md, Outbound).
+  // Settings › Outbound calls is every member's to read and an admin's to change (#2422; design/PERMISSIONS.md, Outbound).
   await page.goto("/#/settings/outbound");
-  const outbound = page.getByRole("region", { name: "Outbound" });
+  const outbound = page.getByRole("region", { name: "Outbound calls" });
   await expect(outbound).toContainText("Only an admin can change how apps call out.");
   await expect(outbound.getByRole("group", { name: /^How apps call out/ })).toBeVisible();
   await expect(outbound.getByRole("radio")).toHaveCount(0);
@@ -156,7 +156,7 @@ test("A3 the front door, outbound and playbooks refuse a member", async ({ page 
 test("A5 apps call out through Canyon", async ({ page }) => {
   const session = await signIn(page, "admin");
   await page.goto("/#/settings/outbound");
-  const outbound = page.getByRole("region", { name: "Outbound" });
+  const outbound = page.getByRole("region", { name: "Outbound calls" });
   await outbound.getByRole("radio", { name: "Through Canyon" }).check();
   // It changes what apps can do, so it asks first (design/EXPERIENCE.md, D16).
   await outbound.getByRole("group", { name: "Send apps' calls through Canyon?" }).getByRole("button", { name: "Turn on Through Canyon" }).click();

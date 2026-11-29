@@ -23,7 +23,7 @@ const OTHER_ISSUER = "People sign in at this front door through another issuer t
 const ALB_ONLY = "An app shared with a person lets them in only if the load balancer signs people in through Canyon's own sign-in. Sharing with a group or with everyone works either way.";
 // D5's gateway-sign-in lines (design/EXPERIENCE.md; #2316): the front door's egress_note, and PUT canyon's 409 there.
 const DISCOVERY_NOTE = "Canyon couldn't read your sign-in provider's discovery document yet and keeps trying every minute; until it does, apps whose outbound mode is allowlist can't sign people in.";
-const GATEWAY_NOTE = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody can sign in to them. Use another sign-in provider here, or turn off Through Canyon in Settings › Outbound.";
+const GATEWAY_NOTE = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody can sign in to them. Use another sign-in provider here, or turn off Through Canyon in Settings › Outbound calls.";
 const GATEWAY_REFUSED = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody could sign in to them. Set the front door to another sign-in provider, or leave this off.";
 
 // The server answers the reads from what the test hands it and every PUT from `put`, which a test
@@ -43,40 +43,38 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 
 afterEach(() => { vi.unstubAllGlobals(); window.location.hash = ""; });
 
-// The four pages of Settings, one at a time, each its own address: the bare route is Organisation.
+// The pages of Settings, one at a time, each its own address: the bare route is General.
 describe("Settings' pages", () => {
-  // A member who opens Settings › Integrations by its address reads whose it is, and Canyon asks nothing of the channels.
-  it("tells a member Integrations is an admin's", async () => {
-    window.location.hash = "#/settings/integrations";
+  // A member who opens Settings › Notifications by its address reads whose it is, and Canyon asks nothing of the channels.
+  it("tells a member Notifications is an admin's", async () => {
+    window.location.hash = "#/settings/notifications";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
     expect(await screen.findByText(S.integrationsAdmin)).toBeDefined();
     expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain("/api/v1/integrations/channels");
   });
 
-  it("opens on Organisation and names the pages, the one shown marked, GitHub an admin's alone", async () => {
+  it("opens on General and names the pages, the one shown marked, five of them an admin's alone", async () => {
     window.location.hash = "#/settings";
     server(golden.get);
     const { unmount } = render(<Settings />);
     expect(await screen.findByLabelText("Organization name")).toBeDefined();
     const pages = within(screen.getByRole("navigation", { name: "Settings" })).getAllByRole("link");
     expect(pages.map((one) => [one.firstChild?.textContent, one.getAttribute("href")])).toEqual([
-      ["Organization", "#/settings/organisation"], ["People & sign-in", "#/settings/people"], ["Agents", "#/settings/agents"], ["App hosting", "#/settings/hosting"], ["AI review", "#/settings/ai"],
-      ["GitHub", "#/settings/github"], ["Outbound", "#/settings/outbound"], ["Integrations", "#/settings/integrations"], ["Telemetry", "#/settings/telemetry"],
-      ["Licence", "#/settings/licence"], ["Databases", "#/settings/databases"],
+      ["General", "#/settings/general"], ["People", "#/settings/people"], ["Agents", "#/settings/agents"], ["Hosting", "#/settings/hosting"],
+      ["Patching", "#/settings/patching"], ["GitHub", "#/settings/github"], ["Outbound calls", "#/settings/outbound"], ["Notifications", "#/settings/notifications"],
+      ["Telemetry", "#/settings/telemetry"], ["Licence", "#/settings/licence"],
     ]);
     expect(pages[0]!.getAttribute("aria-current")).toBe("page");
+    expect(screen.getByText(S.aiOn)).toBeDefined(); // General holds whether AI review is on, under the org's name
     unmount();
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
     await screen.findByText("Organization name");
-    expect(within(screen.getByRole("navigation", { name: "Settings" })).queryByRole("link", { name: "GitHub" })).toBeNull();
-    expect(within(screen.getByRole("navigation", { name: "Settings" })).queryByRole("link", { name: "Integrations" })).toBeNull(); // an admin's alone (#2725)
-    expect(within(screen.getByRole("navigation", { name: "Settings" })).queryByRole("link", { name: "Licence" })).toBeNull(); // an admin's alone (#2879)
-    // every member reads Outbound (#2422): the host's settings are theirs to read (design/PERMISSIONS.md, Outbound)
-    expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: /^Outbound/ }).getAttribute("href")).toBe("#/settings/outbound");
-    // and Databases (#2835): whether database sessions are on is theirs to read
-    expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Databases" }).getAttribute("href")).toBe("#/settings/databases");
+    // Patching (design/PERMISSIONS.md, Platform patches), GitHub, Notifications (#2725), Telemetry and Licence (#2879) are
+    // an admin's alone; every member reads Outbound calls (#2422) and Hosting, where database sessions are (#2835).
+    const strip = within(screen.getByRole("navigation", { name: "Settings" }));
+    expect(strip.getAllByRole("link").map((one) => one.getAttribute("href"))).toEqual(["#/settings/general", "#/settings/people", "#/settings/agents", "#/settings/hosting", "#/settings/outbound"]);
   });
 
   // On a phone the tabs scroll sideways: the page shown is scrolled into view, never left off-screen.
@@ -84,11 +82,11 @@ describe("Settings' pages", () => {
     const scrolled = vi.fn(); // jsdom has no scrollIntoView; the stub is removed below
     Element.prototype.scrollIntoView = scrolled;
     try {
-      window.location.hash = "#/settings/ai";
+      window.location.hash = "#/settings/telemetry";
       server(golden.get);
       render(<Settings />);
-      expect(await screen.findByRole("region", { name: "AI review" })).toBeDefined(); // the reads have landed, and Settings drew again
-      const shown = screen.getByRole("link", { name: "AI review", current: "page" });
+      expect(await screen.findByRole("region", { name: "AI review" }).catch(() => null)).toBeNull(); // the reads have landed, and Settings drew again
+      const shown = await screen.findByRole("link", { name: "Telemetry", current: "page" });
       // on the tab shown alone, centred, once the strip holds its tabs: again only as the reads land an admin's tabs into it
       expect(scrolled.mock.contexts.length).toBeGreaterThan(0);
       expect(scrolled.mock.contexts.every((one) => one === shown)).toBe(true);
@@ -98,7 +96,7 @@ describe("Settings' pages", () => {
     }
   });
 
-  it("People & sign-in shows who may sign in and who administers Canyon", async () => {
+  it("People shows who may sign in and who administers Canyon", async () => {
     window.location.hash = "#/settings/people";
     server(golden.get);
     render(<Settings />);
@@ -107,14 +105,14 @@ describe("Settings' pages", () => {
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull(); // nothing typed yet, so nothing to save (D16)
   });
 
-  // Agents is every member's tab (#100's review): Connect an agent, then Sessions, found by name; People & sign-in keeps
-  // the admin's forms alone.
-  it("Agents holds Connect an agent and Sessions, and People & sign-in neither", async () => {
+  // Agents is every member's tab (#100's review): Connect an agent, then Signed in now, found by name; People keeps the
+  // admin's forms alone.
+  it("Agents holds Connect an agent and Signed in now, and People neither", async () => {
     window.location.hash = "#/settings/agents";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
     const connect = await screen.findByRole("region", { name: "Connect an agent" });
-    expect(connect.nextElementSibling).toBe(await screen.findByRole("region", { name: "Sessions" }));
+    expect(connect.nextElementSibling).toBe(await screen.findByRole("region", { name: "Signed in now" }));
     expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Agents", current: "page" }).getAttribute("href")).toBe("#/settings/agents");
     cleanup();
     window.location.hash = "#/settings/people";
@@ -122,13 +120,13 @@ describe("Settings' pages", () => {
     render(<Settings />);
     await screen.findByRole("region", { name: "Who may sign in" });
     expect(screen.queryByRole("region", { name: "Connect an agent" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Sessions" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Signed in now" })).toBeNull();
   });
 
 
 
   // With sign-in off there is nobody to admit and every caller is an admin: forms would do nothing.
-  it("People & sign-in on a host with sign-in off says so, and draws no form", async () => {
+  it("People on a host with sign-in off says so, and draws no form", async () => {
     window.location.hash = "#/settings/people";
     server(golden.get, { status: 404 }, prefs.preferences_admin, "off");
     render(<Settings />);
@@ -137,8 +135,8 @@ describe("Settings' pages", () => {
     expect(within(screen.getByRole("main")).queryByRole("button", { name: /^Save/ })).toBeNull();
   });
 
-  it.each([[true, S.aiOn], [false, S.aiOff]])("AI review says whether a model is set up (%s)", async (on, line) => {
-    window.location.hash = "#/settings/ai";
+  it.each([[true, S.aiOn], [false, S.aiOff]])("General says whether a model is set up for AI review (%s)", async (on, line) => {
+    window.location.hash = "#/settings/general";
     server(golden.get, { status: 404 }, { ...prefs.preferences_admin, ai_review: on });
     render(<Settings />);
     expect(await screen.findByText(line)).toBeDefined();
@@ -146,7 +144,7 @@ describe("Settings' pages", () => {
 
   // An OpenAI host reviews with a model though it offers no setup chat (#2003).
   it("AI review is on where the host reviews without the setup chat", async () => {
-    window.location.hash = "#/settings/ai";
+    window.location.hash = "#/settings/general";
     server(golden.get, { status: 404 }, { ...prefs.preferences_admin, setup_available: false, ai_review: true });
     render(<Settings />);
     expect(await screen.findByText(S.aiOn)).toBeDefined();
@@ -154,7 +152,7 @@ describe("Settings' pages", () => {
 
   // A front door that fails to read takes nothing else with it.
   it("keeps the organisation's pages when the front door fails to read", async () => {
-    window.location.hash = "#/settings/organisation";
+    window.location.hash = "#/settings/general";
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url === "/api/v1/front-door") return { ok: false, status: 500, json: async () => ({ error: "internal", message: "internal error" }) } as unknown as Response;
       const body = url === "/auth/config" ? { canyon: true, auth: "oidc" } : prefs.preferences_admin;
@@ -192,10 +190,10 @@ describe("Settings' pages", () => {
     expect(fetch.mock.calls.map(([url]) => url).filter((u) => u.startsWith("/api/v1/telemetry"))).toEqual([]);
   });
 
-  // Settings › Outbound is an admin's (design/EGRESS.md §8.3): a member who follows a link is told so,
+  // Settings › Outbound calls is an admin's (design/EGRESS.md §8.3): a member who follows a link is told so,
   // and the host's egress setting is never read for them.
-  it("a member reads Organisation and changes nothing", async () => {
-    window.location.hash = "#/settings/organisation";
+  it("a member reads General and changes nothing", async () => {
+    window.location.hash = "#/settings/general";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
     expect(await screen.findByText("An admin changes these settings.")).toBeDefined();
@@ -203,7 +201,7 @@ describe("Settings' pages", () => {
   });
 });
 
-describe("Settings › App hosting", () => {
+describe("Settings › Hosting", () => {
   beforeEach(() => { window.location.hash = "#/settings/hosting"; });
 
   // The tab says what a front door is where it first names one, and its first line is no second heading
@@ -488,9 +486,9 @@ describe("Settings › App hosting", () => {
   });
 });
 
-// Settings › Outbound (design/EGRESS.md §8.3), an admin's: the host's via, and each network to recreate
+// Settings › Outbound calls (design/EGRESS.md §8.3), an admin's: the host's via, and each network to recreate
 // with its Recreate, asked first, which calls the route (contracts/routes.md, POST /egress/networks/recreate).
-describe("Settings › Outbound", () => {
+describe("Settings › Outbound calls", () => {
   const admin = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/egress/claims-portal.json"), "utf8")) as { setting_admin: EgressSetting }).setting_admin;
   type Route = Answer | (() => Answer | Promise<Answer>);
   // GET /api/v1/egress answers from `reads` in turn, the last one again; every other route from `routes`.
@@ -513,7 +511,7 @@ describe("Settings › Outbound", () => {
   const open = async () => {
     window.location.hash = "#/settings/outbound";
     render(<Settings />);
-    return screen.findByRole("region", { name: "Outbound" });
+    return screen.findByRole("region", { name: "Outbound calls" });
   };
   const ask = async (app: string) => fireEvent.click(await screen.findByRole("button", { name: `Restart ${app} on the new setting` }));
   const ASK = "Restart intake-forms on the new setting? Its production and preview restart. If that fails, they stay stopped until you try again.";
@@ -578,11 +576,11 @@ describe("Settings › Outbound", () => {
   });
 
   // design/EXPERIENCE.md D5 (#2384): outbound is beta in v0.2.0, its tab and its choice marked.
-  it("marks Outbound Beta, on its tab and beside how apps call out, with what beta means", async () => {
+  it("marks Outbound calls Beta, on its tab and beside how apps call out, with what beta means", async () => {
     host([{ body: admin }]);
     const page = within(await open());
     // the sentence is the tab's and the choice's description, so neither name grows by it
-    expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: `Outbound ${S.beta}`, description: S.betaWhy })).toBeDefined();
+    expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: `Outbound calls ${S.beta}`, description: S.betaWhy })).toBeDefined();
     expect(await page.findByRole("group", { name: `${S.via} ${S.beta}`, description: S.betaWhy })).toBeDefined();
   });
 
@@ -680,7 +678,7 @@ describe("Settings › Outbound", () => {
     expect(sent()).toEqual(['PUT /api/v1/egress {"via":"off"}']);
   });
 
-  // The limits, an admin's (#2691; design/EXPERIENCE.md, Settings › Outbound): each field the host's, its range under
+  // The limits, an admin's (#2691; design/EXPERIENCE.md, Settings › Outbound calls): each field the host's, its range under
   // it; Save sends only what moved, and never a value outside its range or no whole number; the server's refusal in its
   // own words; a server from before them names none, and none shows.
   it("sets the limits: what moved alone, each in its range", async () => {
@@ -852,11 +850,11 @@ describe("Settings › Outbound", () => {
   });
 });
 
-// Settings › Outbound's mode (#2422; contracts/routes.md, PUT /api/v1/egress {mode}): the org's, an admin's, off
+// Settings › Outbound calls' mode (#2422; contracts/routes.md, PUT /api/v1/egress {mode}): the org's, an admin's, off
 // while the host's via is off. A switch to allowlist lists, before anything is sent, every destination it would
 // refuse — an app env that follows the org's mode and runs through Canyon, its last call allowed, neither its
 // allowlist nor the platform's allowing it — each with Allow, and asks in the page; back to observe saves.
-describe("Settings › Outbound's replicas", () => {
+describe("Settings › Outbound calls' replicas", () => {
   const admin = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/egress/claims-portal.json"), "utf8")) as { setting_admin: EgressSetting }).setting_admin;
   const answering = (body: EgressSetting) => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
@@ -867,7 +865,7 @@ describe("Settings › Outbound's replicas", () => {
   const open = async () => {
     window.location.hash = "#/settings/outbound";
     render(<Settings />);
-    return screen.findByRole("region", { name: "Outbound" });
+    return screen.findByRole("region", { name: "Outbound calls" });
   };
 
   // design/EGRESS.md §3.2: an admin reads each replica's policy age, now less current_at; an old one alarms, and a
@@ -984,7 +982,7 @@ describe("Settings › Outbound's replicas", () => {
   });
 });
 
-describe("Settings › Outbound's mode", () => {
+describe("Settings › Outbound calls' mode", () => {
   const contract = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/egress/claims-portal.json"), "utf8")) as {
     setting_admin: EgressSetting; setting_member: EgressSetting; project_read: ProjectEgress;
   };
@@ -1031,7 +1029,7 @@ describe("Settings › Outbound's mode", () => {
   const open = async () => {
     window.location.hash = "#/settings/outbound";
     render(<Settings />);
-    return within(await screen.findByRole("region", { name: "Outbound" }));
+    return within(await screen.findByRole("region", { name: "Outbound calls" }));
   };
   // The question a choice that changes what apps can do asks, with what changes (D16).
   const changes = () => within(screen.getByRole("group", { name: /\?/ }));
@@ -1330,9 +1328,9 @@ describe("Settings › Outbound's mode", () => {
   });
 });
 
-// Settings › App hosting's patching (design/PATCHING.md §8; design/PERMISSIONS.md, Platform patches): an admin's alone.
-describe("Settings › App hosting › Patching", () => {
-  beforeEach(() => { window.location.hash = "#/settings/hosting"; });
+// Settings › Patching (design/PATCHING.md §8; design/PERMISSIONS.md, Platform patches): an admin's alone.
+describe("Settings › Patching", () => {
+  beforeEach(() => { window.location.hash = "#/settings/patching"; });
   const patchGolden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/patch/claims-portal.json"), "utf8")) as
     { identities: { identities: Record<string, unknown>[] }; kubernetes: { identity: Record<string, unknown> } };
   const identity = patchGolden.identities.identities[0]!;
@@ -1571,59 +1569,14 @@ describe("Settings › App hosting › Patching", () => {
     await waitFor(() => expect(screen.queryByText(/system libraries/)).toBeNull());
   });
 
-  it("a member sees none of it, and the identities are never asked for", async () => {
+  it("a member who follows a link to it reads whose it is, and the identities are never asked for", async () => {
     const sent = patching({ ...prefs.preferences_member, patching: "ask" }, { status: 403, body: { error: "admin_required" } });
     render(<Settings />);
-    await screen.findByRole("heading", { name: "How people reach apps" });
+    expect(await screen.findByText(S.patchingAdmin)).toBeDefined();
+    expect(within(screen.getByRole("navigation", { name: "Settings" })).queryByRole("link", { name: "Patching" })).toBeNull();
     expect(screen.queryByRole("region", { name: /Patching/ })).toBeNull();
     expect(screen.queryByText("Canyon patches previews and asks before production")).toBeNull();
     expect(sent("/api/v1/patching")).toEqual([]);
   });
 });
 
-// Settings › App hosting warns an admin of each scanner's data about to turn stale, or stale, in canyon status's words
-// (D5; contracts/routes.md, GET /api/v1/scanners/data; #2743): a database more than 5 days old makes every review
-// "could not check" with its tool. A member is never sent the read, which answers them 403.
-describe("Settings › App hosting › scanner data", () => {
-  beforeEach(() => { window.location.hash = "#/settings/hosting"; });
-  const now = Date.now();
-  const at = (hours: number) => new Date(now + hours * 3_600_000).toISOString().replace(/\.\d+Z$/, "Z");
-  const databases = [
-    { tool: "grype", built_at: at(-102), stale_at: at(18.2) },
-    { tool: "trivy", built_at: at(-48), stale_at: at(72) },
-    { tool: "trivy-java", built_at: at(-121), stale_at: at(-1) },
-  ];
-  function reads(record: Preferences) {
-    const fetch = vi.fn(async (url: string) => {
-      const { status = 200, body } = url === "/auth/config" ? { body: { canyon: true, auth: "oidc" } }
-        : url === "/api/v1/preferences" ? { body: record }
-        : url === "/api/v1/platform-webhook" || url === "/api/v1/platform-repo" ? { body: null }
-        : url === "/api/v1/patching/identities" ? { status: 404, body: { error: "not_found" } }
-        : url === "/api/v1/scanners/data" ? { body: { databases } }
-        : { body: unset };
-      return { ok: status < 300, status, json: async () => body } as unknown as Response;
-    });
-    vi.stubGlobal("fetch", fetch);
-    return () => fetch.mock.calls.filter(([url]) => url === "/api/v1/scanners/data").length;
-  }
-
-  it("an admin reads each database within a day of turning stale, or stale, and nothing of one with longer left", async () => {
-    reads(prefs.preferences_admin);
-    render(<Settings />);
-    const section = within(await screen.findByRole("region", { name: "Scanner data" }));
-    const lines = section.getAllByText(/./);
-    expect(lines.map((line) => line.textContent)).toEqual([
-      "grype's vulnerability data goes stale in 18h, and reviews can't check with grype after that. Canyon couldn't refresh it: its logs say why.",
-      "trivy's Java data is over 5 days old, so reviews can't check with trivy until Canyon refreshes it. Canyon's logs say why it couldn't.",
-    ]);
-    expect(lines[0]!.className).toContain("text-amber");
-  });
-
-  it("a member is never sent the read", async () => {
-    const asked = reads(prefs.preferences_member);
-    render(<Settings />);
-    await screen.findByText(S.frontDoorAdmin);
-    expect(screen.queryByRole("region", { name: "Scanner data" })).toBeNull();
-    expect(asked()).toBe(0);
-  });
-});

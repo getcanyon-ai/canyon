@@ -2166,18 +2166,18 @@ const sidecarJWKS = "http://127.0.0.1:4182/.well-known/jwks.json"
 
 // noFrontDoor is D5's line (design/EXPERIENCE.md): the last build.log line of a deploy or promotion on
 // a Kubernetes host with no front door.
-const noFrontDoor = "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › App hosting."
+const noFrontDoor = "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › Hosting."
 
 // doorUnchecked is D5's line (design/EXPERIENCE.md; #2438): the last build.log line of a deploy or promotion under
 // run_by: canyon behind a front door that has not passed the probe; errDoorUnchecked is any /run asked behind one.
-const doorUnchecked = "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › App hosting."
+const doorUnchecked = "The front door hasn't passed Canyon's check of this cluster, so Canyon won't run apps behind it. An admin saves it again in Settings › Hosting."
 
 var errDoorUnchecked = errors.New("runs: the front door has not passed the cluster probe: no /run behind it")
 
 // notEnforced is D5's line (design/EXPERIENCE.md; #2507): the last build.log line of a deploy, under either run_by, on a
 // Kubernetes host whose front door's save did not find NetworkPolicy enforced. A build's own NetworkPolicy holds only
 // where the cluster enforces it, so no /build is sent.
-const notEnforced = `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › App hosting.`
+const notEnforced = `Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › Hosting.`
 
 // doorSet answers whether the host has a front door Canyon may run apps behind, and when it has none writes D5's
 // line: the deploy or promotion then fails before the executor is called (contracts/routes.md, the front-door row).

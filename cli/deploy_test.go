@@ -315,7 +315,7 @@ func TestAFailedDetectOverTheWire(t *testing.T) {
 // A deploy that failed some other way says why in its last line — a driver, a missing front door —
 // so the held lines print for it too, never only the generic reason.
 func TestADeployThatFailedAnyOtherWaySaysWhyInItsLines(t *testing.T) {
-	frontDoor := "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › App hosting."
+	frontDoor := "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › Hosting."
 	run := cleanGate(t)
 	run.Result.State, run.Result.FailureReason = "failed", "error"
 	out, code := deployTail(t, "deploy", run, buildPage(t, append(buildLines[:1:1], frontDoor), false))

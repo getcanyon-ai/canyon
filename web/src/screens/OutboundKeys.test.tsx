@@ -27,7 +27,7 @@ function server(answers: Record<string, Answer>) {
   return () => fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => [url, JSON.parse(String(init?.body)) as unknown]);
 }
 const NOW = Date.parse("2026-11-12T00:00:00Z");
-// Settings › Outbound holds the read and adopts what a rotation answers; this holds it the same way.
+// Settings › Outbound calls holds the read and adopts what a rotation answers; this holds it the same way.
 function Keys({ setting, now = NOW }: { setting: EgressSetting; now?: number }) {
   const [held, setHeld] = useState(setting);
   return <OutboundKeys setting={held} adopt={setHeld} now={now} />;
@@ -40,7 +40,7 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-describe("Settings › Outbound's certificates", () => {
+describe("Settings › Outbound calls' certificates", () => {
   // design/EGRESS.md §8.3: key dates, never a key: each root, the one signing, and when Canyon replaces its own.
   it("lists each root with its dates, the one signing marked", () => {
     render(<Keys setting={egress.setting_admin} />);

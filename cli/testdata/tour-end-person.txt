@@ -9,7 +9,7 @@
 
     Try this on your own app      First set the design-system rule back to Advisory: it still
                                   blocks an app with a page of its own. Open
-                                  http://localhost:7777/#/guardrails/policies?rule=design.org-system.
+                                  http://localhost:7777/#/guardrails/rules?rule=design.org-system.
                                   Then in your project: canyon skill install, and ask your coding
                                   agent to deploy. It goes to this same Canyon.
     Put this in your pipeline     Connect GitHub and make Canyon gate a required check. Canyon's

@@ -860,7 +860,7 @@ func TestStatusOutboundOnKubernetesIsTheGolden(t *testing.T) {
 func TestStatusOutboundSaysEachEnvsValue(t *testing.T) {
 	const (
 		recorded2 = "preview: recorded · 2 destinations in the last 7 days"
-		floor     = "may skip Canyon until an admin restarts it on the new setting in Settings › Outbound"
+		floor     = "may skip Canyon until an admin restarts it on the new setting in Settings › Outbound calls"
 		kubeFloor = "may skip Canyon until its next deploy or promotion"
 	)
 	row := func(preview, prod string) string {
@@ -1020,7 +1020,7 @@ func TestStatusOutboundUnderAISaysEachEnvsValue(t *testing.T) {
 		{"nothing refused", func(*statusRead) {}, quiet},
 		{"the org runs production", func(s *statusRead) { s.Envs["prod"].RunBy = "org" }, "outbound: preview · recorded · no destination refused since v1.3 went live\noutbound: production · runs on your own platform\n" + timeoutHint},
 		{"a floor not enforced", func(s *statusRead) { s.Outbound.Floor = ptr("not_enforced") },
-			"outbound: preview · may skip Canyon until an admin restarts it on the new setting in Settings › Outbound\noutbound: production · may skip Canyon until an admin restarts it on the new setting in Settings › Outbound\n"},
+			"outbound: preview · may skip Canyon until an admin restarts it on the new setting in Settings › Outbound calls\noutbound: production · may skip Canyon until an admin restarts it on the new setting in Settings › Outbound calls\n"},
 		{"a read that failed", func(s *statusRead) { s.Outbound = &outbound{Unread: "internal error (500 internal)"} }, "outbound: couldn't read: internal error (500 internal)\n"},
 		{"below contributor", func(s *statusRead) { s.Outbound = nil }, ""},
 		{"below contributor, the row blocking", func(s *statusRead) { s.Outbound, s.Receipt.BlockedBy = nil, []string{egressAllowed} }, ""},

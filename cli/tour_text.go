@@ -91,9 +91,9 @@ Beat 2. You set a rule. Say: for one minute you are the platform team, and you m
 design system mandatory. Show the user this link, with the host's address in place of <host>, and
 these two lines:
 
-    <host>/#/guardrails/policies?rule=design.org-system
+    <host>/#/guardrails/rules?rule=design.org-system
     On the marked row, "Apps use the org's design system", choose Blocking.
-    Then press Save in the bar at the bottom, not "Save, tightening in 14 days": that one blocks nothing today.
+    Under it, press "Change now", not "Change in 14 days": that one blocks nothing today.
 
 Wait until they say it is saved. Then run canyon manifest. Go on only when it lists "Apps use the
 org's design system" among the policies that block. If it does not, say so, show the link and the
@@ -136,7 +136,7 @@ If findings remain that do not block, name each in one line. Fix one only if ask
 		"Try this on my own app",
 		`say that the design-system rule they set is still Blocking here, and blocks an app with a page
   of its own, so first they set it back to Advisory at the host's address followed by
-  /#/guardrails/policies?rule=design.org-system. Then in their own project canyon skill install teaches
+  /#/guardrails/rules?rule=design.org-system. Then in their own project canyon skill install teaches
   their coding agent to use Canyon and prints every file it writes, a session hook that runs in every
   project among them. Then they ask their agent to deploy. It goes to this same Canyon. canyon demo
   tour brings them back.`),
@@ -237,7 +237,7 @@ shows it.
 Then offer these four ways on, once, each as one line, and let the user pick or stop:
 
   1. Try this on my own app. First set the design-system rule back to Advisory, at the host's address
-     followed by /#/guardrails/policies?rule=design.org-system: it is still Blocking, and blocks an
+     followed by /#/guardrails/rules?rule=design.org-system: it is still Blocking, and blocks an
      app with a page of its own. Then in their project: canyon skill install, which prints every
      file it writes, then ask their coding agent to deploy. It goes to this same Canyon.
   2. Put this in my pipeline. Connect GitHub and make Canyon gate a required check on the default
@@ -280,8 +280,8 @@ var tourHuman = map[int]string{
 
     canyon skill install       Canyon's skill, hook and tools for your coding agent
     canyon fleet               what is running, and the link to the dashboard
-    (open http://localhost:7777/#/guardrails/policies?rule=design.org-system, set the marked
-     row to Blocking, and press Save)
+    (open http://localhost:7777/#/guardrails/rules?rule=design.org-system, set the marked
+     row to Blocking, and press Change now)
     canyon manifest            the rules a coding agent is handed
     canyon demo tour plant     writes the app into ./canyon-tour
     cd canyon-tour
@@ -331,7 +331,7 @@ var tourHuman = map[int]string{
 
     Try this on your own app      First set the design-system rule back to Advisory: it still
                                   blocks an app with a page of its own. Open
-                                  http://localhost:7777/#/guardrails/policies?rule=design.org-system.
+                                  http://localhost:7777/#/guardrails/rules?rule=design.org-system.
                                   Then in your project: canyon skill install, and ask your coding
                                   agent to deploy. It goes to this same Canyon.
     Put this in your pipeline     Connect GitHub and make Canyon gate a required check. Canyon's

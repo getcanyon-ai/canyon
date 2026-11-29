@@ -3,13 +3,16 @@ import { journey } from "../harness/factory";
 import { api } from "../harness/seed";
 
 const rule = "No hand-built SQL from user input";
-// The rule's one control is a segmented choice: its words are labels over visually hidden radios.
-const dial = (page: Page) => page.getByRole("radiogroup", { name: rule, exact: true }); // exact: its AI review twin is named "… (AI review)"
+// The rule's row before preview, and its one control there, a segmented choice: its words are labels over visually
+// hidden radios. exact: its AI review twin is named "… (AI review)".
+const row = (page: Page) => page.getByRole("region", { name: "Before preview" }).getByRole("region", { name: rule, exact: true });
+const dial = (page: Page) => row(page).getByRole("radiogroup", { name: rule, exact: true });
 const pick = (page: Page, word: string) => dial(page).getByText(word, { exact: true }).click();
 const state = (page: Page, word: string) => dial(page).getByRole("radio", { name: word });
-const bar = (page: Page) => page.getByRole("region", { name: "Unsaved changes" });
+// The question a change asks under its rule (D16), in place of a save bar.
+const question = (page: Page) => row(page).getByRole("group", { name: `Change ${rule}?` });
 
-journey("change a policy, then change it back", {
+journey("change a rule, then change it back", {
   given: async () => {
     await api(null, "PUT", "/api/v1/policies/sql.string-concat?apply=true", { state: "blocking" }); // a run stopped midway may have left it advisory
     return {};
@@ -17,22 +20,25 @@ journey("change a policy, then change it back", {
   steps: [
     {
       name: "open the guardrails",
-      do: async (page) => { await page.goto("/#/guardrails/policies"); },
-      see: async (page) => { await expect(state(page, "Blocking")).toBeChecked(); },
-    },
-    {
-      name: "pick advisory: a preview in the save bar, nothing written",
-      do: async (page) => { await pick(page, "Advisory"); },
+      do: async (page) => { await page.goto("/#/guardrails/rules"); },
       see: async (page) => {
-        await expect(bar(page).getByText(`${rule}, Blocking → Advisory`)).toBeVisible();
-        await expect(bar(page).getByText("Apps with these findings will be able to reach production.")).toBeVisible();
+        await expect(state(page, "Blocking")).toBeChecked();
+        await expect(page.getByRole("region", { name: "Unsaved changes" })).toHaveCount(0);
       },
     },
     {
-      name: "discard: still nothing written",
-      do: async (page) => { await bar(page).getByRole("button", { name: "Discard" }).click(); },
+      name: "pick advisory: the question under the rule, nothing written",
+      do: async (page) => { await pick(page, "Advisory"); },
       see: async (page) => {
-        await expect(bar(page)).toBeHidden();
+        await expect(question(page).getByText(`${rule}, Blocking → Advisory`)).toBeVisible();
+        await expect(question(page).getByText("Apps with these findings will be able to reach production.")).toBeVisible();
+      },
+    },
+    {
+      name: "cancel: still nothing written",
+      do: async (page) => { await question(page).getByRole("button", { name: "Cancel" }).click(); },
+      see: async (page) => {
+        await expect(question(page)).toBeHidden();
         await expect(state(page, "Blocking")).toBeChecked();
       },
     },
@@ -40,10 +46,10 @@ journey("change a policy, then change it back", {
       name: "set it to advisory",
       do: async (page) => {
         await pick(page, "Advisory");
-        await bar(page).getByRole("button", { name: "Save", exact: true }).click();
+        await question(page).getByRole("button", { name: "Change now" }).click();
       },
       see: async (page) => {
-        await expect(bar(page)).toBeHidden();
+        await expect(row(page).getByText("Saved.")).toBeVisible();
         await expect(state(page, "Advisory")).toBeChecked();
       },
       changes: { policy_edits: { added: 1 }, audit_events: { added: 1, actions: ["policy.set"] } },
@@ -52,11 +58,11 @@ journey("change a policy, then change it back", {
       name: "set it back to blocking, now",
       do: async (page) => {
         await pick(page, "Blocking");
-        await expect(bar(page).getByRole("button", { name: "Save, tightening in 14 days" })).toBeVisible();
-        await bar(page).getByRole("button", { name: "Save", exact: true }).click();
+        await expect(question(page).getByRole("button", { name: "Change in 14 days" })).toBeVisible();
+        await question(page).getByRole("button", { name: "Change now" }).click();
       },
       see: async (page) => {
-        await expect(bar(page)).toBeHidden();
+        await expect(row(page).getByText("Saved.")).toBeVisible();
         await expect(state(page, "Blocking")).toBeChecked();
       },
       changes: { policy_edits: { added: 1 }, audit_events: { added: 1, actions: ["policy.set"] } },

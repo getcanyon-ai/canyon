@@ -25,8 +25,8 @@ journey("dry run a custom rule checked by code on the apps", {
   steps: [
     {
       name: "open the custom rules",
-      do: async (page) => { await page.goto("/#/guardrails/policies"); },
-      see: async (page, { name }) => { await expect(page.getByRole("region", { name })).toContainText("Checked by code: The app has"); },
+      do: async (page) => { await page.goto("/#/guardrails/rules"); },
+      see: async (page, { name }) => { await expect(page.getByRole("region", { name: "Custom rules" }).getByRole("region", { name })).toContainText("Checked by code: The app has"); },
     },
     {
       name: "try it on the apps: one would pass, one would fail, nothing written",

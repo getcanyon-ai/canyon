@@ -182,8 +182,8 @@ describe("the Outbound card", () => {
     const page = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/app-page/claims-portal.json"), "utf8")) as { status: Status; promotion: { promotion: NonNullable<Status["envs"]["prod"]> } };
     const waits: ProjectEgress = { ...golden.project_read, envs: { ...golden.project_read.envs, preview: { ...preview, routes: [{ destination: "api.stripe.com", header: "authorization", scheme: "bearer", placeholder_env: null, from_secret: false, waiting: { reason: "host", secret: null } }] } as EgressEnv } };
     for (const [credentials, said, not] of [
-      [false, "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound.", "Canyon isn't adding it: apps here don't call out through Canyon."],
-      [true, "Canyon isn't adding it: apps here don't call out through Canyon.", "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound."],
+      [false, "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound calls.", "Canyon isn't adding it: apps here don't call out through Canyon."],
+      [true, "Canyon isn't adding it: apps here don't call out through Canyon.", "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound calls."],
     ] as const) {
       server({
         [`GET /api/v1/projects/claims-portal/egress`]: { status: 200, body: waits },

@@ -1,13 +1,15 @@
 import { useRef, useState } from "react";
 import { applyPolicy, previewPolicy, said, type Policy, type PolicyChange, type PolicyState, type Preview } from "../api";
-import { POLICY_STATE as WORD } from "../strings";
+import { POLICY_STATE as WORD, RULES } from "../strings";
+import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
+import { Saved } from "../ui/Saved";
 
-// The grace the tightening Save offers (design/specs/screens.md §A4b).
+// The grace a tightening's question offers (design/specs/screens.md §A4b).
 const GRACE = 14;
 const RANK: Record<PolicyState, number> = { off: 0, advisory: 1, blocking: 2 };
 
-// The one apply path: the save bar here and the setup chat's proposal card both send it. A grace of
+// The one apply path: a rule's question here and the setup chat's proposal card both send it. A grace of
 // 0 goes as no grace_days, which the contract reads as now.
 export const setPolicy = (rule: string, change: PolicyChange, grace: number) =>
   applyPolicy(rule, grace === 0 ? change : { ...change, grace_days: grace });
@@ -28,70 +30,69 @@ const loosens = ({ rule, change }: Change) => named(change).some((gate) => RANK[
 // Only a change that tightens and loosens nothing may wait a grace: one that moves both ways saves now.
 const waits = (one: Change) => tightens(one) && !loosens(one);
 
-// Every change on a page, held together until one Save (the redesign: "Changes collect in one save
-// bar"). A control previews and never writes: only Save sends `apply`, rule by rule, and a refusal
-// stops there with the rest still held. A rule's change holds every gate asked of it; asking a gate
-// for what it already is drops it, unless a scheduled edit is waiting there, where keeping the state
-// in force is the change, and asking a gate for nothing (undefined) drops it too. A preview answers
-// only the change it was asked for: one replaced, discarded or saved meanwhile ignores it.
+// The change a rule's control asks for, one at a time (D16: no save bars). A control previews and never writes: the
+// question under the rule says what the change does and what it would keep from production today, and only its yes
+// sends `apply`. A rule's change holds every gate asked of it while its question is open; asking a gate for what it
+// already is drops it, unless a scheduled edit is waiting there, where keeping the state in force is the change.
+// Asking another rule puts this one's control back. A preview answers only the change it was asked for: one replaced,
+// cancelled or saved meanwhile ignores it.
 export function usePolicyChanges(applied: (policy: Policy) => void) {
-  const [changes, setChanges] = useState<Change[]>([]);
+  const [change, setChange] = useState<Change | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false); // the last Save wrote every change: the bar goes, and the page says so
-  const sending = useRef(false); // a second click in the same tick, before the bar says Saving…
-  // The changes as last set, for the answers that arrive later to check against.
-  const held = useRef<Change[]>([]);
-  const hold = (next: (list: Change[]) => Change[]) => { held.current = next(held.current); setChanges(held.current); };
+  const [saved, setSaved] = useState<string | null>(null); // the rule whose change the server just took, which says so
+  const [at, setAt] = useState<Gate>("state"); // the gate the last control asked, whose row the question stands in
+  const sending = useRef(false); // a second click in the same tick, before the question says Saving…
+  // The change as last set, for the answers that arrive later to check against.
+  const held = useRef<Change | null>(null);
+  const hold = (next: Change | null) => { held.current = next; setChange(next); };
 
   const ask = async (rule: Policy, gates: PolicyChange) => {
     setRefusal(null);
-    setSaved(false);
-    const prior = held.current.find((one) => one.rule.id === rule.id);
-    const asked: PolicyChange = { ...prior?.change, ...gates };
-    const change: PolicyChange = Object.fromEntries(named(asked)
+    setSaved(null);
+    setAt(gates.production !== undefined ? "production" : "state");
+    const before = held.current?.rule.id === rule.id ? held.current : null;
+    const asked: PolicyChange = { ...before?.change, ...gates };
+    const next: PolicyChange = Object.fromEntries(named(asked)
       .filter((gate) => asked[gate] !== now(rule, gate) || waiting(rule, gate) !== undefined).map((gate) => [gate, asked[gate]]));
-    const same = named(change).length === 0;
-    hold((list) => [...list.filter((one) => one.rule.id !== rule.id), ...(same ? [] : [{ rule, change, preview: null }])]);
-    if (same) return;
+    if (named(next).length === 0) { hold(null); return; }
+    const one: Change = { rule, change: next, preview: null };
+    hold(one);
     try {
-      const preview = await previewPolicy(rule.id, change);
-      hold((list) => list.map((one) => (one.change === change ? { ...one, preview } : one)));
+      const preview = await previewPolicy(rule.id, next);
+      if (held.current === one) hold({ ...one, preview });
     } catch (err) {
-      // A refused preview takes its change back to what the rule held before it: the server would
-      // refuse the apply the same way.
-      if (!held.current.some((one) => one.change === change)) return;
-      hold((list) => [...list.filter((one) => one.change !== change), ...(prior === undefined ? [] : [prior])]);
+      // A refused preview puts back what the rule held before it, its question with it: the server would refuse the
+      // apply the same way.
+      if (held.current !== one) return;
+      hold(before);
       setRefusal(`${rule.name}: ${said(err)}`);
     }
   };
 
   const save = async (grace: number) => {
-    if (sending.current) return;
+    const one = held.current;
+    if (one === null || sending.current) return;
     sending.current = true;
     setSaving(true);
     setRefusal(null);
-    let all = true;
-    for (const one of held.current) {
-      try {
-        applied((await setPolicy(one.rule.id, one.change, waits(one) ? grace : 0)).policy);
-        hold((list) => list.filter((left) => left !== one));
-      } catch (err) {
-        setRefusal(`${one.rule.name}: ${said(err)}`);
-        all = false;
-        break;
-      }
+    try {
+      applied((await setPolicy(one.rule.id, one.change, waits(one) ? grace : 0)).policy);
+      hold(null);
+      setSaved(one.rule.id);
+    } catch (err) {
+      setRefusal(`${one.rule.name}: ${said(err)}`);
+    } finally {
+      sending.current = false;
+      setSaving(false);
     }
-    setSaved(all);
-    sending.current = false;
-    setSaving(false);
   };
 
-  const discard = () => { hold(() => []); setRefusal(null); setSaved(false); };
-  const of = (id: string) => changes.find((one) => one.rule.id === id);
+  const cancel = () => { hold(null); setRefusal(null); };
+  const of = (id: string) => (change?.rule.id === id ? change : undefined);
   // The state a rule's control in a gate shows: the one asked of it there, else its own.
   const state = (rule: Policy, gate: Gate = "state") => of(rule.id)?.change[gate] ?? now(rule, gate);
-  return { changes, refusal, saving, saved, ask, save, discard, of, state };
+  return { change, refusal, saving, saved, at, ask, save, cancel, of, state };
 }
 export type Flow = ReturnType<typeof usePolicyChanges>;
 
@@ -152,38 +153,30 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
   );
 }
 
-// The one save bar: what changes, what that means for apps, and the only buttons that write it.
-// Tightening keeps running apps running and may wait 14 days; loosening lets findings through. A
-// page whose rows have no room for a change's impact (`affects`) says it here, change by change.
-export function SaveBar({ flow, affects = false }: { flow: Flow; affects?: boolean }) {
-  if (flow.changes.length === 0 && flow.refusal === null) return flow.saved ? <p role="status" className="mt-4 text-base text-ok">Saved.</p> : null;
-  const tightening = flow.changes.some(waits);
-  // Nothing is saved before its preview says what it blocks: that preview is the reason for the page.
-  const checking = flow.changes.some((one) => one.preview === null);
+// The question under a rule while a change to it is open (D16): what the change does, what it would keep from
+// production today, and the only buttons that write it. Tightening keeps running apps running and may wait 14 days;
+// loosening lets findings through. Nothing is saved before its preview says what it blocks: that preview is the reason
+// for the question. After it, the rule says Saved., or the server's refusal of it or of its preview.
+// A rule in both gates has a row in each: the question stands in the row whose control asked it, which the page says by
+// `here`, and so does a refusal, in the row before preview where the row that asked it has gone.
+export function RuleQuestion({ flow, rule, here }: { flow: Flow; rule: Policy; here: boolean }) {
+  if (!here) return null;
+  const one = flow.of(rule.id);
+  if (one === undefined) {
+    if (flow.refusal !== null && flow.refusal.startsWith(`${rule.name}: `)) return <p role="alert" className="mt-2 text-md font-medium text-critical">{flow.refusal}</p>;
+    return flow.saved === rule.id ? <Saved /> : null;
+  }
+  const tightening = waits(one);
   return (
-    <div role="region" aria-label="Unsaved changes" className="sticky bottom-4 z-10 mt-4 flex flex-wrap items-center gap-3 rounded-[10px] border border-border-strong bg-surface px-4 py-3 text-base text-text shadow-overlay">
-      <span aria-live="polite" className="min-w-0 flex-1 basis-[320px]">
-        {flow.changes.length > 0 && <b className="font-semibold">{`${plural(flow.changes.length, "change")}: `}</b>}
-        {affects
-          ? flow.changes.map((one) => <span key={one.rule.id} className="block">{`${asked(one)} `}<Impact flow={flow} rule={one.rule} /></span>)
-          : flow.changes.map(asked).join(" · ")}
-        {flow.changes.some(loosens) && <span className="block text-md text-text-dim">Apps with these findings will be able to reach production.</span>}
-        {tightening && <span className="block text-md text-text-dim">Apps already in production keep running: policies gate promotion, never running apps.</span>}
-        {flow.refusal !== null && <span role="alert" className="block text-md font-medium text-critical">{flow.refusal}</span>}
-      </span>
-      {flow.saving && <span className="text-md text-text-dim">Saving…</span>}
-      {flow.changes.length > 0 && !flow.saving && (
-        <span className="flex flex-wrap items-center justify-end gap-2 max-[520px]:w-full">
-          <Button variant="ghost" onClick={flow.discard}>Discard</Button>
-          {checking ? <span className="text-md text-text-dim">Checking what this blocks…</span> : (
-            <>
-              {tightening && <Button onClick={() => void flow.save(GRACE)}>{`Save, tightening in ${GRACE} days`}</Button>}
-              <Button variant="primary" onClick={() => void flow.save(0)}>Save</Button>
-            </>
-          )}
-        </span>
-      )}
-    </div>
+    <AskFirst question={RULES.ask.replace("<rule>", () => rule.name)} yes={RULES.now} danger={loosens(one)} busy={flow.saving}
+      wait={one.preview === null ? RULES.checking : null} onYes={() => void flow.save(0)} onNo={flow.cancel}
+      also={tightening && <Button onClick={() => void flow.save(GRACE)}>{RULES.later}</Button>}>
+      <p className="text-md">{asked(one)}</p>
+      <Impact flow={flow} rule={rule} />
+      {loosens(one) && <p className="text-md text-text-dim">{RULES.loosens}</p>}
+      {tightening && <p className="text-md text-text-dim">{RULES.tightens}</p>}
+      {flow.refusal !== null && <p role="alert" className="text-md font-medium text-critical">{flow.refusal}</p>}
+    </AskFirst>
   );
 }
 

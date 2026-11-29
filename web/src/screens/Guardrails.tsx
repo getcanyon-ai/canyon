@@ -51,9 +51,9 @@ function Register({ done, close }: { done: (row: DesignSystemRow) => void; close
   return (
     <div className="mt-3 flex max-w-[520px] flex-col gap-1.5">
       {field("name", "Name")}
-      {field("namespace", "Namespace")}
-      {field("registry_url", "Registry URL")}
-      {field("tokens_url", "Tokens URL (optional)")}
+      {field("namespace", "Name apps import it by (namespace)")}
+      {field("registry_url", "Components address (registry URL)")}
+      {field("tokens_url", "Design tokens address (optional)")}
       {refusal !== null && <p className="text-base text-critical">{refusal}</p>}
       <span className="mt-1 flex flex-wrap gap-2">
         <Button variant="primary" onClick={() => void send()}>Register</Button>
@@ -128,6 +128,14 @@ export function Guardrails() {
   // StrictMode runs setup, cleanup, setup on one instance in dev, and the ref outlives the cleanup:
   // the setup that follows has to turn it back on or every read lands on a screen that is "gone".
   useEffect(() => { live.current = true; void load(); return () => { live.current = false; }; }, []);
+  // The text agents are handed is built from Rules and Playbooks as well as this tab (#299): each time its tab is shown
+  // again, it is read again, so a change made on another tab is never missing from it. Not on the first show, which
+  // the read on mount covers.
+  const shownBefore = useRef(page);
+  useEffect(() => {
+    if (page === "instructions" && shownBefore.current !== "instructions" && record !== null) void pullManifest();
+    shownBefore.current = page;
+  }, [page]);
   // Once the strip holds its tabs, and again for each tab shown: never on a re-render, which would yank it back.
   useLayoutEffect(() => { shownIntoView("Guardrails"); }, [page, record !== null]);
   // The chat opened by its button takes the typing at once: the button says where it goes.
@@ -171,7 +179,7 @@ export function Guardrails() {
       <Rail current="guardrails" />
       <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-3.5 pb-24 max-[860px]:px-4">
         <h1 className="text-title font-semibold tracking-tight">Guardrails</h1>
-        <p className={SUB}>What every app must pass before it reaches production, and what coding agents are told.</p>
+        <p className={SUB}>What every app must pass before preview and before production, how your org builds, and what coding agents are told.</p>
         {record !== null && <nav aria-label="Guardrails" className="mt-4 flex gap-5 overflow-x-auto border-b border-border max-[860px]:-mx-4 max-[860px]:px-4 max-[520px]:gap-4">
           {PAGES.map(([key, label]) => (
             <a key={key} href={`#/guardrails/${key}`} aria-current={page === key ? "page" : undefined}
@@ -199,7 +207,7 @@ export function Guardrails() {
                 {/* The same words as the panel's heading, on purpose: the button says where it goes. */}
                 {record.setup_available && <Button variant={nothing ? "primary" : "secondary"} size="sm" onClick={() => { if (chatting) box.current?.focus(); else setChatting(true); }}>Set up with Canyon</Button>}
               </span>
-              {record.setup_available && chatting && <div className="mt-3 rounded-[10px] border border-border bg-surface px-4 py-3"><SetupPanel box={box} refresh={reread} /></div>}
+              {record.setup_available && chatting && <div className="mt-3 rounded-[10px] border border-border bg-surface px-4 py-3"><SetupPanel box={box} refresh={reread} names={Object.fromEntries((manifest?.policies ?? []).map((one) => [one.id, one.name]))} /></div>}
               {nothing && <p className="mt-2.5 text-base text-text-dim">Nothing configured yet.</p>}
               {/* Ordinal labels, so a row keeps its name while its language is being typed. */}
               <div className="mt-3 grid gap-2">
@@ -231,7 +239,7 @@ export function Guardrails() {
             </section>
             <section aria-label="Design system" className="mt-8 border-t border-border pt-5">
               <h2 className={H2}>Design system</h2>
-              <p className={SUB}>Components come from this registry. Each review checks that an app's package.json lists it (its components.json, for shadcn/ui and Canyon); an app that doesn't gets an advisory finding, unless <a className="text-link no-underline hover:underline" href="#/guardrails/rules?rule=design.org-system">Rules</a> makes the rule blocking.</p>
+              <p className={SUB}>Components come from this registry. Each review checks that an app's package.json, or its components.json, lists it; an app that doesn't gets a finding that only warns, unless <a className="text-link no-underline hover:underline" href="#/guardrails/rules?rule=design.org-system">Rules</a> makes the rule blocking.</p>
               <span className="mt-3 flex flex-wrap items-center gap-3">
                 <label className="sr-only" htmlFor="org-default">Default design system</label>
                 <select id="org-default" className={FIELD} value={chosen} disabled={design.sending} onChange={(event) => choose(event.target.value)}>

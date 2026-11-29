@@ -258,7 +258,7 @@ Decided 2026-10-02 with the redesign (`design/EXPERIENCE.md` D14); built after #
 | Who | The org's pipeline (Guardrails › Rules) | An app's additions |
 |---|---|---|
 | **Admin** | places, moves and sets every rule | adds and removes them on any app |
-| **Owner** | reads it, through the API and the CLI | adds **stricter** rules to their own app, and removes additions there |
+| **Owner** | reads it, through the API and the CLI | adds **stricter** rules to their own app, and removes additions there, through the API alone: no screen does it yet (#303) |
 | **Contributor** | reads it, through the API and the CLI | reads them |
 | **Read-only, none** | reads it, through the API and the CLI | sees none (they are technical detail) |
 
@@ -370,6 +370,23 @@ landed in `contracts/routes.md` with layer 1 (#2085, #2092, #2093); the widening
 - **Demo** (`CANYON_AUTH=off`): every caller is the anonymous admin, so widening is unrestricted
   there, as everything else in demo.
 
+## Settings — who sets up the host
+
+Copied from contracts/routes.md, which enforces them (#307). Each is a host setting, read by every member so the
+pages that depend on it can say what is true, and changed by an admin alone. The deploy repo, platform patches,
+outbound calls, database sessions, the licence and telemetry have sections of their own below.
+
+| What | Minimum | Below it |
+|---|---|---|
+| `GET /api/v1/front-door`: how people reach apps, the runtime and default domain, and the notes beside the door | any signed-in member | — (`401` signed out) |
+| `PUT /api/v1/front-door` | admin | `403 admin_required`, before the body is read |
+| `run_by`, where apps run, and `access_grace`, how long a handed-off app keeps letting people in when it can't reach Canyon, on `GET /api/v1/preferences` | any signed-in member | — |
+| `run_by` and `access_grace` on `PUT /api/v1/preferences` | admin | `403 admin_required` |
+| `GET /api/v1/platform-webhook`: where releases go, who set it, and the last delivery; never its secret or token | any signed-in member | — |
+| `PUT /api/v1/platform-webhook`, `POST …/token`, `POST …/secret`, `POST …/ping` | admin | `403 admin_required` |
+| `GET /api/v1/scanners/data`: how old the scanners' vulnerability databases are, shown on Guardrails › Scanners | admin | `403 admin_required`: a member's page never asks |
+| `GET /api/v1/github/app/new`: registering Canyon's GitHub App on a GitHub organization | admin | `403 admin_required` |
+
 ## The deploy repo — how releases reach the platform
 
 Decided 2026-10-24 with `design/HAND-OFF.md` §3b (#2470). How releases reach the org's platform is a
@@ -442,7 +459,7 @@ no card.
 | Prod, `write` | **`owner`** | `db_prod` = `write`; a reason; the terminal's confirmation (`--yes` non-interactive); under `prod_approval`, a browser (below) |
 | List an app's open database sessions | `contributor` | — |
 | End one | its person · the app's owners · admins | — |
-| Set `db_prod` | admin, from a browser sign-in | as `prod_approval` |
+| Set `db_prod` | admin, from a browser sign-in, through the API alone: no screen sets it yet (#304) | as `prod_approval` |
 | Turn database sessions on (`db_sessions`) | admin, from a browser sign-in, a person | — |
 | Turn database sessions off | admin, from any session | — |
 

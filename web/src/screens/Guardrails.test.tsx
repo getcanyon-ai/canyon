@@ -78,9 +78,9 @@ const save = () => fireEvent.click(screen.getByRole("button", { name: "Save the 
 const pick = () => fireEvent.change(picker(), { target: { value: picker().value === "" ? golden.design_systems.design_systems[0]!.id : "" } });
 const fill = (body: { name: string; namespace: string; registry_url: string; tokens_url?: string }) => {
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: body.name } });
-  fireEvent.change(screen.getByLabelText("Namespace"), { target: { value: body.namespace } });
-  fireEvent.change(screen.getByLabelText("Registry URL"), { target: { value: body.registry_url } });
-  if (body.tokens_url !== undefined) fireEvent.change(screen.getByLabelText("Tokens URL (optional)"), { target: { value: body.tokens_url } });
+  fireEvent.change(screen.getByLabelText("Name apps import it by (namespace)"), { target: { value: body.namespace } });
+  fireEvent.change(screen.getByLabelText("Components address (registry URL)"), { target: { value: body.registry_url } });
+  if (body.tokens_url !== undefined) fireEvent.change(screen.getByLabelText("Design tokens address (optional)"), { target: { value: body.tokens_url } });
 };
 const register = () => fireEvent.click(screen.getByRole("button", { name: "Add a design system" }));
 // One answer per call, in order; past the last one the server is broken, which no test relies on.
@@ -92,8 +92,6 @@ const say = (line: string) => {
   fireEvent.change(screen.getByLabelText("Your message"), { target: { value: line } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 };
-const wrote = (write: { tool: string; before: unknown; after: unknown }) =>
-  `wrote: ${write.tool} — ${JSON.stringify(write.before)} → ${JSON.stringify(write.after)}`;
 // A turn is over when the disabled Send stops saying it is working: that reason is the working line.
 const settled = () => waitFor(() => expect(screen.queryByText("Canyon is working on it.")).toBeNull());
 
@@ -180,7 +178,7 @@ describe("the guardrails screen", () => {
     server(reads);
     await loaded();
     const section = region("Design system");
-    expect(section.getByText(/Each review checks that an app's package\.json lists it \(its components\.json, for shadcn\/ui and Canyon\)/)).toBeDefined();
+    expect(section.getByText(/Each review checks that an app's package\.json, or its components\.json, lists it; an app that doesn't gets a finding that only warns/)).toBeDefined();
     expect(section.queryByText(/flagged, never blocked/)).toBeNull();
   });
 
@@ -274,8 +272,10 @@ describe("the guardrails screen", () => {
     await loaded();
     say(golden.setup.request.messages[0]?.content ?? "");
     expect(await screen.findByText(golden.setup.response.message)).toBeDefined();
-    expect(screen.getAllByText(/^wrote: /)).toHaveLength(golden.setup.response.writes.length);
-    for (const write of golden.setup.response.writes) expect(screen.getByText(wrote(write))).toBeDefined();
+    // Each write in words, the two tools the contract names (#299): never the JSON the server typed.
+    expect(screen.getByText("Changed the stacks to build with: TypeScript (React, Vite), Python (FastAPI)")).toBeDefined();
+    expect(screen.getByText("Set the default design system to Meridian UI")).toBeDefined();
+    expect(screen.queryAllByText(/^wrote: /)).toHaveLength(0);
     // The panel echoed the writes; the record on screen is the one the re-read brought back.
     await waitFor(() => expect(value(region("Stack 1"), "Language")).toBe(golden.preferences.stacks[0]?.language));
     expect(picker().value).toBe(golden.preferences.design_system?.id);
@@ -387,7 +387,7 @@ describe("the guardrails screen", () => {
     expect(posted(sent)[11]?.messages).toHaveLength(1);
   });
 
-  it("a proposal is a card, and only its Set click applies it, exactly as proposed", async () => {
+  it("a proposal is a card naming the rule as Rules does, and only its click applies it, exactly as proposed", async () => {
     const card = golden.proposal.response.proposal!;
     const APPLY = `/api/v1/policies/${card.rule}?apply=true`;
     const sent = server({
@@ -398,7 +398,10 @@ describe("the guardrails screen", () => {
     await loaded();
     say(golden.proposal.request.messages[0]?.content ?? "");
     await screen.findByText(golden.proposal.response.message);
-    expect(screen.getByText(`${card.rule} → ${card.state} after ${card.grace_days} days`)).toBeDefined();
+    // The rule as Rules names it, from the manifest, and its state as the Dial says it (#299): never its id.
+    const name = golden.manifest.policies.find((one) => one.id === card.rule)!.name;
+    expect(screen.getByText(`${name}: Blocking, in ${card.grace_days} days`)).toBeDefined();
+    expect(screen.queryByText(new RegExp(card.rule.replace(".", "\\.") + " →"))).toBeNull();
     expect(screen.getByText("Would block today")).toBeDefined();
     for (const row of card.would_block) {
       expect(screen.getByText(`${row.project} — ${row.findings} finding${row.findings === 1 ? "" : "s"}`)).toBeDefined();
@@ -406,9 +409,10 @@ describe("the guardrails screen", () => {
     expect(screen.queryAllByText(/^wrote: /)).toHaveLength(0);
     // Showing the card writes nothing; one button, the proposal's own state and grace.
     expect(sent().filter((one) => one.startsWith("PUT "))).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "Set to Blocking" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: `Set to Blocking in ${card.grace_days} days` }));
+    expect(screen.queryByRole("button", { name: "Change now" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: `Change in ${card.grace_days} days` }));
     expect((await screen.findByRole("link", { name: "See it in Rules" })).getAttribute("href")).toBe("#/guardrails/rules");
+    expect(screen.getByRole("status").textContent).toBe("Saved. See it in Rules");
     const writes = sent().filter((one) => one.startsWith(`PUT ${APPLY} `));
     expect(writes).toHaveLength(1);
     expect(JSON.parse(writes[0]!.slice(`PUT ${APPLY} `.length))).toEqual({ state: card.state, grace_days: card.grace_days });
@@ -599,6 +603,27 @@ describe("the guardrails screen", () => {
     save();
     await waitFor(() => expect(screen.queryByText(READ_FAILED)).toBeNull());
     expect(sent().filter((one) => one.startsWith(`GET ${MANIFEST}`))).toHaveLength(3);
+  });
+
+  // The text is built from Rules and Playbooks as well as this tab (#299): a rule changed on Rules, then this tab shown
+  // again, reads the text again, never the one read when Guardrails opened.
+  it("reads the text again each time its tab is shown again", async () => {
+    window.location.hash = "#/guardrails/instructions";
+    const sent = server({
+      ...reads,
+      [`GET ${MANIFEST}`]: queue({ body: golden.manifest }, { body: { ...golden.manifest, stacks: [] } }),
+      "GET /api/v1/policies": { body: { policies: [] } }, "GET /api/v1/custom-rules": { body: { custom_rules: [] } },
+    });
+    const { rerender } = render(<Guardrails />);
+    await screen.findByRole("button", { name: "Add a stack" });
+    expect(told()).toContain("Stacks to build with:");
+    window.location.hash = "#/guardrails/rules";
+    rerender(<Guardrails />);
+    await screen.findByRole("region", { name: "Rules" });
+    window.location.hash = "#/guardrails/instructions";
+    rerender(<Guardrails />);
+    await waitFor(() => expect(told()).not.toContain("Stacks to build with:"));
+    expect(sent().filter((one) => one.startsWith(`GET ${MANIFEST}`))).toHaveLength(2);
   });
 
   it("the form survives StrictMode's second mount", async () => {

@@ -122,7 +122,7 @@ const AT_PROMOTION = ["prod.clean-gate", "prod.human-approval", "stack.blessed",
 // before production it names an app whose review had the rule off, and before preview the server names those apart.
 function nobody(rule: Policy, one: Change | undefined): string {
   const to = one?.change ?? { state: rule.state, production: rule.production };
-  if (!named(to).some((gate) => to[gate] === "blocking")) return one === undefined ? "No app is affected today." : loosens(one) ? "Canyon doesn't check which apps this lets through." : "Advisory blocks no app.";
+  if (!named(to).some((gate) => to[gate] === "blocking")) return one === undefined ? "No app is affected today." : loosens(one) ? "Canyon doesn't check which apps this lets through." : "Advisory warns and blocks no app.";
   if (AT_PROMOTION.includes(rule.id)) return "Canyon checks this rule when an app is promoted, so it can't say which apps this affects.";
   return "No app is affected today.";
 }

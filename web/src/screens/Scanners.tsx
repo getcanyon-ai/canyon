@@ -5,6 +5,9 @@ import { Actor } from "../ui/Actor";
 import { Age } from "../ui/Age";
 import { Button } from "../ui/Button";
 import { Dial } from "../ui/Dial";
+import { AskFirst } from "../ui/AskFirst";
+import { SaveSection } from "../ui/SaveSection";
+import { useUnsaved } from "../ui/Unsaved";
 import { hashQuery } from "./query";
 
 const LABEL = "mt-3 mb-1 block text-md font-semibold text-text-dim";
@@ -30,7 +33,7 @@ const TOOLS: { id: string; name: string; about: string; lists: List[] }[] = [
   { id: "checkov", name: "Checkov", about: "Dockerfiles, Kubernetes and Terraform", lists: ["frameworks", "skip_checks", "skip_paths"] },
 ];
 export const SCANNER_RULES = TOOLS.map((tool) => `sarif.${tool.id}`);
-const LIST_LABEL: Record<List, string> = { skip_paths: "Paths to skip", frameworks: "Frameworks", skip_checks: "Checks to skip" };
+const LIST_LABEL: Record<List, string> = { skip_paths: "Paths to skip", frameworks: "What Checkov reads (frameworks)", skip_checks: "Checkov checks to skip, by id (such as CKV_AWS_20)" };
 const TRIVY_SCANNERS = [["vuln", "Vulnerabilities"], ["misconfig", "Misconfiguration"], ["secret", "Secrets"]] as const;
 
 // A list is typed one per line; blank lines are dropped, and an empty list is no key at all.
@@ -109,7 +112,6 @@ function Tool({ tool, rule, saved }: { tool: (typeof TOOLS)[number]; rule?: Poli
   const settings = rule?.settings ?? {};
   // An added tool's findings change on Rules, as any rule's do. A tool not yet added has no row there, so what its
   // findings do rides with its own Save, which adds it.
-  const [refusal, setRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState<PolicyState>("off");
   const [run, setRun] = useState(rule?.run === true);
   const [scanners, setScanners] = useState<string[]>(settings.scanners ?? []);
@@ -117,42 +119,33 @@ function Tool({ tool, rule, saved }: { tool: (typeof TOOLS)[number]; rule?: Poli
   const [commit, setCommit] = useState(settings.rules?.commit ?? "");
   const [folders, setFolders] = useState((settings.rules?.paths ?? []).join("\n"));
   const [lists, setLists] = useState<Record<List, string>>({ skip_paths: "", frameworks: "", skip_checks: "", ...Object.fromEntries(tool.lists.map((key) => [key, (settings[key] ?? []).join("\n")])) });
-  const [done, setDone] = useState(false);
   // A tool not yet added opens on its settings: there is nothing else to show.
   const [configuring, setConfiguring] = useState(rule === undefined);
-  const sending = useRef(false);
   const id = (field: string) => `${tool.id}-${field}`;
 
-  // Settings go whole: what the card holds replaces what was set, and nothing at all clears it.
-  const body = (): ToolSettings => {
+  // Settings go whole: what the card holds replaces what was set, and nothing at all clears it. What was saved is
+  // composed the same way, so the card differs from it only where a person changed something.
+  const compose = (parts: { scanners: string[]; repo: string; commit: string; folders: string; lists: Record<List, string> }): ToolSettings => {
     const out: ToolSettings = {};
-    if (tool.id === "trivy" && scanners.length > 0) out.scanners = scanners;
-    if (tool.id === "opengrep" && (repo.trim() !== "" || commit.trim() !== "")) {
-      out.rules = { repo: repo.trim(), commit: commit.trim(), ...(lines(folders).length > 0 ? { paths: lines(folders) } : {}) };
+    if (tool.id === "trivy" && parts.scanners.length > 0) out.scanners = parts.scanners;
+    if (tool.id === "opengrep" && (parts.repo.trim() !== "" || parts.commit.trim() !== "")) {
+      out.rules = { repo: parts.repo.trim(), commit: parts.commit.trim(), ...(lines(parts.folders).length > 0 ? { paths: lines(parts.folders) } : {}) };
     }
-    for (const key of tool.lists) if (lines(lists[key]).length > 0) out[key] = lines(lists[key]);
+    for (const key of tool.lists) if (lines(parts.lists[key]).length > 0) out[key] = lines(parts.lists[key]);
     return out;
   };
+  const body = compose({ scanners, repo, commit, folders, lists });
+  const stored = compose({ scanners: settings.scanners ?? [], repo: settings.rules?.repo ?? "", commit: settings.rules?.commit ?? "", folders: (settings.rules?.paths ?? []).join("\n"),
+    lists: { skip_paths: "", frameworks: "", skip_checks: "", ...Object.fromEntries(tool.lists.map((key) => [key, (settings[key] ?? []).join("\n")])) } });
+  // Its Save shows while the card differs from what is saved (D16): for a tool not yet added, once anything is chosen.
+  const changed = rule === undefined ? adding !== "off" || run || JSON.stringify(body) !== "{}"
+    : run !== (rule.run === true) || JSON.stringify(body) !== JSON.stringify(stored);
   // The answer is the rule as stored, and the card is redrawn from it.
-  const save = async () => {
-    if (sending.current) return;
-    sending.current = true;
-    try {
-      saved((await applyScanner(`sarif.${tool.id}`, { ...(rule === undefined ? { state: adding } : {}), run, settings: body() })).policy);
-      setRefusal(null);
-      setDone(true);
-    } catch (err) {
-      setDone(false); // a refusal and "Saved." never share the line
-      setRefusal(said(err));
-    } finally {
-      sending.current = false;
-    }
-  };
+  const save = () => applyScanner(`sarif.${tool.id}`, { ...(rule === undefined ? { state: adding } : {}), run, settings: body }).then((answer) => saved(answer.policy));
 
-  // Any edit makes "Saved." stale, so it goes until the next Save answers. The settings stay folded
-  // until asked for (the redesign: "Settings go behind Configure").
+  // The settings stay folded until asked for (the redesign: "Settings go behind Configure").
   return (
-    <section id={`rule-sarif.${tool.id}`} aria-label={tool.name} className={ROW} onChange={() => setDone(false)}>
+    <section id={`rule-sarif.${tool.id}`} aria-label={tool.name} className={ROW}>
       <span className="grid gap-0.5">
         <span className="text-base font-medium">{tool.name}</span>
         <span className="text-md text-text-dim">{tool.about}</span>
@@ -199,16 +192,12 @@ function Tool({ tool, rule, saved }: { tool: (typeof TOOLS)[number]; rule?: Poli
       )}
       {tool.lists.map((key) => (
         <div key={key}>
-          <label className={LABEL} htmlFor={id(key)}>{`${LIST_LABEL[key]} (one per line)`}</label>
+          <label className={LABEL} htmlFor={id(key)}>{`${LIST_LABEL[key]}, one per line`}</label>
           <textarea id={id(key)} className={`${FIELD} w-full font-mono`} rows={2} value={lists[key]} onChange={(event) => setLists({ ...lists, [key]: event.target.value })} />
           {key === "skip_paths" && <p className={NOTE}>{S.skipBlinds}</p>}
         </div>
       ))}
-      <span className="mt-3 flex flex-wrap items-center gap-3">
-        <Button variant="primary" label={`Save ${tool.name}`} onClick={() => void save()}>Save</Button>
-        {done && <span role="status" className="text-base text-ok">Saved.</span>}
-        {refusal !== null && <span className="text-base text-critical">{refusal}</span>}
-      </span>
+      <SaveSection label={`Save ${tool.name}`} changed={changed} save={save} />
       {tool.id === "opengrep" && <OpengrepCredential repo={settings.rules?.repo} />}
       </div>}
     </section>
@@ -231,6 +220,17 @@ function OpengrepCredential({ repo }: { repo?: string }) {
   const remove = useRef<HTMLButtonElement>(null);
   const user = useRef<HTMLInputElement>(null);
   const read = () => getCredential().then(({ credential: answer }) => { setRead(answer); setFailure(null); }, (err: unknown) => setFailure(said(err)));
+  // Removing it can't simply be put back, and a private repo can't be fetched without it, so it asks first (D16).
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const back = useRef(false); // a Cancel hands the keyboard back to Remove
+  useEffect(() => {
+    if (asking || !back.current) return;
+    back.current = false;
+    remove.current?.focus();
+  }, [asking]);
+  // What is typed and not saved asks before the page is left (D16).
+  useUnsaved(username !== "" || token !== "");
   useEffect(() => { if (repo !== undefined) void read(); }, [repo]);
   useEffect(() => {
     if (!moved.current) return;
@@ -242,16 +242,19 @@ function OpengrepCredential({ repo }: { repo?: string }) {
     if (sending.current) return;
     sending.current = true;
     setRefusal(null);
+    setBusy(true);
     try {
       await write();
       setUsername("");
       setToken("");
+      setAsking(false);
       moved.current = true;
       await read();
     } catch (err) {
       setRefusal(said(err));
     } finally {
       sending.current = false;
+      setBusy(false);
     }
   };
 
@@ -261,21 +264,35 @@ function OpengrepCredential({ repo }: { repo?: string }) {
   const refused = refusal !== null && <span className="text-base text-critical">{refusal}</span>;
   if (credential !== null) {
     return (
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-base">
-        <span>{S.credentialSet.replace("<repo>", () => credential.repo)}</span>
-        <span className="text-text-dim"><Actor actor={credential.set_by} /> · <Age at={credential.set_at} /></span>
-        <Button ref={remove} variant="ghost" size="sm" label="Remove the credential" onClick={() => void send(removeCredential)}>Remove</Button>
-        {refused}
+      <div className="mt-3">
+        <span className="flex flex-wrap items-center gap-2 text-base">
+          <span>{S.credentialSet.replace("<repo>", () => credential.repo)}</span>
+          <span className="text-text-dim"><Actor actor={credential.set_by} /> · <Age at={credential.set_at} /></span>
+          {!asking && <Button ref={remove} variant="ghost" size="sm" label="Remove the credential" onClick={() => { setRefusal(null); setAsking(true); }}>Remove</Button>}
+        </span>
+        {asking && (
+          <AskFirst question={S.credentialRemoveAsk.replace("<repo>", () => credential.repo)} yes={S.credentialRemoveYes} danger busy={busy}
+            onYes={() => void send(removeCredential)} onNo={() => { setAsking(false); setRefusal(null); back.current = true; }}>
+            <p className="text-md">{S.credentialRemoveMeans}</p>
+            {refused}
+          </AskFirst>
+        )}
       </div>
     );
   }
   return (
     <div className="mt-3">
       <p className={NOTE}>{S.credentialAsk}</p>
-      <span className="mt-1.5 flex flex-wrap items-center gap-2">
-        <input ref={user} aria-label="Username" className={FIELD} autoComplete="off" value={username} onChange={(event) => setUsername(event.target.value)} />
-        <input aria-label="Token" type="password" className={FIELD} autoComplete="new-password" value={token} onChange={(event) => setToken(event.target.value)} />
-        <Button size="sm" onClick={() => void send(() => setCredential({ repo: repo ?? "", username, token }))}>Save credential</Button>
+      <span className="mt-1.5 flex flex-wrap items-end gap-2">
+        <span className="grid gap-1">
+          <label className="text-md font-semibold text-text-dim" htmlFor="opengrep-username">Username</label>
+          <input id="opengrep-username" ref={user} className={FIELD} autoComplete="off" value={username} onChange={(event) => setUsername(event.target.value)} />
+        </span>
+        <span className="grid gap-1">
+          <label className="text-md font-semibold text-text-dim" htmlFor="opengrep-token">Token</label>
+          <input id="opengrep-token" type="password" className={FIELD} autoComplete="new-password" value={token} onChange={(event) => setToken(event.target.value)} />
+        </span>
+        {(username !== "" || token !== "") && <Button size="sm" onClick={() => void send(() => setCredential({ repo: repo ?? "", username, token }))}>Save credential</Button>}
         {refused}
       </span>
     </div>

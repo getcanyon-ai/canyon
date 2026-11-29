@@ -565,7 +565,7 @@ describe("Custom rules", () => {
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: email.name } });
     fireEvent.change(screen.getByLabelText("What should Canyon check?"), { target: { value: email.instructions } });
     expect(screen.getByText(`${email.instructions.length} / 2,000`)).toBeDefined();
-    expect(screen.getByText(`${email.name.length} / 80 · its id: ${saved.rule}`)).toBeDefined();
+    expect(screen.getByText(`${email.name.length} / 80 · agents and the CLI call it ${saved.rule}`)).toBeDefined();
     list = [saved];
     policies = { ...golden.policies, policies: [...golden.policies.policies, { id: saved.rule, name: email.name, state: "off" }] };
     fireEvent.click(await screen.findByRole("button", { name: "Save the new rule" }));

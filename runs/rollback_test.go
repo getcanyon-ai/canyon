@@ -114,6 +114,10 @@ func TestRollbackShipsTheDigestProductionRan(t *testing.T) {
 		p.QueryRow(ctx, "SELECT ships FROM runs WHERE id = $1", review.ID).Scan(&ships) != nil || ships == nil || *ships != a {
 		t.Fatalf("the review: %s %s, %d builds, %d runs, ships %v", state, reasonOf(reason), f.Builds.Load(), f.Runs.Load(), ships)
 	}
+	// the build that made a recorded what it ran, which travels with the image to the row a rollback writes (#283)
+	if _, err := p.Exec(ctx, `UPDATE runs SET build_image = $1, buildpacks = '[{"id": "paketo-buildpacks/node-engine"}, {"id": "paketo-buildpacks/npm-install"}]' WHERE id = 'gr_a'`, a); err != nil {
+		t.Fatal(err)
+	}
 	staleStack(t, ctx, p)
 	run, err := Start(ctx, p, durable, StartInput{Project: project, Package: pkg, Actor: lee, Promote: &Promotion{Image: a, GateRun: review.ID, DeployedBy: dana, Rollback: true, Reason: "INC-2231: v1.4 corrupts exports"}})
 	if err != nil {

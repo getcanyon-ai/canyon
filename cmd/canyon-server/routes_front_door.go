@@ -234,6 +234,12 @@ func (a *app) getFrontDoor(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
 		return
 	}
+	// The load balancer's ARN, which names the cloud account, and the gateway's session cookie are an admin's detail: a
+	// member reads the door without them, at the same level (contracts/routes.md, the front-door row; #342). Neither
+	// feeds a note, so the notes read the same either way.
+	if d != nil && roleOf(r.Context()) != "admin" {
+		d.ALBARN, d.Cookie = "", ""
+	}
 	writeJSON(w, http.StatusOK, a.doorAnswer(d, via))
 }
 

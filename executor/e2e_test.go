@@ -716,7 +716,7 @@ func TestRunE2ERestartsAnAppThatExitsOnceUp(t *testing.T) {
 		return err
 	}
 	// the container keeps its filesystem across a restart: the second start finds the mark and stays up
-	must(t, run("preview", image("once", "httpd -p 3000; [ -e /tmp/ran ] && exec sleep 600; touch /tmp/ran; sleep 2; exit 1")))
+	must(t, run("preview", image("once", "httpd -p 3000; [ -e /tmp/ran ] && exec sleep 600; touch /tmp/ran; sleep 1; exit 1")))
 	preview := []Container{{App: "restart-e2e", Target: "preview"}}
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(250 * time.Millisecond) {
 		out, _ := exec.Command("docker", "container", "inspect", "--format", "{{.State.Status}} {{.RestartCount}}", "restart-e2e-preview").Output()

@@ -525,6 +525,14 @@ func (a *app) denyOAuthRequest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"redirect": a.oauthBack(redirect, state, neturl.Values{"error": {"access_denied"}, "error_description": {"the person didn't allow it"}})})
 }
 
+// The token route's words for a code or refresh token it can't find, and a grant it doesn't serve: the same before the
+// lock and under it.
+const (
+	oauthCodeUnknown      = "the code is unknown, used or expired"
+	oauthRefreshUnknown   = "the refresh token is unknown, revoked or expired"
+	oauthGrantUnsupported = "Canyon grants authorization_code and refresh_token"
+)
+
 // tokenError is the token route's refusal (RFC 6749 §5.2).
 func tokenError(w http.ResponseWriter, code, description string) {
 	w.Header().Set("Cache-Control", "no-store")
@@ -572,6 +580,36 @@ func (a *app) oauthToken(w http.ResponseWriter, r *http.Request) {
 		a.log.Printf("canyon-server: oauth token: %v", err)
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
 	}
+	// A code or refresh token that matches no live row, and a grant this route doesn't serve, is answered from one read,
+	// before the lock every audited write takes, so unknown tokens never queue behind Canyon's writes (#287). A match takes
+	// the lock, and the grant below reads its row again under it.
+	var live bool
+	var err error
+	switch f.Get("grant_type") {
+	case "authorization_code":
+		hash := sha256.Sum256([]byte(f.Get("code")))
+		err = a.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM oauth_requests q JOIN sessions s ON s.id = q.session_id WHERE q.code_hash = $1 AND q.code_expires_at > now()
+			AND s.revoked_at IS NULL AND s.expires_at > now())`, hash[:]).Scan(&live)
+		if err == nil && !live {
+			tokenError(w, "invalid_grant", oauthCodeUnknown)
+			return
+		}
+	case "refresh_token":
+		hash := sha256.Sum256([]byte(f.Get("refresh_token")))
+		err = a.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sessions s WHERE (s.refresh_hash = $1 OR s.refresh_prev_hash = $1 OR s.refresh_lost_hash = $1)
+			AND s.flow = 'oauth' AND s.revoked_at IS NULL AND s.expires_at > now())`, hash[:]).Scan(&live)
+		if err == nil && !live {
+			tokenError(w, "invalid_grant", oauthRefreshUnknown)
+			return
+		}
+	default:
+		tokenError(w, "unsupported_grant_type", oauthGrantUnsupported)
+		return
+	}
+	if err != nil {
+		internal(err)
+		return
+	}
 	tx, err := a.mutation(ctx)
 	if err != nil {
 		internal(err)
@@ -599,7 +637,7 @@ func (a *app) oauthToken(w http.ResponseWriter, r *http.Request) {
 			Scan(append([]any{&client, &clientName, &redirect, &challenge, &scopes, &resource}, p.dest()...)...)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			tokenError(w, "invalid_grant", "the code is unknown, used or expired")
+			tokenError(w, "invalid_grant", oauthCodeUnknown)
 			return
 		case err != nil:
 			internal(err)
@@ -675,7 +713,7 @@ func (a *app) oauthToken(w http.ResponseWriter, r *http.Request) {
 			Scan(append([]any{&id, &client, &scopes, &current, &retried}, p.dest()...)...)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
-			tokenError(w, "invalid_grant", "the refresh token is unknown, revoked or expired")
+			tokenError(w, "invalid_grant", oauthRefreshUnknown)
 			return
 		case err != nil:
 			internal(err)
@@ -716,7 +754,7 @@ func (a *app) oauthToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	default:
-		tokenError(w, "unsupported_grant_type", "Canyon grants authorization_code and refresh_token")
+		tokenError(w, "unsupported_grant_type", oauthGrantUnsupported)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {

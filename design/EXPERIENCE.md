@@ -26,6 +26,7 @@ Rule ID = policy ID = `--explain` arg = audit event type. Namespaced: seven from
 | `sql.string-concat` | No hand-built SQL from user input | Blocking |
 | `deps.known-vuln` | No known-vulnerable dependencies | Advisory |
 | `stack.blessed` | Approved stacks only | Advisory |
+| `stack.runtime-supported` | No runtime past its support date | Advisory *(read from the package's runtime manifests against the dates in the Paketo buildpacks Canyon pins; ships advisory, where a new rule installs off (decided 2026-11-25, #211; contracts/finding.md))* |
 | `owner.required` | Every app has an owner | Advisory |
 | *(meta)* `prod.clean-gate` | Production needs a passing review | Blocking |
 | *(meta)* `prod.human-approval` | A person promotes | Blocking |

@@ -25,6 +25,7 @@
       { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "state": "advisory" },
       { "id": "sarif.opengrep", "name": "Opengrep's findings", "state": "advisory", "run": true },
       { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory", "run": true },
+      { "id": "stack.runtime-supported", "name": "No runtime past its support date", "state": "advisory" },
       { "id": "platform.known-vuln", "name": "No known-vulnerable system libraries or build tools", "state": "off" },
       { "id": "prod.egress-allowed", "name": "Production allows everything preview connects to", "state": "off" }
     ]

@@ -464,6 +464,50 @@ placeholder in a documentation file, which stays `sarif.gitleaks`'s) and trivy
   default there is nothing to check against, as `stack.blessed` reads with no approved buildpack,
   and a line on every review would call every clean verdict
   partial (below) for a choice the org has not made.
+- **`stack.runtime-supported`, from the package's runtime manifests** (added 2026-11-29). While the
+  rule is on, the `canyon/scanners` run finds the runtime the builder builds the package with, the first in its
+  order whose files the package's root holds: Ruby (`Gemfile`), .NET (a `.csproj`, `.fsproj` or `.vbproj`, or
+  `BP_DOTNET_FRAMEWORK_VERSION`), Go (`go.mod`), Python (`requirements.txt`, `setup.py`, `Pipfile`,
+  `pyproject.toml`, `environment.yml`, or `BP_CPYTHON_VERSION`), PHP (`composer.json`, or `BP_PHP_VERSION`), Java
+  (`pom.xml`, `build.gradle`, `build.gradle.kts`), Node.js (`package.json`, `.nvmrc`, `.node-version`, or
+  `BP_NODE_VERSION`). Ruby, Go and Java end the search with no result: Canyon reads no date for them. Then the
+  version its buildpack builds: the root `project.toml`'s build environment first (`[[io.buildpacks.build.env]]`,
+  or `[[build.env]]`, by a TOML parser), as Paketo reads it; else the manifest's, each by its own parser — a .NET
+  project file's `TargetFramework` (`net8.0` is the line 8, `netcoreapp3.1` the line 3; of several
+  `TargetFrameworks`, the newest), `package.json`'s `engines.node`, then `.nvmrc`'s or `.node-version`'s first line,
+  `composer.json`'s `require.php`; else the buildpack's default. A version constraint is a semver one, and the line
+  is the one its buildpack picks: the newest version it ships that the constraint allows. A line is the major
+  version for .NET and Node.js, the major and minor for Python and PHP.
+  **Its dates** are the `deprecation_date` of each version in the buildpacks Canyon pins by digest, which Canyon's
+  builders carry — never a list Canyon keeps by hand. Canyon holds them with each package's digest, and its tests fail
+  when a pin moves and the dates were not read again from it. For .NET, Node.js and Python the date is the vendor's own end
+  of support; PHP's is Paketo's, three years from a line's release, before PHP's own, so it is the day Canyon's
+  builder stops shipping the line.
+  **A line past its date**, read against the review's time, is one result of `stack.runtime-supported`, severity
+  `high` — advisory while the rule is, which it ships, blocking only when an admin sets it Blocking — on the span that
+  names the version (the `TargetFramework` element, the `engines` key, the build environment's name, the version
+  file's first line), or, at the buildpack's default, the family's manifest's first line:
+  - `title` `<Runtime> <line> support ended on <day>`, `<day>` as `10 Nov 2026`; for PHP `Canyon's builder stops
+    shipping PHP <line> on <day>`;
+  - `problem` the title, then `: move to <Runtime> <next>`, `<next>` the newest line whose date is after the review —
+    `.NET 8 support ended on 10 Nov 2026: move to .NET 10` — or, with none, `: move to a line its vendor still
+    supports` (PHP: `a line Canyon's builder still ships`);
+  - `fix` `Change <where> to <Runtime> <next>, then deploy again.`, `<where>` `the TargetFramework in <file>`,
+    `engines.node in package.json`, `<name> in project.toml`, the version file; at the default `Name <Runtime>
+    <next> in <where>, then deploy again.`, `<where>` where the buildpack reads a version (`engines.node in
+    package.json`, `require.php in composer.json`, `BP_CPYTHON_VERSION in project.toml`);
+  - `required_end_state` `The app builds on <Runtime> <next>.`; `do_not` `pin an older <Runtime> <line> version to
+    quiet this finding`.
+  **It could not be checked** — never a pass: the line is unknown to the data (a constraint no version shipped
+  matches, `net48`), its version names no date, the manifest naming the version does not parse, or a .NET project
+  file names no `TargetFramework`. One result at the same place, severity `high` as above: `title` `Canyon could not
+  check <Runtime>'s support date`; `problem` `could not check: <why>` — `Canyon's builder ships no <Runtime> that
+  <constraint> names`, `Canyon's builder names no support date for <Runtime> <line>`, `<file> does not parse, so
+  Canyon can't tell which .NET it builds on`, `<file> names no TargetFramework, so …`, `<file> is not valid JSON, so
+  Canyon can't tell which version it names`; `fix` `Name a <Runtime> version Canyon's builder ships, such as
+  <Runtime> <next>, in <where>.`; `required_end_state` `The app builds on a <Runtime> line Canyon's builder names a
+  support date for.`; `do_not` `remove the version from <where> just to get past this finding`. A line the data holds
+  and dates after the review has no result at all, never this one. The rule off, nothing is read.
 - **What nothing read is named, never a clean verdict and never blocking**.
   The `canyon/scanners` run carries `warning` notifications, in this order:
   - `not checked on this host: <rule>, …` for the enabled rules this host could not run.

@@ -31,7 +31,7 @@ journey("change a rule, then change it back", {
       do: async (page) => { await pick(page, "Advisory"); },
       see: async (page) => {
         await expect(question(page).getByText(`${rule}, Blocking → Advisory`)).toBeVisible();
-        await expect(question(page).getByText("Apps with these findings will be able to reach production.")).toBeVisible();
+        await expect(question(page).getByText("Apps with these findings will be able to reach preview.")).toBeVisible();
       },
     },
     {

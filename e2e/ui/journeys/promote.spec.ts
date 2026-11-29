@@ -32,7 +32,7 @@ journey("promote to production from the app page", {
       name: "promote, confirm, and watch it go live",
       do: async (page) => {
         await page.getByRole("button", { name: /^Promote .*to production$/ }).click();
-        await expect(page.getByText("Production runs the same image as preview, with production's own secrets. Nothing is rebuilt.")).toBeVisible();
+        await expect(page.getByText(/^Promote .+ to production\?$/)).toBeVisible(); // D5's question (#329)
         await page.getByRole("button", { name: /^Promote \S+$/ }).click();
       },
       see: async (page, { app }) => {

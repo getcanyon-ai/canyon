@@ -38,7 +38,7 @@ and how to fix them.
 
 Moving a rule's control saves nothing yet. Under the rule, Canyon asks "Change" and the rule's name,
 and first works out what the change would block today, from each app's latest review: how many apps
-could not promote and which, or "No app is affected today."
+could not reach preview, or could not promote, and which, or "No app is affected today."
 
 Some changes it can't work out, and it says so. While a rule is Off, reviews may not check it, so an
 app whose latest review ran while it was Off is counted apart, as one Canyon can't tell about yet,
@@ -230,7 +230,8 @@ a CLI sign-in. [Who can do what](/org/who-can-do-what/) lists every role and wha
 
 An app's owner can make a rule stricter for their app alone, through
 [Canyon's API](/reference/api/#make-a-rule-stricter-for-one-app); the dashboard has no screen for it. A stricter rule can only add to the org's rules, never weaken them. Rules shows
-each one as a dashed row: the rule, then the app's name with "only", and who added it.
+them under each gate, folded under "Added by apps", each a dashed row: the rule, then the app's name with
+"only", and who added it. The count beside each gate under the tabs is the org's rules alone.
 
 ## Scanners
 

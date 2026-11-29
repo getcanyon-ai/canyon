@@ -38,18 +38,18 @@ const impact = golden.production_apply.response.would_block;
 const scheduled = golden.policies.policies.find((one) => one.scheduled !== undefined)!;
 // The sample preview's line: the apps it would hold, then how many more no review checked with the rule on (#155).
 const { would_block: held, unchecked } = golden.preview.response;
-const IMPACT = `${held.length} apps could not promote today: ${held.map((one) => one.project).join(", ")}. `
+const IMPACT = `${held.length} apps could not reach preview today: ${held.map((one) => one.project).join(", ")}. `
   + `Canyon can't tell yet whether this affects ${unchecked.length} more app${unchecked.length === 1 ? "" : "s"}: ${unchecked.length === 1 ? "its" : "their"} latest review ran while this rule was Off.`;
 const DEPS_IMPACT = `${impact.length} app could not promote today: ${impact.map((one) => one.project).join(", ")}`;
 
 // The server answers "<METHOD> <url>" from a table and 404s anything else; the reader lists every request as
 // "<METHOD> <url>", with its body when it has one. A preview of any rule the table doesn't name blocks no app.
 type Answer = { status?: number; body: unknown };
-function server(routes: Record<string, Answer | (() => Answer | Promise<Answer>)>) {
+function server(routes: Record<string, Answer | ((asked: unknown) => Answer | Promise<Answer>)>) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const named = routes[`${init?.method} ${url}`];
     const route = named ?? (init?.method === "PUT" && url.startsWith(`${POLICIES}/`) && !url.includes("?") ? { body: { would_block: [] } } : { status: 404, body: { error: "not_found" } });
-    const { status = 200, body } = typeof route === "function" ? await route() : route;
+    const { status = 200, body } = typeof route === "function" ? await route(init?.body === undefined ? undefined : JSON.parse(String(init.body))) : route;
     return { ok: status < 300, status, json: async () => body } as unknown as Response;
   });
   vi.stubGlobal("fetch", fetch);
@@ -67,8 +67,13 @@ const routes = {
 };
 // The GET read with one rule replaced, as another sample answers it.
 const reading = (policy: Policy) => ({ body: { policies: golden.policies.policies.map((one) => (one.id === policy.id ? policy : one)) } });
-// One answer per call, in order.
+// One answer per call, in order: only where the calls' order is the test's own.
 const queue = (...answers: Answer[]) => () => answers.shift()!;
+// A rule's previews answered by what each asks, never by which came first: the row's preview of today, which an
+// effect sends, may go out before or after a control's change, as the scheduler runs it (#317). `refused` answers the
+// change it names, `asked` every other.
+const refuse = (change: PolicyChange, refused: Answer, asked: Answer = { body: { would_block: [] } }) => (body: unknown) =>
+  JSON.stringify(body) === JSON.stringify(change) ? refused : asked;
 const applied = (sent: () => string[]) => sent().filter((one) => one.includes("?apply=true"));
 const previewed = (sent: () => string[], url: string) => sent().filter((one) => one.startsWith(`PUT ${url} `));
 
@@ -159,8 +164,8 @@ describe("Guardrails › Rules", () => {
     const ask = await asking("Before preview", rule.name, rule.name);
     expect(await ask.findByText(IMPACT)).toBeDefined();
     expect(ask.getByText(`${rule.name}, ${WORD[rule.state]} → ${WORD[golden.preview.request.state]}`)).toBeDefined();
-    expect(ask.getByText(RULES.tightens)).toBeDefined();
-    expect(ask.queryByText(RULES.loosens)).toBeNull();
+    expect(ask.getByText(RULES.tightens.preview)).toBeDefined();
+    expect(ask.queryByText(RULES.loosens.preview)).toBeNull();
     expect(previewed(sent, RULE)).toContain(`PUT ${RULE} ${JSON.stringify(golden.preview.request)}`);
     expect(applied(sent)).toHaveLength(0);
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));
@@ -187,7 +192,7 @@ describe("Guardrails › Rules", () => {
     choose("Before preview", loose.name, "off");
     const ask = await asking("Before preview", loose.name, loose.name);
     expect(await ask.findByText("Canyon doesn't check which apps this lets through.")).toBeDefined();
-    expect(ask.getByText(RULES.loosens)).toBeDefined();
+    expect(ask.getByText(RULES.loosens.preview)).toBeDefined();
     expect(await ask.findByRole("button", { name: RULES.now })).toBeDefined();
     expect(ask.queryByRole("button", { name: RULES.later })).toBeNull();
   });
@@ -257,7 +262,7 @@ describe("Guardrails › Rules", () => {
   });
 
   it("a refused preview takes its change with it, and says the server's sentence after the rule's name", async () => {
-    server({ ...routes, [`PUT ${RULE}`]: queue({ body: golden.preview.response }, { status: 403, body: golden.member }) });
+    server({ ...routes, [`PUT ${RULE}`]: refuse(golden.preview.request, { status: 403, body: golden.member }, { body: golden.preview.response }) });
     await drawn();
     choose("Before preview", rule.name, golden.preview.request.state);
     expect(await row("Before preview", rule.name).findByText(`${rule.name}: ${golden.member.message}`)).toBeDefined();
@@ -313,8 +318,12 @@ describe("Guardrails › Rules", () => {
     const sent = server(routes);
     await drawn();
     fireEvent.click(place(deps.name));
-    // It goes there at its state before preview, named for that gate, and its question stands in that row.
+    // It goes there at its state before preview, named for that gate, and its question stands in that row. Advisory blocks
+    // nothing there, so nothing waits 14 days (#330).
     expect(shown("Before production", there(deps.name))).toBe(deps.state);
+    const placed = await asking("Before production", there(deps.name), deps.name);
+    await placed.findByRole("button", { name: RULES.now });
+    expect(placed.queryByRole("button", { name: RULES.later })).toBeNull();
     expect(gate("Before production").queryByRole("radiogroup", { name: deps.name })).toBeNull();
     choose("Before production", there(deps.name), golden.production_apply.request.production!);
     const ask = await asking("Before production", there(deps.name), deps.name);
@@ -354,7 +363,7 @@ describe("Guardrails › Rules", () => {
     choose("Before production", there(deps.name), "blocking");
     choose("Before preview", deps.name, "off");
     const ask = await asking("Before preview", deps.name, deps.name);
-    await ask.findByText(DEPS_IMPACT);
+    await ask.findByText(DEPS_IMPACT.replace("could not promote today", "could not reach preview or production today")); // a change of both gates names both (#330)
     expect(ask.getByText(`${deps.name} blocks before production. It is Off before preview.`)).toBeDefined();
     expect(ask.queryByRole("button", { name: RULES.later })).toBeNull();
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));
@@ -373,7 +382,7 @@ describe("Guardrails › Rules", () => {
 
   it("a refused placement takes it out again and says the server's sentence after the rule's name", async () => {
     const refused = golden.policies.policies.find((one) => one.id === golden.production_no_model.rule)!;
-    server({ ...routes, [`PUT ${POLICIES}/${refused.id}`]: queue({ body: { would_block: [] } }, { status: 409, body: golden.production_no_model.response }) });
+    server({ ...routes, [`PUT ${POLICIES}/${refused.id}`]: refuse({ production: refused.state }, { status: 409, body: golden.production_no_model.response }) });
     await drawn();
     fireEvent.click(place(refused.name));
     expect(await screen.findByText(`${refused.name}: ${golden.production_no_model.response.message}`)).toBeDefined();
@@ -382,7 +391,8 @@ describe("Guardrails › Rules", () => {
 
   it("a refused preview puts back the change the rule held before it", async () => {
     const message = golden.production_no_model.response.message;
-    server({ ...routes, [`PUT ${DEPS}`]: queue({ body: { would_block: [] } }, { body: { would_block: impact } }, { status: 409, body: golden.production_no_model.response }) });
+    server({ ...routes, [`PUT ${DEPS}`]: (body: unknown) => JSON.stringify(body) === JSON.stringify({ production: "blocking" }) ? { status: 409, body: golden.production_no_model.response }
+      : JSON.stringify(body) === JSON.stringify({ production: deps.state }) ? { body: { would_block: impact } } : { body: { would_block: [] } } });
     await drawn();
     fireEvent.click(place(deps.name));
     await (await asking("Before production", there(deps.name), deps.name)).findByText(DEPS_IMPACT);
@@ -434,6 +444,23 @@ describe("Guardrails › Rules", () => {
     expect(shown("Before production", name)).toBe(one.production);
     for (const radio of within(addition).getAllByRole("radio") as HTMLInputElement[]) expect(radio.disabled).toBe(true);
     expect(gate("Before preview").queryByRole("region", { name })).toBeNull();
+  });
+
+  // A gate's count is the org's rules, never an app's additions (#321): on a host with many apps they outnumbered the
+  // rules an admin set. A gate's additions fold apart under `Added by apps (<n>)`, closed; a gate with none has no group.
+  it("counts a gate's rules apart from apps' additions, which fold under their own group", async () => {
+    const added = golden.app_policy_put.response.policy;
+    const one = added.additions![0]!;
+    server({ ...routes, [`GET ${POLICIES}`]: reading(added) });
+    await drawn();
+    const goLive = golden.policies.policies.filter((rule) => GO_LIVE.some((id) => id === rule.id)).length;
+    const line = within(screen.getByRole("navigation", { name: "Gates" }));
+    expect(line.getByRole("button", { name: `Before production (${goLive})` })).toBeDefined();
+    expect(line.getByRole("button", { name: `Before preview (${golden.policies.policies.length - goLive})` })).toBeDefined();
+    const group = gate("Before production").getByText(`${RULES.addedByApps} (1)`).closest("details")!;
+    expect(group.open).toBe(false);
+    expect(within(group).getByRole("region", { name: `${added.name}, ${one.project} only`, hidden: true })).toBeDefined();
+    expect(gate("Before preview").queryByText(new RegExp(RULES.addedByApps))).toBeNull(); // no addition there, no group
   });
 
   // design/EXPERIENCE.md D5 (#2384): platform.known-vuln is beta, its row marked beside its name; no other row is.
@@ -584,7 +611,7 @@ describe("Custom rules", () => {
   });
 
   it("says a rule can't run on a host with no model, when an admin turns one on", async () => {
-    server({ ...withCustoms, [`PUT ${POLICIES}/${golden.no_model.rule}`]: queue({ body: { would_block: [] } }, { status: 409, body: golden.no_model.response }) });
+    server({ ...withCustoms, [`PUT ${POLICIES}/${golden.no_model.rule}`]: refuse(golden.no_model.request, { status: 409, body: golden.no_model.response }) });
     await drawn();
     choose("Before preview", pii.name, golden.no_model.request.state);
     expect(await row("Before preview", pii.name).findByText(`${pii.name}: ${golden.no_model.response.message}`)).toBeDefined();

@@ -70,7 +70,7 @@ describe("what Canyon checked", () => {
     server({ [`${TIMELINE}?after=0`]: { rows: [skipped, verdict], next: null } });
     render(<ReviewGate run="gr_8f2a" findings={[]} />);
     await screen.findByRole("list", { name: "Review gate" });
-    expect(lines()).toEqual(["AI review skipped, no AI model set up", "opengrep couldn't finish"]);
+    expect(lines()).toEqual(["AI review skipped, no AI model set up", "Opengrep couldn't finish"]);
   });
 
   // A scan that did not finish says so whatever report the package already had (contracts/finding.md,
@@ -85,7 +85,7 @@ describe("what Canyon checked", () => {
     server({ [`${TIMELINE}?after=0`]: { rows: [trivy, verdict], next: null } });
     render(<ReviewGate run="gr_8f2a" findings={[]} />);
     await screen.findByRole("list", { name: "Review gate" });
-    expect(lines()[0]).toMatch(/^trivy couldn't finish/);
+    expect(lines()[0]).toMatch(/^Trivy couldn't finish/);
     expect(within(screen.getByRole("region", { name: "Not checked" })).getAllByRole("listitem")).toHaveLength(1); // the note both carry, once
   });
 
@@ -99,7 +99,7 @@ describe("what Canyon checked", () => {
     server({ [`${TIMELINE}?after=0`]: { rows: [eslint, verdict], next: null } });
     render(<ReviewGate run="gr_8f2a" findings={[]} />);
     await screen.findByRole("list", { name: "Review gate" });
-    expect(lines()).toEqual(["eslint no JavaScript or TypeScript here"]);
+    expect(lines()).toEqual(["ESLint no JavaScript or TypeScript here"]);
     expect(gate().queryByText(/read no file/)).toBeNull(); // the why is the line's word, never repeated under it
   });
 
@@ -110,7 +110,7 @@ describe("what Canyon checked", () => {
     server({ [`${TIMELINE}?after=0`]: { rows: [verdict], next: null } });
     render(<ReviewGate run="gr_8f2a" findings={[]} />);
     await screen.findByRole("list", { name: "Review gate" });
-    expect(lines()).toEqual(["eslint no JavaScript or TypeScript here"]); // the why outranks no report
+    expect(lines()).toEqual(["ESLint no JavaScript or TypeScript here"]); // the why outranks no report
     expect(gate().queryByText(/no report for this package/)).toBeNull(); // nor is no report said under it
   });
 
@@ -179,7 +179,7 @@ describe("what Canyon checked", () => {
     const block = within(await screen.findByRole("region", { name: "Not checked" }));
     expect(block.getByText("Not checked · 2")).toBeDefined();
     expect(block.getAllByRole("listitem").map((one) => one.textContent)).toEqual(["not checked: deps.known-vuln: 2 unpinned requirements in requirements.txt", "eslint · not checked: tools/report.ts was not read whole"]);
-    expect(lines()).toEqual(["eslint nothing found · 1 not checked"]); // its line names what it missed
+    expect(lines()).toEqual(["ESLint nothing found · 1 not checked"]); // its line names what it missed
     expect(gate().getByText("eslint · report attached by Canyon")).toBeDefined();
     expect(gate().queryByText(/^eslint · not checked/)).toBeNull(); // the note itself is the block's, never repeated under the row
   });
@@ -228,7 +228,7 @@ describe("what Canyon checked", () => {
     server({ [`${TIMELINE}?after=0`]: { rows: [eslint], next: null } });
     render(<ReviewGate run="gr_8f2a" findings={[]} />);
     await screen.findByRole("list", { name: "Review gate" });
-    expect(lines()).toEqual(["eslint nothing found · 1 not checked"]);
+    expect(lines()).toEqual(["ESLint nothing found · 1 not checked"]);
     expect(gate().getByRole("listitem").querySelector(".text-ok")).toBeNull();
   });
 
@@ -241,7 +241,7 @@ describe("what Canyon checked", () => {
     const read = [result, result].map((one) => ({ ...one, entry: 0 })) as unknown as Finding[];
     render(<ReviewGate run="gr_8f2a" findings={read} />);
     await screen.findByRole("list", { name: "Review gate" });
-    expect(lines()).toEqual(["opengrep 1 finding"]);
+    expect(lines()).toEqual(["Opengrep 1 finding"]);
   });
 
   it("never shows a finding's source, only how many there were", async () => {
@@ -279,7 +279,7 @@ describe("what Canyon checked", () => {
     expect(await screen.findByText("eslint · not checked: tools/report.ts was not read whole")).toBeDefined();
     expect(screen.queryByText("eslint · report attached by Canyon")).toBeNull();
     // Its row ties its count to what it could not read, never a bare "0 findings" under the amber block.
-    expect(lines()).toContain("eslint nothing found · 1 not checked");
+    expect(lines()).toContain("ESLint nothing found · 1 not checked");
   });
 
   it("gives each category of one tool its own row", async () => {

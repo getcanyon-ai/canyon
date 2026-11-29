@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { allowDestination, ApiError, disallowDestination, caOf, getAuthConfig, getEgress, getFrontDoor, getPreferences, getProject, getProjectEgress, listProjectIds, putEgress, putFrontDoor, recreateNetwork, reduced, said, type AddressForm, type EgressDestination, type EgressCaps, type EgressMode, type EgressSetting, type FrontDoor, type FrontDoorEdit, type FrontDoorRead, type Preferences } from "../api";
 import { S } from "../strings";
-import { Actor } from "../ui/Actor";
-import { Age, age } from "../ui/Age";
+import { actorName } from "../ui/Actor";
+import { age, ago } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
@@ -31,7 +31,7 @@ const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 
 // The load balancer's own session cookie, which a PUT leaves out (contracts/routes.md, the front-door row).
 const ALB_COOKIE = "AWSELBAuthSessionCookie";
-const SAMPLE = "claims-portal";
+const SAMPLE = "<app>"; // the example address names no app this host may not have (#331)
 const CHOICES = [[1, S.gateway, S.gatewayNote], [2, S.proxy, S.proxyNote]] as const;
 const GATEWAYS = [["oidc", "A sign-in proxy that speaks OpenID Connect (OIDC)"], ["alb", "AWS load balancer sign-in"]] as const;
 const FORMS: AddressForm[] = ["app.env.domain", "app-env.domain"];
@@ -179,7 +179,7 @@ export function Settings() {
                   {!admin && <p className={NOTE}>{S.frontDoorAdmin}</p>}
                   {read.front_door === null
                     ? <p className={NOTE}>{S.frontDoorNone}</p>
-                    : <p className={NOTE}><Actor actor={read.front_door.set_by} /> · <Age at={read.front_door.set_at} /></p>}
+                    : <p className={NOTE}>{S.frontDoorSetBy.replace("<who>", () => actorName(read.front_door!.set_by)).replace("<ago>", () => ago(read.front_door!.set_at))}</p>}
                   {/* The probe's warning in plain words, the docs a link away (#118): its whole text, ports and all, is canyon status's. */}
                   {read.warning !== "" && <p role="note" className="text-md text-amber">{S.reachesNode} <a className="text-link no-underline hover:underline" href={FIREWALL_DOCS} target="_blank" rel="noreferrer">{S.reachesNodeHow}</a></p>}
                   {read.grants_note !== "" && <p role="note" className="text-md text-amber">{read.grants_note}</p>}
@@ -204,17 +204,17 @@ export function Settings() {
   );
 }
 
-// A member's read: what is set, and no control, since the PUT answers them 403.
+// A member's read: what is set, and no control, since the PUT answers them 403. The load balancer's ARN, which names
+// the cloud account, and its session cookie are an admin's detail, left out here at the same level (#331).
 function Stored({ door }: { door: FrontDoor }) {
   const rows = door.choice === 2
     ? [["Issuer", door.signin?.issuer], ["Client ID", door.signin?.client_id]]
-    : [["Sign-in proxy", GATEWAYS.find(([one]) => one === door.gateway)?.[1]], ["Issuer", door.issuer], ["Audience", door.audience], ["JWKS URL", door.jwks_url],
-      ["Load balancer ARN", door.alb_arn], ["Session cookie", door.cookie ?? (door.gateway === "alb" ? ALB_COOKIE : undefined)]];
+    : [["Sign-in proxy", GATEWAYS.find(([one]) => one === door.gateway)?.[1]], ["Issuer", door.issuer], ["Audience", door.audience], ["JWKS URL", door.jwks_url]];
   return (
     <div className={CARD}>
       <p className="text-base font-semibold">{door.choice === 2 ? S.proxy : S.gateway}</p>
       {rows.filter(([, value]) => value !== undefined).map(([label, value]) => <p key={label} className="mt-1 font-mono text-sm">{`${label}: ${value}`}</p>)}
-      <p className="mt-1 font-mono text-sm">{example(door.form, door.domain)}</p>
+      <p className="mt-1 font-mono text-sm">{`App addresses: ${example(door.form, door.domain)}`}</p>
       <p className={NOTE}>{certificate(door.form, door.domain)}</p>
     </div>
   );
@@ -227,6 +227,7 @@ function Stored({ door }: { door: FrontDoor }) {
 function Form({ read, adopt }: { read: FrontDoorRead; adopt: (answer: FrontDoorRead) => void }) {
   const [draft, setDraft] = useState(() => draftOf(read));
   const [status, setStatus] = useState<null | "checking" | "saved" | { refusal: string }>(null);
+  const [asking, setAsking] = useState(false);
   const checking = status === "checking";
   const domain = draft.domain === "" ? read.default_domain : draft.domain;
   const stored = read.front_door?.signin;
@@ -240,11 +241,17 @@ function Form({ read, adopt }: { read: FrontDoorRead; adopt: (answer: FrontDoorR
     setDraft((was) => ({ ...was, ...patch }));
     setStatus((was) => (was === "saved" ? null : was));
   };
+  // On a door already saved, a change of who signs people in or of the address shape reaches every app at its next
+  // deploy, so its Save asks first, saying what changes (D16; #324). A domain, a field, or a door's first save doesn't.
+  const saved = read.front_door;
+  const signinChanges = saved !== null && (draft.choice !== saved.choice || (draft.choice === 1 && draft.gateway !== (saved.gateway ?? "oidc")));
+  const formChanges = saved !== null && draft.form !== saved.form;
   // The load balancer's cookie is filled in for it and taken out again for an OIDC gateway, unless
   // the admin typed another.
   const gateway = (to: "oidc" | "alb") => edit({ gateway: to, ...(draft.cookie === "" || draft.cookie === ALB_COOKIE ? { cookie: to === "alb" ? ALB_COOKIE : "" } : {}) });
   const save = async () => {
     if (checking) return;
+    setAsking(false);
     setStatus("checking");
     try {
       const answer = await putFrontDoor(bodyOf(draft, read.default_domain));
@@ -335,7 +342,12 @@ function Form({ read, adopt }: { read: FrontDoorRead; adopt: (answer: FrontDoorR
       </fieldset>
       {/* The check is said as it runs, then "Saved." in its place: one status line at a time, announced as it changes. */}
       {draft.choice !== null && changed && (checking ? <p role="status" className="mt-4 text-base text-text-dim">{S.checking}</p> : (
-        <span className="mt-4 flex"><Button variant="primary" onClick={() => void save()}>{S.frontDoorSave}</Button></span>
+        asking ? (
+          <AskFirst question={S.doorAsk} yes={S.doorYes} onYes={() => void save()} onNo={() => setAsking(false)}>
+            {signinChanges && <p className="text-md">{S.doorSigninMeans}</p>}
+            {formChanges && <p className="text-md">{S.doorFormMeans.replace("<example>", () => example(draft.form, domain))}</p>}
+          </AskFirst>
+        ) : <span className="mt-4 flex"><Button variant="primary" onClick={() => { if (signinChanges || formChanges) setAsking(true); else void save(); }}>{S.frontDoorSave}</Button></span>
       ))}
       {typeof status === "object" && status !== null && <p role="alert" className="mt-2 text-base text-critical">{status.refusal}</p>}
       {status === "saved" && !changed && <Saved then={S.frontDoorSavedThen} />}
@@ -594,8 +606,9 @@ function OutboundSettings() {
           </fieldset>
           {/* A choice that changes what apps can do asks first, saying what changes (D16): nothing is sent before yes. */}
           {via !== read.via && !viaRefuses && (
-            <AskFirst question={via === "canyon" ? S.viaAskOn : S.viaAskOff} yes={via === "canyon" ? S.viaYes : S.viaYesOff} onYes={() => void saveVia()} onNo={() => chooseVia(read.via)}>
-              <p className="text-md">{via === "canyon" ? S.viaCanyonNote : S.viaOffNote}</p>
+            <AskFirst question={via === "canyon" ? S.viaAskOn : S.viaAskOff} yes={via === "canyon" ? S.viaYes : S.viaYesOff} danger={via !== "canyon"} onYes={() => void saveVia()} onNo={() => chooseVia(read.via)}>
+              {/* Off loosens a protection, so it says what stops and when running apps follow (#328). */}
+              <p className="text-md">{via === "canyon" ? S.viaCanyonNote : S.viaOffMeans}</p>
             </AskFirst>
           )}
           {via === read.via && viaSaved && <Saved pending={viaPending} />}
@@ -712,11 +725,11 @@ function OutboundSettings() {
               <h2 className="mt-6 text-base font-semibold">{S.replicasHeading}</h2>
               <p className={NOTE}>{S.replicasNote}</p>
               <ul className="mt-2 grid gap-1">
-                {read.replicas?.map((one) => {
+                {read.replicas?.map((one, i) => {
                   const line = policyAge(one.current_at, landed);
                   return (
                     <li key={one.replica} className="flex flex-wrap items-baseline gap-x-3">
-                      <span className="font-mono text-base break-all">{one.replica}</span>
+                      <span className="text-base" title={one.replica}>{S.replicaName.replace("<n>", String(i + 1))}</span>
                       <span className={line === S.replicaCurrent ? NOTE : "text-md text-amber"}>{line}</span>
                     </li>
                   );

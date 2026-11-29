@@ -59,7 +59,8 @@ function List({ name, values, onChange, add, mine = null }: { name: string; valu
         <span key={i} className="mt-1.5 flex items-center gap-1">
           <input aria-label={`${name} ${i + 1}`} className={`${FIELD} max-w-md min-w-0 flex-1`} value={one} autoFocus={added && i === values.length - 1}
             onChange={(event) => onChange(values.map((was, at) => (at === i ? event.target.value : was)))} />
-          <button type="button" className="text-base text-link" aria-label={`Remove ${name.toLowerCase()} ${i + 1}`}
+          {/* Named by the address it removes, so a screen reader hears which (#332); a row still empty by its number. */}
+          <button type="button" className="text-base text-link" aria-label={one.trim() === "" ? `Remove ${name.toLowerCase()} ${i + 1}` : `Remove ${one.trim()}`}
             onClick={() => onChange(values.filter((_, at) => at !== i))}>×</button>
           {one === mine && <span className="text-md text-text-dim">you</span>}
         </span>

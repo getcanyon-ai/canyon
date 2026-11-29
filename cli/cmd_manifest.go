@@ -498,7 +498,7 @@ func agentManifest(m manifest, hook bool) string {
 		b.WriteString("Canyon's settings for this org.\n")
 	}
 	b.WriteString("\nCanyon host: " + cell(m.Host) + "\n")
-	heading := map[string]string{"blocking": "Policies that block:", "advisory": "Policies that only warn:", "off": "Policies for production only:"}
+	heading := map[string]string{"blocking": "Rules that block:", "advisory": "Rules that only warn:", "off": "Rules for production only:"}
 	prod := map[string]string{"blocking": "blocks production", "advisory": "only warns before production"}
 	var states []string
 	byState := map[string][]string{}
@@ -555,7 +555,7 @@ func agentManifest(m manifest, hook bool) string {
 	for _, state := range states {
 		label := heading[state]
 		if label == "" { // a state this build does not know is said as the host sent it, never dropped
-			label = "Policies (" + cell(state) + "):"
+			label = "Rules (" + cell(state) + "):"
 		}
 		b.WriteString("\n" + label + "\n" + strings.Join(byState[state], "\n") + "\n")
 	}

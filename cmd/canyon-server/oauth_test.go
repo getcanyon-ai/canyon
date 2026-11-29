@@ -1064,3 +1064,90 @@ func TestOAuthTokenAnswersUnknownTokensBeforeTheWriteLock(t *testing.T) {
 		t.Errorf("the matching refresh, the lock free: %d, want 200", status)
 	}
 }
+
+// A member's audit read answers their own agent's connect and disconnect, and their own ended session, as their own
+// sign-ins and sign-outs (design/PERMISSIONS.md, The org's own records; #325): an agent they allowed, disconnected in the
+// dashboard or signed out by its client, Canyon ending it because its refresh token came back, and a CLI session they
+// ended. Another member's, an admin's disconnect of their agent, and Canyon's for someone off the lists stay out of it.
+func TestAMembersAuditHasTheirOwnAgentsConnectsAndDisconnects(t *testing.T) {
+	base, pool, ctx, gina := oauthHost(t)
+	const redirect = "https://claude.ai/cb"
+	id := register(t, base, redirect)
+	listDigest := func() string {
+		t.Helper()
+		var digest string
+		if err := pool.QueryRow(ctx, "SELECT 'ses_' || left(encode(sha256(convert_to(id, 'UTF8')), 'hex'), 16) FROM sessions WHERE flow = 'oauth' AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").Scan(&digest); err != nil {
+			t.Fatal(err)
+		}
+		return digest
+	}
+	_, refresh := signedInOver(t, base, gina, id, redirect) // connect agent, by gina
+	if status, _, _ := revokeCall(t, ctx, base, neturl.Values{"token": {refresh}, "client_id": {id}}); status != 200 {
+		t.Fatalf("the client's sign-out: %d %s", status, lastBody)
+	}
+	signedInOver(t, base, gina, id, redirect)
+	if code, _, _ := do(t, gina, http.MethodDelete, base+"/api/v1/sessions/"+listDigest(), ""); code != http.StatusNoContent { // gina disconnects it herself
+		t.Fatalf("gina's disconnect: %d %s", code, lastBody)
+	}
+	signedInOver(t, base, gina, id, redirect)
+	dana := signedIn(t, ctx, pool, base, "sub-dana", "dana@meridian.example", false)
+	if code, _, _ := do(t, dana, http.MethodDelete, base+"/api/v1/sessions/"+listDigest(), ""); code != http.StatusNoContent { // an admin ends gina's
+		t.Fatalf("the admin's disconnect of gina's agent: %d %s", code, lastBody)
+	}
+	_, first := signedInOver(t, base, gina, id, redirect) // Canyon ends this one: its replaced refresh token comes back after the new pair served
+	status, renewed := tokenCall(t, base, neturl.Values{"grant_type": {"refresh_token"}, "refresh_token": {first}, "client_id": {id}})
+	if status != 200 {
+		t.Fatalf("the refresh: %d %s", status, lastBody)
+	}
+	if code, _, body := mcpCall(t, base, renewed["access_token"].(string), `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`, nil); code != http.StatusOK {
+		t.Fatalf("the new pair serves a request: %d %s", code, body)
+	}
+	if status, _ := tokenCall(t, base, neturl.Values{"grant_type": {"refresh_token"}, "refresh_token": {first}, "client_id": {id}}); status != 400 {
+		t.Fatalf("the replaced token back: %d %s, want the session ended", status, lastBody)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO audit_events (id, actor_kind, actor_subject, action, detail) VALUES ('ev_lists', 'canyon', 'oauth', 'disconnect agent', '{"reason": "no longer allowed to sign in", "subject": "sub-gina"}')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = cliIn(t, ctx, pool, base, "sub-gina", "gina@meridian.example")
+	var cli string
+	if err := pool.QueryRow(ctx, "SELECT 'ses_' || left(encode(sha256(convert_to(id, 'UTF8')), 'hex'), 16) FROM sessions WHERE flow = 'device' AND actor_subject = 'sub-gina'").Scan(&cli); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := do(t, gina, http.MethodDelete, base+"/api/v1/sessions/"+cli, ""); code != http.StatusNoContent { // gina ends her own CLI session
+		t.Fatalf("gina ending her CLI session: %d %s", code, lastBody)
+	}
+	ana := signedIn(t, ctx, pool, base, "sub-ana", "ana@meridian.example", false)
+	if _, err := pool.Exec(ctx, `INSERT INTO audit_events (id, actor_kind, actor_subject, action, detail) VALUES ('ev_ana_agent', 'person', 'sub-ana', 'disconnect agent', '{"flow": "oauth", "client": "Codex"}')`); err != nil {
+		t.Fatal(err)
+	}
+	read := func(who *http.Client, action string) (rows []string) {
+		t.Helper()
+		_, page, _ := do(t, who, http.MethodGet, base+"/api/v1/audit?action="+neturl.QueryEscape(action), "")
+		events, _ := page["events"].([]any)
+		for _, e := range events {
+			ev := e.(map[string]any)
+			actor := ev["actor"].(map[string]any)
+			d, _ := json.Marshal(ev["detail"])
+			rows = append(rows, fmt.Sprint(actor["kind"], " ", actor["subject"], " ", string(d)))
+		}
+		return rows
+	}
+	gina = signedIn(t, ctx, pool, base, "sub-gina", "gina@meridian.example", false)
+	if got := read(gina, "connect agent"); len(got) != 4 {
+		t.Errorf("gina's connect agent rows: %q, want her 4", got)
+	}
+	got := read(gina, "disconnect agent")
+	joined := strings.Join(got, "\n")
+	if len(got) != 3 || !strings.Contains(joined, "signed out by its client") || !strings.Contains(joined, "refresh token reused") || strings.Contains(joined, "no longer allowed") {
+		t.Errorf("gina's disconnect agent rows: %q, want her client's sign-out, her own disconnect and Canyon's on token reuse; never the admin's of hers, Canyon's off the lists, or ana's", got)
+	}
+	if got := read(gina, "revoke session"); len(got) != 1 {
+		t.Errorf("gina's revoke session rows: %q, want her CLI session's", got)
+	}
+	if got := read(ana, "disconnect agent"); len(got) != 1 || strings.Contains(strings.Join(got, ""), "sub-gina") {
+		t.Errorf("ana's disconnect agent rows: %q, want her own alone", got)
+	}
+	if got := read(dana, "disconnect agent"); len(got) != 6 {
+		t.Errorf("the admin's disconnect agent rows: %q, want all 6", got)
+	}
+}

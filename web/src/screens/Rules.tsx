@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { BETA, getAuthConfig, getPolicies, getPreferences, GO_LIVE, previewPolicy, putPreferences, said, type Addition, type Policy, type PolicyState, type Preferences, type Preview } from "../api";
-import { APPROVAL, S } from "../strings";
+import { APPROVAL, RULES, S } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
 import { Chip } from "../ui/Chip";
 import { Dial } from "../ui/Dial";
@@ -173,6 +173,14 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
     const state = goLive(rule) ? (production ? one.state : undefined) : production ? one.production : one.state;
     return state === undefined ? [] : [<Added key={`${rule.id} ${one.project}`} rule={rule} one={one} state={state} />];
   }));
+  // A gate's additions fold apart from the org's rules, closed, under their own count (#321): an org with many apps has
+  // more additions than rules, and the gate's count says how many rules the org runs there.
+  const folded = (rows: ReturnType<typeof added>) => rows.length === 0 ? null : (
+    <details className="rounded-lg">
+      <summary className="cursor-pointer py-1 text-md font-medium text-text-dim">{`${RULES.addedByApps} (${rows.length})`}</summary>
+      <div className="mt-2 grid gap-2">{rows}</div>
+    </details>
+  );
   // What a rule's row says under its meaning, before preview: the buildpacks Approved stacks only accepts (#99), and a
   // pointer to the design system design.org-system checks, while none is picked.
   const more = (rule: Policy) => rule.id === "stack.blessed" ? <Buildpacks record={record} adopt={adopt} />
@@ -183,7 +191,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
   const all = rows ?? [];
   const preview = all.filter((rule) => !goLive(rule));
   const production = all.filter(listed);
-  const gates = [["Before preview", preview.length + added(all, false).length], ["Before production", production.length + added(all, true).length]] as const;
+  const gates = [["Before preview", preview.length], ["Before production", production.length]] as const;
 
   return (
     <section aria-label="Rules" className="grid gap-3">
@@ -213,7 +221,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
               <Check key={rule.id} rule={rule} gate="state" label={rule.name} flow={flow} today={today[rule.id]} linked={rule.id === linked}
                 here={flow.at === "state" || !listed(rule)} place={{ placed: there(rule), toggle: () => toggle(rule) }} more={more(rule)} />
             ))}
-            {added(rows, false)}
+            {folded(added(rows, false))}
             {/* Not a rule: what Canyon does when a scanner can't open a file, and no setting changes it (contracts/finding.md:
                 gate.unreadable is the gate's own rule, never a policy). Shown, locked, beside the rules. */}
             <section aria-label="Files Canyon can't read" className={`${ROW} border-border bg-surface`}>
@@ -231,7 +239,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
               <Check key={rule.id} rule={rule} gate={goLive(rule) ? "state" : "production"} label={goLive(rule) ? rule.name : `${rule.name}, before production`} flow={flow}
                 today={today[rule.id]} linked={rule.id === linked} here={flow.at === (goLive(rule) ? "state" : "production")} more={goLive(rule) ? more(rule) : undefined} />
             ))}
-            {added(rows, true)}
+            {folded(added(rows, true))}
           </Card>
         </div>
       )}

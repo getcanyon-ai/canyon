@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/getcanyon-ai/canyon/events"
 )
 
 // oauthHost is a host with sign-in on (dana its admin): gina, a member, signed in in a browser, and the server's pool.
@@ -1001,5 +1003,64 @@ func TestOAuthThePairARetryReplacedComingBackEndsTheSession(t *testing.T) {
 	}
 	if n := countRows(t, ctx, pool, `SELECT count(*) FROM audit_events WHERE action = 'disconnect agent' AND detail = '{"reason": "refresh token reused", "subject": "sub-gina"}'`); n != 1 {
 		t.Errorf("the pair the retry replaced came back: %d rows of the session ended, want 1", n)
+	}
+}
+
+// A code or refresh token that matches no live row, and a grant type the route doesn't serve, is answered from one read,
+// before the lock every audited write takes (contracts/routes.md, POST /oauth/token; #287): with that lock held
+// elsewhere, each is refused at once. A refresh token that matches still waits its turn, and rotates once the lock is free.
+func TestOAuthTokenAnswersUnknownTokensBeforeTheWriteLock(t *testing.T) {
+	base, pool, ctx, gina := oauthHost(t)
+	const redirect = "https://claude.ai/cb"
+	id := register(t, base, redirect)
+	_, refresh := signedInOver(t, base, gina, id, redirect)
+	asked := func(asking context.Context, form neturl.Values) (int, string, error) {
+		req, _ := http.NewRequestWithContext(asking, http.MethodPost, base+"/oauth/token", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			return 0, "", err
+		}
+		defer func() { _ = resp.Body.Close() }()
+		raw, _ := io.ReadAll(resp.Body)
+		return resp.StatusCode, string(raw), nil
+	}
+	held, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Rollback(ctx) }()
+	if err := events.LockTx(ctx, held); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		form  neturl.Values
+		error string
+	}{
+		{"an unknown code", neturl.Values{"grant_type": {"authorization_code"}, "code": {strings.Repeat("c", 43)}, "client_id": {id}, "redirect_uri": {redirect}, "code_verifier": {strings.Repeat("v", 43)}}, `"invalid_grant"`},
+		{"an unknown refresh token", neturl.Values{"grant_type": {"refresh_token"}, "refresh_token": {strings.Repeat("r", 43)}, "client_id": {id}}, `"invalid_grant"`},
+		{"a grant it doesn't serve", neturl.Values{"grant_type": {"client_credentials"}, "client_id": {id}}, `"unsupported_grant_type"`},
+	} {
+		asking, cancel := context.WithTimeout(ctx, 3*time.Second)
+		status, body, err := asked(asking, c.form)
+		cancel()
+		if err != nil || status != 400 || !strings.Contains(body, c.error) {
+			t.Errorf("%s, the write lock held elsewhere: %d %s %v, want 400 %s at once", c.name, status, body, err, c.error)
+		}
+	}
+	rotated := make(chan int, 1)
+	go func() {
+		status, _, _ := asked(ctx, neturl.Values{"grant_type": {"refresh_token"}, "refresh_token": {refresh}, "client_id": {id}})
+		rotated <- status
+	}()
+	eventually(t, "a matching refresh token waits for the lock", func() bool {
+		return countRows(t, ctx, pool, "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted") >= 1
+	})
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if status := <-rotated; status != 200 {
+		t.Errorf("the matching refresh, the lock free: %d, want 200", status)
 	}
 }

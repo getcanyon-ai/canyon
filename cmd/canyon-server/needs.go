@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	gatepolicy "github.com/getcanyon-ai/canyon/gate/policy"
 	"github.com/getcanyon-ai/canyon/internal/egresscontrol"
 	"github.com/getcanyon-ai/canyon/runs"
 )
@@ -268,6 +269,10 @@ func (a *app) needsFrom(ctx context.Context, q querier, facts []needFacts, state
 	if err != nil {
 		return nil, err
 	}
+	owner, err := a.ownerNeeds(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string][]need{}
 	add := func(id string, n need) { out[id] = append(out[id], n) }
 	lifts, err := liftsOf(ctx, q, facts)
@@ -312,7 +317,7 @@ func (a *app) needsFrom(ctx context.Context, q querier, facts []needFacts, state
 				add(f.id, n)
 			}
 		}
-		if f.ownersN == 0 {
+		if f.ownersN == 0 && owner.of(f.id) {
 			n := newNeed("unowned", nil, nil, f.claimable, nil)
 			n.ask = admins
 			add(f.id, n)
@@ -339,6 +344,48 @@ func (a *app) needsFrom(ctx context.Context, q querier, facts []needFacts, state
 		sortNeeds(out[id])
 	}
 	return out, nil
+}
+
+// ownerNeed is which apps with no owner need one (contracts/routes.md, the fleet's unowned tile): every one, except on
+// a host with sign-in off, where an app whose effective owner.required is Advisory needs none, as its receipt's row reads
+// it (receipt.go). byDefault is whether an app with no addition to the rule needs one, turned the apps whose addition
+// turns that around.
+type ownerNeed struct {
+	byDefault bool
+	turned    []string
+}
+
+func (o ownerNeed) of(id string) bool { return o.byDefault != slices.Contains(o.turned, id) }
+
+// ownerNeeds reads ownerNeed from the org's effective snapshot and the apps' additions to owner.required, each applied as
+// projectPolicy applies it.
+func (a *app) ownerNeeds(ctx context.Context, q querier) (ownerNeed, error) {
+	if a.auth == authOIDC {
+		return ownerNeed{byDefault: true}, nil
+	}
+	org, err := a.effectivePolicy(ctx, q)
+	if err != nil {
+		return ownerNeed{}, err
+	}
+	i := slices.IndexFunc(org.Rules, func(r gatepolicy.Rule) bool { return r.ID == "owner.required" })
+	if i < 0 { // no rule, so no receipt row that spares an app
+		return ownerNeed{byDefault: true}, nil
+	}
+	state := org.Rules[i].State
+	out := ownerNeed{byDefault: state != gatepolicy.Advisory}
+	rows, err := q.Query(ctx, `SELECT project_id, state FROM app_policy_additions WHERE rule = 'owner.required' AND state IS NOT NULL`)
+	if err != nil {
+		return ownerNeed{}, err
+	}
+	var project string
+	var add gatepolicy.State
+	_, err = pgx.ForEachRow(rows, []any{&project, &add}, func() error {
+		if needs := stricter(state, add) != gatepolicy.Advisory; needs != out.byDefault {
+			out.turned = append(out.turned, project)
+		}
+		return nil
+	})
+	return out, err
 }
 
 // liftsOf is, of each held app the caller reads, whether they lift its hold, by the lift's own rule (liftsOffTeam): an

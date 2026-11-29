@@ -83,7 +83,7 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 	if org == nil {
 		org = []need{}
 	}
-	needy, refusing, top, carried, unchecked := []string{}, []string{}, map[string]int{}, len(org), 0
+	needy, refusing, unowned, top, carried, unchecked := []string{}, []string{}, []string{}, map[string]int{}, len(org), 0
 	for _, f := range facts {
 		for env, by := range f.runs { // what the read could not tell runs: never all clear (contracts/routes.md, the fleet read's unchecked)
 			if f.team && by == "canyon" && states[f.id][env] == "unknown" {
@@ -98,6 +98,9 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 		if slices.ContainsFunc(list, func(n need) bool { return n.kind == "refused" }) {
 			refusing = append(refusing, f.id)
 		}
+		if slices.ContainsFunc(list, func(n need) bool { return n.kind == "unowned" }) { // with sign-in off, an app with no owner may need none
+			unowned = append(unowned, f.id)
+		}
 		if f.team {
 			top[f.id] = list[0].rank
 		}
@@ -106,7 +109,11 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 	if q.Get("needs_you") == "true" {
 		needsYou = needy
 	}
-	filters := []any{q.Get("tile"), q.Get("owner"), q.Get("stage"), q.Get("running"), q.Get("stack"), q.Get("q"), needsYou, q.Get("access"), q.Get("scope") == "team", held, refusing}
+	decided := refusing // the asked tile's apps where the needs decide them, $15 (fleet.go)
+	if q.Get("tile") == "unowned" {
+		decided = unowned
+	}
+	filters := []any{q.Get("tile"), q.Get("owner"), q.Get("stage"), q.Get("running"), q.Get("stack"), q.Get("q"), needsYou, q.Get("access"), q.Get("scope") == "team", held, decided}
 	var total, offset int
 	if err := a.pool.QueryRow(r.Context(), fleetCountSQL, slices.Concat(callerArgs(r.Context()), filters)...).Scan(&total); err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
@@ -144,7 +151,7 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 		apps[i] = f.read(role == "responder", needs[f.ID])
 	}
 	var t [14]int // the seven tiles, then the seven stats, in the order the statement counts them
-	if err := a.pool.QueryRow(r.Context(), fleetTilesSQL, append(callerArgs(r.Context()), refusing)...).Scan(&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7], &t[8], &t[9], &t[10], &t[11], &t[12], &t[13]); err != nil {
+	if err := a.pool.QueryRow(r.Context(), fleetTilesSQL, append(callerArgs(r.Context()), refusing, unowned)...).Scan(&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7], &t[8], &t[9], &t[10], &t[11], &t[12], &t[13]); err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
 		return
 	}

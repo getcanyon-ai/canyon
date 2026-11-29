@@ -458,7 +458,10 @@ app reaches no private, link-local or host address*). On Kubernetes the `app`
 container's readiness probe is a TCP connect to 3000 (below).
 A start whose app is running with nothing answering there is a failed start, reason exactly
 `the app is running and nothing answers on port 3000: it must listen on $PORT`, answered with its last
-lines like any exited start. An app has the settle window to answer on Docker, and the 300 s a pod has
+lines like any exited start. An app that stops or restarts while it is tried is not that app (**amended 2026-11-29**, #258): its
+state is read again when nothing answered, and a container no longer running, or one that restarted, has
+its state's reason, `the app did not stay up: its container is <state>` or `… restarted`, as one that
+stopped inside the window does. An app has the settle window to answer on Docker, and the 300 s a pod has
 to become available on Kubernetes. A helper docker cannot start — its image not pulled, the daemon not
 answering — is the executor's failure, not the app's: the start fails with the reason alone, as when
 the status cannot be read.

@@ -1179,6 +1179,32 @@ exit 0
 	}
 }
 
+// An app that restarts or stops while its port is tried answers nothing there, but is no app deaf on port 3000: its
+// state, read again, says it did not stay up, as one that stopped inside the window (contracts/executor.md, /run,
+// Port 3000; #258, where an app that exits once up exited during a slow runner's check and read as listening elsewhere).
+func TestRunAnAppThatStopsWhileItsPortIsTriedDidNotStayUp(t *testing.T) {
+	for after, want := range map[string]string{
+		"running 1": "the app did not stay up: its container restarted",
+		"exited 1":  "the app did not stay up: its container is exited",
+	} {
+		e, dir := fakes(t)
+		docker := `#!/bin/sh
+printf '%s\n' "$@" >> "` + dir + `/argv"
+` + hostAddrsFake + `case "$*" in *Repository*) echo sha256:abababababababababababababababababababababababababababababababab canyon/claims-portal:pkg_7d3e8f-abcd; exit 0;; *.Names*) for a; do case "$a" in name=*) n=${a#name=^}; echo "${n%?} running sha256:abababababababababababababababababababababababababababababababab";; esac; done; exit 0;; *State.Status*) [ -e "` + dir + `/tried" ] && { echo '` + after + ` canyon/claims-portal'; exit 0; }; echo 'running 0 canyon/claims-portal'; exit 0;; esac
+case "$*" in *' nc -z '*) touch "` + dir + `/tried"; exit 1;; esac
+[ "$1" = logs ] && { echo 'listening on 3000, then exiting'; exit 0; }
+[ "$1" = run ] && echo cafe
+exit 0
+`
+		must(t, os.WriteFile(filepath.Join(dir, "docker"), []byte(docker), 0o700)) //nolint:gosec // test fake
+		_, err := e.Run(context.Background(), RunRequest{App: "claims-portal", Target: "preview", Image: "canyon/claims-portal@sha256:" + strings.Repeat("ab", 32), Network: "canyon-app-claims-portal"})
+		var exited *Exited
+		if !errors.As(err, &exited) || exited.Reason != want || exited.Output != "listening on 3000, then exiting\n" {
+			t.Errorf("an app %s after its port check: %#v (%v), want %q with its last lines", after, exited, err, want)
+		}
+	}
+}
+
 // An app that answers on port 3000 after the settle window is up; the connect is made by a pinned
 // busybox sharing the app's network namespace, locked down, to the address the server uses
 // (contracts/executor.md, /run): on an open network the holder's, whose namespace the app runs in, at its

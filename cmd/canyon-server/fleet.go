@@ -166,10 +166,11 @@ FROM fleet
 // literal case-insensitive substrings (strpos, never LIKE), $11 needs_you — null off, else the apps whose rows carry a need
 // (needs.go): the rows read whole, and a responder's held rows — $13 "Your apps" — the caller's own grants at contributor or above,
 // $14 the Held filter: every held row for a responder or an admin ("all"), the held rows read whole for anyone else ("team"),
-// $15 the apps whose rows carry a refused need (needs.go): the refused tile's, so the tile and its filter never differ.
+// $15 the apps the asked tile selects where the needs decide it (needs.go): those whose rows carry a refused need for
+// tile=refused, an unowned need for tile=unowned, so each tile and its filter never differ.
 // q and owner match every row; the other filters only the rows the caller reads whole, so a reduced row says nothing by matching.
 const fleetWhere = `WHERE ($5::text = '' OR team AND CASE $5 WHEN 'secrets_exposed' THEN secrets WHEN 'blocked' THEN stage = 'blocked' WHEN 'approved' THEN stage = 'approved'
-                        WHEN 'never_reviewed' THEN gate_state = 'never_reviewed' WHEN 'unowned' THEN owners_n = 0 WHEN 'failed' THEN stage = 'failed'
+                        WHEN 'never_reviewed' THEN gate_state = 'never_reviewed' WHEN 'unowned' THEN id = ANY($15) WHEN 'failed' THEN stage = 'failed'
                         WHEN 'refused' THEN id = ANY($15) ELSE false END)
   AND ($6::text = '' OR EXISTS (SELECT 1 FROM project_access pa WHERE pa.project_id = fleet.id AND pa.kind = 'email' AND pa.level = 'owner' AND (pa.subject = $6 OR pa.grantee = $6)))
   AND ($7::text = '' OR team AND stage = $7)
@@ -206,9 +207,10 @@ var projectsSQL = fleetRowSQL + `WHERE $5::text = '' OR id = $5 ORDER BY id`
 // fleetTilesSQL counts the apps the caller reads whole — every app for an admin — the tiles and the stats, and no filter
 // narrows either (contracts/routes.md, the fleet read): owners are the distinct addresses with an owner grant on them, and the
 // deploys their deploy rows on the trail in the seven days before the read, Canyon's or, where the org runs it, its platform's.
-// $5 is the apps whose rows carry a refused need (needs.go), the refused tile's.
+// $5 is the apps whose rows carry a refused need (needs.go), the refused tile's, $6 those whose rows carry an unowned need,
+// the unowned tile's: an app with no owner on a host with sign-in off may need none (contracts/routes.md).
 var fleetTilesSQL = fleetDerivation + `SELECT count(*) FILTER (WHERE secrets), count(*) FILTER (WHERE stage = 'blocked'), count(*) FILTER (WHERE stage = 'approved'),
-  count(*) FILTER (WHERE gate_state = 'never_reviewed'), count(*) FILTER (WHERE owners_n = 0), count(*) FILTER (WHERE stage = 'failed'),
+  count(*) FILTER (WHERE gate_state = 'never_reviewed'), count(*) FILTER (WHERE id = ANY($6)), count(*) FILTER (WHERE stage = 'failed'),
   count(*) FILTER (WHERE id = ANY($5)),
   count(*), count(*) FILTER (WHERE prod_url IS NOT NULL), count(*) FILTER (WHERE preview_url IS NOT NULL), count(*) FILTER (WHERE gate_state = 'clean'),
   (SELECT count(DISTINCT lower(pa.grantee)) FROM project_access pa WHERE pa.kind = 'email' AND pa.level = 'owner' AND pa.project_id IN (SELECT id FROM fleet WHERE team)),

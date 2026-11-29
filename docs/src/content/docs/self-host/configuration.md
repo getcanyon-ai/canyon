@@ -190,10 +190,17 @@ builds (below).
 **Builds' DNS.** A build resolves names through Docker's own resolver, which Docker 28 and later
 forward to the host's resolvers from the host itself, so a resolver at a private address, such as a
 cloud network's, still answers. Docker before 28 isn't supported. A `dns` setting in the daemon's
-`daemon.json` is the exception: Docker forwards to those servers from inside the build's network,
-where a private address is refused, and builds then resolve nothing (`npm ERR! getaddrinfo EAI_AGAIN`,
-for one). Remove the daemon's `dns` setting, so the host's own resolvers answer, or name public
-resolvers in it.
+`daemon.json` (or dockerd's `--dns`) is the exception: Docker asks those servers from inside the build's
+network, which reaches only TCP 80 and 443 and no private address, so builds would resolve nothing,
+whatever the servers' addresses. Canyon reads the resolvers Docker hands a build as it starts, and on
+such a daemon it doesn't start
+([Troubleshooting](/reference/troubleshooting/#the-executor-wont-start-dockers-dns-setting)):
+
+```text
+canyon-executor: Docker's dns setting names 168.63.129.16, which a build can't reach, so every build's lookups would fail: remove "dns" from /etc/docker/daemon.json (or dockerd's --dns) and restart Docker
+```
+
+Remove the daemon's `dns` setting, so the host's own resolvers answer, and restart Docker.
 
 On a Docker host, never prune the tagged `canyon/*` images (`docker image prune -a` removes them):
 Canyon keeps some of them for a rollback, a hold or a patch revert, and a rollback to one that is gone

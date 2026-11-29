@@ -138,7 +138,6 @@ down this page:
 
   ✗ 1 app with secrets in code
   ! 1 app never reviewed
-  ! 2 apps with no owner
   ✗ 2 apps blocked
 
   APP              OWNER           STACK                  ENV      REVIEW            UPDATED
@@ -151,7 +150,6 @@ down this page:
   premium-ledger   Dana Whitfield  Next.js 15 · Postgres  prod     ✓ passed          2m
   team-notes       —               —                      prod     ✓ passed          now
 
-  canyon fleet --unowned        2 apps
   canyon fleet --never-reviewed 1 app
   Open in Canyon http://localhost:7777/#/fleet
 ```

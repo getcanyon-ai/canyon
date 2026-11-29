@@ -3839,7 +3839,13 @@ that says whether it goes. It is on by default (**amended 2026-11-12**, the owne
 $ canyon telemetry show
 Telemetry is on. Canyon sends this report once a day, exactly as it reads here:
 {"instance_id":"7c9e6679-7425-40de-944b-e07fc1f90ae7","version":"v0.9.0","os":"linux","arch":"arm64","install_mode":"helm_one_node","apps":7,"checks":{"passed":12,"advisory":1,"blocked":3},"milestones":["first_check","first_block","first_fix"],"fixes":{"count":2,"minutes_p50":18,"attempts_p50":2},"promotions":4,"rules_fired":{"secrets.client-bundle":2,"sql.string-concat":1,"custom":1},"scanners":["opengrep","trivy"],"ai_review":true,"unsupported":{"language_unrecognised":2,"own_dockerfile_ignored":1}}
+The last report went out on 16 Nov 2026 at 18:40.
 ```
+
+Under the report, one line says whether a report has already left, on or off: `The last report went out on <d Mon
+yyyy> at <hh:mm>.`, from `last_sent_at` in this machine's time, or `No report has gone out yet.` when it is `null`
+(**amended 2026-11-29**, #4: someone deciding whether to turn it off reads whether one already went). While no report
+has reached the collector, the line below says so, and no `No report…` line follows it.
 
 When it is off, the line says why, then `It would send:` and the report: `Telemetry is off: this server's environment
 turns it off (CANYON_TELEMETRY, DO_NOT_TRACK or CI).` · `Telemetry is off: an admin turned it off.` · `Telemetry
@@ -4530,7 +4536,8 @@ Then, for each finding with `blocks: yes`:
 4. If the fix needs a value kept outside the code — an API key, a password, a
    connection string — read it from the environment, and give the user
    `canyon secret set NAME` to run in their own terminal, NAME being the
-   variable the code reads. Any name works; the one in the finding is a
+   variable the code reads, with `--env prod` added when it is production
+   that lacks the value. Any name works; the one in the finding is a
    suggestion. Never invent, guess, retype, or placeholder a secret value.
 
 Then verify:
@@ -4560,7 +4567,8 @@ otherwise run `canyon check` again after that time, never in a loop before it.
   never its value.
 - Never ask for a secret's value in the conversation, and never take one there.
   When the app needs one, give the user `canyon secret set NAME` to run in their
-  own terminal: it reads the value there, so it never passes through you. If the
+  own terminal, with `--env prod` added when it is production that lacks it:
+  it reads the value there, so it never passes through you. If the
   user pastes one anyway, don't use it: tell them it is now in the chat log, to
   rotate it, and to set the new one with that command.
 - A secret value that is only in the code has leaked: ask the user to rotate it

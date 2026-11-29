@@ -3364,6 +3364,22 @@ def seam4_rollback():
         if accepts(ap_path, {**ap, "status": probe}) != ok:
             errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'}")
 
+def seam4_build_dns():
+    """executor.md, A build reaches no private or link-local address, DNS (#10): a daemon dns setting names a
+    resolver the floor refuses whatever its address, so the executor refuses to start, on one of three lines,
+    and never says to name public resolvers there."""
+    flat = " ".join((CONTRACTS / "executor.md").read_text().split())
+    for pin in ("Every entry must be a host resolver, written `host(…)`",
+                "`canyon-executor: Docker's dns setting names <resolvers>, which a build can't reach, so every build's lookups would fail: remove \"dns\" from /etc/docker/daemon.json (or dockerd's --dns) and restart Docker`",
+                "`canyon-executor: Docker names no resolver for a build's lookups (no \"# ExtServers:\" entry in the resolv.conf it writes), so Canyon can't tell whether they would be answered: run Docker 28.0 or later with \"dns\" unset in /etc/docker/daemon.json`",
+                "`canyon-executor: the resolvers Docker hands a build can't be read: <why>`",
+                "It never reads as passing."):
+        if pin not in flat:
+            errors.append(f"executor: executor.md's DNS does not say {pin!r}")
+    if "name public resolvers in it" in flat.replace("this said to name public resolvers in it", ""):
+        errors.append("executor: executor.md's DNS says to name public resolvers in the daemon's dns, which the floor refuses (#10)")
+
+
 def seam4_stopped():
     """Why a stopped environment stopped (routes.md, the status row; executor.md, POST /running): the status
     read's envs.<env>.stopped is the executor's raw last line masked by /run's rule with the values the app
@@ -6022,6 +6038,7 @@ if finding:
 if snapshot:
     seam4()
     seam4_stopped()
+    seam4_build_dns()
     seam4_rollback()
 if finding:
     seam3_app(snapshot, finding[0])

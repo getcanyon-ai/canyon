@@ -29,6 +29,12 @@ func main() {
 	e.Project = e.OwnProject(sweepCtx)                                              // what it makes for an app carries it (#178)
 	e.Sweep(sweepCtx)
 	sweepCancel()
+	dnsCtx, dnsCancel := context.WithTimeout(context.Background(), 5*time.Minute) // its busybox's first pull included
+	err = e.BuildDNS(dnsCtx)                                                      // before it serves: a daemon whose resolvers no build reaches is refused (#10)
+	dnsCancel()
+	if err != nil {
+		log.Fatal(err)
+	}
 	// executor.IdleTimeout: the server drops an idle connection at half of it, before the executor closes it
 	srv := &http.Server{Handler: executor.Handler(e), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: executor.IdleTimeout}
 	ln, err := net.Listen("tcp", addr)

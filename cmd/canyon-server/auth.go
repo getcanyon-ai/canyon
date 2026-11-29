@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log"
@@ -204,6 +206,33 @@ func bounded(s string) string {
 
 const clockLeeway = 30 * time.Second
 
+// discoveryFailed is the readiness line for a discovery fetch that failed, the error on one line (go-oidc puts the
+// response body in it: bounded, and never a second line). Where the issuer's name doesn't resolve, or its certificate
+// isn't one this server trusts, the line says what to change too: the server stays unready until it does (#243).
+func discoveryFailed(issuer string, err error) string {
+	line := "readiness: oidc: " + oneLine(err.Error())
+	host := issuer
+	if u, perr := neturl.Parse(issuer); perr == nil && u.Hostname() != "" {
+		host = u.Hostname()
+	}
+	const ready = "this server is ready only once its sign-in provider answers here with a certificate it trusts"
+	const or = "or set CANYON_OIDC_ISSUER (the Helm chart's canyon.oidc.issuer) to a sign-in provider this server reaches"
+	var dns *net.DNSError
+	var verify *tls.CertificateVerificationError
+	var unknown x509.UnknownAuthorityError
+	var name x509.HostnameError
+	var invalid x509.CertificateInvalidError
+	switch {
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return line + ": " + host + " doesn't resolve from here, and " + ready + ": give " + host +
+			" a name this server resolves (with the Helm chart, point it at the cluster's gateway in public DNS), " + or
+	case errors.As(err, &verify) || errors.As(err, &unknown) || errors.As(err, &name) || errors.As(err, &invalid):
+		return line + ": " + host + "'s certificate isn't one this server trusts, and " + ready + ": give " + host +
+			" a certificate from a public authority (with the Helm chart, the gateway gets one once " + host + " points at it in public DNS), " + or
+	}
+	return line
+}
+
 // oneLine is an error for the log: the first 200 bytes, no line breaks.
 func oneLine(s string) string {
 	if len(s) > 200 {
@@ -278,7 +307,7 @@ func discover(ctx context.Context, client *http.Client, cfg *oidcConfig, logger 
 				logger.Printf("canyon-server: oidc discovery from %s complete", cfg.issuer)
 				return
 			}
-			logger.Printf("readiness: oidc: %s", oneLine(err.Error())) // go-oidc puts the response body in its error: bounded, and never a second line
+			logger.Print(discoveryFailed(cfg.issuer, err))
 			select {
 			case <-ctx.Done():
 				return

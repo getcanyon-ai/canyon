@@ -776,7 +776,7 @@ func TestEnvoyTunnelIsItsRowWhileOpen(t *testing.T) {
 		`(printf 'CONNECT `+authority+` HTTP/1.1\r\nHost: `+authority+`\r\n\r\n'; sleep 300) | nc canyon-egress 3128`)
 	const open = "1 connect 2xx allowed []"
 	if !eventually(func() bool { return row() == open }) {
-		t.Fatalf("with a tunnel to %s open the row is %q, want %q: a destination reached through a tunnel is no row until it ends\n%s\nthe database's sessions at work:\n%s", authority, row(), open, docker(t, "logs", "--tail", "20", checker),
+		t.Fatalf("with a tunnel to %s open the row is %q, want %q: a destination reached through a tunnel is no row until it ends\n%s\nthe server's answers to egress-control (#86):\n%s\nthe database's sessions at work:\n%s", authority, row(), open, docker(t, "logs", "--tail", "20", checker), policyLog(),
 			ledger(t, "SELECT pid || ' ' || state || ' ' || coalesce(wait_event_type || '/' || wait_event, '-') || ' xact ' || coalesce((now() - xact_start)::text, '-') || ' ' || left(translate(query, chr(10) || chr(9), '  '), 120) FROM pg_stat_activity WHERE datname = 'canyon' AND state <> 'idle' AND pid <> pg_backend_pid()"))
 	}
 	stats := docker(t, "run", "--rm", "--network", "none", "--user", "65534:65534", "-v", "canyon-egress-admin:/var/run/envoy-admin:ro", curl, "-sS",
@@ -959,6 +959,20 @@ func setMode(t *testing.T, mode string) {
 	if code, body := api(t, "PUT", "/api/v1/egress", map[string]string{"mode": mode}); code != http.StatusOK {
 		t.Fatalf("PUT /api/v1/egress mode %s: %d %s", mode, code, body)
 	}
+}
+
+// policyLog is the server's last lines of its answers to egress-control and its confirms of callers: an unknown_caller
+// the check gave a caller it knew says there why, its policy answers past egress-control's 5 s and each step's time, or
+// a confirm the executor failed (#86).
+func policyLog() string {
+	_, out := exitOf("logs", "--tail", "2000", "canyon-server")
+	var lines []string
+	for line := range strings.SplitSeq(out, "\n") {
+		if strings.Contains(line, "egress policy") || strings.Contains(line, "unattributed") {
+			lines = append(lines, line)
+		}
+	}
+	return strings.Join(lines[max(0, len(lines)-20):], "\n")
 }
 
 // setVia is PUT /api/v1/egress on the stack, whose every caller is the demo's admin.

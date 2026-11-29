@@ -84,6 +84,14 @@ for secret in "" my-env; do
   grep -F "the server's env turns telemetry off by {}" <<<"$out" || { echo "the missing off switch failed for another reason: $out"; exit 1; }
 done
 )
+# with the bundled Pocket ID as the issuer, the notes say in one line that the server is ready only once auth.<domain>
+# answers in the cluster, and what to change; with an issuer of the operator's own, they don't (#243)
+(
+set -euo pipefail
+notes() { helm install canyon deploy/helm/canyon -f deploy/helm/check-values.yaml --dry-run=client "$@" | grep -c '^Canyon becomes ready only once https://auth\.[^ ]* answers from inside the cluster with a certificate it trusts: .* or set canyon\.oidc\.issuer to a sign-in provider the cluster reaches\.' || true; }
+[ "$(notes)" = 1 ] || { echo "with the bundled Pocket ID, the notes don't say the server waits on auth.<domain> and what to change"; exit 1; }
+[ "$(notes --set canyon.oidc.issuer=https://sso.corp.example --set canyon.oidc.clientId=canyon)" = 0 ] || { echo "with canyon.oidc.issuer set, the notes still say the server waits on auth.<domain>"; exit 1; }
+)
 # a bundled part that breaks Pod Security restricted fails check-rendered, each on its own line (must-fail; issue 2772)
 (
 set -eo pipefail

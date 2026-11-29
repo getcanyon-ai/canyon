@@ -58,6 +58,12 @@ cert=$(kubectl -n canyon exec deploy/canyon-server -- /canyon-server egress-poli
 kubectl -n canyon rollout status deploy/canyon-egress --timeout=10m
 ```
 
+When the server's rollout times out instead, read its log: `kubectl -n canyon logs deploy/canyon-server`.
+A line repeated every 30 seconds, `readiness: oidc: Get "https://auth.<domain>/.well-known/openid-configuration": …`,
+means the server can't reach its sign-in provider: `no such host` when `auth.<domain>` doesn't resolve in the
+cluster, a certificate error when the gateway has no certificate for it yet. The line goes on to say what to change,
+as *What you must set* and the install's own notes do.
+
 The hooks (below) wait for what they need themselves, so the install finishes without `--wait`. Once
 the bootstrap Job has run, `kubectl -n canyon-auth logs job/canyon-bootstrap` prints a one-time
 sign-in link for the first user: open it to register a passkey, then sign in at `https://<domain>`.
@@ -72,7 +78,7 @@ The front door, its two ways of signing people in and the address form are defin
 
 | Value | |
 |---|---|
-| `global.domain` | Apps are `<app>.preview.<domain>` / `<app>.prod.<domain>`. Canyon is `https://<domain>` unless `canyon.publicURL` says otherwise. |
+| `global.domain` | Apps are `<app>.preview.<domain>` / `<app>.prod.<domain>`. Canyon is `https://<domain>` unless `canyon.publicURL` says otherwise. With the bundled Pocket ID, Canyon signs people in at `https://auth.<domain>`, and **the server isn't ready until that address answers from inside the cluster with a certificate it trusts**: point `auth.<domain>` (or all of `*.<domain>`) at the cluster's gateway in public DNS, so the gateway gets its certificate, or set `canyon.oidc.issuer` to a sign-in provider the cluster reaches. |
 | `images.server`, `images.executorKube`, `images.identity`, `images.run`, `images.build` | Canyon's five images, each `{repository: ghcr.io/getcanyon-ai/<name>, digest: "sha256:…"}` with its digest from the release's `images.txt`: `canyon-server`, `canyon-executor-kube`, `canyon-identity`, `canyon-run` (the run image every app runs on) and `canyon-build` (the build image every app builds on). They are public, and your nodes pull them without a login. Every image is rendered by digest, or the render fails. |
 | `images.opengrep`, `images.eslint` | Canyon's scanner images, `ghcr.io/getcanyon-ai/canyon-opengrep@sha256:…` and `ghcr.io/getcanyon-ai/canyon-eslint@sha256:…`, by the digests in `images.txt`. The chart renders without them, but **every deploy is then blocked**: both scanners are on in the default Guardrails, and a scan with no image blocks the review (`gate.unreadable`). The install notes warn when either is empty. |
 | `canyon.auth.admins` | The first admins (`CANYON_ADMINS`), the only people who can sign in until setup is finished, by an admin on the setup screen or by `bootstrap.completeSetup`. Who else may sign in is set on that screen, or fixed here with `allowedEmails` or `allowedDomains`. |

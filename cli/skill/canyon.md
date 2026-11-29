@@ -140,7 +140,8 @@ Then, for each finding with `blocks: yes`:
 4. If the fix needs a value kept outside the code — an API key, a password, a
    connection string — read it from the environment, and give the user
    `canyon secret set NAME` to run in their own terminal, NAME being the
-   variable the code reads. Any name works; the one in the finding is a
+   variable the code reads, with `--env prod` added when it is production
+   that lacks the value. Any name works; the one in the finding is a
    suggestion. Never invent, guess, retype, or placeholder a secret value.
 
 Then verify:
@@ -170,7 +171,8 @@ otherwise run `canyon check` again after that time, never in a loop before it.
   never its value.
 - Never ask for a secret's value in the conversation, and never take one there.
   When the app needs one, give the user `canyon secret set NAME` to run in their
-  own terminal: it reads the value there, so it never passes through you. If the
+  own terminal, with `--env prod` added when it is production that lacks it:
+  it reads the value there, so it never passes through you. If the
   user pastes one anyway, don't use it: tell them it is now in the chat log, to
   rotate it, and to set the new one with that command.
 - A secret value that is only in the code has leaked: ask the user to rotate it

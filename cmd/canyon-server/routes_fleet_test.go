@@ -35,6 +35,14 @@ func seedGolden(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 	}
 }
 
+// askForOwners sets owner.required Blocking, as an org that asks for an owner sets it. The golden page counts
+// quote-engine, which nobody owns, under unowned; on this host, whose sign-in is off, an app nobody owns needs no owner
+// while the rule is at its default, Advisory (contracts/routes.md, the fleet's unowned tile).
+func askForOwners(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+	t.Helper()
+	edit(t, ctx, pool, "owner.required", "blocking", "-1 minute")
+}
+
 // runGolden starts what the golden page reads running, so each row's needs are the page's: claims-archive's
 // production, which nothing started, reads stopped, a need.
 func runGolden() {
@@ -94,6 +102,7 @@ func TestFleetAnswersTheGoldenPage(t *testing.T) {
 	pool, ctx := migrated(t)
 	base, _ := start(t, pool, time.Hour)
 	seedGolden(t, ctx, pool)
+	askForOwners(t, ctx, pool)
 	runGolden()
 	asked := fake.RunningOfs.Load()
 	code, got, _ := do(t, client(t), http.MethodGet, base+"/api/v1/fleet", "")
@@ -286,6 +295,7 @@ func TestFleetFiltersNarrowThePageAndNeverTheTiles(t *testing.T) {
 	pool, ctx := migrated(t)
 	base, _ := start(t, pool, time.Hour)
 	seedGolden(t, ctx, pool)
+	askForOwners(t, ctx, pool)
 	runGolden()
 	c := client(t)
 	all, tiles := "claims-archive,claims-portal,commission-calc,quote-engine,fnol-intake,endorsement-hub,premium-ledger", golden(t)["tiles"]
@@ -314,6 +324,44 @@ func TestFleetFiltersNarrowThePageAndNeverTheTiles(t *testing.T) {
 			t.Errorf("?%s: %d %v, want 400 %s", query, status, body, code)
 		}
 	}
+}
+
+// With sign-in off, an app nobody owns needs no owner while its effective owner.required is Advisory, as its receipt
+// reads it: the unowned tile, tile=unowned and the app's unowned need all leave it out. An app the rule's Blocking
+// covers, by the org's state or by the app's own addition, is counted, filtered and needed again (#5).
+func TestFleetCountsNoOwnerWhereSignInIsOffAndTheRuleSparesIt(t *testing.T) {
+	pool, ctx := migrated(t)
+	base, _ := start(t, pool, time.Hour)
+	seedGolden(t, ctx, pool)
+	c := client(t)
+	read := func(how string, want []string) {
+		t.Helper()
+		_, page, _ := do(t, c, http.MethodGet, base+"/api/v1/fleet", "")
+		_, filtered, _ := do(t, c, http.MethodGet, base+"/api/v1/fleet?tile=unowned", "")
+		var needing []string
+		for _, a := range page["apps"].([]any) {
+			app := a.(map[string]any)
+			for _, n := range app["needs"].([]any) {
+				if n.(map[string]any)["kind"] == "unowned" {
+					needing = append(needing, app["id"].(string))
+				}
+			}
+		}
+		tile := page["tiles"].(map[string]any)["unowned"]
+		if got := ids(t, filtered); tile != float64(len(want)) || !slices.Equal(got, want) || !slices.Equal(needing, want) {
+			t.Errorf("%s: the unowned tile %v, tile=unowned %v, the unowned need on %v; want each %v", how, tile, got, needing, want)
+		}
+	}
+	read("owner.required at its default, Advisory", nil)
+	if _, err := pool.Exec(ctx, `INSERT INTO app_policy_additions (project_id, rule, state, set_by_kind, set_by_subject) VALUES ('quote-engine', 'owner.required', 'blocking', 'person', 'dana@meridian.example')`); err != nil {
+		t.Fatal(err)
+	}
+	read("quote-engine's addition Blocking", []string{"quote-engine"})
+	if _, err := pool.Exec(ctx, `DELETE FROM app_policy_additions`); err != nil {
+		t.Fatal(err)
+	}
+	askForOwners(t, ctx, pool)
+	read("the org's owner.required Blocking", []string{"quote-engine"})
 }
 
 func TestFleetQMatchesTheNameAsWellAsTheId(t *testing.T) {

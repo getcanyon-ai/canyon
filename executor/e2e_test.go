@@ -715,8 +715,10 @@ func TestRunE2ERestartsAnAppThatExitsOnceUp(t *testing.T) {
 		_, err := e.Run(ctx, RunRequest{App: "restart-e2e", Target: target, Image: image, Network: "canyon-app-restart-e2e", Env: map[string]string{}})
 		return err
 	}
-	// the container keeps its filesystem across a restart: the second start finds the mark and stays up
-	must(t, run("preview", image("once", "httpd -p 3000; [ -e /tmp/ran ] && exec sleep 600; touch /tmp/ran; sleep 2; exit 1")))
+	// the container keeps its filesystem across a restart: the second start finds the mark and stays up. The first
+	// answers on 3000 and exits once the executor's port check has connected, so it exits once up however slow the
+	// runner, never inside the check (#258: an exit on a timer, 2 s in, fell inside a slow runner's check)
+	must(t, run("preview", image("once", "[ -e /tmp/ran ] && exec sleep 600; touch /tmp/ran; nc -l -p 3000 >/dev/null; exit 1")))
 	preview := []Container{{App: "restart-e2e", Target: "preview"}}
 	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(250 * time.Millisecond) {
 		out, _ := exec.Command("docker", "container", "inspect", "--format", "{{.State.Status}} {{.RestartCount}}", "restart-e2e-preview").Output()

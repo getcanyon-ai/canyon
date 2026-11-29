@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/getcanyon-ai/canyon/events"
+	"github.com/getcanyon-ai/canyon/executor"
 	gatepolicy "github.com/getcanyon-ai/canyon/gate/policy"
 )
 
@@ -193,27 +194,20 @@ func failureKey(reason, in string) string {
 	return ""
 }
 
-// stackBuildpacks name an app's language by the buildpack that brings it, an exact table of the ids Canyon's builders
-// run (contracts/executor.md, The buildpacks that ran), never a guess at an id's words.
-var stackBuildpacks = map[string]string{
-	"paketo-buildpacks/node-engine": "node", "paketo-buildpacks/nodejs": "node",
-	"paketo-buildpacks/cpython": "python", "paketo-buildpacks/python": "python",
-	"paketo-buildpacks/go-dist": "go", "paketo-buildpacks/go": "go",
-	"paketo-buildpacks/bellsoft-liberica": "java", "paketo-buildpacks/java": "java", "paketo-buildpacks/java-native-image": "java",
-	"paketo-buildpacks/mri": "ruby", "paketo-buildpacks/ruby": "ruby",
-	"paketo-buildpacks/php-dist": "php", "paketo-buildpacks/php": "php",
-	"paketo-buildpacks/dotnet-core": "dotnet", "paketo-buildpacks/dotnet-core-runtime": "dotnet", "paketo-buildpacks/dotnet-core-sdk": "dotnet",
-	"paketo-buildpacks/nginx": "static", "paketo-buildpacks/httpd": "static", "paketo-buildpacks/web-servers": "static",
-}
+// stackKeys are the report's word for each language of Canyon's buildpack table (executor/buildpacks.json): the
+// table says which buildpack brings which, and a static site is "static".
+var stackKeys = map[string]string{"Node.js": "node", "Python": "python", "Go": "go", "Java": "java", "Ruby": "ruby", "PHP": "php", ".NET": "dotnet"}
 
 // stackOf is an app's language by the buildpacks its latest build ran: the first the table knows, else other.
 func stackOf(ids []string) string {
-	for _, id := range ids {
-		if s, ok := stackBuildpacks[id]; ok {
-			return s
-		}
+	b, ok := executor.FirstKnown(ids)
+	switch {
+	case !ok:
+		return "other"
+	case b.Static:
+		return "static"
 	}
-	return "other"
+	return stackKeys[b.Language]
 }
 
 // telemetrySince is where the period's counts start: the previous send's claim, at most telemetryPeriodMost ago, and

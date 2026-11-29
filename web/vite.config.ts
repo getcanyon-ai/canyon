@@ -11,7 +11,7 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": "http://127.0.0.1:7777", "/health": "http://127.0.0.1:7777" },
     // The dashboard and the reference set-up it shows filled in (deploy/gitops, the hand-off's platform team card).
-    fs: { allow: [".", "../deploy/gitops"] },
+    fs: { allow: [".", "../deploy/gitops", "../executor"] },
   },
   test: { environment: "jsdom", setupFiles: ["./src/setup-tests.ts"] },
 });

@@ -409,6 +409,9 @@ func (p *Pipeline) revert(ctx context.Context, in Input, env, how string, began 
 		if tag.RowsAffected() != 1 { // the undeploy lock is held and a start refuses a reverting run: nothing else writes it
 			return errors.New("the row the revert puts back is no longer the patch's")
 		}
+		if err := writeStackTx(ctx, tx, in.Project); err != nil { // the app's stack, with the row it puts back (#283)
+			return err
+		}
 		var detail json.RawMessage
 		if err := tx.QueryRow(ctx, "SELECT detail FROM audit_events WHERE run_id = $1 AND action = $2", in.Run, "patch "+env).Scan(&detail); err != nil {
 			return err

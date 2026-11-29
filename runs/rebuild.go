@@ -11,6 +11,7 @@ import (
 	"github.com/dbos-inc/dbos-transact-golang/dbos"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/getcanyon-ai/canyon/executor"
 	"github.com/getcanyon-ai/canyon/internal/trivy"
 )
 
@@ -185,10 +186,13 @@ func buildpackIDs(raw []byte) ([]string, bool) {
 	return ids, true
 }
 
-// runtimeNames are the runtimes a rebuild names, by the buildpack whose layer holds the package it fixed (line same).
-var runtimeNames = map[string]string{
-	"paketo-buildpacks/node-engine": "Node.js", "paketo-buildpacks/cpython": "Python",
-	"paketo-buildpacks/bellsoft-liberica": "Java", trivy.GoDist: "Go",
+// runtimeName is the runtime a rebuild names, by the buildpack whose layer holds the package it fixed (line same):
+// one Canyon's buildpack table (executor/buildpacks.json) marks as holding its language's runtime, else "".
+func runtimeName(id string) string {
+	if b := executor.KnownBuildpacks[id]; b.Runtime {
+		return b.Language
+	}
+	return ""
 }
 
 // RebuildNewer is what a rebuild was rebuilt with, as its lines and its approval's proof say it (contracts/routes.md,
@@ -200,7 +204,7 @@ func RebuildNewer(fixed []PlatformFinding) string {
 	for _, f := range fixed {
 		n := ""
 		if f.Class == "runtime" && f.Owner != "" { // an owner not read names nothing
-			n = runtimeNames[trivy.FixedBy(f.Owner)]
+			n = runtimeName(trivy.FixedBy(f.Owner))
 		}
 		if n == "" || (name != "" && n != name) {
 			return "newer build tools"

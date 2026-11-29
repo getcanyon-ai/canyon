@@ -88,7 +88,10 @@ func upsertDeployTx(ctx context.Context, tx pgx.Tx, d Deployed) error {
 			container_started_at = EXCLUDED.container_started_at`,
 		d.Project, d.Env, d.Package, d.Image, d.URL, d.GateRun, d.DeployedBy[0], d.DeployedBy[1], d.DeployedBy[2], d.PromotedBy[0], d.PromotedBy[1], d.PromotedBy[2], d.RunBy, d.BuildDigest, d.Run, d.Answered, d.Egress, d.ValuesHMAC, d.ValuesKey, config, fingerprint,
 		trustedRoots(d.Carried), startedOf(d.Carried))
-	return err
+	if err != nil {
+		return err
+	}
+	return writeStackTx(ctx, tx, d.Project) // the app's stack, with its deploy row (#283)
 }
 
 // WriteProdTx is the shared production writer (design/OPERATIONS.md §3.4): the one place production's

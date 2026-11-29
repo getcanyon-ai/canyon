@@ -594,6 +594,9 @@ func (p *Pipeline) recordPatch(ctx context.Context, in Input, image string, d pa
 			}
 			return errors.New("preview's row no longer names the image the patch replaces")
 		}
+		if err := writeStackTx(ctx, tx, in.Project); err != nil { // the app's stack, with its deploy row (#283)
+			return err
+		}
 		newer := "" // a rebuild's: what it was rebuilt with, which its approval's proof names
 		if same != nil {
 			newer = same.Newer

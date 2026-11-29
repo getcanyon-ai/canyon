@@ -1,5 +1,6 @@
 import { entries, type RunRead } from "../api";
 import { S } from "../strings";
+import buildpacks from "../../../executor/buildpacks.json?raw";
 import { actorName } from "./Actor";
 
 // The run's own verdict, in its own words. A state a screen cannot read is not a pass: every one
@@ -85,18 +86,18 @@ export function verdict(run: RunRead, shown?: string): string {
   }
 }
 
-// The buildpacks a host's builder names, as the kinds of app it makes (#102). The run read names each by its name, else
-// its id (executor.BuildsOf), so both are here, exactly, as Paketo ships them; a buildpack not here is said as it is
-// named, never dropped.
-const PAKETO: [string, string, string][] = [
-  ["nodejs", "Node.js", "Node.js"], ["python", "Python", "Python"], ["go", "Go", "Go"], ["java", "Java", "Java"],
-  ["java-native-image", "Java Native Image", "Java"], ["ruby", "Ruby", "Ruby"], ["php", "PHP", "PHP"], ["dotnet-core", ".NET Core", ".NET"],
-];
-const LANGUAGE: Record<string, string> = Object.fromEntries(PAKETO.flatMap(([id, name, language]) => [[`paketo-buildpacks/${id}`, language], [`Paketo Buildpack for ${name}`, language]]));
-const OTHER: Record<string, string> = {
-  "paketo-buildpacks/web-servers": S.buildsStatic, "Paketo Buildpack for Web Servers": S.buildsStatic,
-  "paketo-buildpacks/procfile": S.buildsProcfile, "Paketo Buildpack for Procfile": S.buildsProcfile,
-};
+// The buildpacks a host's builder names, as the kinds of app it makes (#102), by Canyon's one table of the buildpacks
+// its builders run (executor/buildpacks.json; #283). The run read names each by its name, else its id
+// (executor.BuildsOf), so both are keys here; a buildpack not in the table is said as it is named, never dropped.
+type Known = { id: string; name?: string; language?: string; static?: boolean; procfile?: boolean };
+const KNOWN = JSON.parse(buildpacks) as Known[];
+const named = (keep: (b: Known) => string | undefined): Record<string, string> =>
+  Object.fromEntries(KNOWN.flatMap((b) => {
+    const said = keep(b);
+    return said === undefined ? [] : [[b.id, said], ...(b.name ? [[b.name, said]] : [])];
+  }));
+const LANGUAGE = named((b) => b.language);
+const OTHER = named((b) => (b.static ? S.buildsStatic : b.procfile ? S.buildsProcfile : undefined));
 const and = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 export function buildKinds(builds: string[]): string {
   const languages = [...new Set(builds.flatMap((one) => LANGUAGE[one] ?? []))];

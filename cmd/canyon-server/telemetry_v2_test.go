@@ -243,3 +243,23 @@ func TestAReviewKeepsItsHarness(t *testing.T) {
 		}
 	}
 }
+
+// The report's stacks keep the words they had before Canyon's buildpack table was shared (#283): each buildpack the
+// telemetry's own table named counts as it did, and anything else, the Procfile's among them, is other.
+func TestTheReportsStacksKeepTheirWords(t *testing.T) {
+	for id, want := range map[string]string{
+		"paketo-buildpacks/node-engine": "node", "paketo-buildpacks/nodejs": "node",
+		"paketo-buildpacks/cpython": "python", "paketo-buildpacks/python": "python",
+		"paketo-buildpacks/go-dist": "go", "paketo-buildpacks/go": "go",
+		"paketo-buildpacks/bellsoft-liberica": "java", "paketo-buildpacks/java": "java", "paketo-buildpacks/java-native-image": "java",
+		"paketo-buildpacks/mri": "ruby", "paketo-buildpacks/ruby": "ruby",
+		"paketo-buildpacks/php-dist": "php", "paketo-buildpacks/php": "php",
+		"paketo-buildpacks/dotnet-core": "dotnet", "paketo-buildpacks/dotnet-core-runtime": "dotnet", "paketo-buildpacks/dotnet-core-sdk": "dotnet",
+		"paketo-buildpacks/nginx": "static", "paketo-buildpacks/httpd": "static", "paketo-buildpacks/web-servers": "static",
+		"paketo-buildpacks/procfile": "other", "acme/own": "other",
+	} {
+		if got := stackOf([]string{"paketo-buildpacks/ca-certificates", id}); got != want {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
+	}
+}

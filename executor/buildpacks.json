@@ -1,0 +1,22 @@
+[
+  {"id": "paketo-buildpacks/nodejs", "name": "Paketo Buildpack for Node.js", "language": "Node.js"},
+  {"id": "paketo-buildpacks/node-engine", "language": "Node.js", "runtime": true},
+  {"id": "paketo-buildpacks/python", "name": "Paketo Buildpack for Python", "language": "Python"},
+  {"id": "paketo-buildpacks/cpython", "language": "Python", "runtime": true},
+  {"id": "paketo-buildpacks/go", "name": "Paketo Buildpack for Go", "language": "Go"},
+  {"id": "paketo-buildpacks/go-dist", "language": "Go", "runtime": true},
+  {"id": "paketo-buildpacks/java", "name": "Paketo Buildpack for Java", "language": "Java"},
+  {"id": "paketo-buildpacks/java-native-image", "name": "Paketo Buildpack for Java Native Image", "language": "Java"},
+  {"id": "paketo-buildpacks/bellsoft-liberica", "language": "Java", "runtime": true},
+  {"id": "paketo-buildpacks/ruby", "name": "Paketo Buildpack for Ruby", "language": "Ruby"},
+  {"id": "paketo-buildpacks/mri", "language": "Ruby"},
+  {"id": "paketo-buildpacks/php", "name": "Paketo Buildpack for PHP", "language": "PHP"},
+  {"id": "paketo-buildpacks/php-dist", "language": "PHP"},
+  {"id": "paketo-buildpacks/dotnet-core", "name": "Paketo Buildpack for .NET Core", "language": ".NET"},
+  {"id": "paketo-buildpacks/dotnet-core-runtime", "language": ".NET"},
+  {"id": "paketo-buildpacks/dotnet-core-sdk", "language": ".NET"},
+  {"id": "paketo-buildpacks/web-servers", "name": "Paketo Buildpack for Web Servers", "static": true},
+  {"id": "paketo-buildpacks/nginx", "static": true},
+  {"id": "paketo-buildpacks/httpd", "static": true},
+  {"id": "paketo-buildpacks/procfile", "name": "Paketo Buildpack for Procfile", "procfile": true}
+]

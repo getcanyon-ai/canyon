@@ -5,6 +5,11 @@ The bundled databases have no backups.
 Production installs use deploy/k8s, in each release's canyon-deploy.tar.gz: https://github.com/getcanyon-ai/canyon-releases/releases
 
 Canyon: {{ include "canyon.publicURL" . }}
+{{- if and .Values.auth.pocketId.enabled (not .Values.canyon.oidc.issuer) }}
+{{- $auth := printf "%s.%s" .Values.auth.pocketId.host (include "canyon.domain" .) }}
+
+Canyon becomes ready only once https://{{ $auth }} answers from inside the cluster with a certificate it trusts: point {{ $auth }} at this cluster's gateway in public DNS, so the gateway gets its certificate, or set canyon.oidc.issuer to a sign-in provider the cluster reaches. Until then the server's log repeats "readiness: oidc: ..." and its rollout doesn't finish.
+{{- end }}
 {{- if eq (toString .Values.telemetry.enabled) "true" }}
 
 By default, Canyon sends one report of counts a day, never names: https://www.getcanyon.ai/docs/org/usage-reports/

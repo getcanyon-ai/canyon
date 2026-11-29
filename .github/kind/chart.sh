@@ -56,6 +56,9 @@ values=$work/values.yaml
   done
   echo "canyon:"
   echo "  auth: {admins: [admin@canyon.kind.test]}"
+  # kind gives auth.canyon.kind.test no name and no certificate, so the bundled Pocket ID can't be the issuer the server is
+  # ready on (helm.md, What you must set; #243): a public provider's discovery is, with a client id no one signs in with.
+  echo "  oidc: {issuer: https://accounts.google.com, clientId: canyon-kind-check}"
   echo "  kubeAPI: {cidrs: [$api/32, $svc/32]}"
   echo "auth: {pocketId: {users: [{username: admin, email: admin@canyon.kind.test, firstName: Ada, lastName: Admin}]}}"
   echo "infra: {registry: {clusterIP: 10.96.254.10}}" # kind's Service range, where the chart's k3s default is not
@@ -94,6 +97,19 @@ admitted_and_up() {
 }
 
 # newest is the deployment's newest pod: the one a rollout starts, never the one it replaces.
+canyon_up() { # the docs' first install (helm.md): the server Available, its certificate published, the gateway Available (#243)
+  kubectl -n canyon rollout status deploy/canyon-server --timeout=10m || {
+    kubectl -n canyon logs deploy/canyon-server --tail=20 || true
+    fail "canyon-server never became Available"
+  }
+  cert=$(kubectl -n canyon exec deploy/canyon-server -- /canyon-server egress-policy-cert) || fail "canyon-server printed no egress policy certificate"
+  kubectl -n canyon create configmap canyon-egress-policy-cert --from-literal=tls.crt="$cert" --dry-run=client -o yaml | kubectl apply -f -
+  kubectl -n canyon rollout status deploy/canyon-egress --timeout=10m || {
+    kubectl -n canyon describe deploy/canyon-egress | tail -n 30
+    fail "canyon-egress never became Available"
+  }
+}
+
 newest() { # namespace deployment
   kubectl -n "$1" get pods -l "app=$2" --sort-by=.metadata.creationTimestamp -o name | tail -n 1
 }
@@ -174,6 +190,7 @@ case $prev in
 esac
 levels
 admitted_and_up
+canyon_up
 markers
 
 echo "== a root-owned file in each volume"
@@ -211,4 +228,4 @@ print(json.dumps({"apiVersion": "v1", "kind": "Pod",
 EOF
 out=$(kubectl apply --dry-run=server -f "$work/bootstrap-pod.json" 2>&1) || fail "Pod Security refused the bootstrap Job's pod: $out"
 echo "$out"
-echo "the chart installs, upgrades from $prev and runs every bundled part under its namespace's Pod Security"
+echo "the chart installs, upgrades from $prev, brings Canyon and its egress gateway up and runs every bundled part under its namespace's Pod Security"

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	neturl "net/url"
@@ -594,5 +595,39 @@ func TestTheGroupsClaimReadsAnObjectsKeys(t *testing.T) {
 	}
 	if groups, read := groupsClaimOf(claims{roles: many}, roles); read != "over-200" || len(groups) != 0 {
 		t.Errorf("over 200 roles: %d (%s)", len(groups), read)
+	}
+}
+
+// A discovery fetch the issuer's name or certificate fails says, on its one readiness line, what to change: the server
+// stays unready until its sign-in provider answers with a certificate it trusts, which a Helm install on a cluster
+// that can't resolve auth.<domain> waits on for ever (#243). Any other failure is the error alone.
+func TestADiscoveryTheIssuersNameOrCertificateFailsSaysWhatToChange(t *testing.T) {
+	notFound := &http.Client{Transport: &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
+		return nil, &net.OpError{Op: "dial", Net: "tcp", Err: &net.DNSError{Err: "no such host", Name: "auth.canyon.kind.test", IsNotFound: true}}
+	}}}
+	_, unresolved := fetchDiscovery(context.Background(), notFound, "https://auth.canyon.kind.test")
+	idp := httptest.NewTLSServer(http.NotFoundHandler()) // a certificate no root this server holds signed
+	defer idp.Close()
+	_, untrusted := fetchDiscovery(context.Background(), &http.Client{}, idp.URL)
+	_, bad := fetchDiscovery(context.Background(), idp.Client(), idp.URL)
+	or := "or set CANYON_OIDC_ISSUER (the Helm chart's canyon.oidc.issuer) to a sign-in provider this server reaches"
+	host := strings.TrimPrefix(idp.URL, "https://")
+	host = host[:strings.LastIndexByte(host, ':')]
+	for name, c := range map[string]struct {
+		issuer string
+		err    error
+		want   string
+	}{
+		"a name that doesn't resolve":    {"https://auth.canyon.kind.test", unresolved, ": auth.canyon.kind.test doesn't resolve from here, and this server is ready only once its sign-in provider answers here with a certificate it trusts: give auth.canyon.kind.test a name this server resolves (with the Helm chart, point it at the cluster's gateway in public DNS), " + or},
+		"a certificate it doesn't trust": {idp.URL, untrusted, ": " + host + "'s certificate isn't one this server trusts, and this server is ready only once its sign-in provider answers here with a certificate it trusts: give " + host + " a certificate from a public authority (with the Helm chart, the gateway gets one once " + host + " points at it in public DNS), " + or},
+		"an issuer that answers 404":     {idp.URL, bad, ""},
+	} {
+		if c.err == nil {
+			t.Fatalf("%s: the fetch did not fail", name)
+		}
+		line := discoveryFailed(c.issuer, c.err)
+		if want := "readiness: oidc: " + oneLine(c.err.Error()) + c.want; line != want || strings.ContainsAny(line, "\r\n") {
+			t.Errorf("%s:\n got %s\nwant %s", name, line, want)
+		}
 	}
 }

@@ -304,6 +304,21 @@ Another program listens on port 7777, which the laptop demo needs (Docker may sa
 `address already in use` instead). `lsof -nP -iTCP:7777 -sTCP:LISTEN` shows which one: stop it, and
 start the demo again ([Try it on your laptop](/start/try-it-on-your-laptop/#start-it)).
 
+### The executor won't start: Docker's dns setting
+
+```text
+canyon-executor: Docker's dns setting names 168.63.129.16, which a build can't reach, so every build's lookups would fail: remove "dns" from /etc/docker/daemon.json (or dockerd's --dns) and restart Docker
+```
+
+On Docker, a build reaches DNS only through Docker's own resolver, which asks the host's resolvers from
+the host itself. Resolvers named in the daemon's `dns` setting are asked from inside the build instead,
+where Canyon's build network refuses them, public ones included, so every build would fail at its first
+lookup. Canyon checks this as it starts, and doesn't start. Remove `dns` from `/etc/docker/daemon.json`
+(or `--dns` from dockerd's command line), restart Docker, then start Canyon again. Some cloud images,
+GitHub's hosted runners among them, ship with it set. When the line says instead that Docker names no
+resolver, the host runs a Docker older than 28.0, which Canyon doesn't support
+([Builds' DNS](/self-host/configuration/#docker-executor)).
+
 ### Every deploy is blocked by a tool with no image
 
 ```text

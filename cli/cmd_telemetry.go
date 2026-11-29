@@ -18,7 +18,8 @@ type telemetryState struct {
 	OffBecause string `json:"off_because"`
 	NextTryAt  string `json:"next_try_at"` // with GivesUpAt, while no report has reached the collector
 	GivesUpAt  string `json:"gives_up_at"`
-	Report     string `json:"report"` // the send's exact bytes, printed as they are
+	LastSentAt string `json:"last_sent_at"` // when a report last reached the collector; "" (null) for none yet
+	Report     string `json:"report"`       // the send's exact bytes, printed as they are
 }
 
 // telemetryOff is why the report is not sent, as show says it.
@@ -82,13 +83,22 @@ func runTelemetry(ctx context.Context, a *app, args []string) int {
 	case form == "show":
 		next, nextErr := time.Parse(time.RFC3339, s.NextTryAt)
 		until, untilErr := time.Parse(time.RFC3339, s.GivesUpAt)
-		if s.Enabled && nextErr == nil && untilErr == nil {
+		trying := s.Enabled && nextErr == nil && untilErr == nil
+		if trying {
 			a.printf("Telemetry is on, but no report has reached Canyon's collector yet. Canyon tries again after %s and gives up by %s. It would send:\n%s\n",
 				next.Local().Format("2 Jan 15:04"), until.Local().Format("2 Jan"), s.Report)
 		} else if s.Enabled {
 			a.printf("Telemetry is on. Canyon sends this report once a day, exactly as it reads here:\n%s\n", s.Report)
 		} else {
 			a.printf("%s It would send:\n%s\n", a.offLine(s.OffBecause), s.Report)
+		}
+		// whether a report already left, on or off now (#4); while still trying, the line above said none has
+		if sent, err := time.Parse(time.RFC3339, s.LastSentAt); err == nil {
+			a.printf("The last report went out on %s.\n", sent.Local().Format("2 Jan 2006 at 15:04"))
+		} else if s.LastSentAt != "" {
+			a.printf("The last report went out at %s.\n", cell(s.LastSentAt)) // a time this build doesn't read, as the host wrote it
+		} else if !trying {
+			a.printf("No report has gone out yet.\n")
 		}
 	case form == "off":
 		a.printf("%s Telemetry is off: Canyon sends nothing.\n", ok)

@@ -19,7 +19,9 @@ line in the go-live checks names them, as in Canyon's CLI output:
 With no owner it reads "no owner has claimed this app".
 
 On a Canyon with sign-in on, whoever creates an app is its owner. On a Canyon without sign-in, nobody
-is, until someone claims it.
+is, until someone claims it. There, at its default, Advisory, an app nobody owns needs no owner: its line
+reads "no owner needed: sign-in is off on this Canyon", and the fleet doesn't count it as an app with no
+owner. Set to Blocking, the rule asks for an owner there too.
 
 ## Why it matters
 

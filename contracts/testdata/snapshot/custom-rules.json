@@ -88,34 +88,34 @@
     },
     {
       "id": "sarif.checkov",
-      "name": "Findings from checkov",
+      "name": "Checkov's findings",
       "state": "advisory",
       "producer": "sarif",
       "run": true
     },
     {
       "id": "sarif.eslint",
-      "name": "Findings from eslint",
+      "name": "ESLint's findings",
       "state": "advisory",
       "producer": "sarif",
       "run": true
     },
     {
       "id": "sarif.gitleaks",
-      "name": "Findings from gitleaks",
+      "name": "Gitleaks' findings",
       "state": "advisory",
       "producer": "sarif"
     },
     {
       "id": "sarif.opengrep",
-      "name": "Findings from opengrep",
+      "name": "Opengrep's findings",
       "state": "advisory",
       "producer": "sarif",
       "run": true
     },
     {
       "id": "sarif.trivy",
-      "name": "Findings from trivy",
+      "name": "Trivy's findings",
       "state": "advisory",
       "producer": "sarif",
       "run": true

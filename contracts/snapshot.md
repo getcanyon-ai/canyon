@@ -26,11 +26,11 @@ server computes the hash of the snapshot it boots from, and no test recomputes a
     { "id": "iac.misconfig",              "name": "Infrastructure config passes its benchmark checks",     "state": "advisory", "producer": "scanner" },
     { "id": "ai.sql-string-concat",       "name": "No hand-built SQL from user input (AI review)", "state": "advisory", "producer": "llm-review" },
     { "id": "ai.code-injection",          "name": "No user input reaching commands, files, pages or URLs (AI review)", "state": "advisory", "producer": "llm-review" },
-    { "id": "sarif.checkov",              "name": "Findings from checkov",             "state": "advisory", "producer": "sarif", "run": true },
-    { "id": "sarif.eslint",               "name": "Findings from eslint",              "state": "advisory", "producer": "sarif", "run": true },
-    { "id": "sarif.gitleaks",             "name": "Findings from gitleaks",            "state": "advisory", "producer": "sarif" },
-    { "id": "sarif.opengrep",             "name": "Findings from opengrep",            "state": "advisory", "producer": "sarif", "run": true },
-    { "id": "sarif.trivy",                "name": "Findings from trivy",               "state": "advisory", "producer": "sarif", "run": true },
+    { "id": "sarif.checkov",              "name": "Checkov's findings",             "state": "advisory", "producer": "sarif", "run": true },
+    { "id": "sarif.eslint",               "name": "ESLint's findings",              "state": "advisory", "producer": "sarif", "run": true },
+    { "id": "sarif.gitleaks",             "name": "Gitleaks' findings",            "state": "advisory", "producer": "sarif" },
+    { "id": "sarif.opengrep",             "name": "Opengrep's findings",            "state": "advisory", "producer": "sarif", "run": true },
+    { "id": "sarif.trivy",                "name": "Trivy's findings",               "state": "advisory", "producer": "sarif", "run": true },
     { "id": "platform.known-vuln",        "name": "No known-vulnerable system libraries or build tools", "state": "off", "producer": "promote-gate" },
     { "id": "prod.egress-allowed",        "name": "Production allows everything preview connects to", "state": "off", "producer": "server-state" }
   ],
@@ -98,9 +98,13 @@ Rules:
   `off`" — they ship advisory — and the next rule's "an admin adds it" — they are in the snapshot
   with no edit, and an edit turns them off as it turns any rule off. "No per-rule state for a tool's
   own rules" still holds: a tool's results take its rule's state, except where the table below maps
-  a result to a policy. Adding them moved every org's snapshot hash once each time.
+  a result to a policy. Adding them moved every org's snapshot hash once each time. Each is named as
+  Guardrails › Scanners names its tool, `<Tool>'s findings` (`Checkov's findings`, `ESLint's findings`,
+  `Gitleaks' findings`, `Opengrep's findings`, `Trivy's findings`; renamed 2026-11-29, #271, from
+  `Findings from <tool>`), which moved every org's snapshot hash once more.
 - **An imported tool is one rule**, `sarif.<tool>` (`<tool>` matches `^[a-z0-9]+(-[a-z0-9]+)*$`, 1 to 40 characters, finding.md and routes.md's policies row),
-  producer `sarif`, name `Findings from <tool>`. An admin adds it by applying it with a state
+  producer `sarif`, name `Findings from <tool>`, or `Grype's findings` for `sarif.grype`, a tool Canyon runs
+  (#271). An admin adds it by applying it with a state
   (routes.md, the policies row): registering and the edit are one step, so it installs `off` like
   every new rule and the edit sets its state. Every `sarif.<tool>.<ruleId>` finding takes its state
   from it; there is no per-rule state for a tool's own rules, except that a result the policy table

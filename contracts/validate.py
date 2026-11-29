@@ -512,7 +512,7 @@ def imported_tool(snap, schema):
     probe = json.loads(json.dumps(log).replace("semgrep", "trivy"))
     probe["runs"][0]["invocations"][0]["toolExecutionNotifications"][0].update(level="warning", message={"text": "not checked on this host: trivy"})
     mark = len(errors)
-    check_log("selftest", probe, {**added, "rules": added["rules"] + [{"id": "sarif.trivy", "name": "Findings from trivy", "state": "advisory", "producer": "sarif"}]}, schema)
+    check_log("selftest", probe, {**added, "rules": added["rules"] + [{"id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory", "producer": "sarif"}]}, schema)
     passed = len(errors) == mark
     del errors[mark:]
     if passed:

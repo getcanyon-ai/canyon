@@ -128,11 +128,11 @@
       { "id": "iac.misconfig", "name": "Infrastructure config passes its benchmark checks", "state": "advisory" },
       { "id": "ai.sql-string-concat", "name": "No hand-built SQL from user input (AI review)", "state": "advisory" },
       { "id": "ai.code-injection", "name": "No user input reaching commands, files, pages or URLs (AI review)", "state": "advisory" },
-      { "id": "sarif.checkov", "name": "Findings from checkov", "state": "advisory" },
-      { "id": "sarif.eslint", "name": "Findings from eslint", "state": "advisory" },
-      { "id": "sarif.gitleaks", "name": "Findings from gitleaks", "state": "advisory" },
-      { "id": "sarif.opengrep", "name": "Findings from opengrep", "state": "advisory" },
-      { "id": "sarif.trivy", "name": "Findings from trivy", "state": "advisory" }
+      { "id": "sarif.checkov", "name": "Checkov's findings", "state": "advisory" },
+      { "id": "sarif.eslint", "name": "ESLint's findings", "state": "advisory" },
+      { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "state": "advisory" },
+      { "id": "sarif.opengrep", "name": "Opengrep's findings", "state": "advisory" },
+      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory" }
     ],
     "component_types": ["postgres", "s3"],
     "stacks": [
@@ -160,11 +160,11 @@
       { "id": "iac.misconfig", "name": "Infrastructure config passes its benchmark checks", "state": "advisory" },
       { "id": "ai.sql-string-concat", "name": "No hand-built SQL from user input (AI review)", "state": "advisory" },
       { "id": "ai.code-injection", "name": "No user input reaching commands, files, pages or URLs (AI review)", "state": "advisory" },
-      { "id": "sarif.checkov", "name": "Findings from checkov", "state": "advisory" },
-      { "id": "sarif.eslint", "name": "Findings from eslint", "state": "advisory" },
-      { "id": "sarif.gitleaks", "name": "Findings from gitleaks", "state": "advisory" },
-      { "id": "sarif.opengrep", "name": "Findings from opengrep", "state": "advisory" },
-      { "id": "sarif.trivy", "name": "Findings from trivy", "state": "advisory" }
+      { "id": "sarif.checkov", "name": "Checkov's findings", "state": "advisory" },
+      { "id": "sarif.eslint", "name": "ESLint's findings", "state": "advisory" },
+      { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "state": "advisory" },
+      { "id": "sarif.opengrep", "name": "Opengrep's findings", "state": "advisory" },
+      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory" }
     ],
     "component_types": ["postgres", "s3"],
     "stacks": [

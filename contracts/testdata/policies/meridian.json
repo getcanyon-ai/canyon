@@ -20,11 +20,11 @@
       { "id": "iac.misconfig", "name": "Infrastructure config passes its benchmark checks", "state": "advisory" },
       { "id": "ai.sql-string-concat", "name": "No hand-built SQL from user input (AI review)", "state": "advisory" },
       { "id": "ai.code-injection", "name": "No user input reaching commands, files, pages or URLs (AI review)", "state": "advisory" },
-      { "id": "sarif.checkov", "name": "Findings from checkov", "state": "advisory", "run": true },
-      { "id": "sarif.eslint", "name": "Findings from eslint", "state": "advisory", "run": true },
-      { "id": "sarif.gitleaks", "name": "Findings from gitleaks", "state": "advisory" },
-      { "id": "sarif.opengrep", "name": "Findings from opengrep", "state": "advisory", "run": true },
-      { "id": "sarif.trivy", "name": "Findings from trivy", "state": "advisory", "run": true },
+      { "id": "sarif.checkov", "name": "Checkov's findings", "state": "advisory", "run": true },
+      { "id": "sarif.eslint", "name": "ESLint's findings", "state": "advisory", "run": true },
+      { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "state": "advisory" },
+      { "id": "sarif.opengrep", "name": "Opengrep's findings", "state": "advisory", "run": true },
+      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory", "run": true },
       { "id": "platform.known-vuln", "name": "No known-vulnerable system libraries or build tools", "state": "off" },
       { "id": "prod.egress-allowed", "name": "Production allows everything preview connects to", "state": "off" }
     ]
@@ -49,7 +49,7 @@
     "rule": "sarif.trivy",
     "request": { "state": "blocking", "run": true, "settings": { "scanners": ["vuln", "secret"] } },
     "response": {
-      "policy": { "id": "sarif.trivy", "name": "Findings from trivy", "state": "blocking", "grace_days": 0,
+      "policy": { "id": "sarif.trivy", "name": "Trivy's findings", "state": "blocking", "grace_days": 0,
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-09-25T08:00:00Z", "run": true, "settings": { "scanners": ["vuln", "secret"] } },
       "would_block": []

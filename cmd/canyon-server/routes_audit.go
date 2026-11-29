@@ -97,7 +97,9 @@ func routesAudit(api *http.ServeMux, a *app) {
 }
 
 // auditWhere narrows the trail by actor kind, an inclusive since, a project and the changes to one rule ($4), to the
-// apps in $5 and, of the rows naming no app, the caller's own sign-ins, sign-outs and refusals, and on any app the stops
+// apps in $5 and, of the rows naming no app, the caller's own sign-ins, sign-outs and refusals, an agent they connected or
+// disconnected and a session of theirs they ended among them when the row names no other person, and Canyon ending their agent
+// because its refresh token came back (#325), and on any app the stops
 // and lifts they made (a responder's, design/PERMISSIONS.md), a person's whose subject is $12 (every row when $5 is null),
 // an app's access requests, grants and refusals naming it only when the caller owns it, $13 (design/PERMISSIONS.md,
 // The org's own records); and by a category's actions in ($6) or out ($7), the actions named ($8), an actor
@@ -107,6 +109,8 @@ WHERE ($1::text = '' OR actor_kind = $1) AND ($2::timestamptz IS NULL OR ts >= $
   AND ($4::text = '' OR (action IN ('policy.set', 'custom_rule.set', 'app_policy.set', 'app_policy.remove') AND detail->>'rule' = $4))
   AND ($5::text[] IS NULL OR project_id = ANY($5)
     OR project_id IS NULL AND action IN ('sign in', 'sign out', 'denied', 'sign in refused') AND actor_kind = 'person' AND actor_subject = $12
+    OR project_id IS NULL AND action IN ('connect agent', 'disconnect agent', 'revoke session') AND actor_kind = 'person' AND actor_subject = $12 AND NOT detail ? 'subject'
+    OR project_id IS NULL AND action = 'disconnect agent' AND actor_kind = 'canyon' AND detail->>'reason' = 'refresh token reused' AND detail->>'subject' = $12
     OR action IN ('stop app', 'lift hold') AND actor_kind = 'person' AND actor_subject = $12)
   AND ($5::text[] IS NULL OR action NOT IN ('request access', 'dismiss access request', 'share app', 'unshare app', 'denied')
     OR project_id IS NULL AND action = 'denied' OR project_id = ANY($13))

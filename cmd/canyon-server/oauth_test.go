@@ -1067,8 +1067,8 @@ func TestOAuthTokenAnswersUnknownTokensBeforeTheWriteLock(t *testing.T) {
 
 // A member's audit read answers their own agent's connect and disconnect, and their own ended session, as their own
 // sign-ins and sign-outs (design/PERMISSIONS.md, The org's own records; #325): an agent they allowed, disconnected in the
-// dashboard or signed out by its client, and a CLI session they ended. Another member's, and an admin's disconnect of
-// someone else's agent, stay out of it.
+// dashboard or signed out by its client, Canyon ending it because its refresh token came back, and a CLI session they
+// ended. Another member's, an admin's disconnect of their agent, and Canyon's for someone off the lists stay out of it.
 func TestAMembersAuditHasTheirOwnAgentsConnectsAndDisconnects(t *testing.T) {
 	base, pool, ctx, gina := oauthHost(t)
 	const redirect = "https://claude.ai/cb"
@@ -1093,6 +1093,20 @@ func TestAMembersAuditHasTheirOwnAgentsConnectsAndDisconnects(t *testing.T) {
 	dana := signedIn(t, ctx, pool, base, "sub-dana", "dana@meridian.example", false)
 	if code, _, _ := do(t, dana, http.MethodDelete, base+"/api/v1/sessions/"+listDigest(), ""); code != http.StatusNoContent { // an admin ends gina's
 		t.Fatalf("the admin's disconnect of gina's agent: %d %s", code, lastBody)
+	}
+	_, first := signedInOver(t, base, gina, id, redirect) // Canyon ends this one: its replaced refresh token comes back after the new pair served
+	status, renewed := tokenCall(t, base, neturl.Values{"grant_type": {"refresh_token"}, "refresh_token": {first}, "client_id": {id}})
+	if status != 200 {
+		t.Fatalf("the refresh: %d %s", status, lastBody)
+	}
+	if code, _, body := mcpCall(t, base, renewed["access_token"].(string), `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`, nil); code != http.StatusOK {
+		t.Fatalf("the new pair serves a request: %d %s", code, body)
+	}
+	if status, _ := tokenCall(t, base, neturl.Values{"grant_type": {"refresh_token"}, "refresh_token": {first}, "client_id": {id}}); status != 400 {
+		t.Fatalf("the replaced token back: %d %s, want the session ended", status, lastBody)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO audit_events (id, actor_kind, actor_subject, action, detail) VALUES ('ev_lists', 'canyon', 'oauth', 'disconnect agent', '{"reason": "no longer allowed to sign in", "subject": "sub-gina"}')`); err != nil {
+		t.Fatal(err)
 	}
 	_ = cliIn(t, ctx, pool, base, "sub-gina", "gina@meridian.example")
 	var cli string
@@ -1119,12 +1133,13 @@ func TestAMembersAuditHasTheirOwnAgentsConnectsAndDisconnects(t *testing.T) {
 		return rows
 	}
 	gina = signedIn(t, ctx, pool, base, "sub-gina", "gina@meridian.example", false)
-	if got := read(gina, "connect agent"); len(got) != 3 {
-		t.Errorf("gina's connect agent rows: %q, want her 3", got)
+	if got := read(gina, "connect agent"); len(got) != 4 {
+		t.Errorf("gina's connect agent rows: %q, want her 4", got)
 	}
 	got := read(gina, "disconnect agent")
-	if len(got) != 2 || !strings.Contains(strings.Join(got, "\n"), "signed out by its client") {
-		t.Errorf("gina's disconnect agent rows: %q, want her client's sign-out and her own disconnect, never the admin's of hers or ana's", got)
+	joined := strings.Join(got, "\n")
+	if len(got) != 3 || !strings.Contains(joined, "signed out by its client") || !strings.Contains(joined, "refresh token reused") || strings.Contains(joined, "no longer allowed") {
+		t.Errorf("gina's disconnect agent rows: %q, want her client's sign-out, her own disconnect and Canyon's on token reuse; never the admin's of hers, Canyon's off the lists, or ana's", got)
 	}
 	if got := read(gina, "revoke session"); len(got) != 1 {
 		t.Errorf("gina's revoke session rows: %q, want her CLI session's", got)
@@ -1132,7 +1147,7 @@ func TestAMembersAuditHasTheirOwnAgentsConnectsAndDisconnects(t *testing.T) {
 	if got := read(ana, "disconnect agent"); len(got) != 1 || strings.Contains(strings.Join(got, ""), "sub-gina") {
 		t.Errorf("ana's disconnect agent rows: %q, want her own alone", got)
 	}
-	if got := read(dana, "disconnect agent"); len(got) != 4 {
-		t.Errorf("the admin's disconnect agent rows: %q, want all 4", got)
+	if got := read(dana, "disconnect agent"); len(got) != 6 {
+		t.Errorf("the admin's disconnect agent rows: %q, want all 6", got)
 	}
 }

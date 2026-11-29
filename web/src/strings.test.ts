@@ -30,6 +30,16 @@ const texts = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
   return found;
 });
 
+// The hand-off's two tokens go by the names a person reads on the page: the platform token and the External Secrets
+// token, never the host token or the fetch-only token (#273). The audit action the server stores keeps its name, and
+// the dashboard reads it as its own words.
+describe("the hand-off's tokens", () => {
+  it("are never called by their old names in any text the dashboard shows", () => {
+    const stored = ": replace platform repo host token";
+    expect(texts(new URL(".", import.meta.url).pathname).filter((text) => /host token|fetch-only/i.test(text) && !text.endsWith(stored))).toEqual([]);
+  });
+});
+
 // A settings path has one separator, the menu's: Settings › Outbound calls, never Settings → Outbound (#2848).
 describe("a settings path", () => {
   it("is written Settings › X in every text the dashboard shows", () => {

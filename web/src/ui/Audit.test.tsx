@@ -144,7 +144,7 @@ describe("an audit row's sentence", () => {
     ["platform reported deployed without resources", { release: "rel_1", env: "prod", missing: ["db", "files"] }, "reported a release deployed in production without saying where db, files are: nothing went live"],
     ["PUT /api/v1/licence", { customer: "Meridian Insurance", expires: "2027-11-30T00:00:00Z" }, "set the Enterprise licence for Meridian Insurance, until 30 Nov 2027"],
     ["PUT /api/v1/telemetry", { enabled: false }, "turned telemetry off"],
-    ["replace platform repo host token", {}, "replaced the deploy repo's host token"],
+    ["replace platform repo host token", {}, "replaced the deploy repo's platform token"],
     // A row the table words itself reads in its words in a sentence too, as an app's Activity shows it.
     ["commit release", { env: "prod" }, "committed a release to production"],
     ["POST /api/v1/nothing/{id}", {}, "POST /api/v1/nothing/{id}"], // a route the bundle was built before: shown as written, never blank

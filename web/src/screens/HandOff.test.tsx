@@ -271,16 +271,16 @@ describe("the values Canyon shows once", () => {
     return { sent, dialog: await screen.findByRole("dialog", { name: S.revealTitle }) };
   };
 
-  it("the first save shows the secret and the host token in a dialog, Done off until both are stored", async () => {
+  it("the first save shows the secret and the platform token in a dialog, Done off until both are stored", async () => {
     const { sent, dialog } = await saveFirst();
     expect(sent("PUT", "/api/v1/platform-webhook")).toEqual([{ url: "https://deploy.meridian.example/hooks/canyon" }]);
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(within(dialog).getByLabelText("Webhook secret")).toHaveProperty("value", release.webhook_saved.secret);
-    expect(within(dialog).getByLabelText("Host token")).toHaveProperty("value", release.webhook_saved.token);
+    expect(within(dialog).getByLabelText("Platform token")).toHaveProperty("value", release.webhook_saved.token);
     expect(within(dialog).getByLabelText("Webhook secret")).toHaveProperty("readOnly", true);
     expect(within(dialog).getByLabelText("Webhook secret").getAttribute("name")).toBeNull();
-    expect(within(dialog).getByLabelText("Host token").getAttribute("name")).toBeNull();
-    expect(within(dialog).getByLabelText("Host token")).toHaveProperty("readOnly", true);
+    expect(within(dialog).getByLabelText("Platform token").getAttribute("name")).toBeNull();
+    expect(within(dialog).getByLabelText("Platform token")).toHaveProperty("readOnly", true);
     expect(dialog.closest("form")).toBeNull();
     expect(within(dialog).getByText(S.secretNote)).toBeDefined();
     expect(within(dialog).getByText(S.tokenNote)).toBeDefined();
@@ -367,7 +367,7 @@ describe("the values Canyon shows once", () => {
   });
 
   for (const [what, button, question, route, body, label] of [
-    ["host token", "Replace the host token", S.tokenAsk, "POST /api/v1/platform-webhook/token", { token: "tok-new-not-real" }, "Host token"],
+    ["platform token", "Replace the platform token", S.tokenAsk, "POST /api/v1/platform-webhook/token", { token: "tok-new-not-real" }, "Platform token"],
     ["webhook secret", "Replace the webhook secret", S.webhookSecretAsk, "POST /api/v1/platform-webhook/secret", { secret: "sec-new-not-real" }, "Webhook secret"],
   ] as const) {
     it(`replacing the ${what} asks first, Cancel sends nothing, and the new one shows only once the server answered`, async () => {

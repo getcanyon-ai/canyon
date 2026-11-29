@@ -59,7 +59,7 @@ describe("the deploy repo (delivery: repo)", () => {
     fireEvent.click(within(step(2)).getByRole("button", { name: "Save the deploy repo" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByLabelText(S.fetchLabel)).toHaveProperty("value", release.repo_saved.fetch_token);
-    expect(within(dialog).getByLabelText("Host token")).toHaveProperty("value", "host-token-shown-once");
+    expect(within(dialog).getByLabelText("Platform token")).toHaveProperty("value", "host-token-shown-once");
     expect(within(dialog).getByText(S.fetchNote)).toBeDefined();
     expect(answered("PUT", "/api/v1/platform-repo")).toEqual([{ url: "https://github.com/meridian/deploy", username: "x-access-token", token: "repo-token", preview: { branch: "preview" },
       prod: { branch: "main", mode: "pull_request" }, root: "apps", api: "github", api_url: "https://api.github.com", store: "canyon", ca: null }]);
@@ -189,14 +189,14 @@ describe("the deploy repo (delivery: repo)", () => {
   });
 });
 
-describe("the repo's host token", () => {
+describe("the repo's platform token", () => {
   it("replacing it asks first, Cancel sends nothing, and the new one shows only once the server answered", async () => {
     let answer: (value: Answer) => void = () => {};
     const sent = server({ "GET /api/v1/platform-repo": { body: repo }, "POST /api/v1/platform-repo/host-token": () => new Promise<Answer>((resolve) => { answer = resolve; }) });
     draw();
     fireEvent.click(await within(await screen.findByText(repo.url).then(() => { fireEvent.click(screen.getByRole("radio", { name: S.runOrg })); return step(2); })).findByRole("button", { name: S.repoHostReplace }));
     expect(screen.getByText(S.repoHostAsk)).toBeDefined();
-    expect(S.repoHostAsk).toBe("Replace the host token? The current one stops working at once: your platform reports with the new one from now on.");
+    expect(S.repoHostAsk).toBe("Replace the platform token? The current one stops working at once: your platform reports with the new one from now on.");
     fireEvent.click(within(screen.getByText(S.repoHostAsk).parentElement!).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByText(S.repoHostAsk)).toBeNull();
     expect(sent("POST", "/api/v1/platform-repo/host-token")).toEqual([]);
@@ -205,7 +205,7 @@ describe("the repo's host token", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     await act(async () => answer({ body: { token: "repo-host-token-not-real" } }));
     const dialog = screen.getByRole("dialog", { name: S.revealTitle });
-    expect(within(dialog).getByLabelText("Host token")).toHaveProperty("value", "repo-host-token-not-real");
+    expect(within(dialog).getByLabelText("Platform token")).toHaveProperty("value", "repo-host-token-not-real");
     expect(within(dialog).getAllByRole("textbox")).toHaveLength(1);
     expect(sent("POST", "/api/v1/platform-repo/host-token")).toEqual([undefined]);
     expect(sent("POST", "/api/v1/platform-webhook/token")).toEqual([]);

@@ -77,7 +77,7 @@ is not reported. Neither is a value passed through `Number()` or `parseInt()` fi
 Canyon doesn't read `nosemgrep` comments or a `.semgrepignore` file, so neither silences it.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Advisory or Off under Guardrails → Policies.
+An admin can set the rule to Advisory or Off under Guardrails → Rules.
 
 Opengrep runs only while [Findings from opengrep](/rules/sarif.opengrep/) (`sarif.opengrep`) is
 Advisory or Blocking, and Canyon runs it on your Canyon. Otherwise nothing checks this rule, and the

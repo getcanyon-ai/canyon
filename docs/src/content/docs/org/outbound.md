@@ -1,9 +1,9 @@
 ---
 title: Outbound (beta)
-description: Send apps' calls out through Canyon, see what each app calls, and switch to an allowlist, in Settings › Outbound and on each app's page.
+description: Send apps' calls out through Canyon, see what each app calls, and switch to an allowlist, in Settings › Outbound calls and on each app's page.
 ---
 
-An admin decides in **Settings › Outbound** whether apps call the internet directly or through
+An admin decides in **Settings › Outbound calls** whether apps call the internet directly or through
 Canyon's egress gateway, which records each destination, and whether a host name on port 80 or 443 is
 only recorded (**Observe**) or refused unless allowed (**Allowlist**).
 [Choices at a glance](/concepts/modes/#outbound-beta) draws both and says when to pick which.
@@ -25,7 +25,7 @@ the apps' database. *Through Canyon* records each call and can refuse public des
 
 ## Who sees and changes it
 
-- **Every member** reads Settings › Outbound: how apps call out, whether Canyon adds credentials and,
+- **Every member** reads Settings › Outbound calls: how apps call out, whether Canyon adds credentials and,
   while apps' calls go through Canyon, the org's mode. A member's page says "Only an admin can change
   how apps call out."
 - **An admin** changes all three.
@@ -37,7 +37,7 @@ the API refuses the CLI's session with `dashboard_required` ([Calling Canyon's A
 
 ## Send apps' calls through Canyon
 
-1. Open **Settings › Outbound**. Under *How apps call out*, choose **Through Canyon**, and click
+1. Open **Settings › Outbound calls**. Under *How apps call out*, choose **Through Canyon**, and click
    **Save**.
 2. If the org's mode is already allowlist, the page first lists what allowlist would refuse, from
    what Canyon recorded before, and asks "Send calls through Canyon under allowlist? From each app's
@@ -56,7 +56,7 @@ reach it, so nobody could sign in to them. The page says so above the choice.
 
 The org's mode is **Observe** until an admin changes it. To change it:
 
-1. Open **Settings › Outbound**. *How apps call out* must be **Through Canyon**: the mode applies
+1. Open **Settings › Outbound calls**. *How apps call out* must be **Through Canyon**: the mode applies
    only to calls that go through Canyon.
 2. Under *What apps may call*, choose **Allowlist**. Before anything changes, the page lists every
    destination your apps called in the last 30 days that allowlist would refuse, by app and
@@ -73,9 +73,9 @@ may reach.
 
 Adding credentials is off until an admin turns it on. While it's off, Canyon adds no credential to
 apps' calls, and setting one is refused: "Canyon adds no credentials to apps' calls until an admin turns
-them on in Settings › Outbound".
+them on in Settings › Outbound calls".
 
-To turn it on, open **Settings › Outbound**, tick **Add credentials to apps' calls** under
+To turn it on, open **Settings › Outbound calls**, tick **Add credentials to apps' calls** under
 *Credentials*, and click **Save**. From each app environment's next deploy or promotion, while its
 calls go through Canyon, the app trusts Canyon's certificate: Canyon puts it in `/etc/canyon-egress` and
 sets `SSL_CERT_DIR`, `NODE_EXTRA_CA_CERTS` and `REQUESTS_CA_BUNDLE`, the last holding the system's
@@ -94,7 +94,7 @@ Observe isn't a free pass. Under either mode, Canyon refuses a call:
 - to any port other than 80 and 443.
 
 It also lets an app environment reach at most 30 new destinations a minute, a limit an admin can
-change in Settings › Outbound. A name it already reached in the last 30 days, or that its allowlist
+change in Settings › Outbound calls. A name it already reached in the last 30 days, or that its allowlist
 allows, doesn't count as new.
 
 ## On an app's page

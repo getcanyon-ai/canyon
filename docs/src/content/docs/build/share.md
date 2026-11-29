@@ -11,14 +11,14 @@ Okta, Entra ID or Google) before the app sees them.
 ## Who signs in to Canyon
 
 - **Admins** can do everything on every app. They also change Canyon's settings and the org's
-  rules. The first ones are set when Canyon is installed; more are added in Settings › People &
-  sign-in → Who administers Canyon, by email or by a group from your identity provider.
+  rules. The first ones are set when Canyon is installed; more are added in Settings › People →
+  Who administers Canyon, by email or by a group from your identity provider.
 - **Security responders** are your security team. They can approve blocking findings and stop
   production on any app. The role alone lets them deploy nothing: on an app shared with them, they
   have that app's level like anyone else. See
   [Who can do what](/org/who-can-do-what/#roles-on-canyon-as-a-whole).
 - **Members** are everyone else who may sign in: the domains and addresses listed under Settings ›
-  People & sign-in → Who may sign in. A member can make an app, and holds a level on each app
+  People → Who may sign in. A member can make an app, and holds a level on each app
   someone shares with them.
 
 Removing someone from that list takes effect on their next request. See
@@ -74,7 +74,7 @@ team as it now stands:
 - **Read-only is the default.** `--level` is `owner`, `contributor` or `read-only`.
 - **Everyone** means everyone who may sign in to your Canyon. It is always read-only.
 - **Groups** come from your identity provider. They work once an admin sets the **Group claim**
-  (the field of the sign-in token that lists a person's groups) in Settings › People & sign-in →
+  (the field of the sign-in token that lists a person's groups) in Settings › People →
   Groups.
 - **App roles** are roles your app defines for itself, such as `expense-approver`, declared in its
   `canyon.toml`. `--role expense-approver` grants one, and is repeatable. The app reads a person's

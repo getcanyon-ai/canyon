@@ -17,7 +17,7 @@ Secrets fetches it from Canyon with the **fetch-only token**, into the Secret
 ## The ClusterSecretStore
 
 Apply it once per cluster, outside the deploy repo. It is `external-secrets/clustersecretstore.yaml` in
-`deploy/gitops` in Canyon's source, and **Settings › App hosting › For your platform team** shows it
+`deploy/gitops` in Canyon's source, and **Settings › Hosting › For your platform team** shows it
 filled in for your Canyon. The reference files in `deploy/gitops` are under the Zero-Clause BSD licence (0BSD,
 `deploy/gitops/LICENSE`), not Canyon's: copy them, change them and share them freely. They also come in
 `canyon-deploy.tar.gz` with every release.
@@ -146,7 +146,7 @@ generators in your own namespaces instead.
 ## Rotating the fetch-only token
 
 If the fetch-only token is lost or leaked, an admin chooses **Replace the fetch-only token** in
-**Settings › App hosting**, or calls `POST /api/v1/platform-repo/fetch-token`. Canyon asks first:
+**Settings › Hosting**, or calls `POST /api/v1/platform-repo/fetch-token`. Canyon asks first:
 "Replace the fetch-only token? The current one stops working at once: External Secrets can't fetch
 access tokens until it has the new one." Then it shows the new one once.
 

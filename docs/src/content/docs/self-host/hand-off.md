@@ -35,13 +35,13 @@ The words this page uses:
   checks who is signed in and whether they may open the app, then passes the request on.
 - **Check-in:** each time a sidecar pulls its app's access list from Canyon, which it does every
   minute. Canyon records when a pod of each release last checked in.
-- **Front door:** how people reach apps on this Canyon, set in **Settings › App hosting**: the address
+- **Front door:** how people reach apps on this Canyon, set in **Settings › Hosting**: the address
   apps answer at, and who signs people in before the app sees them.
 - **Digest:** the `sha256:…` hash that names one exact image in a registry.
 
 ## How releases reach your platform: your repo (recommended) or a webhook
 
-In **Settings › App hosting**, under **Your platform runs apps**, **How releases reach your platform**
+In **Settings › Hosting**, under **Your platform runs apps**, **How releases reach your platform**
 offers two choices:
 
 - **Canyon commits to your deploy repo (recommended):** "Canyon writes each release's files to the git
@@ -79,7 +79,7 @@ Hand-off is a setting on your organization's preferences, `run_by`: `canyon` (th
    to your registry by digest, which is what your platform pulls.
 2. **The way releases reach your platform is saved**: under the deploy repo, **your deploy repo**;
    under a webhook, **the platform webhook**, the address releases are sent to.
-3. **A front door is set** in **Settings › App hosting**.
+3. **A front door is set** in **Settings › Hosting**.
 4. **The front door is "Your sign-in proxy signs people in".** Your own gateway, such as an OIDC proxy or
    an AWS load balancer, signs people in, and the sidecar beside the app checks the token it passes
    on. "Canyon signs people in" isn't supported under hand-off.
@@ -95,7 +95,7 @@ Each refusal is `409` with its own error: `not_kubernetes`, `identity_image_requ
 `https_required`, `webhook_required` (under a webhook), `repo_required` (under the deploy repo, with
 the message "Save your deploy repo first."), `front_door_required` or `signin_unsupported`. The two
 server settings' messages name the setting and say to restart the server with it. Until both are set,
-**Settings › App hosting** tells admins "To hand apps off to your platform, Canyon's server still
+**Settings › Hosting** tells admins "To hand apps off to your platform, Canyon's server still
 needs:" and lists what is missing. While hand-off is on, changing `delivery` needs the other way saved
 as well: `repo_required` or `webhook_required` otherwise, and nothing changes.
 
@@ -104,7 +104,7 @@ NetworkPolicy, so an app's port can't be reached without signing in, and whether
 have a certificate. Your platform's cluster isn't the one checked, so under hand-off the check never
 blocks a "Your sign-in proxy signs people in" front door, as long as the platform webhook or the deploy repo
 is saved first. A front door that fails it is saved **not checked on this cluster**, and **Settings ›
-App hosting** says so beside it, with what the check found. A check that can't finish at all refuses
+Hosting** says so beside it, with what the check found. A check that can't finish at all refuses
 the save and changes nothing while Canyon still runs the apps, so a passing failure never takes a
 checked front door out of use. Your platform can run apps behind it. Canyon won't, and a
 deploy Canyon would run behind it fails with "The front door hasn't passed Canyon's check of this
@@ -119,7 +119,7 @@ it runs the apps itself. The certificate doesn't matter for this: a front door s
 cluster* only for its certificate still deploys. Until the check sees enforcement, every deploy fails
 before anything is built, with:
 
-> Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › App hosting.
+> Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › Hosting.
 
 It is the answer for a plugin that ignores policy, for one that lets a new pod out before its policy is
 in force (the VPC CNI's default `standard` mode), and for a check that couldn't finish. On EKS, turn
@@ -139,7 +139,7 @@ front door again: Canyon runs no app behind a front door that hasn't passed its 
 
 ## Turn it on
 
-An admin sets hand-off up in **Settings › App hosting**, under **Where apps run**: choose **Your
+An admin sets hand-off up in **Settings › Hosting**, under **Where apps run**: choose **Your
 platform runs apps**, which saves nothing yet. Under it, choose how releases reach your platform
 (above): that choice is saved at once. A checklist of four steps opens, and its second step follows
 the choice. Each change is in the [audit trail](/org/audit-trail/).
@@ -275,7 +275,7 @@ session=$(jq -r .session ~/.config/canyon/config.json)
    You should see `200` and a JSON object with `url`, `set_by` and `set_at`, and, on this first
    save only, `secret` (the webhook secret) and `token` (the host token). Store both in your
    platform's secret store now: Canyon never shows either again.
-3. In **Settings › App hosting**, set the front door to **Your sign-in proxy signs people in**.
+3. In **Settings › Hosting**, set the front door to **Your sign-in proxy signs people in**.
 4. Under a webhook, send a test delivery:
 
    ```sh
@@ -376,7 +376,7 @@ steps:
 
 Everything but the templates goes outside the deploy repo: whoever can write the deploy repo must not
 be able to change what may be deployed from it. The reference set-up is `deploy/gitops` in Canyon's
-source, and **For your platform team** in **Settings › App hosting** shows it filled in for your
+source, and **For your platform team** in **Settings › Hosting** shows it filled in for your
 Canyon. Under Argo CD, it is all of this:
 
 - **In the deploy repo:** a preview branch and a production branch, holding nothing but Canyon's path
@@ -426,7 +426,7 @@ repo, with no hand step.
    ([What it needs](#what-it-needs)).
 2. **Make the deploy repo**, with its two branches and the templates on both, and **Canyon's machine
    user and token**, with the branch rules on production.
-3. **Save the repo in Canyon and check it**, under **Your deploy repo** in **Settings › App hosting**
+3. **Save the repo in Canyon and check it**, under **Your deploy repo** in **Settings › Hosting**
    ([Turn it on](#turn-it-on)). The first save shows the fetch-only token and the host token, once:
    store them. **For your platform team** now shows the files below, filled in for your Canyon.
 4. **Put the fetch-only token in the Secret `canyon-fetch-token`**, labelled
@@ -1220,7 +1220,7 @@ removed through the webhook, even after you switch to the repo, and the other wa
 webhook saved, with your pipeline answering it, until each environment it deployed has been deployed
 again through the repo, or undeployed.
 
-To switch while hand-off is on, the other way must be saved first. In **Settings › App hosting**,
+To switch while hand-off is on, the other way must be saved first. In **Settings › Hosting**,
 save the deploy repo, check it, then choose **Canyon commits to your deploy repo (recommended)**; or
 send `{"delivery": "repo"}`. Without a repo saved, Canyon answers `409 repo_required`, "Save your deploy
 repo first.", and nothing changes.
@@ -1711,7 +1711,7 @@ platform reported. The app's team sees each resource your platform reported unde
 with its endpoint, such as "postgres db · preview · postgres://pg.data.example:5432/claims_portal_preview_db".
 Each report is in the audit trail as your organization's platform.
 
-**Settings › App hosting** shows every member the last release Canyon sent since the webhook was
+**Settings › Hosting** shows every member the last release Canyon sent since the webhook was
 saved, such as "Last release: your platform answered 202 · 3 minutes ago", or "No release has been
 sent yet."
 
@@ -1908,13 +1908,13 @@ If your platform already receives Canyon's releases:
   only a deploy repo still starts on the older release
   ([Roll back a failed upgrade](/self-host/backup-and-upgrade/#roll-back-a-failed-upgrade)).
 - **Canyon builds nothing on a cluster its check hasn't seen enforce NetworkPolicy, under hand-off too**
-  ([What it needs](#what-it-needs)). If **Settings › App hosting** shows the front door *not checked on
+  ([What it needs](#what-it-needs)). If **Settings › Hosting** shows the front door *not checked on
   this cluster*, turn enforcement on, then save the front door once after upgrading: until then every
   deploy fails before the build. Every Kubernetes host saves it once, whoever runs the apps
   ([The upgrade that checks NetworkPolicy before a build](/self-host/backup-and-upgrade/#the-upgrade-that-checks-networkpolicy-before-a-build)).
 - If you saved a platform webhook, an admin saves the front door once after upgrading, before Canyon
   runs apps again. Canyon can't tell whether the front door was saved while your platform ran the
-  apps, when nothing was checked, so until then **Settings › App hosting** says it is not checked on
+  apps, when nothing was checked, so until then **Settings › Hosting** says it is not checked on
   this cluster, and a deploy Canyon would run fails and says so. Your platform's releases are not
   affected.
 - Canyon can now send a `ping`, when an admin sends a test delivery. A receiver that answers an event

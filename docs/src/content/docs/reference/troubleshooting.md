@@ -147,7 +147,7 @@ reused)."
 (Use `node --trace-warnings ...` to show where the warning was created)
 ```
 
-When an app's calls go through Canyon (Settings › Outbound), Canyon has Node send them through its
+When an app's calls go through Canyon (Settings › Outbound calls), Canyon has Node send them through its
 outbound proxy. Node 22 prints this line each time the app starts, because the part of Node that does
 this is still marked experimental there. It's harmless: the app's calls work. Node 24, which Canyon
 builds a Node app on unless the app asks for another version, doesn't print it.
@@ -205,7 +205,7 @@ Deploy again once an admin has added room.
 ### No front door is set
 
 ```text
-No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › App hosting.
+No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › Hosting.
 ```
 
 On Kubernetes, no app runs until an admin sets [the front door](/self-host/front-door/).
@@ -213,7 +213,7 @@ On Kubernetes, no app runs until an admin sets [the front door](/self-host/front
 ### Canyon hasn't seen this cluster enforce NetworkPolicy
 
 ```text
-Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › App hosting.
+Canyon hasn't seen this cluster enforce NetworkPolicy, so it builds nothing here: a build could reach the cluster's network and its credentials. Turn enforcement on (on EKS: enableNetworkPolicy "true" and NETWORK_POLICY_ENFORCING_MODE "strict" in the vpc-cni add-on), then an admin saves the front door again in Settings › Hosting.
 ```
 
 On Kubernetes a build is held off private and link-local addresses by a NetworkPolicy, which only
@@ -223,7 +223,7 @@ plugin that lets a new pod out before its policy is in force, and when it couldn
 door saved before Canyon recorded this counts as unchecked: save it once. Canyon doesn't watch the cluster after a save, so turning enforcement off later
 doesn't stop builds until the front door is saved again. On
 EKS, set both values as [Strict mode on the AWS VPC CNI](/self-host/kubernetes/#strict-mode-on-the-aws-vpc-cni)
-shows, then save the front door again and deploy. Until then, **Settings › App hosting** shows this
+shows, then save the front door again and deploy. Until then, **Settings › Hosting** shows this
 beside the front door, followed by why:
 
 ```text
@@ -288,7 +288,7 @@ setup ([First boot and sign-in](/org/first-boot/)).
 
 ### Your identity provider signs you in, but Canyon doesn't
 
-Canyon turns away an address that is on neither sign-in list in Settings › People & sign-in. An admin
+Canyon turns away an address that is on neither sign-in list in Settings › People. An admin
 adds it, or its domain; the [audit trail](/org/audit-trail/#refused-sign-ins) records each refusal
 with its reason.
 

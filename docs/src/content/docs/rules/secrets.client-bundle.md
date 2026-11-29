@@ -67,7 +67,7 @@ Moving the value into a `.env` file, a comment, a config file or a client-side v
 A `gitleaks:allow` comment doesn't silence it: Canyon tells gitleaks to ignore those comments.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Advisory or Off under Guardrails → Policies.
+An admin can set the rule to Advisory or Off under Guardrails → Rules.
 
 gitleaks runs only while [Findings from gitleaks](/rules/sarif.gitleaks/) (`sarif.gitleaks`) is
 Advisory or Blocking. Set to Off, nothing checks this rule, and the review says so.

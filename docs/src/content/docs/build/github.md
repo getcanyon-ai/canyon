@@ -88,7 +88,7 @@ linked the account that pushed, so nobody approves their own push.
    account that is yours. A renamed account stays linked.
 
 An admin can make linking required for anyone who approves a push's blocking findings:
-**Guardrails → Policies → Approvers of a push must link GitHub**.
+**Guardrails → Rules → Approvers of a push must link GitHub**.
 
 **Link GitHub account** shows only once Canyon holds the GitHub App's client secret. An App
 registered from Canyon v0.2.0 or later has it. For an App registered earlier, an admin adds it once:

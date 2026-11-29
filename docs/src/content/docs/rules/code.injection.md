@@ -66,7 +66,7 @@ Canyon doesn't read `nosemgrep` comments, a `.semgrepignore` file, or `eslint-di
 none of them silences it.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Policies. Set to Blocking, it stops a deploy for its high
+An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
 and critical findings.
 
 Each tool runs only while its own rule, [Findings from opengrep](/rules/sarif.opengrep/)

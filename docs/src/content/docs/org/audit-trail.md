@@ -91,7 +91,7 @@ Canyon is still being set up, the trail records it as
 "Sign-in refused", with the address they used and why:
 
 - "not on the allowed domains or emails": the address is on neither sign-in list in
-  Settings › People & sign-in.
+  Settings › People.
 - "Canyon is still being set up": until the first admin finishes setup, only the admins named when
   Canyon was installed (`CANYON_ADMINS`) can sign in. See [First boot and sign-in](/org/first-boot/).
 

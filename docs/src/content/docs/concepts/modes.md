@@ -11,9 +11,9 @@ picture and when to pick which; the page it links sets the choice up.
 |---|---|---|---|
 | [Where Canyon runs](#where-canyon-runs) | Try it: laptop demo · Helm chart. Run it: one server, plain Docker · one server, step by step (k3s) · your Kubernetes cluster | None | Whoever installs it |
 | [How people sign in to Canyon](#how-people-sign-in-to-canyon) | Your identity provider (`oidc`) · no sign-in (`off`), only on one machine, with Canyon listening on loopback. The laptop demo has [a setting of its own](/start/try-it-on-your-laptop/#sign-in-is-off) | `oidc` | The server's `CANYON_AUTH` |
-| [How people reach apps](#how-people-reach-apps), the front door | On Kubernetes: your OIDC gateway · your AWS load balancer · Canyon. On one Docker host: Canyon's server | None on Kubernetes: no app runs until it's set | An admin, **Settings › App hosting** |
+| [How people reach apps](#how-people-reach-apps), the front door | On Kubernetes: your OIDC gateway · your AWS load balancer · Canyon. On one Docker host: Canyon's server | None on Kubernetes: no app runs until it's set | An admin, **Settings › Hosting** |
 | [Who runs the apps](#who-runs-the-apps) | Canyon · your own platform (hand-off) | Canyon | An admin: [Your platform runs the apps](/self-host/hand-off/) |
-| [Outbound](#outbound-beta) (beta) | Off · through Canyon, under `observe` or `allowlist` | Off, and `observe` | An admin, [**Settings › Outbound**](/org/outbound/); an app's owner can make one environment stricter |
+| [Outbound](#outbound-beta) (beta) | Off · through Canyon, under `observe` or `allowlist` | Off, and `observe` | An admin, [**Settings › Outbound calls**](/org/outbound/); an app's owner can make one environment stricter |
 | [Patching](#patching-beta) (beta) | Off · on | Off | The server's `CANYON_PATCHING` |
 
 ## Where Canyon runs
@@ -116,7 +116,7 @@ flowchart TD
 ```
 
 - **On one Docker host there is nothing to choose:** Canyon's server is every app's front door.
-- **On Kubernetes, an admin picks who signs people in** in **Settings › App hosting**, and no app
+- **On Kubernetes, an admin picks who signs people in** in **Settings › Hosting**, and no app
   runs until it's saved:
   - **Your sign-in proxy signs people in, as a standard OIDC gateway**, if an OIDC proxy already sits in
     front of your internal apps.

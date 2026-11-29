@@ -9,7 +9,7 @@ description: "An app whose package.json doesn't list the org's design system, fo
 ## What it finds
 
 An app that doesn't use the design system the org picked: the shared UI components every app should
-build from. An admin picks it under Guardrails → What agents are told → Design system, and agents
+build from. An admin picks it under Guardrails → Agent instructions → Design system, and agents
 are handed its name, package and registry.
 
 Every review reads each `package.json` in the app, wherever it is: the UI often lives in a folder of
@@ -36,7 +36,7 @@ The review says the rule was not checked, and never passes it, when the app has 
 skips.
 
 The rule checks nothing until you pick a default design system. Until then the review says nothing
-about it, and its row under Guardrails → Policies says "Checks nothing until you pick a default design
+about it, and its row under Guardrails → Rules says "Checks nothing until you pick a default design
 system", linking to the picker.
 
 ## Why it matters
@@ -60,5 +60,5 @@ Canyon, it says to add the `@canyon` registry to the UI's `components.json`.
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can pick another default design system, or set the rule to Off or Blocking under Guardrails → Policies. Set to Blocking, its finding stops a
+An admin can pick another default design system, or set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, its finding stops a
 deploy.

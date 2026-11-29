@@ -48,5 +48,5 @@ A review whose blocking findings are all approved passes this rule.
 This rule has no findings of its own to approve. [Have the review's blocking findings
 approved](/build/fix-or-approve/#approve-it-instead) instead.
 
-An admin can set the rule to Advisory or Off under Guardrails → Policies. Advisory lets a promotion
+An admin can set the rule to Advisory or Off under Guardrails → Rules. Advisory lets a promotion
 through a review that didn't pass; the go-live checks still show the rule.

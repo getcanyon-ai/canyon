@@ -120,7 +120,7 @@ canyon deploy --env prod --yes
 
 ## When your org has a person approve production
 
-An admin can turn on **A person approves each promotion to production, here in Canyon**, in Settings › People & sign-in →
+An admin can turn on **A person approves each promotion to production, here in Canyon**, in Settings › People →
 Production. It needs sign-in on. Then `canyon deploy --env prod` promotes nothing itself. It sends
 a promotion request and prints a link to it, a code, and how long the request lasts.
 

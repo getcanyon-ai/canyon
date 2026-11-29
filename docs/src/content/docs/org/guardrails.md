@@ -11,13 +11,14 @@ told before they write code.
 coding agents are told." Only an admin can open it. A member who follows a link there is told "Only
 an admin can open Guardrails." What an app must pass is on that app's page.
 
-It has five pages, and opens on the first:
+It has four pages, and opens on the first:
 
-- **Policies:** each rule's state, and your own custom rules.
-- **Pipeline:** where each rule is checked, before preview or before production.
+- **Rules:** each rule's state before preview and before production, whether a person approves each
+  promotion, and your own custom rules.
 - **Scanners:** the tools Canyon runs, and their settings.
 - **Playbooks:** how your org builds, written down for coding agents to read.
-- **What agents are told:** the stacks, buildpacks and design system coding agents are told to use.
+- **Agent instructions:** what coding agents are told, and the stacks and design system they are told
+  to use.
 
 ## Off, Advisory, Blocking
 
@@ -35,29 +36,31 @@ and how to fix them.
 
 ## Change a rule, see what it would block
 
-Moving a rule's control saves nothing yet. Canyon first works out what the change would block today,
-from each app's latest review, and shows it beside the rule: how many apps could not promote and
-which, or "No app is affected today."
+Moving a rule's control saves nothing yet. Under the rule, Canyon asks "Change" and the rule's name,
+and first works out what the change would block today, from each app's latest review: how many apps
+could not promote and which, or "No app is affected today."
 
 Some changes it can't work out, and it says so. While a rule is Off, reviews may not check it, so an
 app whose latest review ran while it was Off is counted apart, as one Canyon can't tell about yet,
 until it is reviewed again. Canyon checks some rules when an app is promoted, such as "Every app has an owner", so it can't say which
 apps they affect. It doesn't check which apps a looser rule lets through.
 
-Changes collect in one bar at the foot of the page. It says what each change does, then offers
-"Discard" and "Save". When a change makes a rule stricter, the bar also offers "Save, tightening in 14
-days": the rule keeps its state for 14 days and changes after that, so teams have time to fix what
-it would block. Until then the rule's row says what it becomes and when, with a button to keep the
-state it has now.
+The question says what the change does, then offers "Change now" and "Cancel". When a change makes a
+rule stricter, it also offers "Change in 14 days": the rule keeps its state for 14 days and changes
+after that, so teams have time to fix what it would block. Until then the rule's row says what it
+becomes and when, with a button to keep the state it has now. A rule's row also says what it blocks
+today, once it keeps an app out.
+
+Changes are made one rule at a time: moving another rule's control puts the first one back.
 
 Rules decide what can be deployed and promoted. They never stop an app that is already in
 production.
 
 Every saved change is in the [audit trail](/org/audit-trail/), with who made it.
 
-## Pipeline
+## Rules
 
-Pipeline draws the path every version takes: Upload, then Preview ("agents deploy"), then
+Rules draws the path every version takes: Upload, then Preview ("agents deploy"), then
 Production ("people promote"). A rule is checked in one of two places, or both:
 
 ```diagram kind=flow title="Where a rule is checked: before preview, before production, or both, and who may let a blocked version through"
@@ -86,9 +89,14 @@ steps:
 - **Before production**: "Checked when a person clicks Promote. A Blocking check keeps the button
   disabled."
 
-To also check a rule before production, tick "Also before production" under its control. Each place
-then has its own state for that rule. Untick it to take the rule out again. Under the tabs, "Before
-preview" and "Before production" take you to each one's rules.
+To also check a rule before production, tick "Also before production" under its control before
+preview. Each place then has its own state for that rule, set with its own control. Untick it to take
+the rule out again. Under the tabs, "Before preview" and "Before production" take you to each one's
+rules.
+
+Before production starts with the switch "A person approves each promotion to production, here in
+Canyon". Turning it on or off asks first. With it on, the CLI and agents only ask, and a person on the
+app's team approves each promotion in the dashboard.
 
 Six rules only ever run before production, because they are about going live. They are the
 **go-live checks** on each app's page:
@@ -98,12 +106,12 @@ Six rules only ever run before production, because they are about going live. Th
 [No known-vulnerable system libraries or build tools](/rules/platform.known-vuln/) and
 [Production allows everything preview connects to](/rules/prod.egress-allowed/).
 
-## Policies
+### The rules Canyon ships
 
-<a class="dark:sl-hidden" href="/screens/guardrails-policies-light.webp"><img src="/screens/guardrails-policies-light.webp" alt="Guardrails → Policies: each rule with an Off, Advisory or Blocking control, and what it would stop today, such as “1 app could not promote today: claims-portal”." width="1056" loading="lazy"></a>
-<a class="light:sl-hidden" href="/screens/guardrails-policies-dark.webp"><img src="/screens/guardrails-policies-dark.webp" alt="Guardrails → Policies: each rule with an Off, Advisory or Blocking control, and what it would stop today, such as “1 app could not promote today: claims-portal”." width="1056" loading="lazy"></a>
+<a class="dark:sl-hidden" href="/screens/guardrails-policies-light.webp"><img src="/screens/guardrails-policies-light.webp" alt="Guardrails → Rules: each rule with an Off, Advisory or Blocking control, and what it would stop today, such as “1 app could not promote today: claims-portal”." width="1056" loading="lazy"></a>
+<a class="light:sl-hidden" href="/screens/guardrails-policies-dark.webp"><img src="/screens/guardrails-policies-dark.webp" alt="Guardrails → Rules: each rule with an Off, Advisory or Blocking control, and what it would stop today, such as “1 app could not promote today: claims-portal”." width="1056" loading="lazy"></a>
 
-Policies lists every rule Canyon ships, each with its page under [Rules](/rules/):
+Rules lists every rule Canyon ships, each with its page under [Rules](/rules/):
 
 - **Secrets in the code:** [`secrets.client-bundle`](/rules/secrets.client-bundle/) and
   [`sarif.gitleaks`](/rules/sarif.gitleaks/).
@@ -118,6 +126,8 @@ Policies lists every rule Canyon ships, each with its page under [Rules](/rules/
   [`auth.unauthenticated-route`](/rules/auth.unauthenticated-route/) and
   [`perf.unbounded-refetch`](/rules/perf.unbounded-refetch/).
 - **The org's design system:** [`design.org-system`](/rules/design.org-system/).
+- **The scanners' findings:** one rule for each tool on [Scanners](#scanners), such as "Findings from
+  trivy".
 - **The go-live checks** (above).
 
 One row has no control: "Files Canyon can't read". When a scanner can't open a file, or can't
@@ -128,7 +138,7 @@ production. Canyon says why when you try.
 
 ## Custom rules
 
-Under Policies, **Custom rules** are "Your org's own rules, checked on every review: by code where what
+Below the gates, **Custom rules** are "Your org's own rules, checked on every review: by code where what
 Canyon reads of an app decides the rule, and by Canyon's AI otherwise."
 
 1. Click "New rule".
@@ -136,7 +146,8 @@ Canyon reads of an app decides the rule, and by Canyon's AI otherwise."
    letters and hyphens.
 3. Say in plain words what Canyon should check. Describe one problem, and what counts and what
    doesn't.
-4. Save it. It starts Off. Set it to Advisory first, to see what it finds before it blocks anything.
+4. Save it. It starts Off, with a row before preview like every rule. Set it to Advisory first, to see
+   what it finds before it blocks anything.
 
 A Canyon takes up to 20 custom rules.
 
@@ -209,29 +220,33 @@ Only an admin can change a rule or a custom rule, and only as a person: Canyon r
 from anything else, such as the token your own deployment platform uses under
 [hand-off](/self-host/hand-off/). A coding agent using your CLI sign-in counts as you.
 
-When "A person approves each promotion to production, here in Canyon" is on (Settings › People & sign-in), rules, custom
+When "A person approves each promotion to production, here in Canyon" is on (under Before production), rules, custom
 rules, the approved buildpacks and the design system can be changed only in the dashboard, not from
 a CLI sign-in. [Who can do what](/org/who-can-do-what/) lists every role and what each may change.
 
 ## A stricter rule for one app
 
 An app's owner can make a rule stricter for their app alone, through
-[Canyon's API](/reference/api/#make-a-rule-stricter-for-one-app); the dashboard has no screen for it. A stricter rule can only add to the org's rules, never weaken them. Pipeline shows
+[Canyon's API](/reference/api/#make-a-rule-stricter-for-one-app); the dashboard has no screen for it. A stricter rule can only add to the org's rules, never weaken them. Rules shows
 each one as a dashed row: the rule, then the app's name with "only", and who added it.
 
 ## Scanners
 
-"Canyon runs these tools itself on every review, on this host." Each has a control for its findings
-and a "Configure" button:
+"Canyon runs these tools itself on every review, on this host." Scanners sets each tool up; what its
+findings do is its rule's row on Rules, which each tool links to, such as "Its findings: Advisory, set
+on Rules". Each has a "Configure" button:
 
 - **Trivy**: known-vulnerable dependencies and infrastructure config. Its rule is
   [`sarif.trivy`](/rules/sarif.trivy/).
 - **Opengrep**: code patterns such as SQL injection. Its rule is
   [`sarif.opengrep`](/rules/sarif.opengrep/).
 - **ESLint**: JavaScript and TypeScript patterns. Its rule is [`sarif.eslint`](/rules/sarif.eslint/).
-- **Grype**: packages with known advisories. It isn't on out of the box: an admin adds it here, and
-  it starts Off. Its findings stay under its own rule, [`sarif.grype`](/rules/sarif.grype/).
+- **Grype**: packages with known advisories. It isn't on out of the box: an admin adds it here,
+  choosing what its findings do, and it starts Off. Its findings stay under its own rule, [`sarif.grype`](/rules/sarif.grype/).
 - **Checkov**: infrastructure config. Its rule is [`sarif.checkov`](/rules/sarif.checkov/).
+
+When a scanner's vulnerability data is about to go stale, or has, a line above the tools says so:
+reviews can't check with that tool until Canyon refreshes it.
 
 Under Configure, the "Canyon runs" box turns the tool on or off. Canyon runs it only while its
 rule is Advisory or Blocking. Every tool takes paths to skip. A skipped path is never scanned, so a
@@ -269,22 +284,20 @@ that rule then tells the agent, after the fix, to read the playbook.
 
 [Write playbooks for your agents](/org/playbooks/) has a worked example, and how each agent gets them.
 
-## What agents are told
+## Agent instructions
 
-This page sets what every coding agent in your org is told at the start of each session, through the
-Canyon skill (the instructions `canyon` installs for the agent):
+This page shows what every coding agent in your org is told at the start of each session, through the
+Canyon skill (the instructions `canyon` installs for the agent), and sets two parts of it:
 
-- **Approved stacks**: the languages and frameworks agents are told to use. This list guides agents
-  and blocks nothing.
-- **Approved buildpacks**: Canyon builds every app with buildpacks, which detect the language and
-  install what the app needs. This list shows every buildpack Canyon has seen an app build with.
-  Tick the ones you approve. [Approved stacks only](/rules/stack.blessed/) passes when every
-  buildpack an app's build ran is ticked.
-- **Design system**: the registry agents take components from. "Add a design system" registers one.
-  Each review checks the app uses it: [Apps use the org's design system](/rules/design.org-system/).
+- **Stacks to build with**: the languages and frameworks agents are told to use. This list guides
+  agents and blocks nothing. "Save the stacks" saves it.
+- **Design system**: the registry agents take components from. It saves as you pick it. "Add a design
+  system" registers one, to pick. Each review checks the app uses it:
+  [Apps use the org's design system](/rules/design.org-system/).
 
-"Save" saves all three. Under them, **What agents are told** shows the text agents read, built from
-these settings and the rules.
+The buildpacks [Approved stacks only](/rules/stack.blessed/) accepts are set on that rule's row, on
+Rules: Canyon builds every app with buildpacks, which detect the language and install what the app
+needs, and the row lists every buildpack Canyon has seen an app build with. Tick the ones you approve.
 
 Under each rule that blocks, agents read one line on how to pass it, so they write code that meets
 the rule before a deploy is blocked by it. Canyon writes those lines; there's nothing to set. Each

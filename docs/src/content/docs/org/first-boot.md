@@ -83,12 +83,13 @@ variable's name. Change it there, not on the screen.
 
 ## Changing it later
 
-Every answer is on **Settings** later, in the same words:
+Every answer can be changed later, in the same words:
 
-- **Organization** holds the name.
-- **People & sign-in** holds who may sign in, who administers Canyon, and **Groups**: the groups
+- **Settings › General** holds the name.
+- **Settings › People** holds who may sign in, who administers Canyon, and **Groups**: the groups
   claim, the sign-in claim that lists a person's groups (`CANYON_GROUPS_CLAIM` fixes it on the
-  server). Once it is set, owners can share an app with a group. It also holds the **Production** switch, "A person approves each promotion to production, here in Canyon".
+  server). Once it is set, owners can share an app with a group.
+- **Guardrails › Rules**, under **Before production**, holds the switch "A person approves each promotion to production, here in Canyon".
 
 Only an admin can save these. A member sees the values, except the admin claim, and no Save button.
 

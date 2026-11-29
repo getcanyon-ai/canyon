@@ -1,11 +1,11 @@
 ---
 title: Slack and Teams
-description: Tell a Slack or Teams channel when something in production needs a person, from Settings › Integrations.
+description: Tell a Slack or Teams channel when something in production needs a person, from Settings › Notifications.
 ---
 
 Canyon can post to your team's Slack or Teams channels when something in production needs a person,
 so nobody has to keep Canyon open to notice. An admin connects each channel in
-**Settings › Integrations**.
+**Settings › Notifications**.
 
 ## What Canyon posts, and when
 
@@ -55,7 +55,7 @@ For example:
 
 ## Connect a channel
 
-Only an admin sees **Settings › Integrations**, and the org can connect up to 5 channels. Each channel
+Only an admin sees **Settings › Notifications**, and the org can connect up to 5 channels. Each channel
 gets every app's messages.
 
 ### Slack
@@ -75,7 +75,7 @@ Teams shows these posts in the activity feed as "Workflows posted a new message"
 
 ### Then, in Canyon
 
-1. Open **Settings › Integrations** and click **Add a channel**.
+1. Open **Settings › Notifications** and click **Add a channel**.
 2. Give it a name, such as `#platform-alerts`, choose the chat app, and paste the webhook URL.
 3. Click **Save**.
 
@@ -98,7 +98,7 @@ removes or tests a channel from any session, the CLI's included.
 If Slack or Teams answers that the webhook URL no longer exists (404 or 410), usually because someone
 removed the webhook or the workflow, Canyon stops posting to that channel. Then:
 
-- its row in **Settings › Integrations** says when Canyon stopped posting there and what the URL answered;
+- its row in **Settings › Notifications** says when Canyon stopped posting there and what the URL answered;
 - every admin sees it in *Needs attention* on the dashboard;
 - Canyon posts it to your other channels, if you have any, so a broken channel doesn't go unnoticed.
 

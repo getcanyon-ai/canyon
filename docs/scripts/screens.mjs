@@ -15,7 +15,7 @@ const base = process.env.CANYON_DEMO_URL ?? "http://localhost:7777";
 const shots = [
   { name: "fleet", path: "/#/fleet", top: 80, height: 1000, before: openPanel },
   { name: "app-blocked", path: "/#/apps/claims-portal", top: 0, height: 1000 },
-  { name: "guardrails-policies", path: "/#/guardrails/policies", top: 0, height: 900 },
+  { name: "guardrails-policies", path: "/#/guardrails/rules", top: 0, height: 900 },
   { name: "audit", path: "/#/audit", top: 0, height: 800 },
 ];
 

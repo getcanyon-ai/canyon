@@ -33,7 +33,7 @@ check hasn't seen it enforced ([What it needs](/self-host/hand-off/#what-it-need
 | `argocd/repository.yaml` | Argo CD's read-only credential for the deploy repo, never Canyon's token |
 | `external-secrets/clustersecretstore.yaml` | The store each release's access token comes through: see [External Secrets](/self-host/hand-off-external-secrets/) |
 
-The files are in `deploy/gitops` in Canyon's source. **Settings › App hosting › For your platform
+The files are in `deploy/gitops` in Canyon's source. **Settings › Hosting › For your platform
 team** shows them filled in for your Canyon, ready to copy. The reference files in `deploy/gitops` are under the Zero-Clause BSD licence (0BSD,
 `deploy/gitops/LICENSE`), not Canyon's: copy them, change them and share them freely. They also come in
 `canyon-deploy.tar.gz` with every release. Here they are with their
@@ -524,7 +524,7 @@ kubectl -n argocd create secret generic canyon-deploy-repo --from-literal=type=g
 ```
 
 Keep it one line: pasted as two, without your terminal's bracketed paste, the second would be read as
-the token. The platform team's card in **Settings › App hosting** gives this line with your repo's URL
+the token. The platform team's card in **Settings › Hosting** gives this line with your repo's URL
 and the user filled in, each single-quoted, and has no field for the token.
 
 ## A git host with a private CA

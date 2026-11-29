@@ -655,7 +655,7 @@ makes kpack read it again.
 
 ## 9. Use it
 
-Sign in at `https://$DOMAIN` as one of `CANYON_ADMINS`. Then open **Settings › App hosting**,
+Sign in at `https://$DOMAIN` as one of `CANYON_ADMINS`. Then open **Settings › Hosting**,
 enter your domain, choose the address form `app.env.domain` and how people sign in to apps, and save
 (the install guide, *Last, set the front door*). Saving runs Canyon's NetworkPolicy and certificate check.
 

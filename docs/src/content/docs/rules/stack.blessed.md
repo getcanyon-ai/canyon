@@ -24,7 +24,7 @@ Canyon where none is set:
     no approved stacks set
 ```
 
-The **Approved stacks** list of languages and frameworks is a different thing: it tells coding
+The **Stacks to build with** list of languages and frameworks is a different thing: it tells coding
 agents what to use and blocks nothing. This rule reads the approved buildpacks alone.
 
 ## Why it matters
@@ -35,8 +35,7 @@ An app built on a stack the org didn't approve would reach production without an
 
 Build the app on an approved stack, so that its build runs only approved buildpacks, and deploy it
 to preview again. Or, if the stack is fine, have an admin approve its buildpacks under Guardrails →
-What agents are told → Approved buildpacks. That list shows every buildpack Canyon has seen an app
-build with.
+Rules, on this rule's row. It lists every buildpack Canyon has seen an app build with.
 
 ## Check the fix
 
@@ -46,5 +45,5 @@ the same list when it refuses.
 ## If you think it's wrong
 
 This rule has no findings to approve. An admin can approve the buildpack, or set the rule to Off or
-Blocking under Guardrails → Policies. As Advisory, a line that doesn't pass shows in the go-live
+Blocking under Guardrails → Rules. As Advisory, a line that doesn't pass shows in the go-live
 checks and the promotion goes ahead.

@@ -12,7 +12,7 @@ has every action; Canyon's own settings and what only the dashboard can do follo
 Canyon decides what someone may do from two things:
 
 - **Their role on Canyon as a whole:** member, security responder or admin. It is set in Settings ›
-  People & sign-in.
+  People.
 - **Their level on each app:** owner, contributor, read-only, or no access at all. An app's owners
   set it when they share the app ([Share an app](/build/share/)).
 
@@ -39,9 +39,9 @@ and nothing on this page is refused.
 ## Roles on Canyon as a whole
 
 - **Member:** anyone who may sign in, because their address or domain is on the list in Settings ›
-  People & sign-in → Who may sign in. Signing in for the first time makes them a member. A member can
+  People → Who may sign in. Signing in for the first time makes them a member. A member can
   make apps, and holds a level on each app shared with them.
-- **Security responder:** a member an admin names, by address in Settings › People & sign-in, or by
+- **Security responder:** a member an admin names, by address in Settings › People, or by
   a claim your identity provider sends, such as a group. A responder can approve a blocking finding and stop
   production on any app, shared with them or not. The responder role alone lets nobody deploy,
   promote, set secrets or open an app: a responder does those only on an app shared with them, at
@@ -232,8 +232,8 @@ refused and told to use the dashboard. The API calls behind each are listed in
 - Approve a blocking finding.
 - Lift a hold on production.
 
-**Production approval** is the setting **A person approves each promotion to production, here in Canyon**, in Settings ›
-People & sign-in → Production. An admin turns it on to make every promotion a person's decision in
+**Production approval** is the setting **A person approves each promotion to production, here in Canyon**, in Guardrails ›
+Rules → Before production. An admin turns it on to make every promotion a person's decision in
 the dashboard. While it is on, these move to the dashboard too:
 
 - Promote. The CLI sends a promotion request instead, and a person approves it in the dashboard

@@ -71,22 +71,28 @@ Someone without access to an app who opens its link sees "You don't have access 
 
 Settings has a tab for each part of the organization's set-up. A member doesn't see the tabs that are an admin's alone, such as **GitHub**.
 
-- **Organization**: the organization's name.
-- **People & sign-in**: who may sign in, who administers Canyon, the groups claim, and the
-  production approval switch. See [First boot and sign-in](/org/first-boot/).
-- **Agents**: how to connect a coding agent to Canyon, from a laptop or the cloud, and **Sessions**:
-  where you're signed in, where you disconnect an agent. Every member's. See
+- **General**: the organization's name, and whether AI review is on: "AI review is on" when an AI
+  model is set up on this Canyon, on Anthropic, OpenAI, or a gateway in front of either. Otherwise it
+  is off, and the scanners still run.
+- **People**: who may sign in, who administers Canyon, the security responders and the groups claim.
+  See [First boot and sign-in](/org/first-boot/).
+- **Agents**: how to connect a coding agent to Canyon, from a laptop or the cloud, and **Signed in
+  now**: where you're signed in, where you disconnect an agent. Every member's. See
   [Connect your agent](/start/connect-your-agent/).
-- **App hosting**: on Kubernetes, the front door: "The front door is how people get to an app on this
+- **Hosting**: on Kubernetes, the front door: "The front door is how people get to an app on this
   Canyon: the address it answers at, and who signs them in before the app sees them."
   [How people reach apps](/self-host/front-door/) explains the choices. On a Canyon that runs apps
-  on Docker, there is nothing to set here.
-- **AI review**: "AI review is on" when an AI model is set up on this Canyon, on Anthropic, OpenAI,
-  or a gateway in front of either. Otherwise it is off, and the scanners still run.
+  on Docker, there is no front door to set. Below it, whether people may open
+  [database sessions](/build/your-apps-data/).
+- **Patching** (beta): whether Canyon patches the platform under your apps, and rebuilds on newer
+  build tools. Shown to admins only. See [the platform rule](/rules/platform.known-vuln/).
 - **GitHub**: connected GitHub organizations and their repositories. Shown to admins only. See
   [GitHub](/build/github/).
-- **Outbound** (beta): whether apps' calls out go through Canyon, and what they may call. Every member
+- **Outbound calls** (beta): whether apps' calls out go through Canyon, and what they may call. Every member
   reads it; an admin changes it. See [Outbound](/org/outbound/).
+- **Notifications**: the chat channels Canyon posts to. Shown to admins only. See
+  [Slack and Teams](/org/integrations/).
+- **Telemetry** and **Licence**: shown to admins only.
 
 Admins change these settings. Members see them read-only, except Agents, which is every member's own.
 

@@ -62,7 +62,7 @@ note: "**Either way, the agent can do only what you can.** Each tool does what t
 Connect each agent one way, not both: one `canyon` server per agent.
 
 In the dashboard, **Settings › Agents** shows both, with your Canyon's address filled in, right above
-the **Sessions** list where you disconnect an agent.
+the **Signed in now** list where you disconnect an agent.
 
 ## On a laptop
 
@@ -145,7 +145,7 @@ pushed to GitHub.
    values.
 4. Choose **Allow**. Only allow a connection you started yourself.
 
-The connection lasts 7 days, as a CLI sign-in does; then you allow it again. Under **Settings › Agents**, **Sessions** lists each one as
+The connection lasts 7 days, as a CLI sign-in does; then you allow it again. Under **Settings › Agents**, **Signed in now** lists each one as
 `<agent> (MCP)`; **Disconnect** ends it at once.
 
 ### From the MCP Registry

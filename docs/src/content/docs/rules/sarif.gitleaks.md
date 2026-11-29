@@ -40,6 +40,6 @@ tool's own fix when the rule has one, or a pointer to the gitleaks rule when it 
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule under Guardrails → Policies. Blocking makes these documentation findings block, since they are
+An admin can set the rule under Guardrails → Rules. Blocking makes these documentation findings block, since they are
 rated critical. Off stops gitleaks: then nothing checks `secrets.client-bundle`, and the review says
 so.

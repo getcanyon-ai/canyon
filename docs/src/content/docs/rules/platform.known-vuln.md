@@ -95,7 +95,7 @@ the build tools, Canyon can rebuild the app from the same code and the same depe
 and watch it. If anything else differs (the code, the dependencies the build resolved, or the build
 settings), it stops and deploys nothing. Production is always asked: a person on the app's team
 approves it in the dashboard, and production gets the image preview ran. An admin turns this on under
-Settings › App hosting › Patching › **Rebuilds**: off by default, it needs patching on.
+Settings › Patching › **Rebuilds**: off by default, it needs patching on.
 
 ## Check the fix
 
@@ -105,6 +105,6 @@ what Canyon counts and where each package is, the notes, and what Canyon's fixes
 
 ## If you think it's wrong
 
-An admin sets the rule to Off, Advisory or Blocking under Guardrails → Policies. While it is Off, it
+An admin sets the rule to Off, Advisory or Blocking under Guardrails → Rules. While it is Off, it
 isn't in the go-live checks. As Advisory, a line that doesn't pass shows there and the promotion
 goes ahead.

@@ -335,7 +335,7 @@ every secret and both databases. So:
   still reaches the metadata address. Give the VM no instance role, service account or managed
   identity it doesn't need, and on AWS require IMDSv2 with a hop limit of 1, which a container's
   request doesn't survive.
-- **Send running apps' calls through Canyon.** Turn on **Settings › Outbound › Through Canyon**
+- **Send running apps' calls through Canyon.** Turn on **Settings › Outbound calls › Through Canyon**
   ([Outbound](/org/outbound/), beta): an app then reaches nothing outside its network but Canyon's
   egress gateway, which records each call and can limit public destinations too. Outbound covers
   running apps; builds have their own fixed limit, above.

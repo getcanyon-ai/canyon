@@ -414,7 +414,7 @@ The upgrade doesn't carry the old approvals across:
   that was under way when the server stopped reads its approvals again before it deploys, and stops
   if they no longer count.
 - **Each one is approved again**, in the dashboard, by someone that rule allows.
-- **On a Canyon with one admin, add a security responder first** (Settings › People & sign-in), so
+- **On a Canyon with one admin, add a security responder first** (Settings › People), so
   the admin's own deploys have someone to approve them.
 - **An incident rollback** puts an earlier version back in production. If that version's review had
   approvals, they need approving again, in the dashboard, before
@@ -603,7 +603,7 @@ changed `CANYON_SCAN_CONCURRENCY`, `CANYON_BUILD_CONCURRENCY` or `CANYON_PATCH_C
 
 If your platform runs the apps through a deploy repo
 ([Your deploy repo](/self-host/hand-off/#your-deploy-repo)), switch delivery back to the webhook
-before rolling back to a release from before the deploy repo (v0.2.x): in **Settings › App hosting**,
+before rolling back to a release from before the deploy repo (v0.2.x): in **Settings › Hosting**,
 choose **Canyon calls your webhook**, or send `{"delivery": "webhook"}`. Those releases know nothing of
 the deploy repo and can't commit to it. While your platform runs the apps, Canyon takes the webhook only
 once one is saved (`409 webhook_required`): save your pipeline's webhook first, or switch Canyon back to

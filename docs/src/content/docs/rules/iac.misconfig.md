@@ -58,7 +58,7 @@ metadata, so none of them silences it. To skip a check for every app, an admin l
 Guardrails → Scanners → Checkov → Configure.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Policies. Set to Blocking, it stops a deploy for its high
+An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
 and critical findings, except Checkov's Dockerfile checks.
 
 Each tool runs only while its own rule, [Findings from checkov](/rules/sarif.checkov/)

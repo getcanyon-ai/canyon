@@ -49,5 +49,5 @@ the same list when it refuses.
 ## If you think it's wrong
 
 This rule has no findings to approve. An admin can set it to Off or Blocking under Guardrails →
-Policies. As Advisory, a line that doesn't pass shows in the go-live checks and the promotion goes
+Rules. As Advisory, a line that doesn't pass shows in the go-live checks and the promotion goes
 ahead.

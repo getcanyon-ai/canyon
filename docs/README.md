@@ -114,7 +114,7 @@ The admin guides show the dashboard: `public/screens/*-light.webp` and `*-dark.w
 picked by the site's theme. They come from the laptop demo
 (`docker compose --profile demo-apps up --build`), taken by `make docs-screens`
 (`scripts/screens.mjs`). Retake them in the same pull request as a change to Fleet, an app's page,
-Guardrails › Policies or the audit trail.
+Guardrails › Rules or the audit trail.
 
 ## The theme
 

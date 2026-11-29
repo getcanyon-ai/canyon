@@ -126,7 +126,7 @@ person's session and the app's access on every request, then sends the token.
 
 **On Kubernetes**, each app's pod runs a Canyon sidecar, `canyon-identity`, in front of the app. It
 verifies who the [front door](/self-host/front-door/) says the person is, reads the app's access
-list, and sends the token. Your admin picks who signs people in, in **Settings › App hosting**:
+list, and sends the token. Your admin picks who signs people in, in **Settings › Hosting**:
 [How people reach apps](/self-host/front-door/) draws the request path for each choice. The app's
 code is the same either way.
 

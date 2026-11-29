@@ -169,7 +169,7 @@ against your cluster's key set. Two things are yours:
   5. Prints a one-time sign-in link for the first user, so they can register a passkey.
 
   `kubectl -n canyon-auth logs job/canyon-bootstrap` shows what it did. Without the bundled Pocket ID,
-  set the front door by hand under **Settings › App hosting**.
+  set the front door by hand under **Settings › Hosting**.
 
 ## Connect your agents
 
@@ -194,7 +194,7 @@ Your developers connect their coding agents in one of two ways ([Connect your ag
     Apps routed through Canyon's egress gateway are left out, and the chart opens no way for them to
     reach the gateway: kube-proxy turns the node's address into Caddy's pod address, which the egress
     gateway refuses. So with the bundled Pocket ID as the apps' sign-in, Canyon refuses to route apps
-    through its egress gateway (**Settings › Outbound** says why), and saving that front door while they are
+    through its egress gateway (**Settings › Outbound calls** says why), and saving that front door while they are
     routed shows a warning. Use your own sign-in provider for apps, or leave egress off. The chart tells
     the server through `CANYON_KUBE_GATEWAY_SIGNIN`, set on the server container itself, with
     `canyon.existingSecret` too.

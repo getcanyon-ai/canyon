@@ -49,7 +49,7 @@ shows who talks to whom, port by port.
 ## How people reach apps
 
 The **front door** is how people get to an app: the domain apps live under, the address form, and
-who signs people in. An admin sets it in **Settings › App hosting** once Canyon is up (the last step
+who signs people in. An admin sets it in **Settings › Hosting** once Canyon is up (the last step
 of [Install](#install)). [How people reach apps](/self-host/front-door/) defines it and draws each
 choice. To have your own deployment platform run the apps instead of Canyon (`run_by: org`), see
 [Your platform runs the apps](/self-host/hand-off/).
@@ -79,7 +79,7 @@ choice. To have your own deployment platform run the apps instead of Canyon (`ru
 | `canyon-server` | API and dashboard, the review, policies, approvals, audit, vault, runs, and the receiver of the egress gateway's records (port 7781, from the gateway's pods alone) | `server.yaml`: one replica, and a 10 Gi volume holding the key every secret is sealed under and the package store ([Limits](#limits)) |
 | `canyon-executor` | Builds, runs, scans, app access and the cluster probe. Only the server's pods can reach it. | `executor.yaml` |
 | `canyon-identity` sidecar | Runs beside every app and checks sign-in and team access on every request | Written into each app's pod by the executor, from `CANYON_IMAGE_IDENTITY` |
-| oauth2-proxy | Bundled sidecar that signs people in when the front door is "Canyon signs people in" (**Settings › App hosting**) | Written into the app's pod by the executor |
+| oauth2-proxy | Bundled sidecar that signs people in when the front door is "Canyon signs people in" (**Settings › Hosting**) | Written into the app's pod by the executor |
 | `canyon-router` | nginx that sends each app address to its app | `router.yaml` |
 | `canyon-egress` | Canyon's egress gateway: Envoy, two replicas, the one way out of an app whose calls are routed through Canyon (`HTTPS_PROXY`), to public addresses on 80 and 443 alone ([Limits](#limits)) | `egress.yaml`, the stock `envoyproxy/envoy` on `deploy/egress`'s bootstrap |
 | Install base | Four namespaces (`canyon`, `canyon-apps`, `canyon-builds`, `canyon-scans`), least-privilege roles, and NetworkPolicies for the server, the executor, the router, the egress gateway and the build pods | `namespaces.yaml`, `rbac.yaml`, `server.yaml`, `executor.yaml`, `router.yaml`, `egress.yaml`, `builds.yaml` |
@@ -152,11 +152,11 @@ your overlay. Under hand-off, your platform runs the image on its own nodes: eac
 | Requirement | Why Canyon needs it | How Canyon checks it | Examples |
 |---|---|---|---|
 | Kubernetes 1.29 or newer | An app's pod runs `canyon-identity` (and, where Canyon signs people in, oauth2-proxy) as a native sidecar: an init container with `restartPolicy: Always`. Versions before 1.29 silently drop that field, so the app never starts. | Documented only | Tested on EKS and single-node k3s; kind in CI (1.34 and 1.30) |
-| A network plugin that enforces NetworkPolicy, from a pod's first packet | Isolation is enforced by NetworkPolicy. Apps can't reach each other, Canyon's internals, or an app's port around its sign-in. The executor's own policy is the only gate in front of it. | A live probe on every save of the front door (**Settings › App hosting**) refuses and names the switch to turn on, for a plugin that ignores policy or lets a new pod out before its policy is in force. The one exception is hand-off: with your platform's webhook saved, a "Your sign-in proxy signs people in" door that fails is saved *not checked on this cluster*, and Canyon runs no app behind it ([Your platform runs the apps](/self-host/hand-off/)). Either way, Canyon builds nothing on a cluster the check hasn't seen enforce NetworkPolicy: every deploy fails before the build until it does. When an app can reach the server it runs on, the save goes through with a warning (*Host firewall*, below). CI proves both answers: `enforced` on kind with Calico, `not_enforced` on kind v0.23's kindnet. | Calico, Cilium, AWS VPC CNI with `enableNetworkPolicy` `"true"` and `NETWORK_POLICY_ENFORCING_MODE` `strict`. Strict mode gives a pod that no NetworkPolicy selects no traffic at all, the cluster's own add-ons included: before you install Canyon, give `kube-system` and kpack's namespace policies of their own (*Strict mode on the AWS VPC CNI*, below). Canyon's four namespaces ship theirs. |
+| A network plugin that enforces NetworkPolicy, from a pod's first packet | Isolation is enforced by NetworkPolicy. Apps can't reach each other, Canyon's internals, or an app's port around its sign-in. The executor's own policy is the only gate in front of it. | A live probe on every save of the front door (**Settings › Hosting**) refuses and names the switch to turn on, for a plugin that ignores policy or lets a new pod out before its policy is in force. The one exception is hand-off: with your platform's webhook saved, a "Your sign-in proxy signs people in" door that fails is saved *not checked on this cluster*, and Canyon runs no app behind it ([Your platform runs the apps](/self-host/hand-off/)). Either way, Canyon builds nothing on a cluster the check hasn't seen enforce NetworkPolicy: every deploy fails before the build until it does. When an app can reach the server it runs on, the save goes through with a warning (*Host firewall*, below). CI proves both answers: `enforced` on kind with Calico, `not_enforced` on kind v0.23's kindnet. | Calico, Cilium, AWS VPC CNI with `enableNetworkPolicy` `"true"` and `NETWORK_POLICY_ENFORCING_MODE` `strict`. Strict mode gives a pod that no NetworkPolicy selects no traffic at all, the cluster's own add-ons included: before you install Canyon, give `kube-system` and kpack's namespace policies of their own (*Strict mode on the AWS VPC CNI*, below). Canyon's four namespaces ship theirs. |
 | Cluster DNS pods labelled `k8s-app: kube-dns` in `kube-system` | Every Canyon NetworkPolicy lets DNS out to those pods and no others. | Documented only | CoreDNS or kube-dns as EKS, k3s and kind install them |
 | kpack | Builds each app's code into an image with Cloud Native Buildpacks, from the ClusterBuilder `canyon` | The executor waits for kpack's Builds at start and stays not ready until it can watch them. A build fails with "the ClusterBuilder canyon has no image yet" until kpack has built the builder. | kpack v0.18.0 (what CI runs), with the base's ClusterBuilder `canyon` or your own under that name |
 | An OCI registry | Holds each app's images, its build cache, the source image each build starts from, the builder and `canyon-run`. Your nodes pull from it with their own credential: Canyon writes no `imagePullSecrets`. | On ECR the executor refuses to start without its own AWS credential and never falls back to the node's. | ECR, with an IAM role for the executor (IRSA). Any other registry must, for now, accept the executor's pushes, tag lists and deletes without a credential. kpack pushes with `canyon-registry`, which the executor writes on ECR and you create elsewhere (*Install*, step 3). |
-| An ingress or gateway, and a TLS certificate | Sends `*.preview.<domain>` and `*.prod.<domain>` (form `app.env.domain`) or `*.<domain>` (form `app-env.domain`) to `canyon-router`, and Canyon's own address to `canyon-server` | A TLS handshake on every save of the front door (**Settings › App hosting**) names the address that does not resolve, does not answer on 443, or has a certificate that does not cover it. | AWS ALB, NGINX Ingress, Envoy Gateway, Istio. `canyon logs -f` holds a request open while the app is quiet, and a gateway ends it at its idle timeout: an ALB's is 60 s by default (`alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600`), NGINX's `proxy_read_timeout` 60 s. |
+| An ingress or gateway, and a TLS certificate | Sends `*.preview.<domain>` and `*.prod.<domain>` (form `app.env.domain`) or `*.<domain>` (form `app-env.domain`) to `canyon-router`, and Canyon's own address to `canyon-server` | A TLS handshake on every save of the front door (**Settings › Hosting**) names the address that does not resolve, does not answer on 443, or has a certificate that does not cover it. | AWS ALB, NGINX Ingress, Envoy Gateway, Istio. `canyon logs -f` holds a request open while the app is quiet, and a gateway ends it at its idle timeout: an ALB's is 60 s by default (`alb.ingress.kubernetes.io/load-balancer-attributes: idle_timeout.timeout_seconds=3600`), NGINX's `proxy_read_timeout` 60 s. |
 | An OIDC identity provider | People sign in to Canyon. For apps, either your gateway passes its sign-in token ("Your sign-in proxy signs people in") or the bundled oauth2-proxy uses an OIDC client of yours ("Canyon signs people in"). | Canyon refuses to start without its issuer, client and admins. The sidecar verifies the token on every app request. | Entra ID, Okta, Zitadel, Google Workspace; AWS ALB sign-in. Group grants read the groups claim (Settings, or `CANYON_GROUPS_CLAIM`) as an array of names or an object whose keys are the names: on Zitadel, its project roles, `urn:zitadel:iam:org:project:roles` |
 | Postgres for Canyon | Canyon's own records, runs and vault | Canyon refuses to start without `CANYON_DATABASE_URL`. | Amazon RDS, or any Postgres |
 | CPU for Canyon, its scans and the apps | Canyon's own pods request 660m CPU and 1,152 Mi: the server 250m, the executor 100m, two routers 50m each, two egress gateways 100m and 128 Mi each, and trivy's server 10m. Each scan runs as a pod that requests 260m (a trivy scan 60m) and 528 Mi while it runs, up to `CANYON_SCAN_CONCURRENCY` at once. A scan pod that waits for a node counts toward its 10-minute limit. Each running app requests `CANYON_KUBE_APP_CPU_REQUEST` and `CANYON_KUBE_APP_MEMORY_REQUEST`, 10m and 256 Mi unset (measured: 53 idle apps used 1.2m and 136 Mi at their 99th percentile), plus its sidecar's 10m. Apps under real load should set a higher CPU request, so the scheduler places them where they get it. | Not checked. A scan whose pod cannot schedule by its deadline writes "the cluster had no room to run it", quoting the scheduler, and the run fails before the review: nothing is judged, so there is nothing to fix or approve. The same deploy goes through once the cluster has room: add nodes or lower app requests. | A 2-vCPU node runs Canyon beside the cluster's own add-ons with room for one scan at a time; the base's 10 scans at once need about 2.6 vCPU more, across your nodes; at the defaults, each 100 running apps take about 2 vCPU and 28 GiB of requests (the app's and its sidecar's), so memory, not CPU, then decides how many fit |
@@ -169,7 +169,7 @@ your overlay. Under hand-off, your platform runs the image on its own nodes: eac
 |---|---|
 | Clusters and node pools | Runs in the cluster you give it |
 | Networks, VPCs, DNS | Writes NetworkPolicies in its own namespaces and nothing else of the network |
-| Certificate issuance | Checks your certificate when the front door is saved (**Settings › App hosting**); never issues one |
+| Certificate issuance | Checks your certificate when the front door is saved (**Settings › Hosting**); never issues one |
 | Database servers | Creates databases and logins on the apps database server you name; never the server |
 | Cloud IAM and credentials | On ECR, uses the role you give the executor to create and delete repositories under `canyon/`; creates no role or credential |
 | Where `canyon-server` may connect | Under `run_by: org` it sends the release webhook to the address your admin names, a private one too, and an admin's **Send a test delivery** posts there whenever they ask, answering with the HTTP status it got: so the server answers an admin whether any `https` address they save answers, and how. Restrict the server's egress with your NetworkPolicy, which is the control on both, and open your pipeline's address in it if the pipeline is internal. |
@@ -478,7 +478,7 @@ of its records on every stream. Without it neither starts. Create it once, for e
 `kubectl -n canyon create secret generic canyon-egress --from-literal=token="$(openssl rand -hex 32)"`.
 The server takes the records on port 7781, which its NetworkPolicy admits from the gateway's pods alone.
 The gateway resolves names through your cluster DNS and reaches public addresses on TCP 80 and 443 alone,
-never a private one. **Settings › Outbound** (beta) sends apps' calls through it: each environment's next deploy
+never a private one. **Settings › Outbound calls** (beta) sends apps' calls through it: each environment's next deploy
 or promotion then runs with `HTTPS_PROXY` set to the gateway, and its pods reach nothing else outside.
 While it is on, a promotion or a rollback of a version that ran without it runs through it too, and
 turning it off reaches each environment at its next deploy or promotion. The front-door check that
@@ -574,7 +574,7 @@ Canyon signs its own users in. The client in that Secret must accept each app's
 [How people reach apps](/self-host/front-door/#who-signs-people-in).
 
 Last, set the front door. Sign in at `CANYON_PUBLIC_URL` as one of `CANYON_ADMINS`, open
-**Settings › App hosting**, choose how people sign in to apps, the domain and the address form, and
+**Settings › Hosting**, choose how people sign in to apps, the domain and the address form, and
 save. Saving runs the network and certificate check, and Canyon shows the fix when either fails.
 [How people reach apps](/self-host/front-door/) has the choices, what your OIDC client must accept
 for each, and how sharing with a person depends on the sign-in issuer.
@@ -585,7 +585,7 @@ to it. An overlay may add egress for the executor, as kind's does, but never ing
 
 ## A private sign-in provider for apps routed through Canyon
 
-This is only for apps whose calls go through Canyon's egress gateway (**Settings › Outbound**, beta)
+This is only for apps whose calls go through Canyon's egress gateway (**Settings › Outbound calls**, beta)
 when their sign-in provider isn't public. Such an app reaches no private address, so its sign-in
 sidecars can't reach your provider without this. List the provider's sign-in hosts: `<host>=<address>/32`
 for a provider outside the cluster (`sso.corp.example=10.0.4.20/32`), or `<host>` for one inside it
@@ -729,7 +729,7 @@ aws eks update-addon --cluster-name <cluster> --addon-name vpc-cni \
 ```
 
 Once the update is `ACTIVE`, `kubectl -n kube-system get ds aws-node -o jsonpath='{.spec.template.spec.containers[*].name}'`
-lists `aws-eks-nodeagent`. Then save the front door again in **Settings › App hosting**: the save runs
+lists `aws-eks-nodeagent`. Then save the front door again in **Settings › Hosting**: the save runs
 the check, and the next deploy builds.
 
 Canyon doesn't watch the cluster after a save. If enforcement is turned off, the add-on goes back to

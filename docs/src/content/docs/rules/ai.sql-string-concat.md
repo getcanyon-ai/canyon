@@ -43,7 +43,7 @@ until the code changes or someone approves it.
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Policies.
+An admin can set the rule to Off or Blocking under Guardrails → Rules.
 
 With this rule Off, or on a Canyon with no AI model, the files Opengrep can't read are listed as not
 checked under `sql.string-concat`. An admin can't set this rule to Blocking without a model. If the

@@ -70,7 +70,7 @@ lists each one with **Approve**, for an admin, or a responder who didn't start t
 covers that package's name and version across rebuilds. If your lockfile names
 the package and it got its advisory after the app's review, review it again: deploy it again, and the
 new review reports it as an ordinary finding, which you fix or have approved as any other.
-An admin can set the rule to Off or Blocking under Guardrails → Policies. Set to Blocking, it stops a deploy for its high
+An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
 and critical findings.
 
 Trivy runs only while [Findings from trivy](/rules/sarif.trivy/) (`sarif.trivy`) is Advisory or

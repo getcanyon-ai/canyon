@@ -10,7 +10,7 @@ nobody needs the app's connection string and nobody pastes a database password i
 You need to be a contributor or an owner of the app. Viewers see nothing of its data.
 
 This works on the app's preview database. Production data isn't available in this release.
-Database sessions are off until an admin turns them on in **Settings › Databases**.
+Database sessions are off until an admin turns them on in **Settings › Hosting**.
 
 ## Run one statement
 

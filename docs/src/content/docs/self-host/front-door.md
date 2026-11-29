@@ -4,7 +4,7 @@ description: The front door, defined once. The address an app answers at, who si
 ---
 
 "The front door is how people get to an app on this Canyon: the address it answers at, and who signs
-them in before the app sees them." That is how the dashboard puts it, in **Settings › App hosting**,
+them in before the app sees them." That is how the dashboard puts it, in **Settings › Hosting**,
 under *How people reach apps*, where an admin sets it. Every other page that says *front door*
 means this.
 
@@ -29,14 +29,14 @@ flowchart TD
   server -->|"Canyon's identity token"| app
 ```
 
-Settings › App hosting says so on a Docker host: "This Canyon runs apps on Docker and serves them
+Settings › Hosting says so on a Docker host: "This Canyon runs apps on Docker and serves them
 itself, so there's nothing to set here."
 
 ## On Kubernetes
 
-An admin sets three things in **Settings › App hosting**. Until they are saved, no app can run: a
+An admin sets three things in **Settings › Hosting**. Until they are saved, no app can run: a
 deploy ends "Nobody can reach an app until this is set, so no app can run on this Canyon yet. An admin sets it in
-Settings › App hosting."
+Settings › Hosting."
 
 - **The domain** apps live under: Canyon's own host, unless the admin names another.
 - **The address form**: how an app's address is built from the domain. `app.env.domain` gives
@@ -186,7 +186,7 @@ change the front door."
 A grant to a person, once they have signed in to Canyon, opens an app only when the front door's
 token comes from Canyon's own issuer, `CANYON_OIDC_ISSUER`. A grant to someone who hasn't signed in
 yet matches their address on any front door. With any other issuer, people still open apps through
-group and **everyone** grants, Settings › App hosting says so in an amber line, and each app's
+group and **everyone** grants, Settings › Hosting says so in an amber line, and each app's
 sidecar logs the first token from that issuer.
 
 Entra ID gives a person a different subject for each client, so there the front door must use

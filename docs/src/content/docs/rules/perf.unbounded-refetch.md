@@ -42,7 +42,7 @@ until the code changes or someone approves it.
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Policies.
+An admin can set the rule to Off or Blocking under Guardrails → Rules.
 
 On a Canyon with no AI model, the AI review reads nothing, and an admin can't set this rule to
 Blocking. If the model is removed while the rule is Blocking, every deploy carries one blocking

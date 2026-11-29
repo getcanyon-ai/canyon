@@ -79,5 +79,32 @@
     "discovery_note": "",
     "hand_off_needs": [],
     "probe_note": "Not checked on this cluster: Canyon builds nothing here until a save finds NetworkPolicy enforced, so no deploy goes through, whoever runs the apps. This cluster does not enforce NetworkPolicy, so an app's port could be reached without signing in. Turn enforcement on (on EKS: enableNetworkPolicy \"true\" and NETWORK_POLICY_ENFORCING_MODE \"strict\" in the vpc-cni add-on) and save again."
+  },
+  "get_member": {
+    "runtime": "kubernetes",
+    "default_domain": "canyon.meridian.example",
+    "front_door": {
+      "choice": 1,
+      "gateway": "oidc",
+      "issuer": "https://login.meridian.example",
+      "audience": "canyon-gateway",
+      "jwks_url": "https://login.meridian.example/keys",
+      "domain": "apps.meridian.example",
+      "form": "app-env.domain",
+      "set_by": {
+        "kind": "person",
+        "subject": "dana@meridian.example",
+        "display": "Dana Whitfield"
+      },
+      "set_at": "2026-09-27T08:10:00Z",
+      "probed": false,
+      "enforcing": false
+    },
+    "warning": "",
+    "grants_note": "People sign in at this front door through another issuer than Canyon's, so an app shared with a person won't let them in. Sharing with a group or with everyone still does.",
+    "egress_note": "",
+    "discovery_note": "",
+    "hand_off_needs": [],
+    "probe_note": "Not checked on this cluster: Canyon builds nothing here until a save finds NetworkPolicy enforced, so no deploy goes through, whoever runs the apps. This cluster does not enforce NetworkPolicy, so an app's port could be reached without signing in. Turn enforcement on (on EKS: enableNetworkPolicy \"true\" and NETWORK_POLICY_ENFORCING_MODE \"strict\" in the vpc-cni add-on) and save again."
   }
 }

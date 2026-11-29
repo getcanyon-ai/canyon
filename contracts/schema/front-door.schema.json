@@ -2,16 +2,17 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://docs.getcanyon.ai/contracts/schema/front-door.schema.json",
   "title": "Canyon front door (seam 3)",
-  "description": "GET and PUT /api/v1/front-door: how people reach apps on a Kubernetes host. contracts/routes.md (Platform, the front-door row) is canonical; this schema pins the shape. The answer is /run's front_door (contracts/executor.md, On Kubernetes) field for field, without the sign-in client's secret, which is written and never answered. The golden under contracts/testdata/front-door/ is one save told end to end: the body, the refusal a probe answered while the certificate did not cover the form, the answer once it did, and the address a deploy records under it; then the same host's door saved unprobed while a platform webhook is saved, the probe having failed (#2438).",
+  "description": "GET and PUT /api/v1/front-door: how people reach apps on a Kubernetes host. contracts/routes.md (Platform, the front-door row) is canonical; this schema pins the shape. The answer is /run's front_door (contracts/executor.md, On Kubernetes) field for field, without the sign-in client's secret, which is written and never answered. The golden under contracts/testdata/front-door/ is one save told end to end: the body, the refusal a probe answered while the certificate did not cover the form, the answer once it did, and the address a deploy records under it; then the same host's door saved unprobed while a platform webhook is saved, the probe having failed (#2438), and that door as a member reads it, without the alb_arn and cookie that are an admin's detail (#342).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["put", "probe_result", "refusal", "get", "app_url", "get_unprobed"],
+  "required": ["put", "probe_result", "refusal", "get", "app_url", "get_unprobed", "get_member"],
   "properties": {
     "put": { "$ref": "#/definitions/put" },
     "probe_result": { "$ref": "#/definitions/probe_result" },
     "refusal": { "$ref": "#/definitions/refusal" },
     "get": { "$ref": "#/definitions/get" },
     "get_unprobed": { "$ref": "#/definitions/get" },
+    "get_member": { "$ref": "#/definitions/get" },
     "app_url": {
       "type": "object", "additionalProperties": false, "required": ["app", "env", "url"],
       "properties": { "app": { "type": "string", "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$", "maxLength": 55 }, "env": { "enum": ["preview", "prod"] }, "url": { "$ref": "#/definitions/https_url" } }
@@ -28,6 +29,14 @@
       "oneOf": [
         { "properties": { "choice": { "const": 1 }, "gateway": { "const": "oidc" } }, "required": ["gateway", "issuer", "audience", "jwks_url", "cookie"], "not": { "anyOf": [{ "required": ["alb_arn"] }, { "required": ["signin"] }] } },
         { "properties": { "choice": { "const": 1 }, "gateway": { "const": "alb" } }, "required": ["gateway", "alb_arn"], "not": { "anyOf": [{ "required": ["issuer"] }, { "required": ["audience"] }, { "required": ["jwks_url"] }, { "required": ["signin"] }] } },
+        { "properties": { "choice": { "const": 2 } }, "required": ["signin"], "not": { "anyOf": [{ "required": ["gateway"] }, { "required": ["cookie"] }, { "required": ["issuer"] }, { "required": ["audience"] }, { "required": ["jwks_url"] }, { "required": ["alb_arn"] }] } }
+      ]
+    },
+    "answer_rules": {
+      "description": "The choices' rules as the GET answers them: choice_rules, but alb_arn and cookie are an admin's to read, so a member's answer leaves them out (routes.md, the front-door row; #342).",
+      "oneOf": [
+        { "properties": { "choice": { "const": 1 }, "gateway": { "const": "oidc" } }, "required": ["gateway", "issuer", "audience", "jwks_url"], "not": { "anyOf": [{ "required": ["alb_arn"] }, { "required": ["signin"] }] } },
+        { "properties": { "choice": { "const": 1 }, "gateway": { "const": "alb" } }, "required": ["gateway"], "not": { "anyOf": [{ "required": ["issuer"] }, { "required": ["audience"] }, { "required": ["jwks_url"] }, { "required": ["signin"] }] } },
         { "properties": { "choice": { "const": 2 } }, "required": ["signin"], "not": { "anyOf": [{ "required": ["gateway"] }, { "required": ["cookie"] }, { "required": ["issuer"] }, { "required": ["audience"] }, { "required": ["jwks_url"] }, { "required": ["alb_arn"] }] } }
       ]
     },
@@ -64,7 +73,7 @@
         "probed": { "description": "Whether the save that stored this door passed the probe (enforced and ok). Canyon runs no app behind a door that has not; only a choice 1, saved while a platform webhook or a deploy repo is saved, is ever stored without, or a door whose probed a probe_failed refusal on NetworkPolicy cleared (#2507).", "type": "boolean" },
         "enforcing": { "description": "Whether the save that stored this door found NetworkPolicy enforced, whatever the certificate (routes.md, the front-door row; #2507). Nothing builds behind a door that is not, under either run_by.", "type": "boolean" }
       },
-      "allOf": [{ "$ref": "#/definitions/choice_rules" }]
+      "allOf": [{ "$ref": "#/definitions/answer_rules" }]
     },
     "get": {
       "type": "object", "additionalProperties": false, "required": ["runtime", "default_domain", "front_door", "warning", "grants_note", "egress_note", "discovery_note", "hand_off_needs", "probe_note"],

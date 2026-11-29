@@ -382,7 +382,7 @@ outbound calls, database sessions, the licence and telemetry have sections of th
 
 | What | Minimum | Below it |
 |---|---|---|
-| `GET /api/v1/front-door`: how people reach apps, the runtime and default domain, and the notes beside the door | any signed-in member | — (`401` signed out) |
+| `GET /api/v1/front-door`: how people reach apps, the runtime and default domain, and the notes beside the door | any signed-in member | — (`401` signed out); a member's read leaves out the load balancer's ARN and the session cookie, an admin's detail (#342) |
 | `PUT /api/v1/front-door` | admin | `403 admin_required`, before the body is read |
 | `run_by`, where apps run, and `access_grace`, how long a handed-off app keeps letting people in when it can't reach Canyon, on `GET /api/v1/preferences` | any signed-in member | — |
 | `run_by` and `access_grace` on `PUT /api/v1/preferences` | admin | `403 admin_required` |

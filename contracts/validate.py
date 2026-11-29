@@ -3245,6 +3245,10 @@ def seam3_front_door():
     if unprobed["front_door"]["probed"] is not False or unprobed["front_door"]["enforcing"] is not False \
             or not unprobed["probe_note"].startswith(unenforced + " ") or unprobed["front_door"]["choice"] != 1:
         errors.append("front-door: an unprobed door not enforcing is a choice 1 whose probe_note is D5's not-enforcing line and why")
+    # 2e. A member's read (routes.md, the front-door row; #342): the admin's, without alb_arn and cookie, an admin's detail.
+    member = doc["get_member"]
+    if "cookie" not in unprobed["front_door"] or member != {**unprobed, "front_door": {k: v for k, v in unprobed["front_door"].items() if k not in ("alb_arn", "cookie")}}:
+        errors.append("front-door: a member reads the admin's answer without alb_arn and cookie")
     # 3. A deploy's address follows the form.
     a = doc["app_url"]
     if a["url"] != app_address(a["app"], a["env"], door["domain"], door["form"]):

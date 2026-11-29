@@ -108,8 +108,8 @@ Six rules only ever run before production, because they are about going live. Th
 
 ### The rules Canyon ships
 
-<a class="dark:sl-hidden" href="/screens/guardrails-policies-light.webp"><img src="/screens/guardrails-policies-light.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Advisory or Blocking control and an Also before production box, and what it would stop today, such as “3 apps could not promote today”." width="1056" loading="lazy"></a>
-<a class="light:sl-hidden" href="/screens/guardrails-policies-dark.webp"><img src="/screens/guardrails-policies-dark.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Advisory or Blocking control and an Also before production box, and what it would stop today, such as “3 apps could not promote today”." width="1056" loading="lazy"></a>
+<a class="dark:sl-hidden" href="/screens/guardrails-policies-light.webp"><img src="/screens/guardrails-policies-light.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Advisory or Blocking control and an Also before production box, and what it would stop today, such as “9 apps could not reach preview today”, naming five and how many more." width="1056" loading="lazy"></a>
+<a class="light:sl-hidden" href="/screens/guardrails-policies-dark.webp"><img src="/screens/guardrails-policies-dark.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Advisory or Blocking control and an Also before production box, and what it would stop today, such as “9 apps could not reach preview today”, naming five and how many more." width="1056" loading="lazy"></a>
 
 Rules lists every rule Canyon ships, each with its page under [Rules](/rules/):
 

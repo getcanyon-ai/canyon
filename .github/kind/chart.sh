@@ -56,6 +56,9 @@ values=$work/values.yaml
   done
   echo "canyon:"
   echo "  auth: {admins: [admin@canyon.kind.test]}"
+  # kind gives auth.canyon.kind.test no name and no certificate, so the bundled Pocket ID can't be the issuer the server is
+  # ready on (helm.md, What you must set; #243): a public provider's discovery is, with a client id no one signs in with.
+  echo "  oidc: {issuer: https://accounts.google.com, clientId: canyon-kind-check}"
   echo "  kubeAPI: {cidrs: [$api/32, $svc/32]}"
   echo "auth: {pocketId: {users: [{username: admin, email: admin@canyon.kind.test, firstName: Ada, lastName: Admin}]}}"
   echo "infra: {registry: {clusterIP: 10.96.254.10}}" # kind's Service range, where the chart's k3s default is not

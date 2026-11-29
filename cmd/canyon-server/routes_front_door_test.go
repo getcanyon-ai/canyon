@@ -266,6 +266,37 @@ func TestAFrontDoorSaveSaysWhetherPersonGrantsApply(t *testing.T) {
 	}
 }
 
+// The load balancer's ARN, which names the cloud account, and a gateway's session cookie are an admin's detail: an
+// admin's read answers them, a member's the same door without them, at the same level (design/PERMISSIONS.md; #342).
+func TestAMembersFrontDoorReadLeavesOutTheARNAndCookie(t *testing.T) {
+	withOIDC(t)
+	onKubernetes(t)
+	pool, ctx := migrated(t)
+	base, _ := start(t, pool, time.Hour)
+	dana := signedIn(t, ctx, pool, base, "dana@meridian.example", "dana@meridian.example", false)
+	carol := signedIn(t, ctx, pool, base, "sub-carol", "carol@meridian.example", false)
+	fake.ProbeAnswers(executor.ProbeResult{NetworkPolicy: "enforced", Certificate: "ok"})
+	for _, c := range []struct{ name, door, detail string }{
+		{"an oidc gateway's cookie", doorOIDC, "cookie"},
+		{"an alb's ARN", `"choice":1,"gateway":"alb","alb_arn":"` + doorARN + `"`, "alb_arn"},
+	} {
+		if code, _, _ := do(t, dana, http.MethodPut, base+doorPath, `{"form":"app.env.domain",`+c.door+`}`); code != 200 {
+			t.Fatalf("%s, saved: %d %s", c.name, code, lastBody)
+		}
+		_, admin, _ := do(t, dana, http.MethodGet, base+doorPath, "")
+		door, _ := admin["front_door"].(map[string]any)
+		if door[c.detail] == nil {
+			t.Fatalf("%s: the admin's read answers it: %s", c.name, lastBody)
+		}
+		_, member, _ := do(t, carol, http.MethodGet, base+doorPath, "")
+		delete(door, "cookie")
+		delete(door, "alb_arn")
+		if !reflect.DeepEqual(member, admin) {
+			t.Fatalf("%s: a member reads the admin's door without alb_arn and cookie: %s", c.name, lastBody)
+		}
+	}
+}
+
 // grantsNotes is contracts/testdata/front-door/grants-notes.json: doors, Canyon's sign-in's issuer, and the
 // grants_note each answers — D5's lines as the contract pins them, never this package's constants.
 type grantsNotes struct {

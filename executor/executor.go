@@ -1017,7 +1017,13 @@ func (e *Executor) Run(ctx context.Context, req RunRequest) (RunResult, error) {
 		restore(name)
 		return RunResult{}, err
 	}
-	if !answers {
+	if !answers { // an app that stopped or restarted while it was tried is not deaf on port 3000: it did not stay up (#258)
+		switch status, restarts, _, _ := e.status(ctx, name); {
+		case status != "" && status != "running":
+			return RunResult{}, exited("the app did not stay up: its container is " + status)
+		case restarts > 0:
+			return RunResult{}, exited("the app did not stay up: its container restarted")
+		}
 		return RunResult{}, exited(NothingOnPort)
 	}
 	if req.Egress != nil { // the door must answer: an app whose calls out have no door is never left running (contracts/executor.md, Egress)

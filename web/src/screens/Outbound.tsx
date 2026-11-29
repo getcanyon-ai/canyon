@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { allowDestination, ApiError, disallowDestination, dismissEgressRequest, getEgress, getFrontDoor, getProjectEgress, putEgressMode, said, waiting, type EgressDestination, type EgressEnv, type EgressMode, type EgressRequest, type ProjectEgress, type Status } from "../api";
+import { allowDestination, ApiError, disallowDestination, dismissEgressRequest, getEgress, getFrontDoor, getProjectEgress, putEgressMode, said, waiting, type EgressDestination, type EgressEnv, type EgressMode, type EgressRequest, type GatewayPending, type ProjectEgress, type Status } from "../api";
 import { S } from "../strings";
 import { pendingLine } from "../ui/pending";
 import { Age, ago } from "../ui/Age";
+import { AskFirst } from "../ui/AskFirst";
+import { Saved } from "../ui/Saved";
 import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
 import { useMedia } from "../ui/media";
@@ -195,6 +197,24 @@ export const prodPending = (egress: ProjectEgress) => {
 // `Allowed <destination>`: the row leaves its list once the entry is saved, so it is said, politely, never gone unseen.
 export const AllowedLine = ({ line }: { line: string }) => <p aria-live="polite" className="text-md text-ok">{line}</p>;
 export const allowedLine = (name: string) => S.allowed.replace("<destination>", () => name);
+const errorLine = (err: unknown) => said(err);
+
+// What a click on the card did, said where it was done; an Allow's with Undo beside it, which takes the entry back and
+// says what is pending if a gateway hasn't taken it (D16).
+export function SaidLine({ said: what, undone }: { said?: { line: string; undo?: () => Promise<GatewayPending> }; undone: (pending: GatewayPending) => Promise<void> }) {
+  const [undoing, setUndoing] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  if (what === undefined) return <AllowedLine line="" />;
+  const undo = what.undo;
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <AllowedLine line={what.line} />
+      {undo !== undefined && (undoing ? <Button size="sm" disabled reason="Saving…">{S.undo}</Button>
+        : <Button size="sm" variant="ghost" onClick={() => { setUndoing(true); setFailure(null); void undo().then(async (pending) => { setUndoing(false); await undone(pending); }, (err: unknown) => { setUndoing(false); setFailure(errorLine(err)); }); }}>{S.undo}</Button>)}
+      {failure !== null && <span role="alert" className="text-md text-critical">{failure}</span>}
+    </span>
+  );
+}
 
 const REREAD_MS = 30_000; // a recreation changes nothing the status read says: the card reads again on its own
 
@@ -220,11 +240,18 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
   };
   const [read, setRead] = useState<{ egress: ProjectEgress; via: string; mode: unknown; credentials: boolean | undefined } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  const [said, setSaid] = useState<Partial<Record<EnvKey, string>>>({}); // each env's Allowed or Removed <destination>
+  // A read again that fails keeps the card it had, and what a person has open in it, and says so (#274).
+  const [stale, setStale] = useState(false);
+  // each env's Allowed, Dismissed or Removed <destination>, an Allow's with its Undo beside it (D16)
+  const [said, setSaid] = useState<Partial<Record<EnvKey, { line: string; undo?: () => Promise<GatewayPending> }>>>({});
+  // the allowlist entry asked about before it is removed (D16): removing it refuses calls there under Allowlist
+  const [removing, setRemoving] = useState<{ key: EnvKey; entry: string; refusal?: string } | null>(null);
   const latest = useRef(0); // reads overlap: only the newest one's answer is drawn
   const [runtime, setRuntime] = useState<string | null>(null);
   const runtimeRead = useRef<string | null>(null);
   const loader = useRef<() => Promise<void>>(async () => {});
+  const hadRead = useRef(false);
+  hadRead.current = read !== null;
   const deployed = ENVS.map(([key]) => { const env = envs[key]; return env === undefined || waiting(env) ? "" : `${env.package}@${env.deployed_at}`; }).join(" ");
   useEffect(() => {
     let live = true;
@@ -234,10 +261,11 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
       }
       const asked = ++latest.current;
       return Promise.all([getProjectEgress(id), getEgress()]).then(
-        ([egress, host]) => { if (live && asked === latest.current) { setRead({ egress, via: host.via, mode: host.mode, credentials: host.credential_routes }); setFailure(null); tell.current?.(egress); } },
+        ([egress, host]) => { if (live && asked === latest.current) { setRead({ egress, via: host.via, mode: host.mode, credentials: host.credential_routes }); setFailure(null); setStale(false); tell.current?.(egress); } },
         (err: unknown) => {
           if (!live || asked !== latest.current) return;
           if (err instanceof ApiError && err.status === 403 && (err.body as { error?: string } | null)?.error === "team_required") setRead(null);
+          else if (hadRead.current) setStale(true);
           else setFailure("Outbound couldn't be read.");
         },
       );
@@ -283,19 +311,26 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
   const stuck = off && egress.floor === "enforced" && runtime === "docker";
   const admin = level === "admin";
   const reload = () => loader.current();
+  // An Allow acts on one click and offers Undo beside what it did, as Needs you does (D16, D15): the Undo removes the entry
+  // it added, and nothing else.
   const allow = (key: EnvKey) => async (name: string) => {
     const pending = await allowDestination(id, key, name);
-    setSaid((was) => ({ ...was, [key]: pendingLine(pending) ?? allowedLine(name) }));
+    setSaid((was) => ({ ...was, [key]: { line: pendingLine(pending) ?? allowedLine(name), undo: () => disallowDestination(id, key, name) } }));
     await reload();
   };
   const dismiss = (key: EnvKey) => async (name: string) => {
     await dismissEgressRequest(id, key, name);
-    setSaid((was) => ({ ...was, [key]: S.dismissedOne.replace("<destination>", () => name) }));
+    setSaid((was) => ({ ...was, [key]: { line: S.dismissedOne.replace("<destination>", () => name) } }));
     await reload();
   };
   const remove = (key: EnvKey, name: string) => async () => {
     const pending = await disallowDestination(id, key, name);
-    setSaid((was) => ({ ...was, [key]: pendingLine(pending) ?? S.removed.replace("<destination>", () => name) }));
+    setRemoving(null);
+    setSaid((was) => ({ ...was, [key]: { line: pendingLine(pending) ?? S.removed.replace("<destination>", () => name) } }));
+    await reload();
+  };
+  const undone = (key: EnvKey) => async (pending: GatewayPending) => {
+    setSaid((was) => ({ ...was, [key]: pendingLine(pending) === null ? undefined : { line: pendingLine(pending)! } }));
     await reload();
   };
   const [listed, afterList] = S.allowlist.split("<entries>");
@@ -305,12 +340,13 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
       {/* The card's own line, the app its subject; an env's label keeps the fragment canyon status says (#2723). */}
       {open && !perEnv && <p role="note" className="text-md text-amber">{runtime === null ? S.floorCardUnread : runtime === "kubernetes" ? S.floorCardKube : linked(admin ? S.floorCardAdmin : S.floorCard, admin)}</p>}
       {stuck && <p role="note" className="text-md text-amber">{linked(admin ? S.offStillThrough : S.offStillThroughAsk, admin)}</p>}
+      {stale && <p role="note" className="text-md text-amber">{S.outboundStale}</p>}
       {ENVS.map(([key, name]) => {
         if (envs[key] === undefined) { // the first promotion answers the same line: its env has nothing else to say yet
           return key === "prod" && prodRefuses(egress).length > 0 && (
             <section key={key} aria-label={`${name} outbound`} className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               <h3 className="text-md font-medium">{name}</h3>
-              <AllowedLine line={said[key] ?? ""} />
+              <SaidLine said={said[key]} undone={undone(key)} />
               <ProdRefuses names={prodRefuses(egress)} allow={allow(key)} />
             </section>
           );
@@ -342,10 +378,17 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
               <p className="text-md text-text-dim">
                 {listed}
                 {env.allowed.map((entry, at) => (
-                  <span key={entry}>{at > 0 && ", "}{entry} <EntryButton word={S.remove} busy="Removing…" label={`Remove ${entry}`} act={remove(key, entry)} /></span>
+                  <span key={entry}>{at > 0 && ", "}{entry} <Button size="sm" label={`Remove ${entry}`} onClick={() => setRemoving({ key, entry })}>{S.remove}</Button></span>
                 ))}
                 {afterList}
               </p>
+            )}
+            {removing?.key === key && (
+              <AskFirst question={S.allowRemoveAsk.replace("<destination>", () => removing.entry).replace("<env>", () => name)} yes={S.allowRemoveYes} danger
+                onYes={() => void remove(key, removing.entry)().catch((err: unknown) => setRemoving({ ...removing, refusal: errorLine(err) }))} onNo={() => setRemoving(null)}>
+                <p className="text-md">{S.allowRemoveMeans.replace("<env>", () => name)}</p>
+                {removing.refusal !== undefined && <p role="alert" className="text-md text-critical">{removing.refusal}</p>}
+              </AskFirst>
             )}
             {/* An owner's own allowlist, under the org's observe: what switching back would let through, to everyone; who
                 changes it is said once, in the mode line, to whoever can't (changes, the controls' own check). */}
@@ -353,7 +396,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
             {through && (!changes
               ? <p className="text-md text-text-faint">{ask === null ? S.modeOwner : `${S.modeOwner} ${ask}`}</p>
               : <EnvMode id={id} env={key} name={name} read={env} orgMode={orgMode} platform={egress.platform} admin={level === "admin"} saved={reload} allow={allow(key)} />)}
-            {!org(key) && <AllowedLine line={said[key] ?? ""} />}
+            {!org(key) && <SaidLine said={said[key]} undone={undone(key)} />}
             {!org(key) && dismissed.length > 0 && <Requests heading={S.dismissedHeading} rows={dismissed} allow={allow(key)} dismiss={dismiss(key)} />}
             {key === "prod" && !org(key) && prodRefuses(egress).length > 0 && <ProdRefuses names={prodRefuses(egress)} allow={allow(key)} />}
             {!org(key) && (
@@ -372,7 +415,6 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
 }
 
 const NOTE = "text-md text-text-dim";
-const CARD = "grid grid-cols-[minmax(0,1fr)] gap-2 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 type Choice = "org" | EgressMode;
 
 // An env's own mode (contracts/routes.md, PUT /api/v1/projects/:id/egress/:env/mode): the org's, null, or
@@ -385,15 +427,13 @@ function EnvMode({ id, env, name, read, orgMode, platform, admin, saved, allow }
 }) {
   const current: Choice = read.app_mode ?? "org";
   const [choice, setChoice] = useState<Choice>(current);
-  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null); // a gateway replica that hadn't taken the saved mode (#2789)
+  const [saved_, setSaved] = useState(false);
   const live = useRef(true);
-  const yes = useRef<HTMLButtonElement>(null);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  useEffect(() => { setChoice(current); setAsking(false); }, [current]);
-  useEffect(() => { if (asking) yes.current?.focus(); }, [asking]);
+  useEffect(() => { setChoice(current); }, [current]);
   const choices: [Choice, string][] = [["org", S.modeFollow.replace("<mode>", () => modeWord(orgMode))], ["allowlist", S.modeAllowlist]];
   if (current === "observe" || (admin && orgMode === "allowlist")) choices.push(["observe", S.modeObserve]);
   const after = choice === "org" ? orgMode : choice;
@@ -406,14 +446,17 @@ function EnvMode({ id, env, name, read, orgMode, platform, admin, saved, allow }
     setPending(null);
     try {
       const left = await putEgressMode(id, env, choice === "org" ? null : choice);
-      if (live.current) setPending(pendingLine(left));
+      if (live.current) { setPending(pendingLine(left)); setSaved(true); }
     } catch (err) {
       if (live.current) { setRefusal(said(err)); setChoice(current); }
     }
     await saved();
-    if (live.current) { setBusy(false); setAsking(false); }
+    if (live.current) setBusy(false);
   };
-  const ask = refused.length === 0 ? S.envModeAskNone : refused.length === 1 ? S.envModeAskOne : S.envModeAsk.replace("<n>", () => String(refused.length));
+  // A mode changes what the env's running app may call, so a choice asks first, saying what changes (D16): a narrowing
+  // with what it would refuse, each with Allow; any other with what the env then lets through.
+  const ask = narrows ? (refused.length === 0 ? S.envModeAskNone : refused.length === 1 ? S.envModeAskOne : S.envModeAsk.replace("<n>", () => String(refused.length)))
+    : S.envModeAskWiden.replace("<mode>", () => modeWord(after));
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <fieldset disabled={busy} className="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -421,30 +464,19 @@ function EnvMode({ id, env, name, read, orgMode, platform, admin, saved, allow }
         {choices.map(([value, word]) => (
           <label key={value} className="flex items-center gap-1.5 text-md has-disabled:text-text-faint">
             <input type="radio" name={`egress-mode-${env}`} checked={choice === value} disabled={value === "observe" && !admin}
-              onChange={() => { setChoice(value); setAsking(false); setRefusal(null); }} />
+              onChange={() => { setChoice(value); setRefusal(null); setSaved(false); }} />
             {word}
           </label>
         ))}
       </fieldset>
       {refusal !== null && <p role="alert" className="text-md text-critical">{refusal}</p>}
-      {pending !== null && <p role="status" className="text-md text-amber">{pending}</p>}
+      {choice === current && saved_ && <Saved then={S.modeSavedThen} pending={pending} />}
       {choice !== current && (
-        <div className={CARD}>
-          {narrows && <p className={NOTE}>{S.modeNow}</p>}
+        <AskFirst question={ask.replace("<env>", () => name)} yes={narrows ? S.modeYes : S.envModeYesWiden} danger={narrows} busy={busy}
+          onYes={() => void save()} onNo={() => setChoice(current)}>
+          {narrows ? <p className={NOTE}>{S.modeNow}</p> : <p className={NOTE}>{after === "allowlist" ? S.modeAllowlistNote : S.modeObserveNote}</p>}
           {narrows && refused.length > 0 && <Refusals rows={refused} allow={allow} />}
-          {asking
-            ? (
-              <>
-                <p className="text-base">{ask.replace("<env>", () => name)}</p>
-                <span className="flex flex-wrap gap-2">
-                  {busy ? <Button disabled reason="Saving…">{S.modeYes}</Button> : <Button variant="danger" ref={yes} onClick={() => void save()}>{S.modeYes}</Button>}
-                  <Button variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
-                </span>
-              </>
-            )
-            : <span className="flex">{busy ? <Button disabled reason="Saving…" label={`Save ${name}'s mode`}>Save</Button>
-              : <Button variant="primary" label={`Save ${name}'s mode`} onClick={() => (narrows ? setAsking(true) : void save())}>Save</Button>}</span>}
-        </div>
+        </AskFirst>
       )}
     </div>
   );

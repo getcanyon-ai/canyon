@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { allowDestination, ApiError, caOf, getAuthConfig, getEgress, getFrontDoor, getPreferences, getProject, getProjectEgress, getScannerData, listProjectIds, putEgress, putFrontDoor, recreateNetwork, reduced, said, type AddressForm, type EgressDestination, type EgressCaps, type EgressMode, type EgressSetting, type FrontDoor, type FrontDoorEdit, type FrontDoorRead, type Preferences, type ScanDB } from "../api";
+import { allowDestination, ApiError, disallowDestination, caOf, getAuthConfig, getEgress, getFrontDoor, getPreferences, getProject, getProjectEgress, getScannerData, listProjectIds, putEgress, putFrontDoor, recreateNetwork, reduced, said, type AddressForm, type EgressDestination, type EgressCaps, type EgressMode, type EgressSetting, type FrontDoor, type FrontDoorEdit, type FrontDoorRead, type Preferences, type ScanDB } from "../api";
 import { S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { Age, age } from "../ui/Age";
@@ -16,7 +16,7 @@ import { isAdmin, OrganisationSettings, PeopleSettings, Sessions } from "./OrgSe
 import { pendingLine } from "../ui/pending";
 import { Saved } from "../ui/Saved";
 import { useUnsaved } from "../ui/Unsaved";
-import { AllowedLine, allowedLine, Refusals, wouldRefuse } from "./Outbound";
+import { allowedLine, Refusals, SaidLine, wouldRefuse } from "./Outbound";
 import { DatabasesSettings } from "./Databases";
 import { OutboundKeys, subCAEnding } from "./OutboundKeys";
 import { PatchingSettings } from "./Patching";
@@ -442,7 +442,8 @@ function OutboundSettings() {
   // a gateway replica that hadn't taken a saved change, said in place of its confirmation (#2789): via's and the mode's
   const [viaPending, setViaPending] = useState<string | null>(null);
   const [modePending, setModePending] = useState<string | null>(null);
-  const [allowed, setAllowed] = useState(""); // Allowed <destination>, once an Allow in the list is saved
+  // Allowed <destination>, once an Allow in the list is saved, with Undo beside it as everywhere an Allow is (D16, D15)
+  const [allowed, setAllowed] = useState<{ line: string; undo?: () => Promise<string | null> } | undefined>(undefined);
   const [asking, setAsking] = useState<string | null>(null); // the app whose Recreate asks first
   // The envs Canyon runs of the app asked about, which the recreation starts again (the app's read, #2774): the question
   // names them, and none while the read is unanswered or failed.
@@ -527,7 +528,7 @@ function OutboundSettings() {
   const chooseVia = (to: EgressSetting["via"]) => {
     setVia(to);
     setViaSaved(false);
-    setAllowed("");
+    setAllowed(undefined);
     setViaPending(null);
     if (to === "canyon" && read?.via === "off" && read.mode === "allowlist") void weigh(true);
   };
@@ -535,12 +536,12 @@ function OutboundSettings() {
     setMode(to);
     setModeSaved(false);
     setModePending(null);
-    setAllowed("");
+    setAllowed(undefined);
     if (to === "allowlist" && read?.mode !== "allowlist") void weigh(false);
   };
   const allow = (app: string, env: "preview" | "prod") => async (name: string) => {
     const pending = await allowDestination(app, env, name);
-    if (live.current) setAllowed(pendingLine(pending) ?? allowedLine(name));
+    if (live.current) setAllowed({ line: pendingLine(pending) ?? allowedLine(name), undo: () => disallowDestination(app, env, name) });
     await weigh(viaRefuses, true);
   };
   const saveRoutes = async () => {
@@ -597,7 +598,7 @@ function OutboundSettings() {
           <Refusals rows={group.rows} allow={allow(group.app, group.env)} />
         </section>
       ))}
-      <AllowedLine line={allowed} />
+      <SaidLine said={allowed} undone={async (pending) => { setAllowed(pendingLine(pending) === null ? undefined : { line: pendingLine(pending)! }); await weigh(viaRefuses, true); }} />
     </>
   );
   const reading = impact === "reading" || impact === null;
@@ -692,14 +693,14 @@ function OutboundSettings() {
           {listed !== null && (<>
             <h2 className="mt-6 text-base font-semibold">{S.recreateHeading}</h2>
             <p className={NOTE}>{S.recreateNote}</p>
-            {listed === undefined ? <p className="mt-1 text-md text-critical">The networks to recreate couldn't be read.</p>
+            {listed === undefined ? <p className="mt-1 text-md text-critical">The apps to restart couldn't be read.</p>
               : listed.length === 0 ? <p className={NOTE}>None.</p> : (
                 <ul className="mt-2 grid gap-2">
                   {listed.map((app) => (
                     <li key={app} className="grid gap-1.5">
                       <span className="flex flex-wrap items-center gap-3">
                         <span className="font-mono text-base">{app}</span>
-                        {asking !== app && <Button size="sm" label={`Recreate ${app}'s network`} onClick={() => askAbout(app)}>Recreate</Button>}
+                        {asking !== app && <Button size="sm" label={`Restart ${app} on the new setting`} onClick={() => askAbout(app)}>Restart</Button>}
                       </span>
                       {asking === app && (
                         <div className={`${CARD} grid gap-2`}>

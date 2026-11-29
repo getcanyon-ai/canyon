@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { S } from "../strings";
+import { S, SAVE } from "../strings";
 import { AppSource } from "./AppSource";
 
 function server(role: "admin" | "member") {
@@ -23,8 +23,16 @@ describe("AppSource", () => {
     expect(screen.getByRole("link", { name: "github.com/acme/platform" }).getAttribute("href")).toBe("https://github.com/acme/platform");
     expect(screen.getByText("apps/billing")).toBeDefined();
     fireEvent.click(await screen.findByRole("button", { name: "Unlink" }));
+    // unlinking stops pushes reaching the app, so it asks first, saying what stops, and Cancel sends nothing (D16)
+    const ask = within(screen.getByRole("group", { name: "Unlink this app from acme/platform?" }));
+    expect(ask.getByText(S.githubUnlinkMeans.replace("<app>", S.sourceThisApp))).toBeDefined();
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(sent).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Unlink this app from acme/platform?" })).getByRole("button", { name: S.githubUnlinkYes }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(sent).toEqual(["DELETE /api/v1/projects/funny-snake-4k2/repository"]);
+    expect(await screen.findByText(SAVE.saved)).toBeDefined();
   });
 
   it("lets a contributor link the app by owner/name, and says what their GitHub account needs", async () => {
@@ -88,6 +96,11 @@ describe("AppSource", () => {
     const changed = vi.fn();
     const { unmount } = render(<AppSource id="funny-snake-4k2" link={link} autoDeploy={false} owner team changed={changed} />);
     fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(S.autoDeploy) }));
+    // it changes what runs in preview, so it asks first, saying what changes, and nothing is sent before yes (D16)
+    const ask = within(screen.getByRole("group", { name: S.autoDeployAskOn }));
+    expect(ask.getByText(S.autoDeployMeansOn)).toBeDefined();
+    expect(sent).toEqual([]);
+    fireEvent.click(ask.getByRole("button", { name: S.autoDeployYesOn }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
     expect(sent).toEqual(['PUT /api/v1/projects/funny-snake-4k2/auto-deploy {"auto_deploy":true}']);
     unmount();

@@ -305,6 +305,14 @@ export const S = {
   githubSecretSave: "Save client secret",
   githubRepositories: "Repositories",
   githubImportsWarning: "Every new repository in <org> becomes a Canyon app. Turn this on only if <org> holds Canyon apps alone.",
+  // The questions before auto-deploy changes either way (D16), what changes, and their answers; and the app as an unlink names it.
+  autoDeployAskOn: "Deploy each push to preview?",
+  autoDeployAskOff: "Stop deploying each push to preview?",
+  autoDeployMeansOn: "A push to the default branch replaces what runs in preview once its review passes.",
+  autoDeployMeansOff: "Preview keeps what runs there until someone deploys to it.",
+  autoDeployYesOn: "Turn on auto-deploy",
+  autoDeployYesOff: "Turn off auto-deploy",
+  sourceThisApp: "this app",
   autoDeploy: "Auto-deploy pushes to preview",
   autoDeployNote: "A push to the default branch deploys to preview once its review passes. Production is always a person's call.",
   autoDeployOn: "Pushes deploy to preview",
@@ -365,21 +373,21 @@ export const S = {
   viaOff: "Off",
   viaOffNote: "Apps call out directly.",
   // Under Off, the apps whose network predates it, which still go through Canyon until it is recreated (#2723).
-  viaOffStillOne: "<app> still goes through Canyon until you recreate its network below.",
-  viaOffStill: "<apps> still go through Canyon until you recreate their networks below.",
+  viaOffStillOne: "<app> still goes through Canyon until you restart it on the new setting below.",
+  viaOffStill: "<apps> still go through Canyon until you restart them on the new setting below.",
   // Kubernetes, which has no network to recreate: an app keeps the policy it was deployed under until its next deploy.
   viaOffKube: "Apps deployed while this was Through Canyon still go through it until their next deploy.",
   viaCanyon: "Through Canyon",
   viaCanyonNote: "Apps call out through Canyon, which records each destination.",
-  recreateHeading: "Networks to recreate",
-  recreateNote: "These apps still run on their old network. Recreating one restarts it, production included, on the network this setting gives it. If that fails, the app stays stopped until you recreate it again.",
-  recreateAsk: "Recreate <app>'s network? Its production and preview restart on the network this setting gives it. If that fails, they stay stopped until you recreate it again.",
+  recreateHeading: "Apps to restart on the new setting",
+  recreateNote: "These apps still run as the setting was before. Restarting one, production included, puts it on this setting. If that fails, the app stays stopped until you try again.",
+  recreateAsk: "Restart <app> on the new setting? Its production and preview restart. If that fails, they stay stopped until you try again.",
   // The same question naming only the environment Canyon runs of the app, or none while its read is unanswered (#2774).
-  recreateAskPreview: "Recreate <app>'s network? Its preview restarts on the network this setting gives it. If that fails, it stays stopped until you recreate it again.",
-  recreateAskProd: "Recreate <app>'s network? Its production restarts on the network this setting gives it. If that fails, it stays stopped until you recreate it again.",
-  recreateAskUnread: "Recreate <app>'s network? Each of its environments that Canyon runs restarts on the network this setting gives it. If that fails, they stay stopped until you recreate it again.",
-  recreateYes: "Recreate the network",
-  recreating: "Recreating <app>'s network…",
+  recreateAskPreview: "Restart <app> on the new setting? Its preview restarts. If that fails, it stays stopped until you try again.",
+  recreateAskProd: "Restart <app> on the new setting? Its production restarts. If that fails, it stays stopped until you try again.",
+  recreateAskUnread: "Restart <app> on the new setting? Each of its environments that Canyon runs restarts. If that fails, they stay stopped until you try again.",
+  recreateYes: "Restart on the new setting",
+  recreating: "Restarting <app> on the new setting…",
   // The org's mode, below how apps call out, and an app env's on its Outbound card (#2422).
   mode: "What apps may call",
   modeObserve: "Observe",
@@ -428,6 +436,9 @@ export const S = {
   modeOwner: "Only an owner or an admin can change this environment's mode.",
   envModeAsk: "Refuse <n> destinations in <env> now? Canyon refuses its calls to them until they're allowed.",
   envModeAskOne: "Refuse 1 destination in <env> now? Canyon refuses its calls to it until it's allowed.",
+  // The question before an env's mode changes to one that refuses nothing more (D16), and its answer.
+  envModeAskWiden: "Change what <env> may call to <mode>?",
+  envModeYesWiden: "Change it",
   envModeAskNone: "Switch <env> to allowlist now? Canyon refuses its calls to any destination not on its allowlist.",
   // Through Canyon saved while the org's mode is allowlist starts refusing too, at each app's next deploy (#2422's review).
   viaUnderAllowlist: "The org's mode is Allowlist, so once apps' calls go through Canyon, each app environment that follows it gets only what its allowlist allows.",
@@ -445,6 +456,12 @@ export const S = {
   // Each allowlist entry's Remove, a narrowing, and the line once it is gone (#2561).
   remove: "Remove",
   removed: "Removed <destination>",
+  // The question before an allowlist entry is removed (D16), what stops, and its answer.
+  allowRemoveAsk: "Remove <destination> from <env>'s allowlist?",
+  allowRemoveMeans: "Under Allowlist, Canyon refuses <env>'s calls to it at once.",
+  allowRemoveYes: "Remove it",
+  // The Outbound card when a read again fails: it keeps what it read, and what is open in it (#274).
+  outboundStale: "Outbound couldn't be read again, so this is what it was a moment ago.",
   refusedOnce: "Not allowed once, <age>",
   refusedMany: "Not allowed <n> times, last <age>",
   dismiss: "Dismiss",
@@ -478,15 +495,15 @@ export const S = {
   // Under an env's table holding one of those rows: prod.egress-allowed's how-to-fix (gate/policy/canonical.go), byte for byte.
   egressHowToFix: "A person allows each host name in Canyon's dashboard; anything else has to change in the code.",
   // The Outbound card's own line under its heading while the app's calls may go around Canyon, by the host's runtime (#2723).
-  floorCard: "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can recreate its network in Settings › Outbound.",
+  floorCard: "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can restart it on the new setting in Settings › Outbound.",
   floorCardKube: "This app's calls may skip Canyon, so Canyon may not record or refuse them. Its next deploy or promotion fixes this.",
   floorCardUnread: "This app's calls may skip Canyon, so Canyon may not record or refuse them.",
   // The same line to an admin, who recreates it: Settings › Outbound is a link (#2774).
-  floorCardAdmin: "This app's calls may skip Canyon, so Canyon may not record or refuse them. Recreate its network in Settings › Outbound.",
+  floorCardAdmin: "This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound.",
   // The card under Off while the app's network still sends its calls through Canyon, as Settings › Outbound says (#2774):
   // an admin's, with the link; anyone else's; and the note beside the 30 days' destinations.
-  offStillThrough: "Outbound is Off, but this app's calls still go through Canyon until you recreate its network in Settings › Outbound.",
-  offStillThroughAsk: "Outbound is Off, but this app's calls still go through Canyon until its network is recreated. Ask an admin to recreate it.",
+  offStillThrough: "Outbound is Off, but this app's calls still go through Canyon until you restart it on the new setting in Settings › Outbound.",
+  offStillThroughAsk: "Outbound is Off, but this app's calls still go through Canyon until it restarts on the new setting. Ask an admin to restart it.",
   outboundOffNote: "Outbound is Off",
   prodRefuses: "Preview connected to these in the last 30 days, and production doesn't allow them:",
   // Settings › Outbound's fold over the limits, the gateway replicas and the certificates (#118).
@@ -525,9 +542,16 @@ export const S = {
   routeOwnerOnly: "Only an owner of the app or an admin can change a credential moved from a secret.",
   routeNoDestination: "Allow a destination first: Canyon adds credentials only to destinations on the allowlist.",
   routeValueNote: "Canyon never shows it again.",
-  routePlaceholderNote: "Optional. Canyon puts canyon-adds-the-real-key in this variable, so code that expects a key starts. Every call gets the real one.",
+  routePlaceholderNote: "Canyon puts canyon-adds-the-real-key in this variable, so code that expects a key starts. Every call gets the real one.",
   routeSaved: "Saved. Canyon adds it to <env>'s calls to <destination>.",
   routeRemoved: "Removed the credential for <destination>.",
+  // The question before a credential is removed (D16), what stops, and its answer; the forms' Saves.
+  routeRemoveAsk: "Remove the credential for <destination>?",
+  routeRemoveMeans: "Canyon stops adding it at once, so <env>'s calls there that need it fail.",
+  routeRemoveYes: "Remove the credential",
+  routeSave: "Save the credential",
+  routeMove: "Move the secret",
+  routePlaceholderLabel: "Variable for a stand-in key (optional)",
   routeMoveNote: "The app stops getting the secret: Canyon adds its value to the calls instead.",
   routeMoveNone: "This environment has no secret to move.",
   routeMoved: "Moved <secret> into a credential for <destination>.",
@@ -786,6 +810,15 @@ export const S = {
   needAccess: "<who> asked for access to <app>.",
   needAccessWhy: "They can't open it until an owner or an admin adds them. Asked <age>.",
   addReadOnly: "Add as read-only",
+  // The questions before a grant changes (D16): a level either way, or a removal, which ends someone's access.
+  accessLevelAsk: "Change <who>'s access to <access>?",
+  accessLevelYes: "Change their access",
+  accessOwnerMeans: "They can change the app, and who can open it.",
+  accessContributorMeans: "They can change the app, but not who can open it.",
+  accessViewerMeans: "They can open the app, but not change it.",
+  accessRemoveAsk: "Remove <who>'s access?",
+  accessRemoveMeans: "They can no longer open this app, unless another grant still lets them.",
+  accessRemoveYes: "Remove access",
   needAdded: "Added <who> as read-only. They can open it within about a minute.",
   needRequestDismissed: "Dismissed <who>'s request. They can ask again.",
   // A read-only member's request (its level viewer): to join the team, which Add makes them, a contributor, with no Undo,
@@ -803,9 +836,9 @@ export const S = {
   needUnownedAssign: "Assign one so someone gets its alerts.",
   needNeverReviewed: "<app> has never been reviewed.",
   needNeverReviewedFix: "Deploy or check it so Canyon reviews it.",
-  needRecreateOpen: "<app>'s calls out may skip Canyon until an admin recreates its network in Settings › Outbound.",
-  needRecreateInternal: "<app> still goes through Canyon until an admin recreates its network in Settings › Outbound.",
-  needRecreateUnknown: "Canyon can't tell what network <app> is on: a recreation is under way, or one didn't finish.",
+  needRecreateOpen: "<app>'s calls out may skip Canyon until an admin restarts it on the new setting in Settings › Outbound.",
+  needRecreateInternal: "<app> still goes through Canyon until an admin restarts it on the new setting in Settings › Outbound.",
+  needRecreateUnknown: "Canyon can't tell how <app> calls out: a restart on the new setting is under way, or one didn't finish.",
   needBlockedProdOne: "<app> <version> can't go to production: 1 finding blocks production.",
   needBlockedProdMany: "<app> <version> can't go to production: <n> findings block production.",
   needBlockedProdUnread: "<app> <version> can't go to production: findings block production.",
@@ -818,7 +851,7 @@ export const S = {
   needWillRefuseAllowable: "Production doesn't allow <destinations> yet.",
   needWillRefuseCode: "Nobody can allow <destinations>: the code has to change.",
   allowInProduction: "Allow in production",
-  needRecreateUnknownStopped: "If one didn't finish, the app stays stopped until an admin recreates it again.",
+  needRecreateUnknownStopped: "If one didn't finish, the app stays stopped until an admin restarts it again.",
   openSettingsOutbound: "Open Settings › Outbound",
   // The org's own need on the fleet's Needs attention, an admin's (the fleet read's org_needs; #2725).
   needNotifyFailing: "Canyon can't post to <channel>.",
@@ -843,7 +876,7 @@ export const S = {
   needRowBlockedProd: "<version> can't go to production",
   needRowWillRefuse: "Production won't allow some of what <version> connects to",
   needRowRecreateInternal: "Still goes through Canyon",
-  needRowRecreateUnknown: "Network unknown",
+  needRowRecreateUnknown: "How it calls out is unknown",
   needRowUnknown: "Needs a person",
   needEnvRefused: "<n> refused",
   // The rail's count, and the browser tab's, of the needs the reader's fleet carries.
@@ -1310,6 +1343,7 @@ export const RENAME = {
   title: "Rename…",
   name: "Name",
   idStays: "Only the name changes. Its address, canyon.toml and the CLI keep <id>.",
+  save: "Save the name",
 };
 export const TEARDOWN = {
   takeOffline: "Take <env> offline",
@@ -1406,7 +1440,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "egress.mode.set": "set the <env> outbound mode to <mode>",
   "egress.request": "refused <destination> in <env> and asked a person to allow it",
   "egress.request.dismiss": "dismissed the request to allow <destination> in <env>",
-  "egress.networks.recreate": "recreated the app's network",
+  "egress.networks.recreate": "restarted the app on the new outbound setting",
   // A credential Canyon adds and the roots its certificates are signed under (#2145): never a value, a key or a fingerprint.
   "egress.route.set": "set the credential for <destination> in <env>",
   "egress.route.remove": "removed the credential for <destination> in <env>",
@@ -1510,11 +1544,11 @@ export const AUDIT_UNDEPLOY: Record<string, string> = {
   nothing: "stopped the deploy to <env>; nothing ran there",
 };
 // egress.networks.recreate when its row's failed names the step that failed (#2563).
-export const AUDIT_RECREATE_FAILED = "tried to recreate the app's network, but it failed";
+export const AUDIT_RECREATE_FAILED = "tried to restart the app on the new outbound setting, but it failed";
 // egress.route.set when its row names the secret it moved (detail.secret), and egress.ca.rotate onto an admin's sub-CA
 // (detail.byo) (#2145).
 export const AUDIT_ROUTE_MOVED = "moved the secret <secret> into the credential for <destination> in <env>";
-export const AUDIT_CA_BYO = "made the org's own sub-CA the root of Canyon's credential certificates";
+export const AUDIT_CA_BYO = "made the company's own certificate the root of Canyon's credential certificates";
 // A check's upload (detail.kind "check") reviews a tree and makes no version of the app.
 export const AUDIT_CHECK = "checked <version>";
 // policy.set when the edit places, moves or removes the rule before production (detail.production):

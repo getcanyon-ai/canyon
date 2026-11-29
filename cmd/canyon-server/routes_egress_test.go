@@ -603,11 +603,11 @@ func TestRecreateStoppedSaysEachEnvInWords(t *testing.T) {
 		gone, broke []string
 		want        string
 	}{
-		{nil, []string{"preview"}, "app's network is recreated. Preview didn't start again and stays stopped: recreate it again."},
-		{nil, []string{"prod", "preview"}, "app's network is recreated. Production and preview didn't start again and stay stopped: recreate it again."},
-		{[]string{"prod"}, nil, "app's network is recreated. Production can't start again: the image it ran is no longer on this Canyon, so app needs a new deploy."},
-		{[]string{"prod", "preview"}, nil, "app's network is recreated. Production and preview can't start again: the images they ran are no longer on this Canyon, so app needs a new deploy."},
-		{[]string{"preview"}, []string{"prod"}, "app's network is recreated. Production didn't start again and stays stopped: recreate it again. Preview can't start again: the image it ran is no longer on this Canyon, so app needs a new deploy."},
+		{nil, []string{"preview"}, "app is on the new setting. Preview didn't start again and stays stopped: restart it again."},
+		{nil, []string{"prod", "preview"}, "app is on the new setting. Production and preview didn't start again and stay stopped: restart it again."},
+		{[]string{"prod"}, nil, "app is on the new setting. Production can't start again: the image it ran is no longer on this Canyon, so app needs a new deploy."},
+		{[]string{"prod", "preview"}, nil, "app is on the new setting. Production and preview can't start again: the images they ran are no longer on this Canyon, so app needs a new deploy."},
+		{[]string{"preview"}, []string{"prod"}, "app is on the new setting. Production didn't start again and stays stopped: restart it again. Preview can't start again: the image it ran is no longer on this Canyon, so app needs a new deploy."},
 	} {
 		if got := recreateStopped("app", c.gone, c.broke); got != c.want {
 			t.Errorf("gone %v, broke %v: %q, want %q", c.gone, c.broke, got, c.want)
@@ -638,7 +638,7 @@ func TestRecreateNetworksThatFailsLeavesTheAppStopped(t *testing.T) {
 	if code, out, _ := do(t, c, http.MethodPost, base+recreate, `{"app":"claims-portal"}`); code != 502 || out["error"] != "recreate_failed" || running() || fake.Runs.Load() != before {
 		t.Fatalf("an executor call that fails: %d %s, preview running %t, %d /runs; want 502 recreate_failed, the app stopped, nothing started", code, lastBody, running(), fake.Runs.Load()-before)
 	}
-	if want := `{"error":"recreate_failed","message":"claims-portal's network wasn't recreated, so the environments Canyon stopped for it stay stopped. Recreate it again."}`; lastBody != want {
+	if want := `{"error":"recreate_failed","message":"claims-portal didn't restart on the new setting, so the environments Canyon stopped for it stay stopped. Restart it again."}`; lastBody != want {
 		t.Fatalf("an executor call that fails says %s, want %s", lastBody, want)
 	}
 	fake.FailRecreate.Store(false)
@@ -646,13 +646,13 @@ func TestRecreateNetworksThatFailsLeavesTheAppStopped(t *testing.T) {
 	if code, out, _ := do(t, c, http.MethodPost, base+recreate, `{"app":"claims-portal"}`); code != 502 || out["error"] != "recreate_failed" || running() {
 		t.Fatalf("a /run that fails after the stop: %d %s, preview running %t; want 502 naming preview, left stopped", code, lastBody, running())
 	}
-	if want := `{"error":"recreate_failed","message":"claims-portal's network is recreated. Preview didn't start again and stays stopped: recreate it again."}`; lastBody != want {
+	if want := `{"error":"recreate_failed","message":"claims-portal is on the new setting. Preview didn't start again and stays stopped: restart it again."}`; lastBody != want {
 		t.Fatalf("a /run that fails says %s, want %s", lastBody, want)
 	}
 	fake.FailRun = false
 	fake.NoImage.Store(1000) // the image preview ran is gone from this host
 	if code, _, _ := do(t, c, http.MethodPost, base+recreate, `{"app":"claims-portal"}`); code != 502 || running() ||
-		lastBody != `{"error":"recreate_failed","message":"claims-portal's network is recreated. Preview can't start again: the image it ran is no longer on this Canyon, so claims-portal needs a new deploy."}` {
+		lastBody != `{"error":"recreate_failed","message":"claims-portal is on the new setting. Preview can't start again: the image it ran is no longer on this Canyon, so claims-portal needs a new deploy."}` {
 		t.Fatalf("an image gone: %d %s, preview running %t; want 502 saying it needs a new deploy, never to recreate it again", code, lastBody, running())
 	}
 	fake.NoImage.Store(0)

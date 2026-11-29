@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { allowDestination, disallowDestination, dismissEgressRequest, dismissRequest, said, share, unshare, type FleetRow, type Need, type Reduced, type Viewer } from "../api";
+import { allowDestination, disallowDestination, dismissEgressRequest, dismissRequest, getAccess, said, share, unshare, type FleetRow, type Need, type Reduced, type Viewer } from "../api";
 import { S } from "../strings";
 import { pendingLine } from "./pending";
 import { Assign, Claim } from "../screens/Claim";
@@ -197,8 +197,16 @@ export function NeedLine({ app, need, viewer, signedIn, lift, done, here = false
       return (
         <>
           {need.level === "viewer"
+            // Undo gives them back read-only with the roles they had: it takes back all of the add (D16)
             ? <Button size="sm" label={`${S.addToTeam}: ${who(need)} on ${app.name}`}
-              onClick={() => void act(() => share(app.id, "email", email, { level: "contributor", roles: [] }), { line: fill(S.needAddedTeam, values) })}>{S.addToTeam}</Button>
+              onClick={() => {
+                let roles: string[] = [];
+                void act(async () => {
+                  const had = await getAccess(app.id);
+                  roles = (Array.isArray(had?.entries) ? had.entries : []).find((one) => one.kind === "email" && one.grantee === email)?.roles ?? [];
+                  return share(app.id, "email", email, { level: "contributor", roles });
+                }, { line: fill(S.needAddedTeam, values), again: { label: S.undo, run: () => share(app.id, "email", email, { level: "viewer", roles }) } });
+              }}>{S.addToTeam}</Button>
             : <Button size="sm" label={`${S.addReadOnly}: ${who(need)} on ${app.name}`}
             onClick={() => void act(() => share(app.id, "email", email, { level: "viewer", roles: [] }), { line: fill(S.needAdded, values), again: { label: S.undo, run: () => unshare(app.id, "email", email) } })}>{S.addReadOnly}</Button>}
           <Button size="sm" variant="ghost" label={`${S.dismiss} ${who(need)}'s request for ${app.name}`}

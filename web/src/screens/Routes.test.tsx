@@ -148,6 +148,13 @@ describe("an env's credentials", () => {
     const calls = server({ [`DELETE ${PREVIEW_ROUTE}`]: { status: 204, pending: "egress-0" } });
     const saved = card(preview, "contributor");
     fireEvent.click(screen.getByRole("button", { name: "Remove the credential for api.stripe.com" }));
+    // calls that need it fail at once, so it asks first, saying so, and Cancel sends nothing (D16)
+    const ask = within(screen.getByRole("group", { name: "Remove the credential for api.stripe.com?" }));
+    expect(ask.getByText(S.routeRemoveMeans.replace("<env>", "Preview"))).toBeDefined();
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(calls()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Remove the credential for api.stripe.com" }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Remove the credential for api.stripe.com?" })).getByRole("button", { name: S.routeRemoveYes })); // it asks first (D16)
     await screen.findByText(S.gatewayPending); // a member's line names no proxy by its pod (the settings words, #270)
     expect(calls()).toEqual([["DELETE", PREVIEW_ROUTE, undefined]]);
     expect(saved).toHaveBeenCalled();

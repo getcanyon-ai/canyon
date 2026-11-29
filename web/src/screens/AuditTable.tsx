@@ -196,7 +196,7 @@ export function tableWords(event: AuditEvent): { verb: string; rest?: string } |
     }
     case "egress.networks.recreate": {
       const left = Array.isArray(d.stopped) ? d.stopped.map(text).filter(Boolean) : [];
-      return { verb: "Recreated the app's network", rest: `${d.internal === true ? "through Canyon" : "directly, not through Canyon"}${left.length > 0 ? `; ${left.join(" and ")} left stopped` : ""}` };
+      return { verb: "Restarted the app on the new outbound setting", rest: `${d.internal === true ? "through Canyon" : "directly, not through Canyon"}${left.length > 0 ? `; ${left.join(" and ")} left stopped` : ""}` };
     }
     case "rotate platform token": return { verb: "Rotated the platform token" };
     case "rotate platform secret": return { verb: "Replaced the webhook secret" };

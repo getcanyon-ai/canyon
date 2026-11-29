@@ -3,7 +3,10 @@ import { ApiError, dismissRequest, getAccess, said, share, unshare, type AccessR
 import { ACCESS_WORD, S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { Age } from "../ui/Age";
+import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
+import { Saved } from "../ui/Saved";
+import { useUnsaved } from "../ui/Unsaved";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 import { useMedia } from "../ui/media";
 import { CELL, Table, TableWrap } from "../ui/Table";
@@ -15,6 +18,8 @@ const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-bas
 const WORD: Record<Level, string> = ACCESS_WORD;
 const LEVELS = Object.entries(WORD) as [Level, string][];
 const RANK: Record<Level, number> = { viewer: 0, contributor: 1, owner: 2 }; // a group's level, lowered without a licence, never raised
+// What each level lets a person do, said under the question before a level changes (D16).
+const LEVEL_MEANS: Record<Level, string> = { owner: S.accessOwnerMeans, contributor: S.accessContributorMeans, viewer: S.accessViewerMeans };
 const COLUMNS = ["Who", "Access", "Roles", "Added by", "When", "Remove"].map((label, at) => ({ key: String(at), label }));
 
 // How far an app is shared, as the shared line's parts (EXPERIENCE.md D5): its people and its groups,
@@ -96,6 +101,12 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
   const groupsUnlocked = unlocks(licence, "group_sync");
   const phone = useMedia("(max-width: 719px)"); // the table's 640px and the page's gutters
   const sending = useRef(false);
+  // What a grant change asks first (D16): a level either way, or a removal, which ends someone's access.
+  const [asking, setAsking] = useState<{ row: Row; level?: Level } | null>(null);
+  // What the card's last act did: a share's "Saved.", or an answered request's line with Undo beside it (D16, D15).
+  const [did, setDid] = useState<{ line: string; undo?: () => Promise<unknown> } | "saved" | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  useUnsaved(who.trim() !== ""); // someone typed to share with and not shared: leaving asks first (D16)
   // The page's poll carries the counts; when one moves, a grant or a request changed elsewhere.
   const moved = `${access.everyone} ${access.people} ${access.groups} ${access.requests}`;
   useEffect(() => {
@@ -135,7 +146,7 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
     event?.preventDefault();
     if (who.trim() === "") return;
     const body = { level: typed.kind === "everyone" ? "viewer" : level, roles } as const;
-    if (await change(() => share(id, typed.kind, typed.grantee, body))) { setWho(""); setLevel("viewer"); setRoles([]); }
+    if (await change(() => share(id, typed.kind, typed.grantee, body))) { setWho(""); setLevel("viewer"); setRoles([]); setDid("saved"); }
   };
   // The card's own read once it has one, counted as the project read counts (contracts/routes.md): a share or an
   // unshare answers it at once, while the page's counts wait for its next poll (#2560).
@@ -156,11 +167,31 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
   );
   const levelOf = (row: Row) => (row.kind === "everyone" ? WORD[row.level] : (
     <select aria-label={`Access for ${nameOf(row)}`} className={FIELD} value={row.level}
-      onChange={(event) => void change(() => share(id, row.kind, row.grantee, { level: event.target.value as Level, roles: row.roles }))}>
+      onChange={(event) => { setDid(null); setAsking({ row, level: event.target.value as Level }); }}>
       {LEVELS.filter(([key]) => row.kind !== "group" || groupsUnlocked || RANK[key] <= RANK[row.level]).map(([key, word]) => <option key={key} value={key}>{word}</option>)}
     </select>
   ));
-  const remover = (row: Row) => <button type="button" className="text-base text-link" aria-label={`Remove ${nameOf(row)}`} onClick={() => void change(() => unshare(id, row.kind, row.grantee), true)}>Remove</button>;
+  const remover = (row: Row) => <button type="button" className="text-base text-link" aria-label={`Remove ${nameOf(row)}`} onClick={() => { setDid(null); setAsking({ row }); }}>Remove</button>;
+  // A request answered acts on one click and offers Undo beside it, as Needs you does (D16, D15): Undo takes the grant
+  // away again, or, for a read-only member added to the team, gives them back read-only with the roles they had.
+  const answer = (one: AccessRead["requests"][number]) => {
+    const had = read?.entries.find((entry) => entry.kind === "email" && entry.grantee === one.email);
+    const toTeam = one.level === "viewer";
+    const who = one.display || one.email;
+    void change(() => share(id, "email", one.email, { level: toTeam ? "contributor" : "viewer", roles: had?.roles ?? [] }), true).then((taken) => {
+      if (taken) setDid({ line: (toTeam ? S.needAddedTeam : S.needAdded).replace("<who>", () => who),
+        undo: toTeam ? () => share(id, "email", one.email, { level: "viewer", roles: had?.roles ?? [] }) : () => unshare(id, "email", one.email) });
+    });
+  };
+  const undo = (run: () => Promise<unknown>) => {
+    setUndoing(true);
+    void change(async () => { await run(); }).then((taken) => { setUndoing(false); if (taken) setDid(null); });
+  };
+  const question = asking === null ? null : asking.level === undefined
+    ? { ask: S.accessRemoveAsk.replace("<who>", () => nameOf(asking.row)), means: S.accessRemoveMeans, yes: S.accessRemoveYes, danger: true,
+      go: () => change(() => unshare(id, asking.row.kind, asking.row.grantee), true) }
+    : { ask: S.accessLevelAsk.replace("<who>", () => nameOf(asking.row)).replace("<access>", () => WORD[asking.level!]), means: LEVEL_MEANS[asking.level], yes: S.accessLevelYes,
+      danger: RANK[asking.level] < RANK[asking.row.level], go: () => change(() => share(id, asking.row.kind, asking.row.grantee, { level: asking.level!, roles: asking.row.roles })) };
   return (
     <section ref={section} aria-label="Access">
       {/* Closed until asked for, its line on the summary; open while access requests wait on its owners. */}
@@ -198,6 +229,19 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
                 </tr>
               )} />
             </TableWrap>
+          )}
+          {question !== null && (
+            <AskFirst question={question.ask} yes={question.yes} danger={question.danger} onYes={() => void question.go().then((taken) => { if (taken) setAsking(null); })} onNo={() => setAsking(null)}>
+              <p className="text-md">{question.means}</p>
+            </AskFirst>
+          )}
+          {did === "saved" && <Saved />}
+          {did !== null && did !== "saved" && (
+            <span role="status" className="mt-2 flex flex-wrap items-center gap-2 text-md text-ok">
+              {did.line}
+              {did.undo !== undefined && (undoing ? <Button size="sm" disabled reason="Saving…">{S.undo}</Button>
+                : <Button size="sm" variant="ghost" onClick={() => undo(did.undo!)}>{S.undo}</Button>)}
+            </span>
           )}
           {/* the box on its own line, and the access and Share under it, so the button's reason sits under it and never floats (#102) */}
           <form onSubmit={(event) => void add(event)} className="mt-3 grid max-w-[640px] gap-2">
@@ -238,9 +282,10 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
                     <Age at={one.requested_at} />
                     {/* a read-only member asked to join the team: Add makes them a contributor (#2774) */}
                     {one.level === "viewer"
-                      ? <Button size="sm" label={`Add ${one.email} to its team`} onClick={() => void change(() => share(id, "email", one.email, { level: "contributor", roles: [] }), true)}>{S.addToTeam}</Button>
-                      : <Button size="sm" label={`Add ${one.email} as read-only`} onClick={() => void change(() => share(id, "email", one.email, { level: "viewer", roles: [] }), true)}>{S.addReadOnly}</Button>}
-                    <Button size="sm" variant="ghost" label={`Dismiss ${one.email}`} onClick={() => void change(() => dismissRequest(id, one.email), true)}>Dismiss</Button>
+                      ? <Button size="sm" label={`Add ${one.email} to its team`} onClick={() => answer(one)}>{S.addToTeam}</Button>
+                      : <Button size="sm" label={`Add ${one.email} as read-only`} onClick={() => answer(one)}>{S.addReadOnly}</Button>}
+                    <Button size="sm" variant="ghost" label={`Dismiss ${one.email}`}
+                      onClick={() => void change(() => dismissRequest(id, one.email), true).then((taken) => { if (taken) setDid({ line: S.needRequestDismissed.replace("<who>", () => one.display || one.email) }); })}>Dismiss</Button>
                   </li>
                 ))}
               </ul>

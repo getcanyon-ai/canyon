@@ -196,9 +196,9 @@ describe("an audit row's sentence", () => {
     expect(sentence(event("egress.mode.set", { env: "preview", app_mode: { before: "allowlist", after: null } }))).toBe("set the preview outbound mode to the org's");
     expect(sentence(event("egress.request", { env: "prod", destination: "api.stripe.com" }))).toBe("refused api.stripe.com in production and asked a person to allow it");
     expect(sentence(event("egress.request.dismiss", { env: "preview", destination: "api.stripe.com" }))).toBe("dismissed the request to allow api.stripe.com in preview");
-    expect(sentence(event("egress.networks.recreate", { internal: true, started: ["prod", "preview"], stopped: [], failed: null }))).toBe("recreated the app's network");
+    expect(sentence(event("egress.networks.recreate", { internal: true, started: ["prod", "preview"], stopped: [], failed: null }))).toBe("restarted the app on the new outbound setting");
     for (const step of ["network", "record", "start"]) {
-      expect(sentence(event("egress.networks.recreate", { internal: true, started: [], stopped: ["prod"], failed: step }))).toBe("tried to recreate the app's network, but it failed");
+      expect(sentence(event("egress.networks.recreate", { internal: true, started: [], stopped: ["prod"], failed: step }))).toBe("tried to restart the app on the new outbound setting, but it failed");
     }
     const experience = readFileSync(join(import.meta.dirname, "../../../design/EXPERIENCE.md"), "utf8");
     for (const one of ["egress.set", "egress.mode.set", "egress.request", "egress.request.dismiss", "egress.networks.recreate"]) expect(experience).toContain(AUDIT_ACTIONS[one]);
@@ -217,7 +217,7 @@ describe("an audit row's sentence", () => {
       ["egress.route.remove", dana, { env: "prod", destination: "hooks.slack.com" }, "Dana W. removed the credential for hooks.slack.com in production"],
       ["egress.ca.rotate", dana, { root: "f".repeat(64), byo: false, previous }, "Dana W. replaced the root of Canyon's credential certificates"],
       ["egress.ca.rotate", canyon, { root: "f".repeat(64), byo: false, previous }, "Canyon replaced the root of Canyon's credential certificates"],
-      ["egress.ca.rotate", dana, { root: "e".repeat(64), byo: true, previous }, "Dana W. made the org's own sub-CA the root of Canyon's credential certificates"],
+      ["egress.ca.rotate", dana, { root: "e".repeat(64), byo: true, previous }, "Dana W. made the company's own certificate the root of Canyon's credential certificates"],
     ] as const) {
       for (const stacked of [false, true]) {
         const { container, unmount } = render(<ul><AuditRow event={{ ...event(action, detail), actor }} stacked={stacked} /></ul>);

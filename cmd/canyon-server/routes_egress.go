@@ -455,7 +455,7 @@ func (a *app) recreateLocked(ctx context.Context, w http.ResponseWriter, id stri
 		return false
 	}
 	if !free {
-		writeErr(w, http.StatusConflict, "busy", "another app's network is being recreated: recreate this one when it is done", nil)
+		writeErr(w, http.StatusConflict, "busy", "another app is restarting on the new setting: restart this one when it is done", nil)
 		return false
 	}
 	defer func() {
@@ -540,7 +540,7 @@ func (a *app) recreateLocked(ctx context.Context, w http.ResponseWriter, id stri
 	if err != nil { // what it stopped is unknown: its failure says nothing of it, and the audit row claims none
 		a.log.Printf("canyon-server: recreate networks of %s: %v", id, err)
 		audit("network")
-		writeErr(w, http.StatusBadGateway, "recreate_failed", id+"'s network wasn't recreated, so the environments Canyon stopped for it stay stopped. Recreate it again.", nil)
+		writeErr(w, http.StatusBadGateway, "recreate_failed", id+" didn't restart on the new setting, so the environments Canyon stopped for it stay stopped. Restart it again.", nil)
 		return false
 	}
 	if err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error { return runs.SetNetworkTx(ctx, tx, id, &isInternal) }); err != nil { // the network as it is, before any env starts on it
@@ -614,11 +614,11 @@ func recreateStopped(id string, gone, broke []string) string {
 		said := strings.Join(words, " and ")
 		return strings.ToUpper(said[:1]) + said[1:]
 	}
-	said := id + "'s network is recreated."
+	said := id + " is on the new setting."
 	if len(broke) == 1 {
-		said += " " + named(broke) + " didn't start again and stays stopped: recreate it again."
+		said += " " + named(broke) + " didn't start again and stays stopped: restart it again."
 	} else if len(broke) > 1 {
-		said += " " + named(broke) + " didn't start again and stay stopped: recreate it again."
+		said += " " + named(broke) + " didn't start again and stay stopped: restart it again."
 	}
 	if len(gone) == 1 {
 		said += " " + named(gone) + " can't start again: the image it ran is no longer on this Canyon, so " + id + " needs a new deploy."

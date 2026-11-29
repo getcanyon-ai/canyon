@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccessRead, Actor, TeamAccess } from "../api";
-import { S } from "../strings";
+import { S, SAVE } from "../strings";
 import { Access } from "./Access";
 
 // The contract's own access read, share and refusals: a change to their shape breaks this test.
@@ -35,6 +35,9 @@ function server(routes: Record<string, Answer>, licence: unknown = UNLOCKED) {
 }
 const show = (access: TeamAccess, owners: Actor[] = [dana], groups: string[] = []) => render(<Access id="claims-portal" access={access} owners={owners} groups={groups} org="Meridian" auth="oidc" />);
 const row = (name: string) => within(screen.getByText(name).closest("tr")!);
+
+// The yes of the question a grant change asks first (D16).
+const yes = (question: string, word: string) => fireEvent.click(within(screen.getByRole("group", { name: question })).getByRole("button", { name: word }));
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -136,7 +139,44 @@ describe("the Access card", () => {
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(await screen.findByText("Shared with 1 person besides its owners.")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Remove Sam Ortiz" }));
+    yes("Remove Sam Ortiz's access?", S.accessRemoveYes);
     expect(await screen.findByText(S.private)).toBeDefined();
+  });
+
+  // D16, D15: a request answered acts on one click and offers Undo beside it, as Needs you does. Undo takes the grant away
+  // again, leaving none; for a read-only member added to the team it gives them back read-only, with the roles they had.
+  it("answers a request with Undo beside it, which leaves no grant behind", async () => {
+    const sent = server({ [`GET ${ACCESS}`]: { body: golden.read }, [`PUT ${ACCESS}/email/sam%40meridian.example`]: { body: golden.read }, [`DELETE ${ACCESS}/email/sam%40meridian.example`]: { status: 204 } });
+    show(owner);
+    fireEvent.click(await screen.findByRole("button", { name: "Add sam@meridian.example as read-only" }));
+    expect(await screen.findByText(S.needAdded.replace("<who>", "Sam Ortiz"))).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: S.undo }));
+    await waitFor(() => expect(sent()).toContain(`DELETE ${ACCESS}/email/sam%40meridian.example`));
+    expect(sent().filter((one) => !one.startsWith("GET"))).toEqual([`PUT ${ACCESS}/email/sam%40meridian.example {"level":"viewer","roles":[]}`, `DELETE ${ACCESS}/email/sam%40meridian.example`]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: S.undo })).toBeNull());
+  });
+
+  it("adds a read-only member to the team with Undo, which gives them back read-only with their roles", async () => {
+    const viewer = { kind: "email" as const, grantee: "sam@meridian.example", display: "Sam Ortiz", level: "viewer" as const, roles: ["approver"] };
+    const read = { ...golden.read, entries: [...golden.read.entries, viewer], requests: [{ ...golden.read.requests[0]!, level: "viewer" as const }] };
+    const sent = server({ [`GET ${ACCESS}`]: { body: read }, [`PUT ${ACCESS}/email/sam%40meridian.example`]: { body: read } });
+    show(owner);
+    fireEvent.click(await screen.findByRole("button", { name: "Add sam@meridian.example to its team" }));
+    expect(await screen.findByText(S.needAddedTeam.replace("<who>", "Sam Ortiz"))).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: S.undo }));
+    await waitFor(() => expect(sent().filter((one) => one.startsWith("PUT"))).toEqual([
+      `PUT ${ACCESS}/email/sam%40meridian.example {"level":"contributor","roles":["approver"]}`,
+      `PUT ${ACCESS}/email/sam%40meridian.example {"level":"viewer","roles":["approver"]}`,
+    ]));
+  });
+
+  // Someone typed to share with and not shared: leaving asks first; once shared, "Saved." (D16).
+  it("says Saved. once shared", async () => {
+    server({ [`GET ${ACCESS}`]: { body: golden.read }, [`PUT ${ACCESS}/email/frank%40meridian.example`]: { body: golden.read } });
+    show(owner);
+    fireEvent.change(await screen.findByRole("combobox", { name: "Share with" }), { target: { value: "frank@meridian.example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    expect(await screen.findByText(SAVE.saved)).toBeDefined();
   });
 
   it("everyone is shared read-only, never at another level", async () => {
@@ -153,6 +193,15 @@ describe("the Access card", () => {
     const sent = server({ [`GET ${ACCESS}`]: { body: golden.read }, [`PUT ${ACCESS}/email/dana%40meridian.example`]: { body: golden.read } });
     show(owner);
     fireEvent.change(await screen.findByRole("combobox", { name: "Access for Dana Whitfield" }), { target: { value: "contributor" } });
+    // a level changes someone's access, so it asks first, saying what the new level lets them do (D16)
+    const ask = within(screen.getByRole("group", { name: "Change Dana Whitfield's access to contributor?" }));
+    expect(ask.getByText(S.accessContributorMeans)).toBeDefined();
+    expect(sent().filter((one) => one.startsWith("PUT"))).toEqual([]);
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect((screen.getByRole("combobox", { name: "Access for Dana Whitfield" }) as HTMLSelectElement).value).toBe("owner");
+    expect(sent().filter((one) => one.startsWith("PUT"))).toEqual([]);
+    fireEvent.change(screen.getByRole("combobox", { name: "Access for Dana Whitfield" }), { target: { value: "contributor" } });
+    yes("Change Dana Whitfield's access to contributor?", S.accessLevelYes);
     await waitFor(() => expect(sent()).toContain(`PUT ${ACCESS}/email/dana%40meridian.example {"level":"contributor","roles":["approver"]}`));
   });
 
@@ -168,7 +217,11 @@ describe("the Access card", () => {
       const sent = server({ [`GET ${ACCESS}`]: { body: golden.read }, [`${method} ${path}`]: { status: method === "PUT" ? 200 : 204, body: golden.read } });
       show(owner);
       fireEvent.change(await screen.findByRole("combobox", { name: "Access" }), { target: { value: "owner" } }); // the add box's choice is not the request's
-      const button = screen.getByRole("button", { name: control });
+      let button = screen.getByRole("button", { name: control });
+      if (control.startsWith("Remove")) { // a removal ends access, so it asks first: the question's yes is the button sent (D16)
+        fireEvent.click(button);
+        button = within(screen.getByRole("group", { name: "Remove the group claims-engineering's access?" })).getByRole("button", { name: S.accessRemoveYes });
+      }
       button.focus();
       fireEvent.click(button);
       fireEvent.click(button);
@@ -180,7 +233,7 @@ describe("the Access card", () => {
   // Every refusal is the server's own sentence, whichever route said it.
   for (const [code, method, path, act] of [
     ["owner_required", "GET", ACCESS, () => undefined],
-    ["last_owner", "DELETE", `${ACCESS}/email/dana%40meridian.example`, () => fireEvent.click(screen.getByRole("button", { name: "Remove Dana Whitfield" }))],
+    ["last_owner", "DELETE", `${ACCESS}/email/dana%40meridian.example`, () => { fireEvent.click(screen.getByRole("button", { name: "Remove Dana Whitfield" })); yes("Remove Dana Whitfield's access?", S.accessRemoveYes); }],
     ["groups_unsupported", "PUT", `${ACCESS}/group/ops`, () => {
       fireEvent.change(screen.getByRole("combobox", { name: "Share with" }), { target: { value: "group:ops" } });
       fireEvent.click(screen.getByRole("button", { name: "Share" }));
@@ -209,6 +262,7 @@ describe("the Access card", () => {
     expect(level().value).toBe("contributor");
     expect((row("Dana Whitfield").getByRole("combobox", { name: "Access for Dana Whitfield" }) as HTMLSelectElement).value).toBe("owner");
     fireEvent.change(level(), { target: { value: "viewer" } });
+    yes("Change the group claims-engineering's access to read-only?", S.accessLevelYes);
     await waitFor(() => expect(sent().some((call) => call.startsWith(`PUT ${ACCESS}/group/claims-engineering {"level":"viewer"`))).toBe(true));
     fireEvent.change(screen.getByRole("combobox", { name: "Share with" }), { target: { value: "group:ops" } });
     expect(screen.getByText(S.licenceRequiredGroups)).toBeDefined();
@@ -217,6 +271,7 @@ describe("the Access card", () => {
     expect(screen.getByRole("button", { name: "Share" })).toBeDefined();
     expect(screen.queryByText(S.licenceRequiredGroups)).toBeNull();
     fireEvent.click(row("claims-engineering").getByRole("button", { name: "Remove the group claims-engineering" }));
+    yes("Remove the group claims-engineering's access?", S.accessRemoveYes);
     await waitFor(() => expect(sent()).toContain(`DELETE ${ACCESS}/group/claims-engineering`));
   });
 
@@ -251,6 +306,7 @@ describe("the Access card", () => {
     expect((card.getByRole("combobox", { name: "Access for the group claims-engineering" }) as HTMLSelectElement).value).toBe("contributor");
     for (const label of ["Access", "Roles", "Added by", "When"]) expect(card.getByText(label)).toBeDefined();
     fireEvent.click(card.getByRole("button", { name: "Remove the group claims-engineering" }));
+    yes("Remove the group claims-engineering's access?", S.accessRemoveYes);
     await waitFor(() => expect(sent()).toContain(`DELETE ${ACCESS}/group/claims-engineering`));
   });
 

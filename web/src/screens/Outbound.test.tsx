@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EgressDestination, ProjectEgress, Status } from "../api";
-import { S } from "../strings";
+import { S, SAVE } from "../strings";
 import { Outbound, prodPending } from "./Outbound";
 
 const golden = <T,>(path: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata", path), "utf8")) as T;
@@ -11,7 +11,7 @@ const egress = golden<{ project_read: ProjectEgress }>("egress/claims-portal.jso
 const page = golden<{ status: Status; promotion: { promotion: NonNullable<Status["envs"]["prod"]> } }>("app-page/claims-portal.json");
 const envs: Status["envs"] = { ...page.status.envs, prod: page.promotion.promotion };
 // The card's own line under its heading, the app its subject; the env's label keeps the fragment canyon status says (#2723).
-const FLOOR = "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can recreate its network in Settings › Outbound.";
+const FLOOR = "This app's calls may skip Canyon, so Canyon may not record or refuse them. An admin can restart it on the new setting in Settings › Outbound.";
 const FLOOR_KUBE = "This app's calls may skip Canyon, so Canyon may not record or refuse them. Its next deploy or promotion fixes this.";
 const FLOOR_UNREAD = "This app's calls may skip Canyon, so Canyon may not record or refuse them.";
 const AGAIN = "not yet through Canyon: deploy again";
@@ -168,9 +168,9 @@ describe("the Outbound card", () => {
   it("says under Off that the app still goes through Canyon until its network is recreated", async () => {
     const stuck: ProjectEgress = { ...egress, floor: "enforced", envs: { ...egress.envs, prod: { ...egress.envs.prod, via: "off" } } };
     for (const [level, line] of [
-      ["contributor", "Outbound is Off, but this app's calls still go through Canyon until its network is recreated. Ask an admin to recreate it."],
-      ["owner", "Outbound is Off, but this app's calls still go through Canyon until its network is recreated. Ask an admin to recreate it."],
-      ["admin", "Outbound is Off, but this app's calls still go through Canyon until you recreate its network in Settings › Outbound."],
+      ["contributor", "Outbound is Off, but this app's calls still go through Canyon until it restarts on the new setting. Ask an admin to restart it."],
+      ["owner", "Outbound is Off, but this app's calls still go through Canyon until it restarts on the new setting. Ask an admin to restart it."],
+      ["admin", "Outbound is Off, but this app's calls still go through Canyon until you restart it on the new setting in Settings › Outbound."],
     ] as const) {
       server(stuck, "off");
       const { unmount } = render(<Outbound id="claims-portal" envs={envs} level={level} />);
@@ -222,7 +222,7 @@ describe("the Outbound card", () => {
     server({ ...egress, floor: "not_enforced" });
     const { unmount } = render(<Outbound id="claims-portal" envs={envs} level="admin" />);
     await settle();
-    expect(screen.getByRole("note").textContent).toBe("This app's calls may skip Canyon, so Canyon may not record or refuse them. Recreate its network in Settings › Outbound.");
+    expect(screen.getByRole("note").textContent).toBe("This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound.");
     expect(screen.getByRole("link", { name: "Settings › Outbound" }).getAttribute("href")).toBe("#/settings/outbound");
     unmount();
     server({ ...egress, floor: "not_enforced" });
@@ -440,9 +440,9 @@ describe("the Outbound card's mode and Allow", () => {
     expect(env("Preview").getByText(S.modeNow)).toBeDefined();
     expect(env("Preview").getByRole("button", { name: "Allow registry.npmjs.org" })).toBeDefined();
     expect(env("Preview").queryByRole("button", { name: "Allow invalid" })).toBeNull(); // refused in every mode: no allowlist's to allow
-    fireEvent.click(env("Preview").getByRole("button", { name: "Save Preview's mode" }));
+    // a choice asks first, with what changes, and sends nothing before yes (D16)
     expect(sent()).toEqual([]);
-    expect(env("Preview").getByText("Refuse 1 destination in Preview now? Canyon refuses its calls to it until it's allowed.")).toBeDefined();
+    expect(env("Preview").getByRole("group", { name: "Refuse 1 destination in Preview now? Canyon refuses its calls to it until it's allowed." })).toBeDefined();
     expect(document.activeElement).toBe(env("Preview").getByRole("button", { name: S.modeYes }));
     fireEvent.click(env("Preview").getByRole("button", { name: S.modeYes }));
     await settle();
@@ -450,8 +450,8 @@ describe("the Outbound card's mode and Allow", () => {
     // the card reads again once it is saved: the env's own mode, chosen, and nothing left to save
     expect(env("Preview").getByText("Allowlist, set for this app")).toBeDefined();
     expect(radios("Preview")).toEqual([["Same as the org: Observe", false], ["Allowlist", true]]);
-    expect(env("Preview").queryByRole("button", { name: "Save Preview's mode" })).toBeNull();
     expect(env("Preview").queryByRole("button", { name: S.modeYes })).toBeNull();
+    expect(env("Preview").getByText(`${SAVE.saved} ${S.modeSavedThen}`)).toBeDefined();
   });
 
   it("Cancel asks nothing more and sends nothing", async () => {
@@ -459,20 +459,24 @@ describe("the Outbound card's mode and Allow", () => {
     render(<Outbound id="claims-portal" envs={envs} level="owner" />);
     await settle();
     fireEvent.click(env("Preview").getByRole("radio", { name: "Allowlist" }));
-    fireEvent.click(env("Preview").getByRole("button", { name: "Save Preview's mode" }));
     fireEvent.click(env("Preview").getByRole("button", { name: "Cancel" }));
     expect(env("Preview").queryByRole("button", { name: S.modeYes })).toBeNull();
+    expect(radios("Preview")).toEqual([["Same as the org: Observe", true], ["Allowlist", false]]); // back to what is saved
     expect(sent()).toEqual([]);
   });
 
-  // Back to the org's from a stricter mode refuses nothing more: saved without a question, as null.
-  it("an owner sets an env back to the org's, with no question", async () => {
+  // Back to the org's from a stricter mode refuses nothing more, but changes what the running app may call: it asks first,
+  // saying what the env then lets through, then saves null (D16).
+  it("an owner sets an env back to the org's, after its question", async () => {
     const sent = host(() => egress);
     render(<Outbound id="claims-portal" envs={envs} level="owner" />);
     await settle();
     expect(radios("Production")).toEqual([["Same as the org: Observe", false], ["Allowlist", true]]);
     fireEvent.click(env("Production").getByRole("radio", { name: "Same as the org: Observe" }));
-    fireEvent.click(env("Production").getByRole("button", { name: "Save Production's mode" }));
+    const ask = within(env("Production").getByRole("group", { name: "Change what Production may call to Observe?" }));
+    expect(ask.getByText(S.modeObserveNote)).toBeDefined();
+    expect(sent()).toEqual([]);
+    fireEvent.click(ask.getByRole("button", { name: S.envModeYesWiden }));
     await settle();
     expect(sent()).toEqual(['PUT /api/v1/projects/claims-portal/egress/prod/mode {"mode":null}']);
   });
@@ -484,9 +488,9 @@ describe("the Outbound card's mode and Allow", () => {
     render(<Outbound id="claims-portal" envs={envs} level="owner" />);
     await settle();
     fireEvent.click(env("Production").getByRole("radio", { name: "Same as the org: Observe" }));
-    fireEvent.click(env("Production").getByRole("button", { name: "Save Production's mode" }));
+    fireEvent.click(env("Production").getByRole("button", { name: S.envModeYesWiden }));
     await settle();
-    expect((env("Production").getByRole("button", { name: "Save Production's mode" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((env("Production").getByRole("button", { name: S.envModeYesWiden }) as HTMLButtonElement).disabled).toBe(true);
     expect(env("Production").getByText("Saving…")).toBeDefined();
     await act(async () => { answer({ status: 204 }); });
     await settle();
@@ -501,7 +505,6 @@ describe("the Outbound card's mode and Allow", () => {
     await settle();
     expect(radios("Preview")).toEqual([["Same as the org: Allowlist", false], ["Allowlist", false], ["Observe", true]]);
     fireEvent.click(env("Preview").getByRole("radio", { name: "Same as the org: Allowlist" }));
-    fireEvent.click(env("Preview").getByRole("button", { name: "Save Preview's mode" }));
     expect(sent()).toEqual([]);
     fireEvent.click(env("Preview").getByRole("button", { name: S.modeYes }));
     await settle();
@@ -525,7 +528,7 @@ describe("the Outbound card's mode and Allow", () => {
     render(<Outbound id="claims-portal" envs={envs} level="owner" />);
     await settle();
     fireEvent.click(env("Production").getByRole("radio", { name: "Same as the org: Observe" }));
-    fireEvent.click(env("Production").getByRole("button", { name: "Save Production's mode" }));
+    fireEvent.click(env("Production").getByRole("button", { name: S.envModeYesWiden }));
     await settle();
     expect(env("Production").getByRole("alert").textContent).toBe(message);
     expect(radios("Production")).toEqual([["Same as the org: Observe", false], ["Allowlist", true]]);
@@ -563,8 +566,9 @@ describe("the Outbound card's mode and Allow", () => {
     render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
     await settle();
     fireEvent.click(env("Production").getByRole("button", { name: "Remove api.stripe.com" }));
+    fireEvent.click(within(env("Production").getByRole("group", { name: "Remove api.stripe.com from Production's allowlist?" })).getByRole("button", { name: S.allowRemoveYes }));
     await settle();
-    expect(env("Production").getByText(S.gatewayPending.replace("<replica>", "canyon-egress-7d9f6c5b8-k2x4q"))).toBeDefined();
+    expect(env("Production").getByText(S.gatewayPending)).toBeDefined();
     expect(env("Production").queryByText("Removed api.stripe.com")).toBeNull();
   });
 
@@ -708,6 +712,53 @@ describe("the Outbound card's mode and Allow", () => {
     expect(env("Production").queryByText(S.prodRefuses)).toBeNull();
   });
 
+  // #274: a read again that fails keeps the card it had, and a question open in it, and says the card is from a moment ago;
+  // the next read that answers takes the line away.
+  it("keeps the card and an open question when a read again fails, and says so", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let failing = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const body = url === "/api/v1/front-door" ? { runtime: "docker" } : url === "/api/v1/egress" ? { via: "canyon", mode: "observe" } : egress;
+      const status = failing && url.endsWith("/egress") && url.startsWith("/api/v1/projects/") ? 500 : 200;
+      return { ok: status < 300, status, json: async () => (status === 500 ? { error: "internal", message: "internal error" } : body), headers: new Headers() } as unknown as Response;
+    }));
+    render(<Outbound id="claims-portal" envs={envs} level="owner" />);
+    await settle();
+    fireEvent.click(env("Preview").getByRole("radio", { name: "Allowlist" }));
+    expect(env("Preview").getByRole("button", { name: S.modeYes })).toBeDefined();
+    failing = true;
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(screen.getByText(S.outboundStale)).toBeDefined();
+    expect(env("Preview").getByRole("button", { name: S.modeYes })).toBeDefined();
+    expect(screen.queryByText("Outbound couldn't be read.")).toBeNull();
+    failing = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(screen.queryByText(S.outboundStale)).toBeNull();
+    vi.useRealTimers();
+  });
+
+  // D16, D15: an Allow acts on one click and offers Undo beside what it did, as Needs you does; the Undo removes the entry it
+  // added and nothing else, so the allowlist is as it was.
+  it("offers Undo after an Allow, which removes the entry it added and leaves the allowlist as it was", async () => {
+    const before = egress.envs.prod.allowed;
+    let allowed = before;
+    const path = "/api/v1/projects/claims-portal/egress/prod/destinations/registry.npmjs.org";
+    const sent = host(() => ({ ...egress, envs: { ...egress.envs, prod: { ...egress.envs.prod, allowed } } }), {
+      [path]: () => { allowed = allowed.includes("registry.npmjs.org") ? allowed.filter((one) => one !== "registry.npmjs.org") : [...allowed, "registry.npmjs.org"]; return { status: 204 }; },
+    });
+    render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
+    await settle();
+    fireEvent.click(env("Production").getByRole("button", { name: "Allow registry.npmjs.org in production" }));
+    await settle();
+    expect(env("Production").getByText(S.allowed.replace("<destination>", "registry.npmjs.org"))).toBeDefined();
+    fireEvent.click(env("Production").getByRole("button", { name: S.undo }));
+    await settle();
+    expect(sent()).toEqual([`PUT ${path}`, `DELETE ${path}`]);
+    expect(allowed).toEqual(before);
+    expect(env("Production").queryByRole("button", { name: S.undo })).toBeNull();
+    expect(env("Production").queryByText(S.allowed.replace("<destination>", "registry.npmjs.org"))).toBeNull();
+  });
+
   // A first promotion meets the same line with nothing in production yet: the section is drawn for it, and for nothing else.
   it("lists it before anything runs in production", async () => {
     const { prod: _, ...noProd } = envs;
@@ -736,6 +787,13 @@ describe("the Outbound card's mode and Allow", () => {
     expect(env("Preview").queryByRole("button", { name: /^Remove (?!the credential)/ })).toBeNull();
     allowed = ["*.slack.com"];
     fireEvent.click(env("Production").getByRole("button", { name: "Remove api.stripe.com" }));
+    // removing it refuses its calls under Allowlist, so it asks first, saying so, and Cancel sends nothing (D16)
+    const ask = within(env("Production").getByRole("group", { name: "Remove api.stripe.com from Production's allowlist?" }));
+    expect(ask.getByText(S.allowRemoveMeans.replace("<env>", "Production"))).toBeDefined();
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(sent()).toEqual([]);
+    fireEvent.click(env("Production").getByRole("button", { name: "Remove api.stripe.com" }));
+    fireEvent.click(within(env("Production").getByRole("group", { name: "Remove api.stripe.com from Production's allowlist?" })).getByRole("button", { name: S.allowRemoveYes }));
     await settle();
     expect(sent()).toEqual(["DELETE /api/v1/projects/claims-portal/egress/prod/destinations/api.stripe.com"]);
     expect(env("Production").getAllByRole("button", { name: /^Remove (?!the credential)/ }).map((one) => one.getAttribute("aria-label"))).toEqual(["Remove *.slack.com"]);
@@ -747,6 +805,7 @@ describe("the Outbound card's mode and Allow", () => {
     render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
     await settle();
     fireEvent.click(env("Production").getByRole("button", { name: "Remove api.stripe.com" }));
+    fireEvent.click(within(env("Production").getByRole("group", { name: "Remove api.stripe.com from Production's allowlist?" })).getByRole("button", { name: S.allowRemoveYes }));
     await settle();
     expect(env("Production").getByRole("alert").textContent).toBe("internal error");
   });

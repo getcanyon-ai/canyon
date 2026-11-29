@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccessRead, App as AppRead, AuditPage, Earlier, Env, Finding, FleetPage, ImageRead, Need, Package, Preferences, ProjectEgress, Receipt, RunRead, Secret, Status, TimelineRow } from "../api";
-import { AUTH, LIBRARIES, S } from "../strings";
+import { AUTH, LIBRARIES, RENAME as RENAME_WORDS, S } from "../strings";
 import { RailContext } from "../ui/Rail";
 import { forAgent } from "../ui/Finding";
 import { App } from "./App";
@@ -2549,8 +2549,9 @@ describe("renaming the app", () => {
     const field = await askRename();
     expect(field.value).toBe(project.name);
     expect(screen.getByText("Only the name changes. Its address, canyon.toml and the CLI keep claims-portal.")).toBeDefined();
+    expect(screen.queryByRole("button", { name: RENAME_WORDS.save })).toBeNull(); // nothing changed, nothing to save (D16)
     fireEvent.change(field, { target: { value: "Motor claims" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(screen.getByRole("button", { name: RENAME_WORDS.save }));
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Motor claims"));
     expect(sent()).toContain(`${RENAME} {"name":"Motor claims"}`);
     expect(screen.queryByRole("region", { name: "Rename this app" })).toBeNull();

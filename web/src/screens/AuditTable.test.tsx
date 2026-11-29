@@ -40,8 +40,8 @@ describe("the host's egress setting", () => {
     expect(what(row("egress.set", { credential_routes: { before: true, after: false } }))).toEqual({ verb: "Turned off adding credentials" });
   });
   it("says which way an app's recreated network sends its calls, and what was left stopped", () => {
-    expect(what(row("egress.networks.recreate", { internal: true, started: ["preview", "prod"], stopped: [] }))).toEqual({ verb: "Recreated the app's network", rest: "through Canyon" });
-    expect(what(row("egress.networks.recreate", { internal: false, started: ["preview"], stopped: ["prod"] }))).toEqual({ verb: "Recreated the app's network", rest: "directly, not through Canyon; prod left stopped" });
+    expect(what(row("egress.networks.recreate", { internal: true, started: ["preview", "prod"], stopped: [] }))).toEqual({ verb: "Restarted the app on the new outbound setting", rest: "through Canyon" });
+    expect(what(row("egress.networks.recreate", { internal: false, started: ["preview"], stopped: ["prod"] }))).toEqual({ verb: "Restarted the app on the new outbound setting", rest: "directly, not through Canyon; prod left stopped" });
   });
 });
 

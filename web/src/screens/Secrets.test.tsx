@@ -68,6 +68,30 @@ describe("the app page's Secrets section", () => {
     expect(scrolled).toHaveBeenCalled();
   });
 
+  // #274: the page draws again on its 30-second reads, handing the same link down as a new object; the form keeps what was
+  // typed and stays where the person is, and only a link that names another secret opens it afresh.
+  it("keeps what was typed when the page draws again with the same link", async () => {
+    server({ [LIST]: { body: { secrets: [] } } });
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const { rerender } = render(<Secrets id="claims-portal" asked={{ name: "STRIPE_KEY", env: "prod" }} />);
+    await section().findByText(T.none);
+    fireEvent.change(form().getByLabelText(T.name), { target: { value: "STRIPE_SECRET_KEY" } });
+    fireEvent.change(value(), { target: { value: VALUE } });
+    const elsewhere = document.createElement("button");
+    document.body.append(elsewhere);
+    elsewhere.focus();
+    scrolled.mockClear();
+    rerender(<Secrets id="claims-portal" asked={{ name: "STRIPE_KEY", env: "prod" }} />);
+    expect((form().getByLabelText(T.name) as HTMLInputElement).value).toBe("STRIPE_SECRET_KEY");
+    expect(value().value).toBe(VALUE);
+    expect(document.activeElement).toBe(elsewhere);
+    expect(scrolled).not.toHaveBeenCalled();
+    rerender(<Secrets id="claims-portal" asked={{ name: "API_KEY", env: "preview" }} />);
+    expect((form().getByLabelText(T.name) as HTMLInputElement).value).toBe("API_KEY");
+    elsewhere.remove();
+  });
+
   it("takes from a link only a name a secret may have, and an environment there is", async () => {
     server({ [LIST]: { body: { secrets: [] } } });
     render(<Secrets id="claims-portal" asked={{ name: "<img src=x>", env: "staging" }} />);

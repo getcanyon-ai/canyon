@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { listSecrets, putRoute, removeRoute, routeFromSecret, routesOf, said, type EgressEnv, type EgressRoute, type GatewayPending, type LicenceState, type RouteScheme } from "../api";
 import { S } from "../strings";
+import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
 import { EnterpriseLine, unlocks } from "../ui/Enterprise";
 import { pendingLine } from "../ui/pending";
-import { EntryButton } from "./Outbound";
+import { useUnsaved } from "../ui/Unsaved";
 
 // An env's credentials on the Outbound card (design/EGRESS.md §4.1, §8.3; #2145): each value route, never its value,
 // and the forms that add, replace, move and remove them.
@@ -45,6 +46,9 @@ export function Routes({ id, env, name, read, level, licence, credentials, saved
   const keys = unlocks(licence, "outbound_keys");
   const [form, setForm] = useState<Form | null>(null);
   const [line, setLine] = useState<string | null>(null);
+  // A credential removed stops being added at once, so calls that need it fail: it asks first, saying so (D16).
+  const [removing, setRemoving] = useState<EgressRoute | null>(null);
+  const [sending, setSending] = useState(false);
   const routes = routesOf(read);
   if (routes === null) return null; // a server from before credentials: nothing to list, nothing to add
   // The allowlist's own names, suggested: a route's certificate names one host, so never a *. entry. Which names a route
@@ -53,9 +57,17 @@ export function Routes({ id, env, name, read, level, licence, credentials, saved
   const destinations = read.allowed.filter((entry) => !entry.startsWith("*."));
   const none = read.mode === "allowlist" && read.allowed.length === 0;
   const done = async (said: string) => { setForm(null); setLine(said); await saved(); };
-  const remove = (route: EgressRoute) => async () => {
-    const pending = await removeRoute(id, env, route.destination);
-    await done(pendingLine(pending) ?? S.routeRemoved.replace("<destination>", () => route.destination));
+  const remove = async (route: EgressRoute) => {
+    setSending(true);
+    try {
+      const pending = await removeRoute(id, env, route.destination);
+      setRemoving(null);
+      await done(pendingLine(pending) ?? S.routeRemoved.replace("<destination>", () => route.destination));
+    } catch (err) {
+      setLine(said(err));
+    } finally {
+      setSending(false);
+    }
   };
   return (
     <section aria-label={`${name} credentials`} className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
@@ -73,7 +85,7 @@ export function Routes({ id, env, name, read, level, licence, credentials, saved
                   {route.from_secret && <span className="text-text-faint">{S.routeFromSecret}</span>}
                   {changes && form === null && (<>
                     <Button size="sm" label={`Replace the credential for ${route.destination}`} onClick={() => { setLine(null); setForm({ kind: "put", route }); }}>Replace</Button>
-                    <EntryButton word="Remove" busy="Removing…" label={`Remove the credential for ${route.destination}`} act={remove(route)} />
+                    <Button size="sm" label={`Remove the credential for ${route.destination}`} onClick={() => { setLine(null); setRemoving(route); }}>Remove</Button>
                   </>)}
                 </span>
                 {route.placeholder_env !== null && <span className={NOTE}>{S.routePlaceholder.replace("<variable>", () => route.placeholder_env ?? "")}</span>}
@@ -83,6 +95,12 @@ export function Routes({ id, env, name, read, level, licence, credentials, saved
             );
           })}
         </ul>
+      )}
+      {removing !== null && (
+        <AskFirst question={S.routeRemoveAsk.replace("<destination>", () => removing.destination)} yes={S.routeRemoveYes} danger busy={sending}
+          onYes={() => void remove(removing)} onNo={() => setRemoving(null)}>
+          <p className="text-md">{S.routeRemoveMeans.replace("<env>", () => name)}</p>
+        </AskFirst>
       )}
       {line !== null && <p role="status" className="text-md text-ok">{line}</p>}
       {form === null && contributes(level) && licence !== null && !keys && <EnterpriseLine feature="outbound_keys" />}
@@ -116,7 +134,7 @@ function Shape({ prefix, destination, destinations, header, scheme, placeholder,
     <select id={`${prefix}-scheme`} className={FIELD} value={scheme} onChange={(e) => set({ scheme: e.target.value as RouteScheme })}>
       {SCHEMES.map(([key, word]) => <option key={key} value={key}>{word}</option>)}
     </select>
-    <label htmlFor={`${prefix}-placeholder`} className={LABEL}>Placeholder variable</label>
+    <label htmlFor={`${prefix}-placeholder`} className={LABEL}>{S.routePlaceholderLabel}</label>
     <input id={`${prefix}-placeholder`} className={FIELD} value={placeholder} autoComplete="off" spellCheck={false} aria-describedby={`${prefix}-placeholder-note`} onChange={(e) => set({ placeholder: e.target.value })} />
     <p id={`${prefix}-placeholder-note`} className={NOTE}>{S.routePlaceholderNote}</p>
   </>);
@@ -150,13 +168,15 @@ function RouteForm({ id, env, name, route, destinations, none, done, cancel }: {
 }) {
   const [shape, setShape] = useState({ destination: route?.destination ?? destinations[0] ?? "", header: route?.header ?? "Authorization", scheme: route?.scheme ?? "bearer" as RouteScheme, placeholder: route?.placeholder_env ?? "" });
   const value = useRef<HTMLInputElement>(null); // the credential lives in the field alone: never state, never a prop
+  const [typed, setTyped] = useState(false); // whether the field holds anything: the value itself is never in state
+  useUnsaved(typed); // typed and not saved: leaving asks first (D16)
   const { busy, refusal, send } = useSend(done);
   if (route === null && none) {
     return <div className={CARD}><p className={NOTE}>{S.routeNoDestination}</p><span className="flex"><Button size="sm" variant="ghost" onClick={cancel}>Cancel</Button></span></div>;
   }
   const save = () => send(
     () => putRoute(id, env, shape.destination, { header: shape.header, scheme: shape.scheme, value: value.current?.value ?? "", ...(shape.placeholder === "" ? {} : { placeholder_env: shape.placeholder }) }),
-    () => { if (value.current !== null) value.current.value = ""; }, // taken: the field holds it no longer
+    () => { if (value.current !== null) value.current.value = ""; setTyped(false); }, // taken: the field holds it no longer
     S.routeSaved.replace("<env>", () => name).replace("<destination>", () => shape.destination),
   );
   const prefix = `route-${env}`;
@@ -166,12 +186,13 @@ function RouteForm({ id, env, name, route, destinations, none, done, cancel }: {
         <Shape prefix={prefix} destination={shape.destination} destinations={route === null ? destinations : null} header={shape.header} scheme={shape.scheme} placeholder={shape.placeholder}
           set={(change) => setShape((was) => ({ ...was, ...change }))} />
         <label htmlFor={`${prefix}-value`} className={LABEL}>Credential</label>
-        <input id={`${prefix}-value`} ref={value} type="password" className={FIELD} autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false} aria-describedby={`${prefix}-value-note`} />
+        <input id={`${prefix}-value`} ref={value} type="password" className={FIELD} autoComplete="off" data-1p-ignore data-lpignore="true" spellCheck={false} aria-describedby={`${prefix}-value-note`}
+          onChange={(e) => setTyped(e.target.value !== "")} />
         <p id={`${prefix}-value-note`} className={NOTE}>{S.routeValueNote}</p>
       </fieldset>
       {refusal !== null && <p role="alert" className="text-md text-critical">{refusal}</p>}
       <span className="mt-2 flex flex-wrap gap-2">
-        {busy ? <Button disabled reason="Saving…">Save</Button> : <Button variant="primary" label="Save the credential" onClick={() => void save()}>Save</Button>}
+        {busy ? <Button disabled reason="Saving…">{S.routeSave}</Button> : typed && <Button variant="primary" onClick={() => void save()}>{S.routeSave}</Button>}
         <Button variant="ghost" onClick={cancel}>Cancel</Button>
       </span>
     </form>
@@ -219,7 +240,7 @@ function MoveForm({ id, env, name, destinations, none, done, cancel }: {
       </fieldset>
       {refusal !== null && <p role="alert" className="text-md text-critical">{refusal}</p>}
       <span className="mt-2 flex flex-wrap gap-2">
-        {busy ? <Button disabled reason="Moving…">Move</Button> : <Button variant="primary" label="Move the secret" onClick={() => void save()}>Move</Button>}
+        {busy ? <Button disabled reason="Moving…">{S.routeMove}</Button> : <Button variant="primary" onClick={() => void save()}>{S.routeMove}</Button>}
         <Button variant="ghost" onClick={cancel}>Cancel</Button>
       </span>
     </form>

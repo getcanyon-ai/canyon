@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { getPreferences, handOver, linkRepositoryByName, said, setAutoDeploy, unlinkRepository, type RepoLink } from "../api";
 import { S } from "../strings";
+import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
+import { Saved } from "../ui/Saved";
+import { useUnsaved } from "../ui/Unsaved";
 import { isAdmin } from "./OrgSettings";
 
 // Where the app's code lives (design/specs/screens.md, A2; #1917): one line under its name, from the
@@ -14,6 +17,11 @@ export function AppSource({ id, link, autoDeploy, owner, team, changed }: { id: 
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false); // the hand-over can't be undone: it asks first
+  // Unlinking stops pushes reaching the app, and auto-deploy changes what runs in preview: each asks first (D16).
+  const [unlinking, setUnlinking] = useState(false);
+  const [flipping, setFlipping] = useState<boolean | null>(null);
+  const [saved, setSaved] = useState(false);
+  useUnsaved(linking && (name.trim() !== "" || folder.trim() !== "")); // a repository typed and not linked: leaving asks first
   const confirming = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (asking) confirming.current?.focus(); }, [asking]);
   const sending = useRef(false); // a second click while a call is out sends nothing
@@ -27,12 +35,12 @@ export function AppSource({ id, link, autoDeploy, owner, team, changed }: { id: 
     if (sending.current) return Promise.resolve();
     sending.current = true;
     setBusy(true);
-    return call().then(() => { setFailure(null); changed(); }, (err: unknown) => setFailure(said(err))).finally(() => { sending.current = false; setBusy(false); });
+    return call().then(() => { setFailure(null); setSaved(true); changed(); }, (err: unknown) => setFailure(said(err))).finally(() => { sending.current = false; setBusy(false); });
   };
   const linker = team || admin; // linking and unlinking are a contributor's; GitHub decides which repositories they may link
-  const unlink = () => run(() => unlinkRepository(id));
-  const unlinkButton = linker && <> <Button size="sm" variant="ghost" onClick={() => void unlink()}>Unlink</Button></>;
-  const submit = () => run(() => linkRepositoryByName(id, name.trim(), folder.trim())).then(() => setLinking(false));
+  const unlink = () => run(() => unlinkRepository(id)).then(() => setUnlinking(false));
+  const unlinkButton = linker && !unlinking && <> <Button size="sm" variant="ghost" onClick={() => { setSaved(false); setUnlinking(true); }}>Unlink</Button></>;
+  const submit = () => run(() => linkRepositoryByName(id, name.trim(), folder.trim())).then(() => { setLinking(false); setName(""); setFolder(""); });
   let line;
   if (link === null) {
     line = <>{S.sourceKept}{linker && !linking && <> · <Button size="sm" variant="ghost" onClick={() => setLinking(true)}>{S.sourceLink}</Button></>}</>;
@@ -51,7 +59,7 @@ export function AppSource({ id, link, autoDeploy, owner, team, changed }: { id: 
   } else { // GitHub no longer feeds it: a contributor unlinks it, to link it again or to another repository
     line = <>{({ deleted: S.sourceDeleted, archived: S.sourceArchived, removed: S.sourceRemoved } as const)[link.state].replace("<repo>", () => link.full_name)}{unlinkButton}</>;
   }
-  const flip = (on: boolean) => run(() => setAutoDeploy(id, on));
+  const flip = (on: boolean) => run(() => setAutoDeploy(id, on)).then(() => setFlipping(null));
   const hand = () => run(() => handOver(id)).then(() => setAsking(false));
   const kept = link !== null && (link.state === "pending" || link.keeps === true);
   return (
@@ -60,6 +68,13 @@ export function AppSource({ id, link, autoDeploy, owner, team, changed }: { id: 
         <span className="text-text-faint">Source</span> {line}
         {failure !== null && <span role="alert" className="text-critical">{failure}</span>}
       </p>
+      {unlinking && link !== null && (
+        <AskFirst question={S.githubUnlinkAsk.replace("<app>", () => S.sourceThisApp).replace("<repo>", () => link.full_name)} yes={S.githubUnlinkYes} danger busy={busy}
+          onYes={() => void unlink()} onNo={() => setUnlinking(false)}>
+          <p className="text-md">{S.githubUnlinkMeans.replace("<app>", () => S.sourceThisApp)}</p>
+        </AskFirst>
+      )}
+      {saved && !unlinking && flipping === null && !linking && failure === null && <Saved />}
       {link === null && linking && (
         <div className="flex flex-col items-start gap-1.5 text-md">
           <label htmlFor="source-repo" className="text-text-faint">{S.sourceLinkName}</label>
@@ -102,11 +117,17 @@ export function AppSource({ id, link, autoDeploy, owner, team, changed }: { id: 
       {link !== null && link.state === "linked" && (owner || admin
         ? (
           <label className="flex items-start gap-2 text-md">
-            <input type="checkbox" className="mt-1" checked={autoDeploy} disabled={busy} onChange={(event) => void flip(event.target.checked)} />
+            <input type="checkbox" className="mt-1" checked={flipping ?? autoDeploy} disabled={busy} onChange={(event) => { setSaved(false); setFlipping(event.target.checked === autoDeploy ? null : event.target.checked); }} />
             <span><span className="font-medium">{S.autoDeploy}</span><span className="block text-text-dim">{S.autoDeployNote}</span></span>
           </label>
         )
         : autoDeploy && <p className="text-md text-text-dim">{S.autoDeployOn}</p>)}
+      {flipping !== null && (
+        <AskFirst question={flipping ? S.autoDeployAskOn : S.autoDeployAskOff} yes={flipping ? S.autoDeployYesOn : S.autoDeployYesOff} busy={busy}
+          onYes={() => void flip(flipping)} onNo={() => setFlipping(null)}>
+          <p className="text-md">{flipping ? S.autoDeployMeansOn : S.autoDeployMeansOff}</p>
+        </AskFirst>
+      )}
     </div>
   );
 }

@@ -813,7 +813,7 @@ func outboundSaid(s statusRead, ran *env, rec *outboundEnv) string {
 	case perEnv && !through, s.Kube && !perEnv && (o.Floor == nil || *o.Floor != "enforced"): // no network to recreate; a floor this build does not know, or none, is never recorded
 		return "may skip Canyon until its next deploy or promotion"
 	case !s.Kube && (o.Floor == nil || *o.Floor != "enforced"):
-		return "may skip Canyon until an admin recreates its network in Settings › Outbound"
+		return "may skip Canyon until an admin restarts it on the new setting in Settings › Outbound"
 	case through:
 		return ""
 	}

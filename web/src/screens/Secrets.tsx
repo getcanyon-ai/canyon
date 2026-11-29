@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useUnsaved } from "../ui/Unsaved";
 import { listSecrets, removeSecret, said, setSecret, type Secret } from "../api";
 import { SECRETS as T } from "../strings";
 import { Actor } from "../ui/Actor";
@@ -52,6 +53,7 @@ export function Secrets({ id, asked, back, saved, live = false }: { id: string; 
   const [where, setWhere] = useState<Where>("runtime");
   const value = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState(false); // whether Value holds anything: the value itself is never in state
+  useUnsaved(typed); // a value typed and not set: leaving asks first (D16)
   const [busy, setBusy] = useState(false);
   const [said_, setSaid] = useState<string | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -96,15 +98,19 @@ export function Secrets({ id, asked, back, saved, live = false }: { id: string; 
     }
     setBusy(false);
   };
+  // A link that names a secret opens the form on it once per secret it names: the page drawing again, as its reads do
+  // every 30 seconds with a new object of the same name and environment, never takes the typing back (#274).
+  const askedName = asked?.name ?? null;
+  const askedEnv = asked?.env ?? null;
   useEffect(() => {
     if (asked === undefined) return;
-    if (asked.name != null && SECRET_NAME.test(asked.name)) setName(asked.name);
-    if (asked.env === "prod" || asked.env === "preview") setEnv(asked.env);
+    if (askedName != null && SECRET_NAME.test(askedName)) setName(askedName);
+    if (askedEnv === "prod" || askedEnv === "preview") setEnv(askedEnv);
     setSaid(null);
     setOpen(true);
     value.current?.focus(); // already open, the open effect doesn't run again
     here.current?.scrollIntoView?.({ block: "start" });
-  }, [asked]);
+  }, [asked !== undefined, askedName, askedEnv]); // the values asked, not the object
   // The value is the person's to type: focus goes there each time the form opens.
   useEffect(() => { if (open) value.current?.focus(); }, [open]);
 

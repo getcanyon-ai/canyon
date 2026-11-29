@@ -764,9 +764,9 @@ describe("what needs a person, on the fleet", () => {
     await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
     expect((await box().findByText("alpha is down in preview.")).closest("li")!.textContent).toContain(S.needDownFixPreview);
     expect(box().getByText("beta can't reach db.internal:5432 in production, and nobody can allow it.")).toBeDefined();
-    expect(box().getByText(/what network gamma is on/).closest("li")!.textContent).toContain(S.needRecreateUnknownStopped);
+    expect(box().getByText(/how gamma calls out/).closest("li")!.textContent).toContain(S.needRecreateUnknownStopped);
     expect(box().getByRole("link", { name: `${S.openSettingsOutbound}: gamma` }).getAttribute("href")).toBe("#/settings/outbound");
-    for (const line of ["Network unknown", "Still goes through Canyon", "v2 can't deploy: 2 checks couldn't finish"]) expect(screen.getByText(line)).toBeDefined();
+    for (const line of ["How it calls out is unknown", "Still goes through Canyon", "v2 can't deploy: 2 checks couldn't finish"]) expect(screen.getByText(line)).toBeDefined();
   });
 
   it("orders every line by its rank across apps, then the oldest first", async () => {
@@ -1003,8 +1003,8 @@ describe("what needs a person, on the fleet", () => {
   });
 
   // A read-only member's request is to join the team (#2774): said so, never that they can't open the app, and its Add makes
-  // them a contributor, with no Undo, which would take away the read-only access they had. A request from before the level
-  // was recorded claims neither.
+  // them a contributor, with Undo beside it, which gives them back read-only, never no access (D16). A request from before
+  // the level was recorded claims neither.
   it("words a read-only member's request as joining the team, and adds them to it", async () => {
     const access = (email: string, display: string, level: Need["level"]): Need => ({ kind: "access", env: null, rank: 9, since: "2026-11-08T09:00:00Z", you: true, ask: [], asked_by: { kind: "person", subject: `sub-${display}`, display }, email, level });
     const calls = host(() => ({ ...golden, tiles: { ...none, needs_you: 2 }, apps: [app("premium-ledger", [access("frank@meridian.example", "Frank", "viewer"), access("gus@meridian.example", "Gus", null)])] }));
@@ -1014,9 +1014,11 @@ describe("what needs a person, on the fleet", () => {
     expect(box().getByText("Gus asked for access to premium-ledger.").closest("li")!.textContent).not.toContain("can't open it");
     fireEvent.click(box().getByRole("button", { name: "Add to its team: Frank on premium-ledger" }));
     expect(await box().findByText("Added Frank to its team. They can change it now.")).toBeDefined();
-    expect(box().queryByRole("button", { name: "Undo" })).toBeNull();
     expect(calls).toContain("PUT /api/v1/projects/premium-ledger/access/email/frank%40meridian.example");
     expect(vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PUT")?.[1]?.body).toBe('{"level":"contributor","roles":[]}');
+    fireEvent.click(box().getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PUT").map(([, init]) => init?.body)).toEqual(['{"level":"contributor","roles":[]}', '{"level":"viewer","roles":[]}']));
+    expect(calls).not.toContain("DELETE /api/v1/projects/premium-ledger/access/email/frank%40meridian.example"); // never no access
   });
 
   it("offers a request for access no Add or Dismiss where the need says the reader can't answer it", async () => {

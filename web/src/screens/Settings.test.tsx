@@ -515,8 +515,8 @@ describe("Settings › Outbound", () => {
     render(<Settings />);
     return screen.findByRole("region", { name: "Outbound" });
   };
-  const ask = async (app: string) => fireEvent.click(await screen.findByRole("button", { name: `Recreate ${app}'s network` }));
-  const ASK = "Recreate intake-forms's network? Its production and preview restart on the network this setting gives it. If that fails, they stay stopped until you recreate it again.";
+  const ask = async (app: string) => fireEvent.click(await screen.findByRole("button", { name: `Restart ${app} on the new setting` }));
+  const ASK = "Restart intake-forms on the new setting? Its production and preview restart. If that fails, they stay stopped until you try again.";
 
   it("an admin reaches it through Settings: via, and the networks to recreate", async () => {
     host([{ body: admin }]);
@@ -524,7 +524,7 @@ describe("Settings › Outbound", () => {
     expect((await page.findByRole("radio", { name: "Through Canyon" }) as HTMLInputElement).checked).toBe(true);
     expect(page.getByText("Apps call out through Canyon, which records each destination.")).toBeDefined();
     expect(page.getByText("intake-forms")).toBeDefined();
-    expect(page.getByText("These apps still run on their old network. Recreating one restarts it, production included, on the network this setting gives it. If that fails, the app stays stopped until you recreate it again.")).toBeDefined();
+    expect(page.getByText("These apps still run as the setting was before. Restarting one, production included, puts it on this setting. If that fails, the app stays stopped until you try again.")).toBeDefined();
   });
 
   // Off says apps call out directly; an app whose network predates the change still goes through Canyon until an admin
@@ -535,13 +535,13 @@ describe("Settings › Outbound", () => {
     host([{ body: off(["ux-crash", "ux-outbound"]) }]);
     const page = within(await open());
     expect((await page.findByRole("radio", { name: "Off" }) as HTMLInputElement).checked).toBe(true);
-    expect(await page.findByText("ux-crash and ux-outbound still go through Canyon until you recreate their networks below.")).toBeDefined();
+    expect(await page.findByText("ux-crash and ux-outbound still go through Canyon until you restart them on the new setting below.")).toBeDefined();
     cleanup();
     host([{ body: off(["a", "b", "ux-crash"]) }]);
-    expect(await within(await open()).findByText("a, b and ux-crash still go through Canyon until you recreate their networks below.")).toBeDefined();
+    expect(await within(await open()).findByText("a, b and ux-crash still go through Canyon until you restart them on the new setting below.")).toBeDefined();
     cleanup();
     host([{ body: off(["ux-crash"]) }]);
-    expect(await within(await open()).findByText("ux-crash still goes through Canyon until you recreate its network below.")).toBeDefined();
+    expect(await within(await open()).findByText("ux-crash still goes through Canyon until you restart it on the new setting below.")).toBeDefined();
     for (const read of [{ ...admin, via: "off", networks_to_recreate: [], networks: {} }, { ...admin, via: "canyon", networks_to_recreate: ["ux-crash"], networks: { "ux-crash": "open" } },
       { ...admin, via: "canyon", networks_to_recreate: null, networks: null }]) {
       cleanup();
@@ -555,7 +555,7 @@ describe("Settings › Outbound", () => {
     const { reads: fetched } = host([{ body: off(["ux-crash", "ux-outbound"], { "ux-crash": "unknown", "ux-outbound": "internal" }) }]);
     const sorted = within(await open());
     expect(await sorted.findByText(`${S.needRecreateUnknown.replace("<app>", "ux-crash")} ${S.needRecreateUnknownStopped}`)).toBeDefined();
-    expect(sorted.getByText("ux-outbound still goes through Canyon until you recreate its network below.")).toBeDefined();
+    expect(sorted.getByText("ux-outbound still goes through Canyon until you restart it on the new setting below.")).toBeDefined();
     expect(fetched()).toBe(1);
     expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).startsWith("/api/v1/fleet"))).toBe(false);
     // A read that names no network for an app it lists sorts no app, and says so (fail closed).
@@ -589,11 +589,11 @@ describe("Settings › Outbound", () => {
   // Recreate asks first, naming the app and only the environments Canyon runs of it, which the recreation starts
   // again (the app's read); unread, it names none (#2774). Cancel sends nothing.
   it("asks before recreating, naming the environments it restarts, and Cancel sends nothing", async () => {
-    const PREVIEW = "Recreate intake-forms's network? Its preview restarts on the network this setting gives it. If that fails, it stays stopped until you recreate it again.";
-    const UNREAD = "Recreate intake-forms's network? Each of its environments that Canyon runs restarts on the network this setting gives it. If that fails, they stay stopped until you recreate it again.";
+    const PREVIEW = "Restart intake-forms on the new setting? Its preview restarts. If that fails, it stays stopped until you try again.";
+    const UNREAD = "Restart intake-forms on the new setting? Each of its environments that Canyon runs restarts. If that fails, they stay stopped until you try again.";
     for (const [envs, line] of [
       [{ preview: { run_by: "canyon" } }, PREVIEW],
-      [{ prod: { run_by: "canyon" } }, "Recreate intake-forms's network? Its production restarts on the network this setting gives it. If that fails, it stays stopped until you recreate it again."],
+      [{ prod: { run_by: "canyon" } }, "Restart intake-forms on the new setting? Its production restarts. If that fails, it stays stopped until you try again."],
       [{ preview: { run_by: "canyon" }, prod: { run_by: "canyon" } }, ASK],
       [{ preview: { run_by: "canyon" }, prod: { run_by: "org" } }, PREVIEW], // production on the org's platform: no network of Canyon's
       [null, UNREAD],
@@ -618,15 +618,15 @@ describe("Settings › Outbound", () => {
     await open();
     await ask("intake-forms");
     fireEvent.click(screen.getByRole("radio", { name: "Off" }));
-    const yes = screen.getByRole("button", { name: "Recreate the network" });
+    const yes = screen.getByRole("button", { name: S.recreateYes });
     fireEvent.click(yes);
     fireEvent.click(yes);
-    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Recreating intake-forms's network…");
-    for (const button of [screen.getByRole("button", { name: VIA_YES }), screen.getByRole("button", { name: "Recreate case-files's network" })]) {
+    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Restarting intake-forms on the new setting…");
+    for (const button of [screen.getByRole("button", { name: VIA_YES }), screen.getByRole("button", { name: "Restart case-files on the new setting" })]) {
       expect((button.closest("fieldset[disabled]"))).not.toBeNull();
     }
     await act(async () => { answer({ body: { ...admin, networks_to_recreate: ["case-files"] } }); });
-    expect(await screen.findByRole("button", { name: "Recreate case-files's network" })).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Restart case-files on the new setting" })).toBeDefined();
     expect(screen.queryByText("intake-forms")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     expect(sent()).toEqual(['POST /api/v1/egress/networks/recreate {"app":"intake-forms"}']);
@@ -640,17 +640,17 @@ describe("Settings › Outbound", () => {
     [409, "busy", "another recreation is running on this host"],
     [409, "deleting", "claims-portal is being deleted"],
     [409, "run_in_progress", "a run of intake-forms is under way"],
-    [502, "recreate_failed", "intake-forms's network is recreated. Preview can't start again: the image it ran is no longer on this Canyon, so intake-forms needs a new deploy."],
+    [502, "recreate_failed", "intake-forms is on the new setting. Preview can't start again: the image it ran is no longer on this Canyon, so intake-forms needs a new deploy."],
     [404, "not_found", "intake-forms isn't on this Canyon yet. Deploy it first: canyon deploy"],
   ] as const) {
     it(`a recreation answered ${status} ${error}: its words, the change over, the app still listed`, async () => {
       const { sent, reads } = host([{ body: admin }], { "POST /api/v1/egress/networks/recreate": { status, body: { error, message } } });
       await open();
       await ask("intake-forms");
-      fireEvent.click(screen.getByRole("button", { name: "Recreate the network" }));
+      fireEvent.click(screen.getByRole("button", { name: S.recreateYes }));
       expect((await screen.findByRole("alert")).textContent).toBe(message);
       expect(screen.queryByRole("status")).toBeNull();
-      expect(screen.getByRole("button", { name: "Recreate intake-forms's network" }).closest("fieldset[disabled]")).toBeNull();
+      expect(screen.getByRole("button", { name: "Restart intake-forms on the new setting" }).closest("fieldset[disabled]")).toBeNull();
       expect(sent()).toHaveLength(1);
       expect(reads()).toBe(2);
     });
@@ -662,7 +662,7 @@ describe("Settings › Outbound", () => {
     const { reads } = host([{ body: admin }], { "POST /api/v1/egress/networks/recreate": () => new Promise<Answer>((resolve) => { answer = resolve; }) });
     await open();
     await ask("intake-forms");
-    fireEvent.click(screen.getByRole("button", { name: "Recreate the network" }));
+    fireEvent.click(screen.getByRole("button", { name: S.recreateYes }));
     cleanup();
     await act(async () => { answer({ status: 502, body: { error: "recreate_failed", message: "left stopped" } }); });
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
@@ -792,7 +792,7 @@ describe("Settings › Outbound", () => {
     fireEvent.click(await page.findByRole("radio", { name: "Through Canyon" }));
     fireEvent.click(page.getByRole("button", { name: VIA_YES }));
     await waitFor(() => expect((page.getByRole("radio", { name: "Through Canyon" }) as HTMLInputElement).disabled).toBe(true));
-    expect(page.queryByText("Networks to recreate")).toBeNull();
+    expect(page.queryByText("Apps to restart on the new setting")).toBeNull();
     expect(page.queryByText("None.")).toBeNull();
     expect((page.getByRole("radio", { name: "Off" }) as HTMLInputElement).checked).toBe(true);
     expect(page.getAllByText(refused)).toHaveLength(1); // the reason once, above the choice
@@ -833,8 +833,8 @@ describe("Settings › Outbound", () => {
     host([{ body: { ...admin, networks_to_recreate: null } }]);
     const page = within(await open());
     expect(await page.findByRole("radio", { name: "Off" })).toBeDefined();
-    expect(page.queryByText("Networks to recreate")).toBeNull();
-    expect(page.queryByText("The networks to recreate couldn't be read.")).toBeNull();
+    expect(page.queryByText("Apps to restart on the new setting")).toBeNull();
+    expect(page.queryByText("The apps to restart couldn't be read.")).toBeNull();
   });
 
   // Fail closed: a read with no list never says there is nothing to recreate; a read that fails says so.
@@ -842,7 +842,7 @@ describe("Settings › Outbound", () => {
     const { networks_to_recreate: _, ...member } = admin;
     host([{ body: member }]);
     await open();
-    expect(await screen.findByText("The networks to recreate couldn't be read.")).toBeDefined();
+    expect(await screen.findByText("The apps to restart couldn't be read.")).toBeDefined();
     expect(screen.queryByText("None.")).toBeNull();
     cleanup();
     host([{ status: 500, body: { error: "internal", message: "internal error" } }]);
@@ -1078,6 +1078,24 @@ describe("Settings › Outbound's mode", () => {
     expect(changes().queryByRole("region", { name: "claims-portal Production" })).toBeNull();
     // the row leaves the list: said, politely, so it never just vanishes
     expect(changes().getByText("Allowed hooks.slack.com").closest('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  // D16, D15: an Allow in the list offers Undo, as it does everywhere; Undo removes the entry it added, so the list refuses
+  // what it did before.
+  it("offers Undo after an Allow in the list, which takes the entry back", async () => {
+    let allowed = ["api.stripe.com"];
+    const path = "/api/v1/projects/claims-portal/egress/prod/destinations/hooks.slack.com";
+    const { sent } = host([{ body: admin }], { ...reads(() => following(allowed)),
+      [`PUT ${path}`]: () => { allowed = [...allowed, "*.slack.com"]; return { status: 204 }; },
+      [`DELETE ${path}`]: () => { allowed = allowed.filter((one) => one !== "*.slack.com"); return { status: 204 }; } });
+    const page = await open();
+    fireEvent.click(await page.findByRole("radio", { name: "Allowlist" }));
+    fireEvent.click(await changes().findByRole("button", { name: "Allow hooks.slack.com" }));
+    expect(await changes().findByText("Allowlist would refuse 1 destination apps called in the last 30 days:")).toBeDefined();
+    fireEvent.click(changes().getByRole("button", { name: S.undo }));
+    expect(await changes().findByText("Allowlist would refuse 2 destinations apps called in the last 30 days:")).toBeDefined();
+    expect(sent()).toEqual([`PUT ${path}`]);
+    expect(allowed).toEqual(["api.stripe.com"]); // the DELETE took back what the PUT added, and nothing else
   });
 
   // An env with its own mode keeps it, and one not through Canyon decides nothing: neither is counted.

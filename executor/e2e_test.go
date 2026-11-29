@@ -123,6 +123,16 @@ func TestEndToEndBuildsAndServesAStaticSPA(t *testing.T) {
 	}
 }
 
+// fromItsLockfile fails unless the build installed the fixture's dependencies with npm ci, from the package-lock.json it
+// carries, never resolving what is newest on npm at test time (#291: a rollup published three minutes before a build
+// failed it).
+func fromItsLockfile(t *testing.T, log string) {
+	t.Helper()
+	if !strings.Contains(log, "npm ci ") {
+		t.Fatalf("the build did not install with npm ci from the fixture's lockfile:\n%s", tail(log, 60))
+	}
+}
+
 // TestEndToEndBuildsAndServesAStockNextApp builds executor/testdata/apps/next-stock, a create-next-app
 // with its default "build": "next build", no project.toml and TypeScript as a devDependency, and serves
 // its page: Paketo's npm-install hands the build script NODE_ENV=development, under which next build
@@ -136,6 +146,7 @@ func TestEndToEndBuildsAndServesAStockNextApp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v\n%s", err, tail(log.String(), 60))
 	}
+	fromItsLockfile(t, log.String())
 	defer exec.Command("docker", "image", "rm", "-f", strings.TrimPrefix(res.Image, "canyon/next-stock@")).Run()
 	run, err := e.Run(ctx, RunRequest{App: "next-stock", Target: "preview", Image: res.Image, Network: "canyon-app-next-stock"})
 	must(t, err)
@@ -159,6 +170,7 @@ func TestEndToEndBuildsAndServesAStockNext16App(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v\n%s", err, tail(log.String(), 60))
 	}
+	fromItsLockfile(t, log.String())
 	defer exec.Command("docker", "image", "rm", "-f", strings.TrimPrefix(res.Image, "canyon/next16-stock@")).Run()
 	if !strings.Contains(log.String(), "Next.js 16.3.8 (Turbopack)") {
 		t.Fatalf("the build did not run Turbopack, the bundler a stock Next 16 builds with:\n%s", tail(log.String(), 60))

@@ -310,6 +310,7 @@ lint() {
   .github/fetch.sh "https://github.com/golangci/golangci-lint/releases/download/v$v/golangci-lint-$v-linux-arm64.tar.gz" "$sum" "$tmp/golangci-lint.tar.gz" || return
   tar -xzf "$tmp/golangci-lint.tar.gz" --strip-components=1 -C "$(go env GOPATH)/bin" "golangci-lint-$v-linux-arm64/golangci-lint" || return
   make lint || return
+  make fixture-locks || return
   python3 designsystem/canyon/validate.py || return
   make tokens-check || return
   python3 -m pip install --break-system-packages jsonschema==4.23.0 || return # a throwaway VM, as ci.yml's

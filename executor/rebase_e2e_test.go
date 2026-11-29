@@ -33,6 +33,7 @@ func TestRebaseE2EDockerLayersAboveRunImageIdentical(t *testing.T) {
 	if err != nil {
 		t.Fatalf("build: %v\n%s", err, log.String())
 	}
+	fromItsLockfile(t, log.String())
 	old := strings.TrimPrefix(res.Image, "canyon/vite-spa@")
 	defer exec.Command("docker", "image", "rm", "-f", old).Run()
 	saved := runImage

@@ -153,9 +153,6 @@ func (p *Pipeline) rescan(ctx dbos.Context, tick dbos.ScheduledWorkflowInput) (i
 		}
 		return nil
 	}
-	if err := readFleet(); err != nil {
-		return 0, err
-	}
 	matched, failed := map[string]bool{}, 0
 	var first error
 	for _, img := range plan.Match {
@@ -175,6 +172,9 @@ func (p *Pipeline) rescan(ctx dbos.Context, tick dbos.ScheduledWorkflowInput) (i
 		log.Printf("runs: the rescan could not match %d of %d images: %v", failed, len(plan.Match), first)
 	}
 	if !plan.RuleOn {
+		if err := readFleet(); err != nil {
+			return 0, err
+		}
 		keep(false)
 		return len(matched), nil
 	}
@@ -184,6 +184,9 @@ func (p *Pipeline) rescan(ctx dbos.Context, tick dbos.ScheduledWorkflowInput) (i
 		return 0, err
 	case err != nil:
 		log.Printf("runs: the rescan could not read or match the run image: %v", err)
+	}
+	if err := readFleet(); err != nil {
+		return 0, err
 	}
 	for _, part := range parts {
 		matched[part] = true

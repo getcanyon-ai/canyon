@@ -88,6 +88,9 @@ func Owners(diffIDs []string, label string) (map[string]string, bool) {
 		return nil, false
 	}
 	top := slices.Index(diffIDs, l.RunImage.TopLayer)
+	if slices.Contains(diffIDs[top+1:], l.RunImage.TopLayer) { // where the run image ends cannot be told
+		return nil, false
+	}
 	for _, below := range diffIDs[:top+1] {
 		add(below, RunImage)
 	}

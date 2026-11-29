@@ -1071,7 +1071,7 @@ A finding in the image an app runs, composed by Canyon from trivy's re-match of 
   - a buildpack's `key`: each of that buildpack's `layers`.
 
   A layer the label names under two owners, or does not name, has none, and its packages are `unknown`.
-  **A layer the image names twice** (amended 2026-11-29, #267) — its config may repeat a diff ID, two
+  **A layer the image names twice** (amended 2026-11-29) — its config may repeat a diff ID, two
   layers of the same bytes — is one layer: owned as each of its places is, so two places of two owners
   give it none, and its packages are listed and matched once, never counted twice.
   When no layer can be owned at all, the read is `could not check`,

@@ -79,7 +79,7 @@
     {"id": "ev_9b1eaaaf", "ts": "2026-10-18T10:31:00Z", "actor": {"kind": "person", "subject": "zd-2b8e44d0", "display": "Ana Ruiz"}, "action": "db session attached", "category": "access", "via": "cli", "role": "member", "session": "ses_8e2f6a1b4c9d0357", "project": "claims-portal", "detail": {"db_session": "dbs_edba01399bcca75b", "env": "prod", "resource": "db", "mode": "write", "reason": "void the 3 duplicated March invoices, ticket FIN-482", "via_tool": "connect"}}
   ],
   "refusals": [
-    {"status": 409, "body": {"error": "db_sessions_off", "message": "Database sessions are off on this Canyon. An admin turns them on in Settings › Databases."}},
+    {"status": 409, "body": {"error": "db_sessions_off", "message": "Database sessions are off on this Canyon. An admin turns them on in Settings › Hosting."}},
     {"status": 400, "body": {"error": "reason_required", "message": "say why you are opening production: 1 to 500 characters"}},
     {"status": 403, "body": {"error": "owner_required", "message": "only the owners of claims-portal and admins can do this: ask Ana Ruiz"}},
     {"status": 403, "body": {"error": "dashboard_required", "message": "open it in Canyon's dashboard"}},

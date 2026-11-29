@@ -444,8 +444,8 @@ not a schema change, and it is not in this cut.
 > true. Both modes now say what they do.
 
 Some organisations will not accept §4.4's answer, and they should not have to argue with the
-product about it. One setting, **off by default**, admin-only, on Settings › People & sign-in, the
-page about who is who:
+product about it. One setting, **off by default**, admin-only, on Guardrails › Rules under *Before production*
+(on Settings › People & sign-in until #277), beside the rules that gate production:
 
 > **A person approves each promotion to production, here in Canyon.** On: the CLI and agents only ask, and a person on the
 > app's team approves it here in Canyon. Off: anyone on the app's team can promote, and so can an

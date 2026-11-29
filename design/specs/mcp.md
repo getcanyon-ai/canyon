@@ -328,7 +328,7 @@ Named here, and edited later in the PR that builds each.
   - a finding's playbook step, in both forms (§3.4);
   - the command count going from twenty-two to twenty-four (`mcp`, `playbook`).
 - **design/specs/cli.md:** `canyon mcp` and `canyon playbook`, the skill-install rows (§7.1) and the hook's native-skill sync, §7.2's skill text, and §5.2's playbook step.
-- **design/specs/screens.md:** the app page's Secrets section (§10.1), Guardrails › Playbooks (§3.2), Settings › Agents › Connect an agent, and *What agents are told*'s components and playbooks (§12).
+- **design/specs/screens.md:** the app page's Secrets section (§10.1), Guardrails › Playbooks (§3.2), Settings › Agents › Connect an agent, and *Agent instructions*'s components and playbooks (§12).
 - **contracts/routes.md, again:** the two scopes and `insufficient_scope` on `/mcp`.
 - **design/AUTH.md:** a new §4.7, Canyon as an OAuth authorization server for MCP clients.
 - **runs:** a new DBOS workflow, if packaging a ref is one, bumps `durableVersion` (AGENTS.md, *Engineering rules*).
@@ -485,7 +485,7 @@ What it took, each built for v0.11.0:
   - **In the cloud, the URL**, for cloud agents alone: the protected-resource metadata's `resource`, exactly, with a copy button, then §2.4's way for each cloud agent: Claude Code on the web by a claude.ai connector, with a link to Anthropic's connector docs; Cursor's cloud agents by a team MCP server; and Codex, whose cloud tasks have no MCP, sent to the laptop steps. Nothing here offers the URL for a laptop: no agent's command, no install link, no managed settings. The MCP Registry listing (§8) is the one place a laptop's agent meets it, and only with the host the person types (amended 2026-11-27). Where the metadata read answers `404` (a public URL that isn't `https`), no URL, and one line saying why; on a host with sign-in off, no URL and a line saying why.
   - **Who sees it.** Every member, the same panel: each cloud agent's line says who adds the address.
 - **Guardrails › Playbooks**, the authoring screen: §3.2.
-- **What agents receive.** The existing *What agents are told* view gains the two things an agent is now handed besides the rules:
+- **What agents receive.** The existing *Agent instructions* view gains the two things an agent is now handed besides the rules:
   - the components (`component_types`) and stacks;
   - each playbook's `name`, `when` and version, with its body a click away.
   - The view shows the manifest exactly as `canyon_rules` returns it, so an admin reads what an agent reads.

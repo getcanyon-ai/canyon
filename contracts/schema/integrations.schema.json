@@ -294,7 +294,7 @@
         },
         "link": {
           "type": "string",
-          "pattern": "^https?://.+/#/(fleet|settings/integrations|apps/[a-z0-9-]+(/outbound)?)$"
+          "pattern": "^https?://.+/#/(fleet|settings/notifications|apps/[a-z0-9-]+(/outbound)?)$"
         }
       },
       "allOf": [
@@ -371,7 +371,7 @@
             },
             "properties": {
               "link": {
-                "pattern": "/#/settings/integrations$"
+                "pattern": "/#/settings/notifications$"
               }
             }
           },

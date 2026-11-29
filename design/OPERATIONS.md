@@ -406,7 +406,7 @@ what stand between them and a wrong-host write. cli.md §8.2 and §8.4 are the d
 
 ### 3.1 How it works
 
-1. **Assignment.** An admin lists responders on Settings › People & sign-in by address, or the
+1. **Assignment.** An admin lists responders on Settings › People by address, or the
    identity provider's `responder_claim`/`responder_value` names them, as it names admins.
 2. **What a responder reads.** The fleet whole: every app's fleet row — name, owners, summary,
    production's address and state, and its hold — and, of any app, what approving a blocking finding
@@ -621,7 +621,7 @@ $ canyon undeploy --app claims-portal --env prod --hold --reason "Exports claima
 - **Dashboard**: the fleet's Held filter and, for responders and admins, *Stop production* on each
   row; the app page's banner and Promote disabled with its sentence (D6); for responders and admins,
   *Lift the hold* in the fleet (a team row's side pane, a reduced row), with `Lift the hold, keep it stopped` · `Lift the hold and start v1.4`, offered to
-  no one holding a grant on the app but an admin (§3.6); Settings › People & sign-in, the responders
+  no one holding a grant on the app but an admin (§3.6); Settings › People, the responders
   list and the claim.
 
 ### 3.9 Routes, contracts, audit

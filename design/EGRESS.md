@@ -281,7 +281,7 @@ it, §7) with `deploy/egress/envoy.yaml`, checked in CI by `envoy --mode validat
   recreation runs at a time on a host; an app whose production is held, or which is being deleted, is never
   recreated, and an env is not started again once its app is marked deleting; a hold, an undeploy or a
   delete of the app waits behind a recreation under way for 20 s at most, then answers `409 busy` — no
-  waiter holds a database connection without end — and the delete stops what the recreation started. Settings › Outbound lists the networks to
+  waiter holds a database connection without end — and the delete stops what the recreation started. Settings › Outbound calls lists the networks to
   recreate, each with its Recreate, and the app's Outbound card and `canyon status` say a `floor` that is not `enforced` (#2099).
 - **Kubernetes.** `networkPolicy`'s egress becomes kube-dns, TCP 5433 to the database ranges and
   TCP 3128 to `canyon-egress` pods; `publicEgress(80, 443)` goes. Envoy's own NetworkPolicy admits
@@ -342,7 +342,7 @@ it, §7) with `deploy/egress/envoy.yaml`, checked in CI by `envoy --mode validat
   to its Pocket ID, the k3s guide has an operator set it, and the chart opens no gateway path for floored
   pods. While the front door signs in at it, `PUT` `canyon` is `409` with D5's line (another sign-in
   provider, or egress off), read under the lock a front-door save takes, and the admin read's
-  `canyon_refused` says it in Settings › Outbound; a front door saved to it under via `canyon` is never
+  `canyon_refused` says it in Settings › Outbound calls; a front door saved to it under via `canyon` is never
   refused — that could lock admins out — but answers D5's warning (`egress_note`). Revisit if someone
   asks.
 - **Every kind.** The floor is per app pod, not per web process: a scheduled job's run
@@ -656,7 +656,7 @@ waits on the refetch for its caller (§3.2), which gives up at 4 s, so a cold pa
   (`kubernetes.io.pod.name`), on Docker its address on `canyon-egress-ctl`. egress-control asks **every 5 s**,
   sending the version it holds. Each ask is a row (`egress_replicas`), in the database so a restart or a second
   server sees it: the version the replica holds, when it asked, and `current_at` — the last time its version was
-  the current one, or was served it while it was. Settings › Outbound lists each replica asked in the last
+  the current one, or was served it while it was. Settings › Outbound calls lists each replica asked in the last
   day, its policy's age `now − current_at`.
 - **Static stability — 30 s.** A replica serves its last policy **with no expiry** for the envs and allowlists
   it knows; it denies only what it cannot answer (unknown env, unknown caller). **Callers are not static**
@@ -667,7 +667,7 @@ waits on the refetch for its caller (§3.2), which gives up at 4 s, so a cold pa
   nothing across a start: a policy kept on disk could make no call succeed, its callers past the bound, and
   would only be a path to tamper with; it starts empty, asks with `have` empty, and is ready once a `200`
   answers. Staleness alarms loudly instead: *policy 47 min old* on Settings ›
-  Outbound, a metric, a log line per minute. The cost, stated: a narrowed allowlist waits for the
+  Outbound calls, a metric, a log line per minute. The cost, stated: a narrowed allowlist waits for the
   partition to heal.
 - **Unknown caller:** a refetch (`?have=&caller=<address>`), single-flight per address, asked again every 250 ms
   while it names no caller, for 4 s at most, inside Envoy's 5 s (#2119: a new pod calls out before its address
@@ -703,7 +703,7 @@ waits on the refetch for its caller (§3.2), which gives up at 4 s, so a cold pa
   (`runs.EgressBehind`), at most 30 s, so what it refuses is refused from its answer on. Past the bound the change
   stands, never rolled back, and its answer, its status and body as ever, carries `Canyon-Egress-Pending: <replica>`,
   the first replica behind, or `unread` when the wait could not be read: what it says fails closed, never what it
-  changed. Settings › Outbound, the Outbound card and the needs list say so in place of the change's confirmation.
+  changed. Settings › Outbound calls, the Outbound card and the needs list say so in place of the change's confirmation.
   With one replica, as on Docker, the wait is that replica's next poll.
 
 ### 3.3 Modes, destinations, platform destinations, caps
@@ -1046,7 +1046,7 @@ let a compromised Canyon sign for every name the org's devices trust (decided 20
 root's end, and an admin starts one at any time, the same route taking a sub-CA
 (`POST /api/v1/egress/ca/rotate`); one at a time. Rotation keeps both roots in the bundle for 60
 days, the old one ending at its certificate's end or 60 days after the rotation began, the sooner;
-each is an audit row, `egress.ca.rotate`. A sub-CA never rotates by itself: Settings › Outbound
+each is an audit row, `egress.ca.rotate`. A sub-CA never rotates by itself: Settings › Outbound calls
 shows its end ahead, and past it, with no other root, nothing is intercepted. Leaves are signed
 under one root at a time, the signing root: on rotation or a switch to a BYO sub-CA the old root
 signs on until no env holding a route lacks the new one — an env counting only while Canyon runs
@@ -1140,7 +1140,7 @@ Records are the one place calls continue: evidence, not a gate.
 seen in the window; a refusal count is its egress request's (layer 2), as a row keeps only the last result, and an
 env lists the requests last refused since its version went live, the tail reading `2 destinations refused since v1.4 went live`
 then, else `6 destinations in the last 7 days`. Other values: `not yet through Canyon: deploy again` · `may skip Canyon until an admin recreates its
-network in Settings › Outbound` · `runs on your own platform` · on Kubernetes, which has no network to recreate, `may skip Canyon until its next
+network in Settings › Outbound calls` · `runs on your own platform` · on Kubernetes, which has no network to recreate, `may skip Canyon until its next
 deploy or promotion` (#2286), the floor each env's own pod's there: under `not_enforced` for an env
 not run under `canyon`, one run under it recorded; for every env, none recorded, under a `floor` the reader does
 not know or none under via `canyon` (fail closed). Below contributor there is no `outbound` row.
@@ -1205,7 +1205,7 @@ ones with Allow and Dismiss, then dismissed ones with Allow, marked so; under Pr
 to that production's allowlist doesn't hold, each with Allow, so a person can answer the receipt's line; then
 destinations called in the last 30 days, the latest seen first — last seen, calls, last
 result (`2xx` · `tunnel failed: UF` · `refused` · `no answer`, a call whose class is `none`; `refused: an IP address` and `refused: port <port>` where no allowlist can let it through, #2723; Envoy's `DC` and `UC`, a side closing, are how a tunnel ends, and any other flag says it failed) — the env's `over_cap` gap as *N calls to destinations
-past 500, not listed* (*1 call* for one), platform destinations apart, routes (never a value). **Settings › Outbound** (every member reads `via` and the org default
+past 500, not listed* (*1 call* for one), platform destinations apart, routes (never a value). **Settings › Outbound calls** (every member reads `via` and the org default
 mode; an admin changes them and reads the rest, #2422): `via`, org default mode, networks to
 recreate, resolvers, each replica's policy age, the fleet's destinations, key dates. **Fleet:**
 `needs_you` counts pending requests the env refuses now, and so does the `refused` tile, whose line in *Needs you* names
@@ -1332,7 +1332,7 @@ layer 2's server PR. Migrations are named by what they do, never by number.
 | 5 | server: `via`, egress spec on the deploy row, patch and rollback carry it | 400 | `TestPatchRunCarriesTheRecordedEgressSpec` |
 | 6 | Docker executor: `--internal`, `--ip-range`, slots, labels, variables, `NO_PROXY`, `/callers`, recreation | 400 | `TestRunPinsTargetAddresses`, `TestNoProxyCoversEveryInNetworkURL` |
 | 7 | Kubernetes executor + `deploy/k8s/egress.yaml`: floor, Envoy's policy, proxy variables on three containers, `/callers` (#2097); the server's `via` and receiver on Kubernetes (#2286) | 550 | `TestKindAppReachesOnlyEnvoy`, choice 1 oidc/alb and choice 2 pods start |
-| 8 | screens + CLI: Outbound card, Settings › Outbound, `status` row | 500 | `status` golden; card absent below contributor |
+| 8 | screens + CLI: Outbound card, Settings › Outbound calls, `status` row | 500 | `status` golden; card absent below contributor |
 | 9 | E2E: f-cluster `/fetch`, I1, A5, I5, O1 | 400 | §11 layer-1 test cluster cases |
 
 **PR 4 redone (#2222):** one row per destination (§2.4) — one PR, the contract commit first: the
@@ -1420,7 +1420,7 @@ stability; ALS-only layer 1; layer 1 keeps one row per destination, never a time
    a production approval); agents never (design/PERMISSIONS.md, *Outbound*).
 3. **Caps — decided** 2026-11-05 (the owner): 500 destinations per app env (rows, aged out after 30
    days unseen, decided 2026-10-14), 30 new names per minute, 50 pending requests, each of them
-   configurable. These numbers are the defaults; an admin sets each in Settings › Outbound, `destinations`
+   configurable. These numbers are the defaults; an admin sets each in Settings › Outbound calls, `destinations`
    50 to 5,000, `new_names` 1 to 600 and `pending` 1 to 500 (ranges decided 2026-11-09, #2691).
 4. **Tunnel lifetime — decided** 2026-11-05 (the owner): `max_stream_duration` stays 15 minutes, how
    long a narrowing takes to reach an open WebSocket or gRPC stream, as the allowlist is checked only

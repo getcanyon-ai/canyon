@@ -332,12 +332,12 @@ rule and the hold bind them as anyone (decided 2026-10-18). Data is technical de
   functionality configurable (on or off by admin)"), on the preferences row: database sessions as a
   whole, preview and production alike. Off, a Canyon that upgrades opens no new access path into app
   databases until an admin chooses to. While `off`, every open, attach, query and connect is `409
-  db_sessions_off` before anything is issued, its one sentence naming Settings › Databases, which the
+  db_sessions_off` before anything is issued, its one sentence naming Settings › Hosting, which the
   CLI and the skill pass on; production is off with it, whatever `db_prod` says. Turning it **on** widens
   who reaches app data: an admin, a person (`403 person_required` to an agent), from a browser sign-in
   while sign-in is on (`403 dashboard_required`). Turning it **off** narrows, so any of an admin's
   sessions may; it closes every open database session `turned_off` and ends its relays, this replica's
-  at once and every other's at its next pass (§6). Settings › Databases holds the switch, with what
+  at once and every other's at its next pass (§6). Settings › Hosting holds the switch, with what
   turning it on means; members see its state, read-only.
 - **A reason for every prod database session**, read included: 1–500 characters, on the audit row.
   At least one visible character, and no control, format (Unicode `Cf`) or bidirectional character.
@@ -597,7 +597,7 @@ address ends that person's open sessions on the app, and says how many.
 **Dashboard.** The app page's **Database** card (`contributor`+): open database sessions with **End**
 for owners, admins and the reader's own; *Open a write session to production for 1 hour* for owners
 when `db_prod` is `write`; one copyable line, `canyon db query`; *History* → the Audit screen filtered to
-the app and §10's actions. **Settings › Production data** (admins, browser): *Off* · *Read* · *Read and
+the app and §10's actions. **Settings › Hosting** (admins, browser): *Off* · *Read* · *Read and
 write (owners)*, with the sentence of §5.
 
 **The skill** gains one paragraph under its database lines (`cli/skill/canyon.md`): to look at an app's
@@ -805,7 +805,7 @@ Listed, made in §16's PRs; the losing doc is fixed in the PR that changes the c
 - `design/ARCHITECTURE.md` — §1's "Provisioning is designed and not built" and *Databases*'
   "Designed and not built" are stale (`provisioners/builtin.go` is built); add *Database sessions*.
 - `design/specs/cli.md` §1 ("Sixteen commands" → seventeen, the `canyon db` row) and §8–§9's
-  transcripts · `design/specs/screens.md` — the Database card, Settings › Production data.
+  transcripts · `design/specs/screens.md` — the Database card, Settings › Hosting.
 - `deploy/k8s/README.md` — egress[4] now also carries database sessions; the host cap vs
   `max_connections`; proxies must pass `Upgrade` and idle ≥ 20 s for `connect`.
 - `e2e/cluster/CASES.md` — section D (PRs 9, 12) · `design/EXPERIENCE.md` — only if a §8–§9 string becomes D5.

@@ -109,7 +109,7 @@ never ship a new version. It is an org role
 | Does | holds the app's production, with a reason, from the CLI (`canyon undeploy --app <app> --env prod --hold --reason "…"`) or the fleet row's *Stop production*; lifts a hold from the fleet row in the dashboard, optionally starting the held image again; approves a blocking finding — or an advisory one — in the dashboard, never of a run they started (*Approve findings*, above) |
 | Never | upload, check, deploy, promote, cancel, set or delete a secret, share, delete the app, undeploy, take preview down, change a policy or setting, open the app |
 
-- **Assignment.** An admin lists responders on Settings › People & sign-in by address
+- **Assignment.** An admin lists responders on Settings › People by address
   (`responder_emails`), or the identity provider's `responder_claim`/`responder_value` names them.
   The pair mirrors `admin_claim`/`admin_value` (`design/AUTH.md` §3): both set or neither, set
   from the row or pinned by the operator (`CANYON_RESPONDER_CLAIM` · `CANYON_RESPONDER_VALUE`,
@@ -255,7 +255,7 @@ can be shared.
 
 Decided 2026-10-02 with the redesign (`design/EXPERIENCE.md` D14); built after #1315 and #1316.
 
-| Who | The org's pipeline (Guardrails › Pipeline) | An app's additions |
+| Who | The org's pipeline (Guardrails › Rules) | An app's additions |
 |---|---|---|
 | **Admin** | places, moves and sets every rule | adds and removes them on any app |
 | **Owner** | reads it, through the API and the CLI | adds **stricter** rules to their own app, and removes additions there |

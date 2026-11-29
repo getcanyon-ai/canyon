@@ -474,7 +474,7 @@ rescan still reads and matches every running image, and nothing is planned or pa
   Admins see `Canyon paused patching with <image>: 2 apps reverted after the patch.` (D5),
   and an admin resumes it in the browser, `POST /api/v1/patching/identities/:id/resume`. Admins read
   every identity — its run image, its wave, whether it is paused or approved for the fleet — with
-  `GET /api/v1/patching/identities`, which Settings › App hosting draws (§8). The org-wide pause is
+  `GET /api/v1/patching/identities`, which Settings › Patching draws (§8). The org-wide pause is
   `patching: off`. (Both routes decided 2026-10-18 with the seam, #2086.) Resume clears a stalled
   identity too, and a pause, like `patching: off`, turns the identity's pending patch approvals
   `outdated` (review of #2340, 2026-10-18). A resume makes the identity's unexpired pending patch approvals current
@@ -865,7 +865,7 @@ still has libssl3 3.0.13-0ubuntu3.4. Canyon will ask again when a newer fix is o
 - **Fleet: no new column.** The Preview and Production cells gain a second line for contributors and
   above: `patched by Canyon · 10 Oct` or amber `fix ready for production`. `needs_you` counts an open
   patch approval.
-- **Settings › App hosting**, for admins: `patching` as `Canyon doesn't patch apps` · `Canyon patches
+- **Settings › Patching**, for admins: `patching` as `Canyon doesn't patch apps` · `Canyon patches
   previews and asks before production`; the run image and the apps behind it, by name; paused
   identities with **Resume**; **Approve for every app** on each identity with apps planned, patched in
   preview or asked, the only ones it can decide; each run image by 12 hex; identities with nothing left
@@ -883,7 +883,7 @@ the binary that carries Go's standard library: trivy writes no `FilePath` for a 
 no dependency graph, so the layer's owner is the most the store says. `canyon status`'s `platform` row dates its
 check by `vulnerability data from <age>`, the database's age.
 
-**Built (#2105).** The approval page, the fleet cells, `needs_you`, Settings › App hosting and `canyon status`'s
+**Built (#2105).** The approval page, the fleet cells, `needs_you`, Settings › Patching and `canyon status`'s
 `platform` row are as above, each state's line as design/specs/cli.md §6.1 and design/specs/screens.md say.
 `wait` and `could_not_rescan` need the environment's image read and the named run image's match, so the status
 read alone reads them (contracts/routes.md, `envs.<env>.patch`): the fleet cell and the app's project read never

@@ -25,7 +25,7 @@ sidecar's image every release names, else `409 {error:"identity_image_required"}
 `CANYON_PUBLIC_URL` `https`, the access URL the sidecar refuses otherwise, else
 `409 {error:"https_required"}` — both answered after `not_kubernetes` and before the webhook, each
 naming the setting. A server whose row already says `org` refuses to start while either holds,
-and Settings › App hosting names what is missing before anyone tries.
+and Settings › Hosting names what is missing before anyone tries.
 
 Beside it, `access_grace` — how long a handed-off app keeps serving its last access list when
 Canyon is unreachable (§5): a duration, `0` to `24h`, default `1h`, refused outside that range

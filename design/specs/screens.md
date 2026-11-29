@@ -374,8 +374,9 @@ are deliberately not what authentication waits for.
 
 What stays true here: on a host that has been onboarded, A0 is the first screen. The organisation's
 settings live under **Settings** (amended 2026-10-02, redesign #1401, #1348; they were under
-Guardrails), as pages, each its own address, and each section of typed values its own Save (D16): **Organisation**
-(`#/settings/organisation`, the name), **People & sign-in** (`#/settings/people`: who may sign in,
+Guardrails), as pages, each its own address, named for what a person comes to it for (renamed 2026-11-29, #277),
+and each section of typed values its own Save (D16): **General** (`#/settings/general`, the name, and whether a
+model is set up for AI review), **People** (`#/settings/people`: who may sign in,
 who administers Canyon, the security responders — to an admin alone, since the read answers their
 keys to nobody else: `Security responders can stop any app's production and approve its blocking
 findings. They never deploy, promote or change secrets.`, the responders by address, and the claim and
@@ -383,19 +384,23 @@ value that name them, set both or neither (amended 2026-10-14, #2068); the admin
 administers Canyon reads `Admins change these settings and the policies. Everyone else deploys and
 promotes; only an admin or a security responder approves a blocking finding.`, and an address list's
 *Add* puts the cursor in the row it adds, a field wide enough for a whole address (amended 2026-10-15,
-#2258) — the groups claim, and
-*A person approves each promotion to production, here in Canyon*, a switch
-with the one line `On: the CLI and agents only ask, and a person on the app's team approves it here in
-Canyon. Off: anyone on the app's team can promote, and so can an agent they ask, through the CLI or Canyon's tools.`
-(amended 2026-10-07, #1820; amended 2026-11-22: agents also promote through Canyon's tools; `design/AUTH.md` §4.5); on a host with sign-in off, one line saying so and no
-form), **App hosting** (`#/settings/hosting`, *How people reach apps*: the front door), and **AI
-review** (`#/settings/ai`: whether a model is set up). A key the environment pins is shown with its
-variable and never sent, and each section's Save sends only what changed. Every control saves as
+#2258) — and the groups claim; on a host with sign-in off, one line saying so and no
+form), **Agents** (`#/settings/agents`: *Connect an agent*, then *Signed in now*, the sessions list),
+**Hosting** (`#/settings/hosting`, *How people reach apps*: the front door, then whether people may open
+database sessions), **Patching** (`#/settings/patching`, below), **GitHub**, **Outbound calls**
+(`#/settings/outbound`), **Notifications** (`#/settings/notifications`, the chat channels), **Telemetry** and
+**Licence**. Patching, GitHub, Notifications, Telemetry and Licence are an admin's alone: a member sees no tab
+for them, and one who follows a link reads whose it is. The tabs were Organization (`#/settings/organisation`),
+People & sign-in, Agents, App hosting, AI review (`#/settings/ai`), GitHub, Outbound, Integrations
+(`#/settings/integrations`), Telemetry, Licence and Databases (`#/settings/databases`): each old address is
+replaced by its tab's now, its query kept, so Back has no step that moves on. A key the environment pins is
+shown with its variable and never sent, and each section's Save sends only what changed. Every control saves as
 design/EXPERIENCE.md D16 says (amended 2026-11-28): a choice as it is made, or after its question when it
 changes what apps can do, typed values with their section's Save, and leaving with typing not saved asks
-`Discard your changes?` first. Guardrails keeps only the rules.
+`Discard your changes?` first. Guardrails keeps only the rules, and *A person approves each promotion to
+production, here in Canyon* moved there, under *Before production* (#277).
 
-**Patching**, on App hosting, is an admin's alone (design/PERMISSIONS.md, *Platform patches*; #2105): a member
+**Patching**, its own tab since #277 (it was App hosting's), is an admin's alone (design/PERMISSIONS.md, *Platform patches*; #2105): a member
 sees none of it and the page never reads the identities for them. Marked Beta: the `patching` switch as two
 choices, `Canyon doesn't patch apps` · `Canyon patches previews and asks before production`, each asking
 first (D16); the system libraries image Canyon uses and `<n> apps wait for newer system libraries: <apps>`, each app named and linked
@@ -733,7 +738,7 @@ This is the single highest-stakes component in the product. Design:
 - **The explanation is always visible, never a tooltip.** A tooltip on the most important sentence in the product is a design failure. It sits directly beneath the button, always rendered.
 - **It names the policy, not the software.** `Meridian requires a passing review to reach production.` — not "Canyon blocked this." The org made this rule; Canyon is enforcing it. That is a completely different emotional register and it's the one that makes the tool adoptable.
 - **It lists the checks that passed.** Three green, one red. This is the difference between a gate and a wall, and it takes four rows.
-- Each policy line is a link to that policy on the Policies screen. The seam into governance is right here, at the moment of maximum motivation. For a member it is the policy's name as plain text: Guardrails is an admin's screen (A4b, **amended 2026-10-07**).
+- Each policy line is a link to that rule's row on Guardrails › Rules. The seam into governance is right here, at the moment of maximum motivation. For a member it is the policy's name as plain text: Guardrails is an admin's screen (A4b, **amended 2026-10-07**).
 
 Exact copy of the receipt block:
 
@@ -1032,10 +1037,10 @@ responder with no grant never read it, nor see the card (the reduced page reads 
 ### Connect an agent (design/specs/mcp.md §12)
 
 On Settings › Agents (`#/settings/agents`), directly above the sessions list, so an agent is connected and
-disconnected in one place, on a tab every member finds by name; People & sign-in keeps the forms that set who signs
+disconnected in one place, on a tab every member finds by name; People keeps the forms that set who signs
 in (amended 2026-11-23, getcanyon-ai/canyon#99 and its review). The laptop part and the cloud part are each a card, the laptop's first, and
 every line to run has its own `Copy` (`Copied`). Titled `Connect an agent`, then `Give your coding agents Canyon's tools. An agent acts as the person who
-connects it, and each one you connect is listed under Sessions, where you can disconnect it.`
+connects it, and each one you connect is listed under Signed in now, where you can disconnect it.`
 
 Two parts, the same for every member (amended 2026-11-21: the laptop is the CLI, the cloud the address, and the address
 is never offered for a laptop):
@@ -1382,7 +1387,7 @@ Export: `CSV` · `JSON` · `Copy link to this view`. One line, no configuration 
 
 **Not on this screen:** charts, an "audit health score," retention settings, per-event configuration, IP addresses and user agents in the row (they're in the expanded detail where a forensic reader will look, not cluttering a feed a human is skimming).
 
-### A4b — Policies
+### A4b — Rules
 
 **Purpose:** Show that the rule that blocked the promote is a *dial the visitor owns*, not vendor behavior.
 
@@ -1390,12 +1395,12 @@ Export: `CSV` · `JSON` · `Copy link to this view`. One line, no configuration 
 
 **An admin's screen** (**amended 2026-10-07**). A member's rail has no Guardrails, and `#/guardrails` opened by a member is the admins-only page: `Guardrails` as its heading, `Only an admin can open Guardrails.`, `What an app must pass is on that app's page.` and `Back to the fleet` — never the form read-only. It is the dashboard's choice, not the API's: agents and the CLI still read the policies (`GET /api/v1/policies`, `canyon manifest`, the session hook) as any member.
 
-**Its tabs** (amended 2026-11-23, getcanyon-ai/canyon#118): Policies, Pipeline, Scanners, Playbooks, *What agents are told*. `#/guardrails` opens on Policies, the first: the rules and their dials are what an admin comes for, and Pipeline, where a rule is also placed before production, reads as a diagram of the same rules. Pipeline stacks its stages so each rule reads full width, a line under the tabs links both gates with how many checks each lists (`Before preview (<n>)` · `Before production (<n>)`), and a rule's `Also before production` is a checkbox. Policies draws *Affects today* once a rule keeps an app out or a change is asked; a column saying no app is affected on every row is noise. On a phone the strip of tabs runs to the screen's edges, the tab shown scrolled to the middle of it.
+**Its tabs** (amended 2026-11-29, #277, the owner's decision; before, getcanyon-ai/canyon#118): Rules, Scanners, Playbooks, *Agent instructions*. `#/guardrails` opens on Rules, the first: the rules and their dials are what an admin comes for. Rules is what Policies and Pipeline were, which set the same rule from two tabs with two save bars, so a change on one was lost on the other: now each rule has one control in each gate it is in. Its stages stack so each rule reads full width, a line under the tabs links both gates with how many rules each lists (`Before preview (<n>)` · `Before production (<n>)`), and a rule's `Also before production` is a checkbox under its control before preview. A rule's row says what it blocks today once it keeps an app out; a line saying no app is affected on every row is noise. *Before production* opens with *A person approves each promotion to production, here in Canyon* (moved from Settings › People & sign-in). Scanners is each tool's setup alone, whether Canyon runs it and its settings, with each scanner's data about to turn stale above them (moved from Settings › App hosting); an added tool's findings link to its row on Rules, `Its findings: <state>, set on Rules`. `#/guardrails/policies` and `#/guardrails/pipeline` are replaced by `#/guardrails/rules`, and `#/guardrails/agents` by `#/guardrails/instructions`, each query kept. On a phone the strip of tabs runs to the screen's edges, the tab shown scrolled to the middle of it.
 
 **Layout:** Four rows. That's the screen. Each row is a policy, and the copy is a plain sentence, not a rule name.
 
 ```
-Policies                                        Meridian Insurance
+Rules                                           Meridian Insurance
 
 ┌──────────────────────────────────────────────────────────────────────┐
 │ No secrets in the code                                [ Blocking ▾ ] │
@@ -1420,35 +1425,39 @@ Policies                                        Meridian Insurance
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
-**A rule with nothing to check against says so.** While no default design system is set (`GET /preferences`' `design_system` is `null`), the row of *Apps use the org's design system* (`design.org-system`) reads under its meaning `Checks nothing until you pick a default design system.`, those last words a link to the picker under Guardrails › What agents are told (`#/guardrails/agents`): the review says nothing of the rule until then (contracts/finding.md), and the row says why (amended 2026-10-11, #714).
+**A rule with nothing to check against says so.** While no default design system is set (`GET /preferences`' `design_system` is `null`), the row of *Apps use the org's design system* (`design.org-system`) reads under its meaning `Checks nothing until you pick a default design system.`, those last words a link to the picker under Guardrails › Agent instructions (`#/guardrails/instructions`): the review says nothing of the rule until then (contracts/finding.md), and the row says why (amended 2026-10-11, #714).
 
-**A link to a rule marks its row.** `#/guardrails/policies?rule=<id>` (and the older `#/guardrails?rule=<id>`) opens Policies with that rule's row scrolled to the middle of the screen and marked: a tinted background and an accent bar on its left, `aria-current="true"`. No other row is marked. The guided tour sends a first visitor to `?rule=design.org-system` this way (`design/specs/cli.md` §6.14.1).
+**A link to a rule marks its row.** `#/guardrails/rules?rule=<id>` (and the older `#/guardrails?rule=<id>` and `#/guardrails/policies?rule=<id>`) opens Rules with that rule's row, before preview or in its only gate, scrolled to the middle of the screen and marked: a tinted background and an accent bar on its left, `aria-current="true"`. No other row is marked. The guided tour sends a first visitor to `?rule=design.org-system` this way (`design/specs/cli.md` §6.14.1).
 
-**Approvers of a push must link GitHub** (#2342) is a row below the policies, not a policy: it gates who approves, not what passes. One switch, `Off` · `On`, saved as it is changed, off by default; with it on, a GitHub push's blocking finding is approved only by an admin or a responder who linked their GitHub account (design/PERMISSIONS.md). The app page tells an approver who linked none why they can't approve it, and links to *Link GitHub account* while the host can link one; where it can't (the fleet's `viewer.github_link` false), it says so and names Settings › GitHub instead, never a link that ends on the route's `409` (#2351).
+**Approvers of a push must link GitHub** (#2342) is a row before preview, below the rules, not a rule: it gates who approves, not what passes. One switch, `Off` · `On`, saved as it is changed, off by default; with it on, a GitHub push's blocking finding is approved only by an admin or a responder who linked their GitHub account (design/PERMISSIONS.md). The app page tells an approver who linked none why they can't approve it, and links to *Link GitHub account* while the host can link one; where it can't (the fleet's `viewer.github_link` false), it says so and names Settings › GitHub instead, never a link that ends on the route's `409` (#2351).
 
 **Three states per policy: `Off` · `Advisory` · `Blocking`.** Three states, not a boolean, because "raise it but don't stop anyone" is how every real org adopts a rule — and it's how a platform engineer gets a policy past their VP.
 
-**The impact preview is the reason this screen exists.** Each policy is one row with one control, a segmented `Off · Advisory · Blocking`. Choosing a state does not apply it; the row previews what it would block today, in its *Affects today* column — `3 apps could not promote today: adjuster-notes, quote-engine, renewal-reminder`, or `No app is affected today.` (before any change, the column says the same of the rule at its own state, **amended 2026-10-04**, #1450), or, where the preview can't say (**amended 2026-11-23**, #145), `Canyon checks this rule when an app is promoted, so it can't say which apps this affects.` for a rule judged only at the promotion, `Canyon can't tell yet whether this affects 2 apps: their latest review ran while this rule was Off. No other app is affected today.` where apps' latest review ran with the rule off, whether it is Off now or was saved Advisory since, and after the apps it would hold, `Canyon can't tell yet whether this affects 1 more app: its latest review ran while this rule was Off.`, the server naming those apps (contracts/routes.md, the policies row's `unchecked`; **amended 2026-11-27**, #155), `Advisory blocks no app.` for one made advisory, and `Canyon doesn't check which apps this lets through.` for one made looser — and the change joins one save bar at the foot of the page, which holds every change on the page until one Save:
+**The impact preview is the reason this screen exists.** Each rule is one row in each gate it is in, with one control there, a segmented `Off · Advisory · Blocking`. Choosing a state does not apply it; the row previews what it would block today, in its *Affects today* column — `3 apps could not promote today: adjuster-notes, quote-engine, renewal-reminder`, or `No app is affected today.` (before any change, the column says the same of the rule at its own state, **amended 2026-10-04**, #1450), or, where the preview can't say (**amended 2026-11-23**, #145), `Canyon checks this rule when an app is promoted, so it can't say which apps this affects.` for a rule judged only at the promotion, `Canyon can't tell yet whether this affects 2 apps: their latest review ran while this rule was Off. No other app is affected today.` where apps' latest review ran with the rule off, whether it is Off now or was saved Advisory since, and after the apps it would hold, `Canyon can't tell yet whether this affects 1 more app: its latest review ran while this rule was Off.`, the server naming those apps (contracts/routes.md, the policies row's `unchecked`; **amended 2026-11-27**, #155), `Advisory blocks no app.` for one made advisory, and `Canyon doesn't check which apps this lets through.` for one made looser — and the change asks first, under its row (D16; **amended 2026-11-29**, #277, in place of one save bar for the page), one rule at a time: another rule's control puts the first back.
 
-> **2 changes:** Every route needs sign-in, Advisory → Blocking · Approved stacks only, Advisory → Off
+> **Change Every route needs sign-in?**
+>
+> Every route needs sign-in, Advisory → Blocking
+>
+> 3 apps could not promote today: adjuster-notes, quote-engine, renewal-reminder
 >
 > Apps with these findings will be able to reach production. *(when a change loosens)*
 >
 > Apps already in production keep running: policies gate promotion, never running apps. *(when a change tightens)*
 >
-> `Discard`  `Save, tightening in 14 days`  `Save`
+> `Change now`  `Change in 14 days`  `Cancel`
 
-A Save that writes every change takes the bar away and leaves `Saved.` in its place, the word the rest of Guardrails uses, until the next change (**amended 2026-11-15**, the tour's visitor run).
+Its yes holds back, `Checking what this blocks…`, until the preview answers. A change the server takes leaves `Saved.` under its row, the word the rest of Guardrails uses, until the next change; a refusal is the server's sentence after the rule's name, and keeps the question.
 
 That tightening sentence — *policies gate promotion, never running apps* — is the single most important reassurance in Act 2. Without it, no platform engineer will touch a control on a screen that governs live production.
 
-`Save, tightening in 14 days` is a grace period, offered only when a change tightens, one click — a grace in days, 14 here; the contract accepts any value from 0 to 365. Loosening takes effect at once. It's how a rule actually gets adopted in a real company: announce, wait, enforce. Giving it a button instead of a calendar reminder is the difference between a policy engine and a policy document. The list ends with `Files Canyon can't read` — `A file the scanners can't open is never waved through.` — locked: a lock and `Always blocks until a person approves`, and no control, since `gate.unreadable` is the gate's own rule, not a policy (contracts/finding.md).
+`Change in 14 days` is a grace period, offered only when a change tightens and loosens nothing, one click — a grace in days, 14 here; the contract accepts any value from 0 to 365. Loosening takes effect at once. It's how a rule actually gets adopted in a real company: announce, wait, enforce. Giving it a button instead of a calendar reminder is the difference between a policy engine and a policy document. The list ends with `Files Canyon can't read` — `A file the scanners can't open is never waved through.` — locked: a lock and `Always blocks until a person approves`, and no control, since `gate.unreadable` is the gate's own rule, not a policy (contracts/finding.md).
 
 **Exceptions have expiry dates, always.** `2 exceptions · 1 expires in 12 days`. An exception without an expiry is a permanent hole with good intentions, so the UI has no field for "never expires."
 
-**What agents are told** (amended 2026-11-23, getcanyon-ai/canyon#99, to follow design/specs/mcp.md §12). Guardrails' last tab opens with the text every agent is handed, exactly as `canyon manifest` prints it for an agent's session (cli.md §7.4) — the policies, how to pass each one that blocks, the org's own rules and playbooks, the stacks, the design system, outbound, secrets and production — so an admin reads what an agent reads; never the person's rendering, which names rule ids an agent never sees. Under the heading, `Every coding agent in <org> reads this at the start of each session. It's built from the settings below.`, then `847 lines · ~1220 tokens`, counted the same way. The text shows its first 14 lines, then `Show all <n> lines` (`Show fewer`); `Copy` (`Copied`) copies all of it. Past 500 lines — Cursor's own published guidance for a rules file, a recommendation and not a refusal — the panel adds a second line: `Over 500 lines. Agents read all of it every session: consider retiring policies or stacks that no longer apply.` Then `Policies and playbooks: change them on their tabs.`, each a link. Below it, what this tab sets: `Stacks agents are told to use`, one row per language with its frameworks, and the default design system; `Set up with Canyon` opens the setup chat beside them. A change brings up the bar `Unsaved changes` `Discard` `Save`, which a Save takes away, leaving `Saved.`. The buildpacks `Approved stacks only` accepts are set on that rule's row in Policies: `Buildpacks this rule accepts. Canyon lists the ones it has seen apps build with.`, one checkbox each, saved as it is ticked.
+**Agent instructions** (amended 2026-11-23, getcanyon-ai/canyon#99, to follow design/specs/mcp.md §12; named *What agents are told* until #277). Guardrails' last tab opens with the text every agent is handed, exactly as `canyon manifest` prints it for an agent's session (cli.md §7.4) — the policies, how to pass each one that blocks, the org's own rules and playbooks, the stacks, the design system, outbound, secrets and production — so an admin reads what an agent reads; never the person's rendering, which names rule ids an agent never sees. Under the heading, `Every coding agent in <org> reads this at the start of each session. It's built from the settings below.`, then `847 lines · ~1220 tokens`, counted the same way. The text shows its first 14 lines, then `Show all <n> lines` (`Show fewer`); `Copy` (`Copied`) copies all of it. Past 500 lines — Cursor's own published guidance for a rules file, a recommendation and not a refusal — the panel adds a second line: `Over 500 lines. Agents read all of it every session: consider retiring policies or stacks that no longer apply.` Then `Rules and playbooks: change them on their tabs.`, each a link. Below it, what this tab sets: `Stacks to build with`, one row per language with its frameworks, with `Save the stacks` while they differ from what is saved (D16), and the default design system, saved as it is picked; registering a design system adds it to the picker, never as the default. `Set up with Canyon` opens the setup chat beside them. The text agents are handed heads the stacks `Stacks to build with:`, as `canyon manifest` does. The buildpacks `Approved stacks only` accepts are set on that rule's row in Rules, before production: `Buildpacks this rule accepts. Canyon lists the ones it has seen apps build with.`, one checkbox each, saved as it is ticked.
 
-**Playbooks** (**added 2026-11-20**, design/specs/mcp.md §3.2). Guardrails' fourth tab, before *What agents are told*, at `#/guardrails/playbooks`: the org's own skills and notes on how it builds, which every coding agent is handed by name and reads by slug, and which Canyon never checks. Under the heading, `How your org builds, in its own words. Every coding agent is told each playbook's name and when to read it, and reads the ones that fit its task. Canyon never checks a playbook: a rule does that.`, then one card per playbook that stands: its name, `Skill` or `Note`, its `when` line, then `<slug> · version <n> · <who> · <date>`, and `Edit`, `History` and `Remove`; none reads `No playbooks yet.` Below them `New playbook` and `Import a SKILL.md`.
+**Playbooks** (**added 2026-11-20**, design/specs/mcp.md §3.2). Guardrails' third tab, before *Agent instructions*, at `#/guardrails/playbooks`: the org's own skills and notes on how it builds, which every coding agent is handed by name and reads by slug, and which Canyon never checks. Under the heading, `How your org builds, in its own words. Every coding agent is told each playbook's name and when to read it, and reads the ones that fit its task. Canyon never checks a playbook: a rule does that.`, then one card per playbook that stands: its name, `Skill` or `Note`, its `when` line, then `<slug> · version <n> · <who> · <date>`, and `Edit`, `History` and `Remove`; none reads `No playbooks yet.` Below them `New playbook` and `Import a SKILL.md`.
 - **The editor:** a name (its slug shown under it as `its slug: <slug>`, made from the name and fixed once the playbook exists), `Skill` or `Note` with what each means, `When to read it`, and the body with `Write` and `Preview` — the preview reads the Markdown with a parser and shows it as text and elements alone: raw HTML in a body is its own text, an image its alt text with nothing fetched, and a link only `http`, `https` or `mailto`. Save writes the next version; a refusal is the server's `message`, verbatim (the secret, the 50, the field rules).
 - **History:** every version, newest first, the newest marked `what agents read`, each older one with `Restore this version`, which saves its text as the next version; two pickers choose any two versions, and the diff under them is each field that changed, `name: <before> → <after>`, and the body's lines kept, removed (`-`) and added (`+`).
 - **Import:** a `SKILL.md` chosen from disk or pasted. Its YAML frontmatter, read by a YAML parser, gives the name and the slug (editable before the first save), its `description` the `when` line, the rest the body, as a skill; the editor opens on it, unsaved: `Its name becomes the playbook's name and slug, its description when to read it, and the rest the body. Nothing is saved until you save it.` A file with no frontmatter reads `This isn't a SKILL.md: it needs a frontmatter block between two --- lines.`; one without a name or a description `The SKILL.md's frontmatter needs a name and a description.`
@@ -1456,7 +1465,7 @@ That tightening sentence — *policies gate promotion, never running apps* — i
 - **A rule's playbook:** a custom rule's editor has `Playbook`, `None` or one of the playbooks that stand, under it `A finding of this rule tells the agent to read this playbook after its fix.`; a rule pointing at one reads `Its findings tell the agent to read the playbook <slug>.` on its card. A finding of such a rule carries the step `Then` on its card, and `then:` in *Copy for your agent*, in the CLI's words (`Read the playbook <name>: canyon playbook <slug>`).
 - **Two counts** on each card, neither naming anyone (design/specs/mcp.md §3.5): `<n> reads in 30 days`, its fetches by the MCP tool, the resource and `canyon playbook`, and on a skill's alone `on <n> machines`, the sessions whose native skill holds its newest version. While a skill is listed, a line under the tab's says what the second can't see: `Canyon can't see an agent reading its local copy of a skill: "on N machines" says where the current version is, not how often it's read.`
 
-**Not on this screen:** a policy editor, YAML, a rule DSL, a "custom policy" builder, an import/export of policy-as-code, a policy marketplace. The brief says *tune guardrails, don't write them*. Four dials that ship on. If someone needs a fifth policy in v1, they file an issue and we write it — that's a healthier signal than a DSL nobody uses correctly.
+**Not on this screen:** YAML, a rule DSL, an import/export of policy-as-code, a policy marketplace. The brief says *tune guardrails, don't write them*: an org's own rule is written in plain words under *Custom rules*, below the gates, and its control is its row before preview, as every rule's is (#277).
 
 ---
 

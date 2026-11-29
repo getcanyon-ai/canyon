@@ -1,7 +1,7 @@
 # Integrations — telling a channel when production needs a person
 
 **Built** (#2725): the channels and the summary, then the messages, the outbox and `notify_failing`,
-then Settings › Integrations and the failing channel on the fleet. The owner's decision, 2026-11-08: *"Yes we need to allow for such
+then Settings › Notifications and the failing channel on the fleet. The owner's decision, 2026-11-08: *"Yes we need to allow for such
 integration."* Today Canyon sends no messages. A refused call in production goes unnoticed until someone
 opens Canyon or an agent mentions it. This file is the source of truth for the messages Canyon posts to a
 team's chat: what it posts, when, to where, and who sets it up. The lead decided its open questions on
@@ -123,7 +123,7 @@ restart never queues the same need twice (the outbox's own delivery is at least 
 
 ## Setup
 
-**Who: an admin** (design/PERMISSIONS.md, Settings). On Settings › Integrations, an admin adds a channel:
+**Who: an admin** (design/PERMISSIONS.md, Settings). On Settings › Notifications, an admin adds a channel:
 - a name, *"#platform-alerts"*;
 - its `kind`, Slack or Teams;
 - its incoming webhook URL, from Slack's app settings, or from a Teams workflow *"When a Teams webhook

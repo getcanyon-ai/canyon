@@ -605,7 +605,7 @@
       ]
     },
     "setting_member": {
-      "description": "GET /api/v1/egress as a member reads it: via, and from layer 2 the org's default mode (#2104; served from #2110 on, which makes it required; absent is not read, never allowed). From #2143, credential_routes: whether Canyon adds credentials to apps' calls (Settings › Outbound, Credentials), false until an admin turns it on; while false no /run carries egress.ca, the policy names no route and a route's write is 409 credential_routes_off.",
+      "description": "GET /api/v1/egress as a member reads it: via, and from layer 2 the org's default mode (#2104; served from #2110 on, which makes it required; absent is not read, never allowed). From #2143, credential_routes: whether Canyon adds credentials to apps' calls (Settings › Outbound calls, Credentials), false until an admin turns it on; while false no /run carries egress.ca, the policy names no route and a route's write is 409 credential_routes_off.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -626,7 +626,7 @@
       }
     },
     "setting_admin": {
-      "description": "GET /api/v1/egress as an admin reads it, and PUT's answer: via; the proxy a /run under via canyon names (CANYON_EGRESS_PROXY, null when unset); whether this server takes Envoy's records; how many of Envoy's streams are open now; when the last entry arrived, null before any; the apps whose network is not what via makes it, which an admin's Recreate networks moves (the egress design §2.2), null on Kubernetes; and the message PUT canyon's 409 would answer now, null when it would be taken. From layer 2 (#2104; served from #2110 on, which makes it required; absent is not read, never allowed), mode: the org's default, observe until an admin sets it. From #2113, replicas: each egress-control replica that asked for the policy in the last day, by name — on Kubernetes the pod its token names, on Docker its address on canyon-egress-ctl — the version it last said it holds (null: none, or out of shape), when it last asked, and current_at, the last time that version was the current one (null: never); its policy's age is now minus current_at, which Settings › Outbound shows. From #2704, ca: the interception roots' key dates (ca_read), which Settings › Outbound shows and warns ahead of an admin's sub-CA's end with. From #2691, caps: the three egress caps, an admin's to set. From #2143, credential_routes: whether Canyon adds credentials to apps' calls (Settings › Outbound, Credentials), false until an admin turns it on; while false no /run carries egress.ca, the policy names no route and a route's write is 409 credential_routes_off.",
+      "description": "GET /api/v1/egress as an admin reads it, and PUT's answer: via; the proxy a /run under via canyon names (CANYON_EGRESS_PROXY, null when unset); whether this server takes Envoy's records; how many of Envoy's streams are open now; when the last entry arrived, null before any; the apps whose network is not what via makes it, which an admin's Recreate networks moves (the egress design §2.2), null on Kubernetes; and the message PUT canyon's 409 would answer now, null when it would be taken. From layer 2 (#2104; served from #2110 on, which makes it required; absent is not read, never allowed), mode: the org's default, observe until an admin sets it. From #2113, replicas: each egress-control replica that asked for the policy in the last day, by name — on Kubernetes the pod its token names, on Docker its address on canyon-egress-ctl — the version it last said it holds (null: none, or out of shape), when it last asked, and current_at, the last time that version was the current one (null: never); its policy's age is now minus current_at, which Settings › Outbound calls shows. From #2704, ca: the interception roots' key dates (ca_read), which Settings › Outbound calls shows and warns ahead of an admin's sub-CA's end with. From #2691, caps: the three egress caps, an admin's to set. From #2143, credential_routes: whether Canyon adds credentials to apps' calls (Settings › Outbound calls, Credentials), false until an admin turns it on; while false no /run carries egress.ca, the policy names no route and a route's write is 409 credential_routes_off.",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -679,7 +679,7 @@
           ]
         },
         "networks": {
-          "description": "Added 2026-11-12 (#2767): each app networks_to_recreate lists, by id, with its network now: internal, open, or unknown (a recreation under way, or one that failed). Settings › Outbound reads them here in one call. null on Kubernetes, as networks_to_recreate is.",
+          "description": "Added 2026-11-12 (#2767): each app networks_to_recreate lists, by id, with its network now: internal, open, or unknown (a recreation under way, or one that failed). Settings › Outbound calls reads them here in one call. null on Kubernetes, as networks_to_recreate is.",
           "oneOf": [
             {
               "type": "object",
@@ -692,7 +692,7 @@
           ]
         },
         "networks_to_recreate": {
-          "description": "By app id, sorted, each once: each app Canyon runs an env of whose network is open under via canyon, internal under via off, or unknown after a recreation that failed — the network its last start or recreation recorded, an app with no record reading open. Settings › Outbound lists them, each with its Recreate. null on Kubernetes, which has no app network to recreate.",
+          "description": "By app id, sorted, each once: each app Canyon runs an env of whose network is open under via canyon, internal under via off, or unknown after a recreation that failed — the network its last start or recreation recorded, an app with no record reading open. Settings › Outbound calls lists them, each with its Restart. null on Kubernetes, which has no app network to recreate.",
           "oneOf": [
             {
               "type": "array",
@@ -708,7 +708,7 @@
           ]
         },
         "canyon_refused": {
-          "description": "The message of the 409 egress_not_ready a PUT {via: canyon} would answer now, null when it would be taken: Settings › Outbound says it above the choice and turns Through Canyon off.",
+          "description": "The message of the 409 egress_not_ready a PUT {via: canyon} would answer now, null when it would be taken: Settings › Outbound calls says it above the choice and turns Through Canyon off.",
           "oneOf": [
             {
               "type": "string",

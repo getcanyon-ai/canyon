@@ -2336,9 +2336,9 @@ $ canyon status
 An environment Canyon routes through its egress gateway reads `recorded` (under allowlist, amended below,
 `only allowed destinations`) and how many destinations it called in the last 7 days — its rows last seen in the window. The other values, in §8.1's words: `runs on
 your own platform` where the org's platform runs it, whatever the floor; `may skip Canyon until an admin
-restarts it on the new setting in Settings › Outbound` (amended 2026-11-28, #274) wherever the app's `floor` is not `enforced` — `not_enforced`, a value this build
+restarts it on the new setting in Settings › Outbound calls` (amended 2026-11-28, #274) wherever the app's `floor` is not `enforced` — `not_enforced`, a value this build
 does not know, or none at all under via `canyon` (fail closed: it never reads `recorded`), as Settings ›
-Outbound lists the app to restart on the new setting — on Kubernetes (the front door's `runtime`, the read status already
+Outbound calls lists the app to restart on the new setting — on Kubernetes (the front door's `runtime`, the read status already
 makes), which has no network to recreate, `may skip Canyon until its next deploy or promotion`
 instead (#2286), its floor each env's own pod's: under `not_enforced` an env run under `canyon` reads
 `recorded` and only one that is not takes these words; a floor this build does not know, or none under via
@@ -2629,7 +2629,7 @@ one claim the product cannot afford to have disbelieved. `design/AUTH.md` §4.4 
 
 **Approved in the dashboard** (decided 2026-10-07, #1820; `design/AUTH.md` §4.5). An org that wants
 a person to approve production turns on *A person approves each promotion to production, here in Canyon* (off by default,
-Settings › People & sign-in). With it on, the receipt's `prod.human-approval` row reads
+Guardrails › Rules, under *Before production*). With it on, the receipt's `prod.human-approval` row reads
 `a person approves it in Canyon's dashboard; an agent or the CLI only asks` and is the only rule that fails, so
 the verb prints what would ship, asks nothing — the one confirmation is the person's click — and
 sends the promotion, which the host answers with a production approval rather than a run
@@ -3753,7 +3753,7 @@ is at most 1 MiB (contracts/routes.md, the connect row); the listener frames wha
 | `closed` | `✗ Database session ended: you ended it.` |
 | `expired` | `✗ Database session ended: it reached its time limit, <n> h.` |
 | `access_changed` | `✗ Database session ended: your access to <app> changed.` |
-| `setting_changed` | `✗ Database session ended: an admin changed Settings › Production data.` |
+| `setting_changed` | `✗ Database session ended: an admin changed Settings › Hosting.` |
 | `database_gone` | `✗ Database session ended: the app's database isn't available any more.` |
 | `held` | `✗ Database session ended: production was put on hold.` |
 | `replaced` | `✗ Database session ended: a <the other mode> session replaced it.` |
@@ -4030,9 +4030,9 @@ names no number of minutes, for itself or a chapter: it says it takes minutes.
    or the short one, which is chapter 2 alone. Then the agent shows what is running (`canyon fleet`). The demo
    starts with Canyon as its default design system and `design.org-system` Advisory (**amended 2026-11-15**, review of
    #2863: its sample apps' deployer picks the design system once they run, as the dashboard does; the tour has no form
-   that changes a rule). The agent gives the visitor one link, `<host>/#/guardrails/policies?rule=design.org-system`,
-   which opens Policies at the marked row; the visitor sets the rule to Blocking and presses Save, the text naming that
-   button and warning off *Save, tightening in 14 days*. The agent goes on only when `canyon manifest` lists the rule
+   that changes a rule). The agent gives the visitor one link, `<host>/#/guardrails/rules?rule=design.org-system`,
+   which opens Rules at the marked row; the visitor sets the rule to Blocking and presses Change now, the text naming that
+   button and warning off *Change in 14 days*. The agent goes on only when `canyon manifest` lists the rule
    among the policies that block, and otherwise shows the link again or offers the short tour. An app Canyon passed in
    this chapter and never blocked is the rule not yet Blocking, and `next` and `plant` say so with the one link.
    The visitor asks for a claims
@@ -4458,7 +4458,7 @@ database client must connect, `canyon db connect` prints a url that carries a
 token: never paste it anywhere but that client.
 
 If `canyon db` answers `db_sessions_off`, pass its sentence to the user: an
-admin turns database sessions on in Settings › Databases. Don't look for another
+admin turns database sessions on in Settings › Hosting. Don't look for another
 way into the database.
 
 An app that gives its users roles declares each one, with a line saying what the
@@ -4933,7 +4933,7 @@ Policies for production only:
 
 Resources an app can declare in canyon.toml: postgres, s3
 
-Approved stacks:
+Stacks to build with:
 - TypeScript: React, Vite
 
 Design system: Meridian UI (@meridian/ui)
@@ -4996,7 +4996,7 @@ takes its addition's `state`, `production` and `how` where the host hands one (`
 app that holds the twin as blocking never reads that the twin only warns. A twin whose scanner rule
 isn't handed out keeps its own line. So does a pair where either rule is off before preview, or carries
 a state outside the contract: `production` is `advisory` or `blocking`, and Off when absent
-(contracts/snapshot.md, *Two gates*). The dashboard's *What agents are told* folds them alike;
+(contracts/snapshot.md, *Two gates*). The dashboard's *Agent instructions* folds them alike;
 `cli/testdata/manifest-twins.json` holds the cases both renderings are tested on. The person's
 rendering is unchanged.
 
@@ -5017,7 +5017,7 @@ nothing more.
 Above it, always, the agent's rendering says how a secret's value is set (amended 2026-11-08, #2737: in the
 #2162 journey an agent offered to take a key pasted into the chat, where it lands in the agent's transcript
 and its provider's logs): `Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, give the user canyon secret set NAME to run in their own terminal, which reads the value there.` The skill says the same (§7.2).
-The dashboard's *What agents are told* prints it as the agent reads it.
+The dashboard's *Agent instructions* prints it as the agent reads it.
 
 The last line is the manifest's `prod_approval` (amended 2026-10-07, #1820), always printed, so an
 agent never guesses: off, as above; on, `Production: a person on the app's team approves it in

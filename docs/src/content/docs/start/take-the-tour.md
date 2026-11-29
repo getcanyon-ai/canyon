@@ -126,8 +126,9 @@ Design system: Canyon (@canyon/ui)
 way on every machine:
 
 ```text wrap
-  ✓ Wrote 4 files into ./canyon-tour
+  ✓ Wrote 5 files into ./canyon-tour
     canyon.toml
+    package-lock.json
     package.json
     public/index.html
     server.js

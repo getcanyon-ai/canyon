@@ -61,8 +61,8 @@ kubectl -n canyon rollout status deploy/canyon-egress --timeout=10m
 When the server's rollout times out instead, read its log: `kubectl -n canyon logs deploy/canyon-server`.
 A line repeated every 30 seconds, `readiness: oidc: Get "https://auth.<domain>/.well-known/openid-configuration": …`,
 means the server can't reach its sign-in provider: `no such host` when `auth.<domain>` doesn't resolve in the
-cluster, a certificate error when the gateway has no certificate for it yet. *What you must set* says what to change,
-and the install's own notes say it too.
+cluster, a certificate error when the gateway has no certificate for it yet. The line goes on to say what to change,
+as *What you must set* and the install's own notes do.
 
 The hooks (below) wait for what they need themselves, so the install finishes without `--wait`. Once
 the bootstrap Job has run, `kubectl -n canyon-auth logs job/canyon-bootstrap` prints a one-time

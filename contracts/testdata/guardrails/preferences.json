@@ -132,7 +132,8 @@
       { "id": "sarif.eslint", "name": "ESLint's findings", "state": "advisory" },
       { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "state": "advisory" },
       { "id": "sarif.opengrep", "name": "Opengrep's findings", "state": "advisory" },
-      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory" }
+      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory" },
+      { "id": "stack.runtime-supported", "name": "No runtime past its support date", "state": "advisory" }
     ],
     "component_types": ["postgres", "s3"],
     "stacks": [
@@ -164,7 +165,8 @@
       { "id": "sarif.eslint", "name": "ESLint's findings", "state": "advisory" },
       { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "state": "advisory" },
       { "id": "sarif.opengrep", "name": "Opengrep's findings", "state": "advisory" },
-      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory" }
+      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory" },
+      { "id": "stack.runtime-supported", "name": "No runtime past its support date", "state": "advisory" }
     ],
     "component_types": ["postgres", "s3"],
     "stacks": [

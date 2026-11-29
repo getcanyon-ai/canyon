@@ -751,7 +751,8 @@ func TestOAuthIsServedOnlyWithSignInOnOverTLS(t *testing.T) {
 	}
 	base, _, _, _ = oauthHost(t) // loopback
 	if code, body := served(base); code != 200 || body["issuer"] != "http://localhost:7777" || !marshalsTo(body["code_challenge_methods_supported"], `["S256"]`) ||
-		body["client_id_metadata_document_supported"] != true || !marshalsTo(body["scopes_supported"], `["read","act"]`) {
+		body["client_id_metadata_document_supported"] != true || !marshalsTo(body["scopes_supported"], `["read","act"]`) ||
+		body["revocation_endpoint"] != "http://localhost:7777/oauth/revoke" || !marshalsTo(body["revocation_endpoint_auth_methods_supported"], `["none"]`) {
 		t.Errorf("loopback: %d %s", code, lastBody)
 	}
 	if code, body, _ := do(t, client(t), http.MethodGet, base+"/.well-known/oauth-protected-resource/mcp", ""); code != 200 || body["resource"] != "http://localhost:7777/mcp" ||
@@ -764,6 +765,9 @@ func TestOAuthIsServedOnlyWithSignInOnOverTLS(t *testing.T) {
 		if code, _, _ := do(t, client(t), http.MethodGet, base+path, ""); code != http.StatusNotFound {
 			t.Errorf("plain http, %s: %d", path, code)
 		}
+	}
+	if code, _, _ := do(t, client(t), http.MethodPost, base+"/oauth/revoke", ""); code != http.StatusNotFound {
+		t.Errorf("plain http, the revoke: %d", code)
 	}
 }
 

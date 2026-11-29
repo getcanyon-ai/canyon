@@ -114,6 +114,10 @@ func Scanners(root string, snap policy.Snapshot, notChecked []string, model bool
 		return finding.Log{}, err
 	}
 	notes = append(notes, said...)
+	runtime, err := Runtime(tree, snap)
+	if err != nil {
+		return finding.Log{}, err
+	}
 	if len(notChecked) > 0 {
 		notes = append([]finding.Notification{{Level: "warning", Message: finding.Message{Text: "not checked on this host: " + strings.Join(notChecked, ", ")}}}, notes...)
 	}
@@ -121,9 +125,13 @@ func Scanners(root string, snap policy.Snapshot, notChecked []string, model bool
 		notes = append(notes, finding.Notification{Level: "note", Message: finding.Message{Text: dockerfileNote}})
 	}
 	run := finding.Run{ColumnKind: finding.ColumnKindCodePoints, Tool: finding.Tool{Driver: finding.Driver{Name: policy.Scanner.Driver(), Version: DriverVersion, Rules: []finding.Rule{}}}, Results: []finding.Result{}}
-	if len(design) > 0 {
-		run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, finding.Rule{ID: design[0].RuleID, Name: design[0].Properties.Canyon.PolicyName})
-		run.Results = append(run.Results, design...)
+	for _, results := range [][]finding.Result{design, runtime} {
+		if len(results) > 0 {
+			run.Tool.Driver.Rules = append(run.Tool.Driver.Rules, finding.Rule{ID: results[0].RuleID, Name: results[0].Properties.Canyon.PolicyName})
+			run.Results = append(run.Results, results...)
+		}
+	}
+	if len(run.Results) > 0 {
 		fingerprintRun(run.Results)
 	}
 	if len(notes) > 0 {

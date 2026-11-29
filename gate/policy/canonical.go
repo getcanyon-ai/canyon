@@ -2,7 +2,7 @@ package policy
 
 import "strings"
 
-// canonical is the twenty-one rules of EXPERIENCE D2 — id, English name, demo default, producer, and
+// canonical is the twenty-two rules of EXPERIENCE D2 — id, English name, demo default, producer, and
 // run on the four tools Canyon runs through its executor by default — byte-exact and in the
 // fixture's order. contracts/validate.py holds the fixture to D2 and
 // TestTheCanonicalRulesAndTheDefaultsAreTheFixture holds this table to the fixture. Every other rule
@@ -28,6 +28,7 @@ var canonical = []Rule{
 	{ID: "sarif.gitleaks", Name: "Gitleaks' findings", State: Advisory, Producer: Sarif},
 	{ID: "sarif.opengrep", Name: "Opengrep's findings", State: Advisory, Producer: Sarif, Run: true},
 	{ID: "sarif.trivy", Name: "Trivy's findings", State: Advisory, Producer: Sarif, Run: true},
+	{ID: "stack.runtime-supported", Name: "No runtime past its support date", State: Advisory, Producer: Scanner},               // ships advisory where a new rule installs off (#211)
 	{ID: "platform.known-vuln", Name: "No known-vulnerable system libraries or build tools", State: Off, Producer: PromoteGate}, // installs off (contracts/snapshot.md)
 	{ID: "prod.egress-allowed", Name: "Production allows everything preview connects to", State: Off, Producer: ServerState},    // installs off (contracts/snapshot.md)
 }
@@ -85,6 +86,7 @@ var howToPass = map[string]string{
 	"auth.unauthenticated-route": "On every route that isn't public, verify the Authorization: Bearer token Canyon sends; don't add a login.",
 	"deps.known-vuln":            "Upgrade each flagged package to a version its advisory lists as fixed, then update the lockfile.",
 	"stack.blessed":              "Build with a language your org approved (listed below); an admin approves any other.",
+	"stack.runtime-supported":    "Build on a runtime line its vendor still supports: name the version Canyon's finding says to move to.",
 	"owner.required":             "Ask the user to claim the app in Canyon's dashboard, or to ask an admin to give it an owner.",
 	"perf.unbounded-refetch":     "Debounce requests driven by typing, or filter on the server instead of refetching on every change.",
 	"design.org-system":          "Build the UI from the org's design system below: add its package and use its components.",

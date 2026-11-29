@@ -122,7 +122,7 @@ func CheckFindingSchemas(log []byte) error {
 }
 
 // CheckSnapshotSchema checks one serialized policy snapshot against seam 5's schema. The
-// invariants it cannot express — the twenty-one rules as EXPERIENCE D2 states them, unique ids,
+// invariants it cannot express — the twenty-two rules as EXPERIENCE D2 states them, unique ids,
 // each id inside its producer's namespace, new rules installing off — live in gate/policy
 // (Go) and contracts/validate.py (CI). Errors are value-free, as for the finding log.
 func CheckSnapshotSchema(raw []byte) error {

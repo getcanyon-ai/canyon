@@ -21,6 +21,7 @@ Policies that only warn:
 - Gitleaks' findings
 - Opengrep's findings
 - Trivy's findings
+- No runtime past its support date
 
 Policies for production only:
 - Production needs a passing review (blocks)

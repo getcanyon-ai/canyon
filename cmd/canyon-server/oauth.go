@@ -85,7 +85,8 @@ func routesOAuth(mux *http.ServeMux, a *app) {
 	mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", a.resourceMetadata)
 	mux.HandleFunc("GET /oauth/authorize", a.limit.limit(a.oauthAuthorize))
 	mux.HandleFunc("POST /oauth/register", a.limit.limit(a.oauthRegister))
-	mux.HandleFunc("POST /oauth/token", a.oauthToken) // bounded by its single-use code and 32-byte refresh token, never per address: behind an ingress every client shares one
+	mux.HandleFunc("POST /oauth/token", a.oauthToken)   // bounded by its single-use code and 32-byte refresh token, never per address: behind an ingress every client shares one
+	mux.HandleFunc("POST /oauth/revoke", a.oauthRevoke) // the client's sign-out: never per address either, as a refused revocation would leave a session live
 }
 
 // routesOAuthRequests are the consent page's: a person's, in a browser, as a device code's approval is.
@@ -127,7 +128,8 @@ func saidSameOrigin(r *http.Request, public string) bool {
 func (a *app) oauthMetadata(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"issuer": a.public, "authorization_endpoint": a.public + "/oauth/authorize", "token_endpoint": a.public + "/oauth/token",
-		"registration_endpoint": a.public + "/oauth/register", "response_types_supported": []string{"code"},
+		"registration_endpoint": a.public + "/oauth/register", "revocation_endpoint": a.public + "/oauth/revoke",
+		"revocation_endpoint_auth_methods_supported": []string{"none"}, "response_types_supported": []string{"code"},
 		"grant_types_supported": []string{"authorization_code", "refresh_token"}, "code_challenge_methods_supported": []string{"S256"},
 		"token_endpoint_auth_methods_supported": []string{"none"}, "scopes_supported": oauthScopes,
 		"client_id_metadata_document_supported": true, "authorization_response_iss_parameter_supported": true,
@@ -724,6 +726,105 @@ func (a *app) oauthToken(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]any{"access_token": access, "token_type": "Bearer", "expires_in": int(oauthAccessLife.Seconds()),
 		"refresh_token": refresh, "scope": strings.Join(scopes, " ")})
+}
+
+// oauthRevoke is a client's sign-out (RFC 7009; design/AUTH.md §4.7): one of its session's tokens ends that session, both
+// its tokens with it, when the session was issued to the client_id it names. A public client has no secret, so holding
+// the token is the proof. The current access or refresh token ends it as the person's disconnect; a refresh token the
+// session already rotated away ends it as POST /oauth/token's reuse does, by Canyon. A token matching no live session is
+// answered from one read, before the lock every audited write takes, so unknown tokens never queue behind Canyon's
+// writes; an answer that a session ended is given only once it has. No token is ever logged.
+func (a *app) oauthRevoke(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	if err := r.ParseForm(); err != nil || r.PostForm.Get("client_id") == "" || r.PostForm.Get("token") == "" {
+		tokenError(w, "invalid_request", "the body is a form with client_id and token")
+		return
+	}
+	client := r.PostForm.Get("client_id")
+	hash := sha256.Sum256([]byte(r.PostForm.Get("token"))) // token_type_hint is ignored: one read searches every kind (RFC 7009 §2.1)
+	unavailable := func(err error) {
+		a.log.Printf("canyon-server: oauth revoke: %v", err)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Retry-After", "5")
+		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "temporarily_unavailable", "error_description": "Canyon couldn't end the session just now: send it again"})
+	}
+	revoked := func() { // RFC 7009 §2.2: whatever the token was, it is dead now
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+	}
+	const matches = `(s.access_hash = $1 OR s.refresh_hash = $1 OR s.refresh_prev_hash = $1 OR s.refresh_lost_hash = $1) AND s.flow = 'oauth' AND s.revoked_at IS NULL AND s.expires_at > now()`
+	var id, issuedTo string
+	err := a.pool.QueryRow(r.Context(), "SELECT s.id, s.oauth_client FROM sessions s WHERE "+matches, hash[:]).Scan(&id, &issuedTo)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		revoked()
+		return
+	case err != nil:
+		unavailable(err)
+		return
+	case issuedTo != client:
+		a.log.Printf("canyon-server: oauth revoke of session %s refused: it was issued to another client", sessionDigest(id))
+		tokenError(w, "unauthorized_client", "the token was issued to another client")
+		return
+	}
+	tx, err := a.mutation(r.Context())
+	if err != nil {
+		unavailable(err)
+		return
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(r.Context())) }()
+	var p approver
+	var current bool
+	var clientName string
+	// under the lock, again: a refresh may have rotated the token or another revoke ended the session since the read
+	err = tx.QueryRow(r.Context(), `SELECT s.access_hash = $1 OR s.refresh_hash = $1, s.oauth_client_name, `+approverColumns+` FROM sessions s
+		WHERE s.id = $2 AND s.oauth_client = $3 AND `+matches+` FOR UPDATE`, hash[:], id, client).
+		Scan(append([]any{&current, &clientName}, p.dest()...)...)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		revoked()
+		return
+	case err != nil:
+		unavailable(err)
+		return
+	case !current: // a token the session already rotated away: one of its holders isn't the client
+		if err := a.endOAuthSession(r, tx, id, p.act.Subject, "refresh token reused"); err != nil {
+			unavailable(err)
+			return
+		}
+		revoked()
+		return
+	}
+	if err := a.signOutOAuthSession(r, tx, id, clientName, p); err != nil {
+		unavailable(err)
+		return
+	}
+	revoked()
+}
+
+// signOutOAuthSession ends the OAuth session id at its own client's sign-out: one disconnect agent row by its person,
+// via mcp, and commits tx. Once the revoke has begun, the client hanging up doesn't undo it (endOAuthSession's rule).
+func (a *app) signOutOAuthSession(r *http.Request, tx pgx.Tx, id, clientName string, p approver) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), oauthEndTimeout)
+	defer cancel()
+	if _, err := tx.Exec(ctx, "UPDATE sessions SET revoked_at = now() WHERE id = $1", id); err != nil {
+		return err
+	}
+	o, err := a.orgOf(ctx, tx)
+	if err != nil {
+		return err
+	}
+	role := a.role(p.email, p.claimedAdmin, p.claimedResponder, a.withEnvironment(o))
+	ended := events.WithProvenance(ctx, events.Provenance{Via: "mcp", Role: role, Session: sessionDigest(id), Source: a.proxies.source(r)})
+	if err := events.AuditTx(ended, tx, p.act, "disconnect agent", "", "", map[string]any{"session": sessionDigest(id), "flow": "oauth", "client": clientName,
+		"reason": "signed out by its client"}); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	a.log.Printf("canyon-server: oauth session %s ended: signed out by its client", sessionDigest(id))
+	return nil
 }
 
 // endOAuthSession ends the OAuth session id, subject's, for reason, with one audit row by Canyon, and commits tx: once

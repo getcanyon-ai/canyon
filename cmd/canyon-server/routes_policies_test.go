@@ -45,13 +45,13 @@ func policyOf(t *testing.T, rows []map[string]any, id string) map[string]any {
 	return nil
 }
 
-// With no edits the list is the twenty-one rules in the snapshot's order at their canonical states, and
+// With no edits the list is the twenty-two rules in the snapshot's order at their canonical states, and
 // a never-edited rule carries no edit fields at all — not nulls.
 func TestWithNoEditsTheListIsTheSnapshot(t *testing.T) {
 	_, _, base, c := withProject(t)
 	got := getPolicies(t, c, base)
 	boot := testPolicy().Rules
-	if len(got) != len(boot) || len(boot) != 21 {
+	if len(got) != len(boot) || len(boot) != 22 {
 		t.Fatalf("%d rows for %d rules: %s", len(got), len(boot), lastBody)
 	}
 	for i, r := range boot {

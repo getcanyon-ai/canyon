@@ -1,12 +1,14 @@
 // Command claguard is the cla check (.github/workflows/cla.yml, #39): a pull request into main passes once the
-// account that opened it and every author of its commits have signed CLA.md, by commenting the sentence below on
-// it. Signatures are signatures/v1/cla.json on the cla-signatures branch, which holds that file alone, written with
-// the workflow's own GITHUB_TOKEN. It reads every page of the pull request's commits and matches an account by its
-// id, never a name. The opener signs too, because a commit can claim any author email, a signer's noreply address
-// included. Its comment @-mentions the opener alone: it writes other accounts' logins without the @, and an author
-// whose email is linked to no account by the commit's sha. It reads the event and the API alone, never the pull
-// request's code. It fails closed: a base other than main, an answer it cannot read, or a commit list GitHub still
-// gives short of the pull request's count after a few tries ends it red.
+// account that opened it and every author and co-author of its commits have signed CLA.md, by commenting the
+// sentence below on it. Signatures are signatures/v1/cla.json on the cla-signatures branch, which holds that file
+// alone, written with the workflow's own GITHUB_TOKEN. It reads every page of the pull request's commits and
+// matches an account by its id, never a name. A co-author is each person a commit's Co-authored-by trailers name,
+// read by git's rules (trailers.go), and each GitHub lists for it (#257); GitHub links an email to its account for
+// a co-author as for an author. The opener signs too, because a commit can claim any author or co-author email, a
+// signer's noreply address included. Its comment @-mentions the opener alone: it writes other accounts' logins
+// without the @, and a person whose email is linked to no account by the commit's sha. It reads the event and the
+// API alone, never the pull request's code. It fails closed: a base other than main, an answer it cannot read, or
+// a commit list GitHub still gives short of the pull request's count after a few tries ends it red.
 //
 //	go run ./internal/tools/claguard   # in the workflow: GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME, GITHUB_EVENT_PATH
 package main
@@ -43,6 +45,13 @@ const (
 	tries     = 4  // reads of a pull request GitHub has not caught up with yet
 )
 
+// aiTools are the AI coding tools' GitHub accounts, by id, that sign nothing as a commit's co-author: an AI tool
+// cannot be a party to the CLA, and the opener, who always signs, submits the work. An account here that authors
+// a commit still signs, as any author does. A tool joins only when a real pull request meets it, reviewed (#257).
+var aiTools = map[int64]string{
+	81847: "claude", // Claude Code's Co-Authored-By: Claude ... <noreply@anthropic.com>
+}
+
 // lag is how long the check waits before reading a pull request GitHub had not caught up with again.
 var lag = 5 * time.Second
 
@@ -52,10 +61,11 @@ func main() {
 		log.Fatalf("claguard: the event: %v", err)
 	}
 	gh := &github{
-		api:   strings.TrimSuffix(cmp.Or(os.Getenv("GITHUB_API_URL"), "https://api.github.com"), "/"),
-		repo:  os.Getenv("GITHUB_REPOSITORY"),
-		token: os.Getenv("GITHUB_TOKEN"),
-		http:  &http.Client{Timeout: 30 * time.Second},
+		api:     strings.TrimSuffix(cmp.Or(os.Getenv("GITHUB_API_URL"), "https://api.github.com"), "/"),
+		graphql: cmp.Or(os.Getenv("GITHUB_GRAPHQL_URL"), "https://api.github.com/graphql"),
+		repo:    os.Getenv("GITHUB_REPOSITORY"),
+		token:   os.Getenv("GITHUB_TOKEN"),
+		http:    &http.Client{Timeout: 30 * time.Second},
 	}
 	if gh.repo == "" || gh.token == "" {
 		log.Fatal("claguard: GITHUB_REPOSITORY and GITHUB_TOKEN are required")
@@ -106,12 +116,14 @@ type signatures struct {
 	SignedContributors []signature `json:"signedContributors"`
 }
 
-// author is who must sign: the pull request's opener, or who wrote a commit, an account GitHub linked its email
-// to or, with no account, the commit alone.
+// author is who must sign: the pull request's opener, or who wrote or co-wrote a commit, an account GitHub linked
+// its email to or, with no account, the commit alone.
 type author struct {
-	account *user
-	commit  string // the first commit by an unlinked email
-	email   string // never printed: a commit claims any it likes
+	account  *user
+	commit   string // the first commit by an unlinked email
+	coAuthor bool   // named by a commit's Co-authored-by trailer, not its author
+	noEmail  bool   // a Co-authored-by trailer that names no email
+	email    string // never printed: a commit claims any it likes
 }
 
 var (
@@ -217,43 +229,123 @@ func read(gh *github, number int, head string) (pull, []author, error) {
 	opener := pr.User
 	authors := []author{{account: &opener}}
 	seen := map[string]bool{"id:" + strconv.FormatInt(opener.ID, 10): true}
-	listed, holds := 0, false
-	for page := 1; ; page++ {
-		var commits []struct {
-			SHA    string `json:"sha"`
-			Commit struct {
-				Author struct {
-					Email string `json:"email"`
-				} `json:"author"`
-			} `json:"commit"`
-			Author *user `json:"author"`
+	add := func(a author) error {
+		if a.coAuthor && a.account != nil && aiTools[a.account.ID] != "" {
+			return nil
 		}
-		if err := gh.get(fmt.Sprintf("pulls/%d/commits?per_page=%d&page=%d", number, perPage, page), &commits); err != nil {
+		key := "email:" + strings.ToLower(a.email)
+		switch {
+		case a.noEmail:
+			key = "no email:" + a.commit
+		case a.account != nil:
+			if a.account.ID == 0 || a.account.Login == "" {
+				return fmt.Errorf("commit %s: an account with no id or login", a.commit)
+			}
+			key = "id:" + strconv.FormatInt(a.account.ID, 10)
+		}
+		if !seen[key] {
+			seen[key] = true
+			authors = append(authors, a)
+		}
+		return nil
+	}
+	owner, name, _ := strings.Cut(gh.repo, "/")
+	listed, holds := map[string]bool{}, false
+	var after *string
+	for {
+		var page struct {
+			Repository *struct {
+				PullRequest *struct {
+					Commits struct {
+						PageInfo struct {
+							HasNextPage bool   `json:"hasNextPage"`
+							EndCursor   string `json:"endCursor"`
+						} `json:"pageInfo"`
+						Nodes []struct {
+							Commit struct {
+								OID     string `json:"oid"`
+								Message string `json:"message"`
+								Authors struct {
+									TotalCount int     `json:"totalCount"`
+									Nodes      []actor `json:"nodes"`
+								} `json:"authors"`
+							} `json:"commit"`
+						} `json:"nodes"`
+					} `json:"commits"`
+				} `json:"pullRequest"`
+			} `json:"repository"`
+		}
+		vars := map[string]any{"owner": owner, "name": name, "number": number, "after": after}
+		if err := gh.query(commitsQuery, vars, &page); err != nil {
 			return pr, nil, err
 		}
-		for _, c := range commits {
-			listed, holds = listed+1, holds || c.SHA == pr.Head.SHA
-			a := author{account: c.Author, commit: c.SHA, email: c.Commit.Author.Email}
-			key := "email:" + a.email
-			if a.account != nil {
-				if a.account.ID == 0 || a.account.Login == "" {
-					return pr, nil, fmt.Errorf("commit %s: an author account with no id or login", c.SHA)
-				}
-				key = "id:" + strconv.FormatInt(a.account.ID, 10)
+		if page.Repository == nil || page.Repository.PullRequest == nil {
+			return pr, nil, fmt.Errorf("GitHub's GraphQL API has no pull request #%d in %s", number, gh.repo)
+		}
+		commits := page.Repository.PullRequest.Commits
+		before := len(listed)
+		for _, n := range commits.Nodes {
+			c := n.Commit
+			listed[c.OID], holds = true, holds || c.OID == pr.Head.SHA
+			if len(c.Authors.Nodes) == 0 || len(c.Authors.Nodes) != c.Authors.TotalCount {
+				return pr, nil, fmt.Errorf("commit %s: GitHub listed %d of its %d authors: the check reads them all or fails", c.OID, len(c.Authors.Nodes), c.Authors.TotalCount)
 			}
-			if !seen[key] {
-				seen[key] = true
-				authors = append(authors, a)
+			// GitHub lists the git author first, then the co-authors it read from the trailers.
+			linked := map[string]*user{}
+			for i, a := range c.Authors.Nodes {
+				linked[strings.ToLower(a.Email)] = a.account()
+				if err := add(author{account: a.account(), commit: c.OID, coAuthor: i > 0, email: a.Email}); err != nil {
+					return pr, nil, err
+				}
+			}
+			// And every co-author git reads there, whether GitHub does or not: one GitHub never linked has no account.
+			for _, email := range coAuthors(c.Message) {
+				if err := add(author{account: linked[strings.ToLower(email)], commit: c.OID, coAuthor: true, noEmail: email == "", email: email}); err != nil {
+					return pr, nil, err
+				}
 			}
 		}
-		if len(commits) < perPage {
+		if !commits.PageInfo.HasNextPage {
 			break
 		}
+		if len(listed) == before || len(listed) > pr.Commits || commits.PageInfo.EndCursor == "" {
+			return pr, nil, fmt.Errorf("GitHub's GraphQL API lists %d commits of pull request #%d's %d and says more follow: the check reads them all or fails", len(listed), number, pr.Commits)
+		}
+		after = &commits.PageInfo.EndCursor
 	}
-	if listed != pr.Commits || !holds {
-		return pr, nil, fmt.Errorf("%w: pull request #%d has %d commits with head %s, and GitHub listed %d (head listed: %t): the check reads them all or fails", errBehind, number, pr.Commits, pr.Head.SHA, listed, holds)
+	if len(listed) != pr.Commits || !holds {
+		return pr, nil, fmt.Errorf("%w: pull request #%d has %d commits with head %s, and GitHub listed %d (head listed: %t): the check reads them all or fails", errBehind, number, pr.Commits, pr.Head.SHA, len(listed), holds)
 	}
 	return pr, authors, nil
+}
+
+// commitsQuery reads a page of a pull request's commits, each with its message and its authors: the git author,
+// then the co-authors GitHub reads from its trailers, each with the account GitHub linked the email to.
+const commitsQuery = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      commits(first: 100, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { commit { oid message authors(first: 100) { totalCount nodes { email user { databaseId login } } } } }
+      }
+    }
+  }
+}`
+
+// actor is one of a commit's authors in GitHub's GraphQL API.
+type actor struct {
+	Email string `json:"email"`
+	User  *struct {
+		DatabaseID int64  `json:"databaseId"`
+		Login      string `json:"login"`
+	} `json:"user"`
+}
+
+func (a actor) account() *user {
+	if a.User == nil {
+		return nil
+	}
+	return &user{Login: a.User.Login, ID: a.User.DatabaseID}
 }
 
 // unsigned is the authors with no signature, matched by account id alone: a login can be renamed and taken.
@@ -276,10 +368,10 @@ func unsigned(authors []author, signed signatures) []author {
 // linked to no account by the commit's sha. It lists the first few and counts the rest.
 func body(missing []author, opener int64) string {
 	if len(missing) == 0 {
-		return marker + "\nThis pull request's opener and every author of its commits have signed the [contributor licence agreement](" + document + ")."
+		return marker + "\nThis pull request's opener and every author and co-author of its commits have signed the [contributor licence agreement](" + document + ")."
 	}
 	var b strings.Builder
-	b.WriteString(marker + "\nBefore this pull request can merge, the account that opened it and each author of its commits sign the [contributor licence agreement](" + document + "), once. To sign, comment on this pull request with this sentence:\n\n")
+	b.WriteString(marker + "\nBefore this pull request can merge, the account that opened it and each author and co-author of its commits sign the [contributor licence agreement](" + document + "), once. To sign, comment on this pull request with this sentence:\n\n")
 	b.WriteString("```\n" + sentence + "\n```\n\nNot signed yet:\n\n")
 	for i, a := range missing {
 		switch {
@@ -290,6 +382,10 @@ func body(missing []author, opener int64) string {
 			b.WriteString("- @" + a.account.Login + ", who opened this pull request\n")
 		case a.account != nil:
 			b.WriteString("- `" + a.account.Login + "`\n")
+		case a.noEmail:
+			b.WriteString("- a co-author of commit " + a.commit[:min(12, len(a.commit))] + ", whose Co-authored-by trailer has no email address in angle brackets\n")
+		case a.coAuthor:
+			b.WriteString("- a co-author of commit " + a.commit[:min(12, len(a.commit))] + ", whose email is linked to no GitHub account: add the email to your account, then sign\n")
 		default:
 			b.WriteString("- the author of commit " + a.commit[:min(12, len(a.commit))] + ", whose email is linked to no GitHub account: add the email to your account, then sign\n")
 		}
@@ -299,12 +395,38 @@ func body(missing []author, opener int64) string {
 }
 
 type github struct {
-	api, repo, token string
-	http             *http.Client
+	api, graphql, repo, token string
+	http                      *http.Client
 }
 
-// call sends one request to the repository's API and decodes a 2xx answer into out; any other answer is an error.
+// call sends one request to the repository's REST API and decodes a 2xx answer into out; any other answer is an
+// error.
 func (g *github) call(method, path string, in, out any) (int, error) {
+	return g.send(method, g.api+"/repos/"+g.repo+"/"+path, in, out)
+}
+
+// query asks GitHub's GraphQL API and decodes its data into out: an answer with any error is an error.
+func (g *github) query(q string, vars map[string]any, out any) error {
+	var resp struct {
+		Data   json.RawMessage `json:"data"`
+		Errors []struct {
+			Message string `json:"message"`
+		} `json:"errors"`
+	}
+	if _, err := g.send(http.MethodPost, g.graphql, map[string]any{"query": q, "variables": vars}, &resp); err != nil {
+		return err
+	}
+	if len(resp.Errors) > 0 {
+		return fmt.Errorf("GitHub's GraphQL API: %s", resp.Errors[0].Message)
+	}
+	if err := json.Unmarshal(resp.Data, out); err != nil {
+		return fmt.Errorf("GitHub's GraphQL API: %w", err)
+	}
+	return nil
+}
+
+func (g *github) send(method, url string, in, out any) (int, error) {
+	path := strings.TrimPrefix(url, g.api+"/repos/"+g.repo+"/") // what the errors name
 	var payload io.Reader
 	if in != nil {
 		raw, err := json.Marshal(in)
@@ -313,7 +435,7 @@ func (g *github) call(method, path string, in, out any) (int, error) {
 		}
 		payload = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequest(method, g.api+"/repos/"+g.repo+"/"+path, payload)
+	req, err := http.NewRequest(method, url, payload)
 	if err != nil {
 		return 0, err
 	}

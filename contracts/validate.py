@@ -4008,7 +4008,7 @@ def signin_policy(kube, floored, policy):
 # a snapshot rule registered outside its producer's namespace is refused.
 POLICY_TABLE = policy_table()
 PRODUCER_NAMESPACES = {
-    "scanner": {"secrets", "sql", "deps", "code", "iac", "design"},  # design: read from the package's manifests (finding.md)
+    "scanner": {"secrets", "sql", "deps", "code", "iac", "design", "stack"},  # design, stack: read from the package's manifests (finding.md); stack.runtime-supported alone, beside server-state's stack.blessed
     "promote-gate": {"prod", "platform"},  # platform: the image Canyon builds under each app (design/PATCHING.md §3.3)
     "server-state": {"stack", "owner", "prod"},  # prod: prod.egress-allowed alone, which reads what the server holds (snapshot.md)
     "llm-review": {"perf", "auth", "ai", "custom"},  # ai: the AI review where no scanner reads the language (#1667); custom: an org's custom rules (snapshot.md, Custom rules)
@@ -4016,13 +4016,13 @@ PRODUCER_NAMESPACES = {
 }
 
 
-# snapshot.md: "A new rule registers here and installs `off` — every rule but the nineteen above it". Fixed here,
+# snapshot.md: "A new rule registers here and installs `off` — every rule but the twenty above it". Fixed here,
 # never read from D2: a rule added to D2, the fixture and the Go table together at another default agrees with
 # all three, so only this list refuses it.
 SHIPPED_ON = {"secrets.client-bundle", "sql.string-concat", "prod.clean-gate", "prod.human-approval", "auth.unauthenticated-route",
               "deps.known-vuln", "stack.blessed", "owner.required", "perf.unbounded-refetch", "design.org-system", "code.injection",
               "iac.misconfig", "ai.sql-string-concat", "ai.code-injection", "sarif.checkov", "sarif.eslint", "sarif.gitleaks",
-              "sarif.opengrep", "sarif.trivy"}
+              "sarif.opengrep", "sarif.trivy", "stack.runtime-supported"}
 
 
 def d2_rules():
@@ -4048,8 +4048,8 @@ def seam5():
 
     # 1. The canonical rules, byte-exact against EXPERIENCE D2 — id, English name, demo state.
     canon = d2_rules()
-    if len(canon) != 21:
-        errors.append(f"snapshot: EXPERIENCE D2 parsed {len(canon)} rules, expected 21")
+    if len(canon) != 22:
+        errors.append(f"snapshot: EXPERIENCE D2 parsed {len(canon)} rules, expected 22")
     for rid, (name, state) in canon.items():
         r = rules.get(rid)
         if r is None:

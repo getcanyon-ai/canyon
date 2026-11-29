@@ -31,6 +31,7 @@ func TestTheCLACheckSkipsNobodyByAName(t *testing.T) {
 		} `yaml:"on"`
 		Jobs map[string]struct {
 			If          string `yaml:"if"`
+			Timeout     int    `yaml:"timeout-minutes"`
 			Concurrency struct {
 				Group string `yaml:"group"`
 			} `yaml:"concurrency"`
@@ -67,6 +68,9 @@ func TestTheCLACheckSkipsNobodyByAName(t *testing.T) {
 			t.Errorf("the cla job's if lacks %s: Dependabot's pull requests are skipped by who opened them", opener)
 		}
 	}
+	if job.Timeout == 0 || job.Timeout > 10 {
+		t.Errorf("the cla job's timeout-minutes is %d: a run GitHub or a commit holds up would keep a runner for hours", job.Timeout)
+	}
 	if !slices.Contains(wf.On.PullRequestTarget.Types, "edited") {
 		t.Error("the check does not run on edited: a pull request moved to main from another base keeps the red it had there")
 	}
@@ -83,14 +87,15 @@ func TestTheCLACheckSkipsNobodyByAName(t *testing.T) {
 const head = "head0000000000000000000000000000000000000"
 
 type fakeCommit struct {
-	SHA    string `json:"sha"`
-	Commit struct {
-		Author struct {
-			Name  string `json:"name"`
-			Email string `json:"email"`
-		} `json:"author"`
-	} `json:"commit"`
-	Author *user `json:"author"`
+	SHA, Name, Email string
+	Author           *user // the account GitHub linked the author's email to
+	Message          string
+	Co               []fakeActor // the co-authors GitHub reads from the message
+}
+
+type fakeActor struct {
+	email string
+	user  *user
 }
 
 type fakeComment struct {
@@ -109,6 +114,8 @@ type fakeGitHub struct {
 	stale     int    // reads of the pull request that still give the head before
 	short     int    // reads of the commits that still miss the head
 	shorting  bool
+	gqlError  string      // the GraphQL API answers this error
+	endless   bool        // the GraphQL API answers page 1, saying another follows, for ever
 	signed    *signatures // nil: no cla.json yet
 	blob      int         // cla.json's version: its sha is blob<n>
 	race      []*user     // signatures another run writes, one before each write of this one's
@@ -145,9 +152,27 @@ func (f *fakeGitHub) serve(t *testing.T) *github {
 		raw, _ := json.Marshal(map[string]any{"commits": f.count, "head": map[string]string{"sha": sha}, "base": map[string]string{"ref": f.base}, "user": f.opener})
 		_, _ = w.Write(raw)
 	})
-	mux.HandleFunc("GET /repos/o/r/pulls/7/commits", func(w http.ResponseWriter, r *http.Request) {
-		p, n := page(r)
-		n = min(n, 100)
+	mux.HandleFunc("POST /graphql", func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Query     string `json:"query"`
+			Variables struct {
+				Owner, Name string
+				Number      int
+				After       *string
+			} `json:"variables"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		if v := in.Variables; v.Owner != "o" || v.Name != "r" || v.Number != 7 || in.Query != commitsQuery {
+			t.Errorf("GraphQL asked %+v", in.Variables)
+		}
+		if f.gqlError != "" {
+			_, _ = fmt.Fprintf(w, `{"data": null, "errors": [{"message": %q}]}`, f.gqlError)
+			return
+		}
+		p := 1
+		if in.Variables.After != nil && !f.endless {
+			p, _ = strconv.Atoi(strings.TrimPrefix(*in.Variables.After, "p"))
+		}
 		if p == 1 {
 			f.shorting = f.short > 0
 			f.short = max(f.short-1, 0)
@@ -156,8 +181,32 @@ func (f *fakeGitHub) serve(t *testing.T) *github {
 		if f.shorting {
 			commits = slices.DeleteFunc(slices.Clone(commits), func(c fakeCommit) bool { return c.SHA == head })
 		}
-		lo, hi := min((p-1)*n, len(commits)), min(p*n, len(commits), 250)
-		_ = json.NewEncoder(w).Encode(commits[min(lo, hi):hi])
+		total := min(len(commits), 250)
+		lo, hi := min((p-1)*100, total), min(p*100, total)
+		type gqlActor struct {
+			Email string `json:"email"`
+			User  any    `json:"user"`
+		}
+		gql := func(u *user) any {
+			if u == nil {
+				return nil
+			}
+			return map[string]any{"databaseId": u.ID, "login": u.Login}
+		}
+		var nodes []any
+		for _, c := range commits[lo:hi] {
+			actors := []gqlActor{{c.Email, gql(c.Author)}}
+			for _, a := range c.Co {
+				actors = append(actors, gqlActor{a.email, gql(a.user)})
+			}
+			nodes = append(nodes, map[string]any{"commit": map[string]any{
+				"oid": c.SHA, "message": cmp.Or(c.Message, "test commit"),
+				"authors": map[string]any{"totalCount": len(actors), "nodes": actors[:min(len(actors), 100)]},
+			}})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"repository": map[string]any{"pullRequest": map[string]any{
+			"commits": map[string]any{"pageInfo": map[string]any{"hasNextPage": hi < total || f.endless, "endCursor": fmt.Sprintf("p%d", p+1)}, "nodes": nodes},
+		}}}})
 	})
 	mux.HandleFunc("GET /repos/o/r/git/ref/heads/"+branch, func(w http.ResponseWriter, r *http.Request) {
 		if f.noBranch {
@@ -275,16 +324,14 @@ func (f *fakeGitHub) serve(t *testing.T) *github {
 	t.Cleanup(srv.Close)
 	lag = 0
 	f.patched = map[int64]string{}
-	return &github{api: srv.URL, repo: "o/r", token: "t", http: srv.Client()}
+	return &github{api: srv.URL, graphql: srv.URL + "/graphql", repo: "o/r", token: "t", http: srv.Client()}
 }
 
 var alice, bob, carol, mallory = &user{Login: "alice", ID: 1}, &user{Login: "bob", ID: 2}, &user{Login: "carol", ID: 3}, &user{Login: "mallory", ID: 4}
 
 func (f *fakeGitHub) add(n int, by *user, name, email string) {
 	for range n {
-		c := fakeCommit{SHA: fmt.Sprintf("c%011d%028d", len(f.commits), 0), Author: by}
-		c.Commit.Author.Name, c.Commit.Author.Email = name, email
-		f.commits = append(f.commits, c)
+		f.commits = append(f.commits, fakeCommit{SHA: fmt.Sprintf("c%011d%028d", len(f.commits), 0), Name: name, Email: email, Author: by})
 	}
 }
 
@@ -518,5 +565,139 @@ func TestASignatureWrittenInBetweenIsKeptAndTheWriteTriedAgain(t *testing.T) {
 	f.add(1, bob, "bob", "b@example.com")
 	if err := check(f.serve(t), "issue_comment", commented(bob, sentence)); err == nil || errors.Is(err, errUnsigned) || len(f.writeSHA) != tries {
 		t.Errorf("every write refused: got %v after %d writes, want the check failed after %d", err, len(f.writeSHA), tries)
+	}
+}
+
+// coAuthored is one commit by alice, whose message names co-authors by trailer, and whom GitHub lists as co.
+func coAuthored(msg string, co ...fakeActor) *fakeGitHub {
+	f := &fakeGitHub{signed: signedBy(alice)}
+	f.add(1, alice, "alice", "a@example.com")
+	f.commits[0].Message, f.commits[0].Co = msg, co
+	return f
+}
+
+var ghActions = &user{Login: "github-actions[bot]", ID: actionsID}
+
+// #257: a co-author signs as an author does. Each account GitHub linked a trailer's email to is listed without an @,
+// a bot's noreply address among them, as for an author.
+func TestACoAuthorSignsAsAnAuthorDoes(t *testing.T) {
+	msg := "Fix it\n\nCo-authored-by: Bob <b@example.com>\nCo-authored-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>\n"
+	co := []fakeActor{{"b@example.com", bob}, {"41898282+github-actions[bot]@users.noreply.github.com", ghActions}}
+	f := coAuthored(msg, co...)
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) {
+		t.Fatalf("alice signed, her co-authors bob and github-actions[bot] not: got %v, want red", err)
+	}
+	if c := f.posted[0]; !strings.Contains(c, "Not signed yet:\n\n- `bob`\n- `github-actions[bot]`\n\n") || strings.Count(c, "@") != 0 {
+		t.Errorf("the comment should name bob and github-actions[bot], without an @: %q", c)
+	}
+	f = coAuthored(msg, co...)
+	f.signed = signedBy(alice, bob, ghActions)
+	if err := check(f.serve(t), "pull_request_target", opened()); err != nil {
+		t.Errorf("every co-author signed: %v", err)
+	}
+}
+
+// A trailer git reads is a co-author whether GitHub lists it or not; one GitHub never linked has no account, and
+// is named by the commit, never by what the trailer claims.
+func TestACoAuthorGitReadsAndGitHubDoesNotIsOne(t *testing.T) {
+	f := coAuthored("Fix it\n\nCo-authored-by: @octocat [x](https://example.com) <who@example.com>\n")
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) {
+		t.Fatalf("a co-author GitHub never read: got %v, want red", err)
+	}
+	c := f.posted[0]
+	if !strings.Contains(c, "- a co-author of commit "+head[:12]+", whose email is linked to no GitHub account") || strings.Contains(c, "octocat") || strings.Contains(c, "example.com") {
+		t.Errorf("the comment should name the co-author by the commit alone: %q", c)
+	}
+}
+
+// And a co-author GitHub lists is one, whether git reads the trailer or not.
+func TestACoAuthorGitHubListsIsOne(t *testing.T) {
+	f := coAuthored("Fix it", fakeActor{"c@example.com", carol})
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) || !strings.Contains(f.posted[0], "- `carol`\n") {
+		t.Fatalf("carol, a co-author GitHub lists: got %v, comment %q, want red for carol", err, f.posted)
+	}
+}
+
+// A trailer that names no email has no one to sign: the check stays red until the commit names one.
+func TestACoAuthorTrailerWithNoEmailIsRed(t *testing.T) {
+	f := coAuthored("Fix it\n\nCo-authored-by: someone\n")
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) || !strings.Contains(f.posted[0], "- a co-author of commit "+head[:12]+", whose Co-authored-by trailer has no email address in angle brackets\n") || strings.Contains(f.posted[0], "someone") {
+		t.Fatalf("a trailer with no email: got %v, comment %q", err, f.posted)
+	}
+}
+
+// Only the trailers git reads count: a Co-authored-by line in the title or the prose names no co-author.
+func TestACoAuthorLineGitDoesNotReadIsNone(t *testing.T) {
+	for _, msg := range []string{
+		"Co-authored-by: Bob <b@example.com>",
+		"Fix it\n\nCo-authored-by: Bob <b@example.com>\n\nMore prose after it.",
+		"Fix it\n\nWe paired with\nCo-authored-by: Bob <b@example.com>",
+	} {
+		if err := check(coAuthored(msg).serve(t), "pull_request_target", opened()); err != nil {
+			t.Errorf("message %q names no co-author git reads: %v", msg, err)
+		}
+	}
+}
+
+// A co-author can claim a signer's noreply address as an author can, so the opener still signs.
+func TestACoAuthorClaimingASignerLeavesTheOpenerToSign(t *testing.T) {
+	f := coAuthored("Fix it\n\nCo-authored-by: Alice <1+alice@users.noreply.github.com>\n", fakeActor{"1+alice@users.noreply.github.com", alice})
+	f.opener = mallory
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) || !strings.Contains(f.posted[0], "- @mallory, who opened this pull request\n\n") {
+		t.Fatalf("mallory opens a commit claiming alice as its co-author: got %v, comment %q", err, f.posted)
+	}
+}
+
+// GitHub lists 100 of a commit's authors at most: a commit with more fails the check rather than pass one unread,
+// and so does any GraphQL error.
+func TestWhatGraphQLDoesNotAnswerWholeKeepsItRed(t *testing.T) {
+	var co []fakeActor
+	for i := range 100 {
+		co = append(co, fakeActor{fmt.Sprintf("u%d@example.com", i), nil})
+	}
+	f := coAuthored("Fix it", co...)
+	if err := check(f.serve(t), "pull_request_target", opened()); err == nil || errors.Is(err, errUnsigned) || !strings.Contains(err.Error(), "listed 100 of its 101 authors") {
+		t.Errorf("a commit with 101 authors: got %v, want the check failed for the list", err)
+	}
+	f = coAuthored("Fix it")
+	f.gqlError = "Something went wrong"
+	if err := check(f.serve(t), "pull_request_target", opened()); err == nil || !strings.Contains(err.Error(), "Something went wrong") {
+		t.Errorf("a GraphQL error: got %v, want it", err)
+	}
+}
+
+// A GraphQL API that pages for ever, or gives a commit twice, fails the check rather than hold it or count wrong.
+func TestCommitPagesThatNeverEndFail(t *testing.T) {
+	f := &fakeGitHub{signed: signedBy(alice), endless: true}
+	f.add(3, alice, "alice", "a@example.com")
+	if err := check(f.serve(t), "pull_request_target", opened()); err == nil || errors.Is(err, errUnsigned) {
+		t.Errorf("pages that never end: got %v, want the check failed", err)
+	}
+	f = &fakeGitHub{signed: signedBy(alice)}
+	f.add(3, alice, "alice", "a@example.com")
+	f.commits[1].SHA = f.commits[0].SHA // listed twice, the count still right
+	if err := check(f.serve(t), "pull_request_target", opened()); err == nil || errors.Is(err, errUnsigned) {
+		t.Errorf("a commit listed twice in place of another: got %v, want the check failed", err)
+	}
+}
+
+var claude = &user{Login: "claude", ID: 81847}
+
+// An AI tool's account named as a co-author signs nothing: it cannot be a party to the CLA, and the opener, who
+// always signs, submits the work. A commit authored as that account still needs its signature, as any author does.
+func TestAnAIToolCoAuthorSignsNothingButAnAIToolAuthorDoes(t *testing.T) {
+	f := coAuthored("Fix it\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n", fakeActor{"noreply@anthropic.com", claude})
+	if err := check(f.serve(t), "pull_request_target", opened()); err != nil {
+		t.Errorf("alice signed, claude her co-author: %v", err)
+	}
+	f = &fakeGitHub{signed: signedBy(alice)}
+	f.add(1, claude, "Claude", "noreply@anthropic.com")
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) || !strings.Contains(f.posted[0], "- `claude`\n") {
+		t.Errorf("a commit authored as claude: got %v, comment %q, want red for claude", err, f.posted)
+	}
+	f = coAuthored("Fix it\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n", fakeActor{"noreply@anthropic.com", claude})
+	f.add(1, claude, "Claude", "noreply@anthropic.com")
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) {
+		t.Errorf("claude a co-author of one commit and the author of the next: got %v, want red", err)
 	}
 }

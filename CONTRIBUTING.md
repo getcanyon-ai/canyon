@@ -80,9 +80,11 @@ Working on Canyon itself? Set DO_NOT_TRACK=1 (or CANYON_TELEMETRY=0) so your loc
   the [Developer Certificate of Origin](https://developercertificate.org): you wrote the change or
   have the right to submit it under the project's licence.
 - **Sign the [contributor licence agreement](CLA.md)** once, on your first pull request: the CLA
-  check comments with a link, and you reply with the sentence it gives. You keep the copyright in
-  your work. The agreement lets PlatCo GmbH, which publishes Canyon, license your contribution
-  under Canyon's open-source licences and under its commercial ones, such as the enterprise
+  check comments with a link, and you reply with the sentence it gives. Each person a commit names
+  in a `Co-authored-by:` trailer signs too, from the GitHub account that has that email, except an
+  AI coding tool's account (Claude's, so far): the tool can't sign, and you submit its work. You keep
+  the copyright in your work. The agreement lets PlatCo GmbH, which publishes Canyon, license your
+  contribution under Canyon's open-source licences and under its commercial ones, such as the enterprise
   edition's. It is the Apache Software Foundation's standard individual CLA, with PlatCo as the
   party. If your employer has rights in your work, it signs the corporate one, [CCLA.md](CCLA.md),
   first. The sign-off and the CLA are both needed.

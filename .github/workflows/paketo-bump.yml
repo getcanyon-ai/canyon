@@ -66,6 +66,7 @@ jobs:
           go run ./internal/tools/paketobump -out "$out" | tee "$RUNNER_TEMP/printed.md"
           cat "$RUNNER_TEMP/printed.md" >> "$GITHUB_STEP_SUMMARY"
           if [ -s "$out/bump.json" ]; then
+            make vendor-runtime-dates # stack.runtime-supported's dates, read again from the moved pins (#211)
             git diff > "$out/pins.patch"
             echo moved=true >> "$GITHUB_OUTPUT"
           fi

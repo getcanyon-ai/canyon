@@ -31,6 +31,7 @@ itself.
 - [Every app has an owner](/rules/owner.required/) · `owner.required` · found by Canyon, when you promote
 - [No unbounded refetch on user input](/rules/perf.unbounded-refetch/) · `perf.unbounded-refetch` · found by the AI review, when a model is set
 - [Apps use the org's design system](/rules/design.org-system/) · `design.org-system` · found by Canyon, from the app's package.json
+- [No runtime past its support date](/rules/stack.runtime-supported/) · `stack.runtime-supported` · found by Canyon, from the app's runtime files
 - [No user input reaching commands, files, pages or URLs](/rules/code.injection/) · `code.injection` · found by Opengrep and ESLint
 - [Infrastructure config passes its benchmark checks](/rules/iac.misconfig/) · `iac.misconfig` · found by Checkov and Trivy
 - [No hand-built SQL from user input (AI review)](/rules/ai.sql-string-concat/) · `ai.sql-string-concat` · found by the AI review, when a model is set

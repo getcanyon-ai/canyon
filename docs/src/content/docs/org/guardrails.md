@@ -126,6 +126,8 @@ Rules lists every rule Canyon ships, each with its page under [Rules](/rules/):
   [`auth.unauthenticated-route`](/rules/auth.unauthenticated-route/) and
   [`perf.unbounded-refetch`](/rules/perf.unbounded-refetch/).
 - **The org's design system:** [`design.org-system`](/rules/design.org-system/).
+- **Runtimes past their support date:** [`stack.runtime-supported`](/rules/stack.runtime-supported/), advisory
+  out of the box.
 - **The scanners' findings:** one rule for each tool on [Scanners](#scanners), such as "Trivy's
   findings".
 - **The go-live checks** (above).

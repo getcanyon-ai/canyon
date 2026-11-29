@@ -11,7 +11,7 @@ server computes the hash of the snapshot it boots from, and no test recomputes a
 ```jsonc
 { "version": 7,
   "hash": "snap_c41a…",              // stable across no-op rebuilds
-  "rules": [                          // THE 21 — id = policy id = --explain arg = audit type
+  "rules": [                          // THE 22 — id = policy id = --explain arg = audit type
     { "id": "secrets.client-bundle",      "name": "No secrets in the code",        "state": "blocking", "producer": "scanner" },
     { "id": "sql.string-concat",          "name": "No hand-built SQL from user input", "state": "blocking", "producer": "scanner" },
     { "id": "prod.clean-gate",            "name": "Production needs a passing review", "state": "blocking", "producer": "promote-gate" },
@@ -31,6 +31,7 @@ server computes the hash of the snapshot it boots from, and no test recomputes a
     { "id": "sarif.gitleaks",             "name": "Gitleaks' findings",            "state": "advisory", "producer": "sarif" },
     { "id": "sarif.opengrep",             "name": "Opengrep's findings",            "state": "advisory", "producer": "sarif", "run": true },
     { "id": "sarif.trivy",                "name": "Trivy's findings",               "state": "advisory", "producer": "sarif", "run": true },
+    { "id": "stack.runtime-supported",    "name": "No runtime past its support date", "state": "advisory", "producer": "scanner" },
     { "id": "platform.known-vuln",        "name": "No known-vulnerable system libraries or build tools", "state": "off", "producer": "promote-gate" },
     { "id": "prod.egress-allowed",        "name": "Production allows everything preview connects to", "state": "off", "producer": "server-state" }
   ],
@@ -67,8 +68,9 @@ Rules:
   `production`. A rule is **on** when its `state` or its `production` is not Off; every "on" in the seams
   means this, and a review runs every rule that is on, so the findings before production judges always
   exist.
-- **A new rule registers here and installs `off`** — every rule but the nineteen above it, whose
-  defaults are theirs. The CI test proves a rule added with any other default fails.
+- **A new rule registers here and installs `off`** — every rule but the twenty above it, whose
+  defaults are theirs. `stack.runtime-supported` ships advisory (decided 2026-11-25, #211): it warns of a runtime past its
+  support date and blocks nothing until an admin makes it Blocking (finding.md, *`stack.runtime-supported`*). The CI test proves a rule added with any other default fails.
 - **`platform.known-vuln`** (design/PATCHING.md §3.3) is a go-live rule no review reads: it judges
   the image preview runs from the newest stored match of each of its layers, when the receipt is read
   (routes.md, *The promote receipt*), because `check` never builds. It is listed, and installs `off` as a
@@ -81,8 +83,10 @@ Rules:
   what preview connected to against what production allows, when the receipt is read (routes.md, *The promote
   receipt*). It is listed, installs `off` as a new rule does, and carries neither `run` nor `settings`. Its
   producer is `server-state`, as `stack.blessed`'s and `owner.required`'s is, because it reads what the
-  server holds, so `prod` is the one namespace with two producers. A producer's run is still confined to
-  its own rules (finding.md): a `canyon/server-state` run can't carry `prod.clean-gate`.
+  server holds, so `prod` is a namespace with two producers. `stack` is the other: `stack.runtime-supported`'s
+  producer is `scanner`, since the scanners' run reads it from the package's manifests (finding.md), where
+  `stack.blessed`'s is `server-state`. A producer's run is still confined to its own rules (finding.md): a
+  `canyon/server-state` run can't carry `prod.clean-gate`, nor a `canyon/scanners` run `stack.blessed`.
 - **`deps.known-vuln` placed before production reads the built app too** (design/PATCHING.md §3.6;
   decided 2026-11-01, #2355): while it carries `production`, its receipt row also counts the known-vulnerable
   packages of the image preview runs that its review did not report (routes.md, *The promote receipt*;

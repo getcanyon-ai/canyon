@@ -63,7 +63,7 @@ type Gate struct {
 func (g Gate) Review(ctx context.Context, appDir, tree string, snap policy.Snapshot, report gate.Report) (finding.Log, error) {
 	var unchecked []string
 	for _, r := range snap.Rules {
-		if r.Producer == policy.Scanner && r.ID != gate.DesignRule && !custom.Checked(r) && r.On() && !filled(snap, r.ID) { // the scanners' run reads design.org-system itself, and the gate step its custom rules checked by code
+		if r.Producer == policy.Scanner && r.ID != gate.DesignRule && r.ID != gate.RuntimeRule && !custom.Checked(r) && r.On() && !filled(snap, r.ID) { // the scanners' run reads design.org-system and stack.runtime-supported itself, and the gate step its custom rules checked by code
 			unchecked = append(unchecked, r.ID)
 		}
 	}

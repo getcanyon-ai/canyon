@@ -13,7 +13,7 @@ see; `getcanyon-ai` in the Go module path is not a product name.
 |---|---|
 | Binaries | `cmd/`: `canyon` (the CLI), `canyon-server`, `canyon-executor` (Docker), `canyon-executor-kube`, `canyon-identity` (the apps' sign-in sidecar) |
 | The CLI and the skill it installs | `cli/`, `cli/skill/canyon.md`; its printed output is golden in `cli/testdata/` |
-| The review | `gate/` (scanners, the AI review, the 21 rules in `gate/policy/canonical.go`) · `runs/` (durable runs, deploys, promotion) |
+| The review | `gate/` (scanners, the AI review, the 22 rules in `gate/policy/canonical.go`) · `runs/` (durable runs, deploys, promotion) |
 | Running apps | `executor/` (Docker and Kubernetes), `provisioners/` (app databases), `identity/` |
 | The dashboard | `web/` (React, Tailwind; tokens generated from `designsystem/canyon/`) |
 | **The five data contracts**: findings, events, routes, executor, snapshot | `contracts/`: read the relevant one BEFORE writing anything that produces or renders these shapes |

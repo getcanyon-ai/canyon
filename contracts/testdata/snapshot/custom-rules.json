@@ -121,6 +121,12 @@
       "run": true
     },
     {
+      "id": "stack.runtime-supported",
+      "name": "No runtime past its support date",
+      "state": "advisory",
+      "producer": "scanner"
+    },
+    {
       "id": "platform.known-vuln",
       "name": "No known-vulnerable system libraries or build tools",
       "state": "off",

@@ -23,6 +23,7 @@ export const POLICY_MEANING: Record<string, string> = {
   "owner.required": "Someone who gets asked when it breaks.",
   "perf.unbounded-refetch": "Lists that read everything again on every keystroke.",
   "design.org-system": "Apps use components from the org's design system.",
+  "stack.runtime-supported": "Apps on a .NET, Node.js, Python or PHP line past its support date.",
   "code.injection": "User input that reaches commands, files, pages or URLs.",
   "iac.misconfig": "Dockerfiles, Kubernetes and Terraform that fail their benchmark checks.",
   "sarif.gitleaks": "Keys, tokens and passwords written into the code.",

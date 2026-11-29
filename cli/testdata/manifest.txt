@@ -23,6 +23,7 @@ ESLint's findings  advisory  sarif.eslint
 Gitleaks' findings  advisory  sarif.gitleaks
 Opengrep's findings  advisory  sarif.opengrep
 Trivy's findings  advisory  sarif.trivy
+No runtime past its support date  advisory  stack.runtime-supported
 
 Playbooks
 What our incidents taught us  note  incident-notes  version 1

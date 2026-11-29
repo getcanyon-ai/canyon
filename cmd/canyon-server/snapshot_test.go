@@ -30,7 +30,7 @@ func TestLoadSnapshotReadsTheFixtureAndRefusesOneWithoutExclusionsOrWithABadGlob
 
 func TestLoadPolicySnapshotReadsTheFixtureAndRefusesOneWithoutRules(t *testing.T) {
 	s, err := loadPolicySnapshot(contracts.Snapshot)
-	if err != nil || len(s.Rules) != 21 {
+	if err != nil || len(s.Rules) != 22 {
 		t.Fatalf("the fixture: %d rules (%v)", len(s.Rules), err)
 	}
 	if _, err := loadPolicySnapshot([]byte(`{"rules": []}`)); err == nil || err.Error() != "snapshot: no rules" {

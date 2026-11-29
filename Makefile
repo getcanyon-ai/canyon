@@ -6,7 +6,7 @@ RUN ?= .
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 SARIF_SCHEMA_URL ?= https://json.schemastore.org/sarif-2.1.0.json
 
-.PHONY: setup build builder-node cli cli-release images-release install-test lint test test-all test-rest test-shards test-affected test-bounds tidy-check demo demo-down demo-check demo-check-steps tour-check preflight vendor-sarif pack-fetch pack-install test-kube test-e2e test-cluster-unit e2e-cluster-egress e2e-up e2e-down e2e e2e-ui e2e-ui-typecheck e2e-handoff e2e-handoff-repo e2e-cluster-handoff-repo tokens tokens-check deploy-bundle-check third-party-notices third-party-notices-check images-load web web-dev web-test opengrep-rules-test vendor-sast-rules docs-links docs-site docs-cli telemetry-docs
+.PHONY: setup build builder-node cli cli-release images-release install-test lint test test-all test-rest test-shards test-affected test-bounds tidy-check demo demo-down demo-check demo-check-steps tour-check preflight vendor-sarif pack-fetch pack-install test-kube test-e2e test-cluster-unit e2e-cluster-egress e2e-up e2e-down e2e e2e-ui e2e-ui-typecheck e2e-handoff e2e-handoff-repo e2e-cluster-handoff-repo tokens tokens-check deploy-bundle-check third-party-notices third-party-notices-check images-load web web-dev web-test opengrep-rules-test vendor-sast-rules vendor-runtime-dates docs-links docs-site docs-cli telemetry-docs
 
 setup: ## Go modules + the pinned linter
 	go mod download
@@ -395,6 +395,9 @@ pack-install: pack-fetch ## the pinned pack CLI into /usr/local/bin — one plac
 # GitLab's sast-rules, pinned by tag and commit: the rules Canyon sends Opengrep (gate/opengrep).
 SAST_RULES_TAG := v2.10.1
 SAST_RULES_COMMIT := 53bf5cf6df3c51b6c02110f5a638b5e6213666cd
+
+vendor-runtime-dates: ## re-read gate/runtimes/support.json, stack.runtime-supported's dates, from the Paketo buildpacks deploy/k8s/builds.yaml pins — a pin moved and this not run fails gate/runtimes' test
+	go run ./internal/tools/runtimedates
 
 vendor-sast-rules: ## re-vendor gate/opengrep/sast-rules.tar from GitLab's sast-rules at the pinned commit, permissive folders only — a diff after means upstream moved
 	go run gate/opengrep/vendor.go $(SAST_RULES_TAG) $(SAST_RULES_COMMIT) gate/opengrep/sast-rules.tar

@@ -130,6 +130,7 @@ export default defineConfig({
             "rules/owner.required",
             "rules/perf.unbounded-refetch",
             "rules/design.org-system",
+            "rules/stack.runtime-supported",
             "rules/code.injection",
             "rules/iac.misconfig",
             "rules/ai.sql-string-concat",

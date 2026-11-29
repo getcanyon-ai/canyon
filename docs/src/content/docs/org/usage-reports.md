@@ -56,7 +56,7 @@ canyon telemetry show
 ```
 
 This prints the next report exactly as the server will send it, under one line saying whether it goes
-and, if not, why. As an admin you can also see the report, and the last report sent with when, in
+and, if not, why. Below the report, it says when the last report went out, or that none has yet. As an admin you can also see the report, and the last report sent with when, in
 **Settings › Telemetry**.
 
 ## Turn it off

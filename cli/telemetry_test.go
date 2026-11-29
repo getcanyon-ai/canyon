@@ -72,7 +72,7 @@ func TestTelemetryShowPrintsTheReportAsSent(t *testing.T) {
 	} {
 		h, asked, report := telemetryHost(t, c.enabled, c.off)
 		out, errs, code := run(t, map[string]string{"CANYON_HOST": h.URL, "XDG_CONFIG_HOME": t.TempDir(), "NO_COLOR": "1"}, false, "telemetry", "show")
-		want := c.line + "\n" + report + "\n"
+		want := c.line + "\n" + report + "\nNo report has gone out yet.\n" // last_sent_at null (#4)
 		if code != exitOK || errs != "" || out != want || strings.Join(*asked, ", ") != "GET /api/v1/telemetry" {
 			t.Errorf("%s: exit %d, stderr %q, asked %q\n%s\nwant\n%s\n%s", c.off, code, errs, *asked, out, c.line, report)
 		}
@@ -80,6 +80,27 @@ func TestTelemetryShowPrintsTheReportAsSent(t *testing.T) {
 	h, _, _ := telemetryHost(t, true, "")
 	if out, _, _ := run(t, map[string]string{"CANYON_HOST": h.URL, "XDG_CONFIG_HOME": t.TempDir()}, false, "telemetry", "show"); out != golden(t, "telemetry-show.txt") {
 		t.Errorf("canyon telemetry show printed\n%s\ntestdata/telemetry-show.txt wants\n%s", out, golden(t, "telemetry-show.txt"))
+	}
+}
+
+// show says when the last report went out, from last_sent_at in this machine's time, whether telemetry is on or off
+// now: someone deciding whether to turn it off reads whether a report already left (#4).
+func TestTelemetryShowSaysWhenTheLastReportWentOut(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			state := map[string]any{"enabled": enabled, "report": "{}", "last_sent_at": "2026-11-16T18:40:50Z"}
+			if !enabled {
+				state["off_because"] = "admin"
+			}
+			_ = json.NewEncoder(w).Encode(state)
+		}))
+		out, errs, code := run(t, map[string]string{"CANYON_HOST": h.URL, "XDG_CONFIG_HOME": t.TempDir(), "NO_COLOR": "1"}, false, "telemetry", "show")
+		h.Close()
+		sent := time.Date(2026, 11, 16, 18, 40, 50, 0, time.UTC).Local().Format("2 Jan 2006 at 15:04")
+		if want := "{}\nThe last report went out on " + sent + ".\n"; code != exitOK || errs != "" || !strings.HasSuffix(out, want) {
+			t.Errorf("enabled %v: exit %d, stderr %q\n%s\nwant it to end\n%s", enabled, code, errs, out, want)
+		}
 	}
 }
 

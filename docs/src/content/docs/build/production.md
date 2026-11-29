@@ -52,7 +52,7 @@ Out of the box, two checks are Blocking: they stop the promotion until they pass
 nothing. [Approved stacks only](/rules/stack.blessed/) and
 [Every app has an owner](/rules/owner.required/). Your org decides which block, and can place other
 rules before production too; those show up in the same list
-([Set guardrails](/org/guardrails/#pipeline)).
+([Set guardrails](/org/guardrails/#rules)).
 
 ## Promote
 

@@ -79,7 +79,7 @@ export function handed(m: Manifest & { app_additions?: Held[] }, outbound = fals
     groups.set(state, [...(groups.get(state) ?? []), line]);
   }
   const order = (state: string) => ({ blocking: -2, advisory: -1, off: 1 })[state] ?? 0;
-  const heading = (state: string) => ({ blocking: "Policies that block:", advisory: "Policies that only warn:", off: "Policies for production only:" })[state] ?? `Policies (${state}):`;
+  const heading = (state: string) => ({ blocking: "Rules that block:", advisory: "Rules that only warn:", off: "Rules for production only:" })[state] ?? `Rules (${state}):`;
   for (const state of [...groups.keys()].sort((a, b) => order(a) - order(b))) sections.push([heading(state), ...(groups.get(state) ?? [])]);
   if (own.length > 0) sections.push(["Your org's own rules (written by its admins):", ...own]);
   const books = m.playbooks ?? []; // the org's playbooks, by slug, never a body (cli.md §7.4)
@@ -118,7 +118,7 @@ export function SkillSection({ manifest, org, outbound }: { manifest: Manifest; 
       </span>
       <p className="text-md text-text-dim">{`Every coding agent in ${org} reads this at the start of each session. It's built from the settings below.`}</p>
       <p className="text-sm text-text-faint">{`${lines.length} lines · ~${tokens} tokens`}</p>
-      {lines.length > LONG && <p role="status" className="text-base">Over {LONG} lines. Agents read all of it every session: consider retiring policies or stacks that no longer apply.</p>}
+      {lines.length > LONG && <p role="status" className="text-base">Over {LONG} lines. Agents read all of it every session: consider retiring rules or stacks that no longer apply.</p>}
       {copied === false && <p role="alert" className="text-md text-critical">{S.copyFailed}</p>}
       <pre data-testid="told" className="overflow-x-auto rounded-[10px] border border-border bg-surface px-4 py-3 font-mono text-sm leading-relaxed whitespace-pre-wrap break-words text-text">
         {open || !folds ? text : lines.slice(0, SHOWN).join("\n")}

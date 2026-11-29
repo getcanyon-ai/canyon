@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { applyPolicy, previewPolicy, said, type Policy, type PolicyChange, type PolicyState, type Preview } from "../api";
+import { applyPolicy, GO_LIVE, previewPolicy, said, type Policy, type PolicyChange, type PolicyState, type Preview } from "../api";
 import { POLICY_STATE as WORD, RULES } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
@@ -29,6 +29,19 @@ const tightens = ({ rule, change }: Change) => named(change).some((gate) => RANK
 const loosens = ({ rule, change }: Change) => named(change).some((gate) => RANK[change[gate]!] < RANK[now(rule, gate)]);
 // Only a change that tightens and loosens nothing may wait a grace: one that moves both ways saves now.
 const waits = (one: Change) => tightens(one) && !loosens(one);
+// A grace is offered only where the change makes a gate block (#330): one that only comes to warn blocks nothing to wait
+// for, such as ticking Also before production on an Advisory rule.
+const graced = (one: Change) => waits(one) && named(one.change).some((gate) => one.change[gate] === "blocking" && now(one.rule, gate) !== "blocking");
+
+// Which gate a rule's preview judges (#330): a change's gates, else the rule as it stands, where a go-live rule's state is
+// production's. "both" when a preview covers preview and production at once.
+type Where = "preview" | "production" | "both";
+const whereOf = (rule: Policy, change: PolicyChange): Where => {
+  const goLive = GO_LIVE.some((id) => id === rule.id);
+  const gates = new Set(named(change).map((gate) => (gate === "production" || goLive ? "production" : "preview")));
+  return gates.size === 2 ? "both" : gates.has("production") ? "production" : "preview";
+};
+const standing = (rule: Policy): PolicyChange => (rule.production === undefined ? { state: rule.state } : { state: rule.state, production: rule.production });
 
 // The change a rule's control asks for, one at a time (D16: no save bars). A control previews and never writes: the
 // question under the rule says what the change does and what it would keep from production today, and only its yes
@@ -77,7 +90,7 @@ export function usePolicyChanges(applied: (policy: Policy) => void) {
     setSaving(true);
     setRefusal(null);
     try {
-      applied((await setPolicy(one.rule.id, one.change, waits(one) ? grace : 0)).policy);
+      applied((await setPolicy(one.rule.id, one.change, graced(one) ? grace : 0)).policy);
       hold(null);
       setSaved(one.rule.id);
     } catch (err) {
@@ -138,6 +151,7 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
   if (read === undefined) return null;
   if (typeof read === "string") return <span className="text-md text-text-faint">{`Couldn't check today's apps: ${read}`}</span>;
   if (read === null) return <span className="text-md text-text-faint">Checking…</span>;
+  const where = whereOf(rule, one?.change ?? standing(rule));
   const blocked = read.would_block;
   const unchecked = read.unchecked ?? [];
   const names = unchecked.length === 0 ? undefined : `Not reviewed with this rule on yet: ${unchecked.join(", ")}`;
@@ -145,7 +159,7 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
     return unchecked.length === 0 ? <span className="text-md text-text-dim">{nobody(rule, one)}</span>
       : <span className="text-md text-text-dim" title={names}>{`${unknown(unchecked, false)} No other app is affected today.`}</span>;
   }
-  const held = `${plural(blocked.length, "app")} could not promote today: ${blocked.map((app) => app.project).join(", ")}`;
+  const held = `${plural(blocked.length, "app")} ${RULES.held[where]} ${blocked.map((app) => app.project).join(", ")}`;
   return (
     <span className="text-md font-medium text-critical" title={[...blocked.map((app) => `${app.project}: ${plural(app.findings, "finding")}`), ...(names === undefined ? [] : [names])].join("\n")}>
       {unchecked.length === 0 ? held : `${held}. ${unknown(unchecked, true)}`}
@@ -166,15 +180,15 @@ export function RuleQuestion({ flow, rule, here }: { flow: Flow; rule: Policy; h
     if (flow.refusal !== null && flow.refusal.startsWith(`${rule.name}: `)) return <p role="alert" className="mt-2 text-md font-medium text-critical">{flow.refusal}</p>;
     return flow.saved === rule.id ? <Saved /> : null;
   }
-  const tightening = waits(one);
+  const where = whereOf(rule, one.change);
   return (
     <AskFirst question={RULES.ask.replace("<rule>", () => rule.name)} yes={RULES.now} danger={loosens(one)} busy={flow.saving}
       wait={one.preview === null ? RULES.checking : null} onYes={() => void flow.save(0)} onNo={flow.cancel}
-      also={tightening && <Button onClick={() => void flow.save(GRACE)}>{RULES.later}</Button>}>
+      also={graced(one) && <Button onClick={() => void flow.save(GRACE)}>{RULES.later}</Button>}>
       <p className="text-md">{asked(one)}</p>
       <Impact flow={flow} rule={rule} />
-      {loosens(one) && <p className="text-md text-text-dim">{RULES.loosens}</p>}
-      {tightening && <p className="text-md text-text-dim">{RULES.tightens}</p>}
+      {loosens(one) && <p className="text-md text-text-dim">{RULES.loosens[where]}</p>}
+      {waits(one) && <p className="text-md text-text-dim">{RULES.tightens[where]}</p>}
       {flow.refusal !== null && <p role="alert" className="text-md font-medium text-critical">{flow.refusal}</p>}
     </AskFirst>
   );

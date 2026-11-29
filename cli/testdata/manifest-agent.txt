@@ -2,14 +2,14 @@ Canyon's settings for this org, as canyon manifest prints them. They are in this
 
 Canyon host: http://localhost:7777
 
-Policies that block:
+Rules that block:
 - No secrets in the code
   To pass: Read each secret from an environment variable and store it with canyon secret set NAME.
 - No hand-built SQL from user input
   To pass: Pass the user's input to the query as a bound parameter; never build SQL text from it.
   In languages Canyon's scanners cover, it blocks; in the rest only the AI review checks it, if one is set up, and it only warns.
 
-Policies that only warn:
+Rules that only warn:
 - Every route needs sign-in
 - No known-vulnerable dependencies
 - No unbounded refetch on user input
@@ -23,7 +23,7 @@ Policies that only warn:
 - Trivy's findings
 - No runtime past its support date
 
-Policies for production only:
+Rules for production only:
 - Production needs a passing review (blocks)
   To pass: Fix every finding that blocks, then deploy to preview again: production needs a passing review.
 - Approved stacks only (only warns)

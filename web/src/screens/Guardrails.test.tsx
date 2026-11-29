@@ -480,7 +480,7 @@ describe("the guardrails screen", () => {
     await loaded();
     // The fixture as §7.4 renders it for an agent, cli/testdata/manifest-agent.txt without its last
     // newline: tokens as characters over four. Recorded, not recomputed: a wrong count is meant to fail here.
-    expect(skill().getByText("50 lines · ~748 tokens")).toBeDefined();
+    expect(skill().getByText("50 lines · ~746 tokens")).toBeDefined();
     expect(skill().queryByText(/^Over 500 lines\./)).toBeNull();
   });
 
@@ -500,7 +500,7 @@ describe("the guardrails screen", () => {
       cleanup();
       server({ ...reads, [`GET ${EGRESS}`]: egress });
       await loaded();
-      expect(skill().getByText("48 lines · ~639 tokens")).toBeDefined(); // the fixture's text without the line
+      expect(skill().getByText("48 lines · ~637 tokens")).toBeDefined(); // the fixture's text without the line
     }
   });
 

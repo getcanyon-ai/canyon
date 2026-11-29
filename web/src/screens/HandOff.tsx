@@ -197,11 +197,11 @@ export function HandOff({ read, record, admin, adopt, reload, toFrontDoor }: {
                 {ping === "sending" ? "Sending…" : "Send a test delivery"}
               </button>
               <Button variant="ghost" onClick={() => { setEditing(true); setUrl(hook.url); }}>Change URL</Button>
-              <Button variant="ghost" onClick={() => { setRefusal(null); setAsking("token"); }}>Replace the host token</Button>
+              <Button variant="ghost" onClick={() => { setRefusal(null); setAsking("token"); }}>Replace the platform token</Button>
               <Button variant="ghost" onClick={() => { setRefusal(null); setAsking("secret"); }}>Replace the webhook secret</Button>
             </span>
             <p role="status" className="mt-1 text-base">{ping !== null && ping !== "sending" ? ping : ""}</p>
-            {confirm("token", S.tokenAsk, "Replace the host token", () => void replace("token"))}
+            {confirm("token", S.tokenAsk, "Replace the platform token", () => void replace("token"))}
             {refused("token")}
             {confirm("secret", S.webhookSecretAsk, "Replace the webhook secret", () => void replace("secret"))}
             {refused("secret")}
@@ -407,7 +407,7 @@ function Reveal({ values, done }: { values: Revealed; done: () => void }) {
         <p id="reveal-ask" className="text-md text-text-dim">{both ? S.revealAsk : S.revealAskOne}</p>
         {values.secret !== undefined && field("reveal-secret", "Webhook secret", values.secret, S.secretNote)}
         {values.fetch !== undefined && field("reveal-fetch", S.fetchLabel, values.fetch, S.fetchNote)}
-        {values.token !== undefined && field("reveal-token", "Host token", values.token, S.tokenNote)}
+        {values.token !== undefined && field("reveal-token", "Platform token", values.token, S.tokenNote)}
         <p role="status" className="text-md text-ok">{copied?.ok === true ? `${copied.which} copied` : ""}</p>
         {copied?.ok === false && <p role="alert" className="text-md text-critical">{S.copyFailed}</p>}
         <label className="mt-1 flex items-center gap-2 text-base">

@@ -4,7 +4,7 @@ Canyon under `run_by: org` (design/HAND-OFF.md), end to end on a real cluster th
 on. `journey_test.go` (build tag `handoff`) proves seven things; `repo_test.go`, below, the same through a deploy repo:
 
 0. The admin sets hand-off up from the dashboard alone (#2439), clicked through in Chromium by
-   `e2e/ui`'s `handoff` project in two parts. H1 saves the platform webhook, reads the secret and the host
+   `e2e/ui`'s `handoff` project in two parts. H1 saves the platform webhook, reads the secret and the platform
    token from the dialog that shows them once, and saves the front door at choice 1. The journey starts
    the pipeline with those two values. H2 sends a test delivery, which the pipeline answers `202` once the
    signature verifies, then hands apps to the platform. The values pass through a file under the test's
@@ -78,7 +78,7 @@ follow it, and every assertion is the same under both. The shared pieces are in 
    `deploy/gitops/templates/.canyon` under `apps/.canyon` on `main` and `preview` branched from it, and a
    public repo `platform`, which Canyon's token can't write, holding every file of `deploy/gitops/namespaces`. In
    Chromium (`e2e/ui`'s `handoff` project, `repo.spec.ts`), R1 picks the deploy repo, saves it, stores the
-   fetch-only token and the host token from the dialog, checks the repo and saves the front door. The test then
+   External Secrets token and the platform token from the dialog, checks the repo and saves the front door. The test then
    applies `deploy/gitops` as it is in this tree, filled in (Argo CD's files, or Flux's with `${INTERVAL}` at 15s),
    and R2 hands apps to the platform.
 1. `canyon deploy --create` commits to `preview`, and ends `live at … · a pod checked in`. Alice is shared in, and

@@ -535,7 +535,7 @@ export interface FrontDoorRead {
 // `client_secret` left out keeps the stored one while `issuer` and `client_id` are unchanged; `domain` left out is `default_domain`.
 export type FrontDoorEdit = Omit<FrontDoor, "signin" | "domain" | "set_by" | "set_at" | "probed" | "enforcing"> & { signin?: { issuer: string; client_id: string; client_secret?: string }; domain?: string };
 // Where releases go under run_by: org (contracts/routes.md, the platform-webhook row). The read never carries the secret or
-// the host token: the first save answers both once, and each replace answers its one, once (#2439).
+// the platform token: the first save answers both once, and each replace answers its one, once (#2439).
 export interface PlatformWebhook { url: string; set_by: Actor; set_at: string; last_delivery: { delivery: string; release: string; sent_at: string; status: number } | null }
 export interface WebhookSaved { url: string; set_by: Actor; set_at: string; secret?: string; token?: string }
 // null before one is saved (#2560).
@@ -546,7 +546,7 @@ export const replaceWebhookSecret = () => call<{ secret: string }>("POST", "/pla
 // A test delivery to the saved address: the status it answered, 0 for none.
 export const pingPlatformWebhook = () => call<{ delivery: string; sent_at: string; status: number }>("POST", "/platform-webhook/ping");
 // Where releases go under delivery: repo (contracts/routes.md, the platform-repo row; #2470). The read never carries the repo's
-// token; the first save answers the fetch-only token and the host token, both kept on this row, once.
+// token; the first save answers the External Secrets token and the platform token, both kept on this row, once.
 export interface PlatformRepo {
   url: string; username: string; preview: { branch: string }; prod: { branch: string; mode: "pull_request" | "push" };
   root: string; api: "github" | "gitlab" | "none"; api_url: string; store: string; ca: string | null; set_by: Actor; set_at: string; checked_at: string | null;

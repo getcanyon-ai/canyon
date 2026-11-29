@@ -143,7 +143,7 @@ func TestHandOffRepo(t *testing.T) {
 	must(t, err)
 	must(t, json.Unmarshal(raw, &values))
 	if values.Fetch == "" {
-		t.Fatal("the dialog showed no fetch-only token")
+		t.Fatal("the dialog showed no External Secrets token")
 	}
 
 	// The platform team, once: deploy/gitops applied as it is here, the fetch-only token in the Secret the store

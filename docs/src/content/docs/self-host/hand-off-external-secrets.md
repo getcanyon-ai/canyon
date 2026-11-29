@@ -1,6 +1,6 @@
 ---
 title: External Secrets
-description: Bring each release's access token into its namespace with External Secrets. The ClusterSecretStore to apply once, the fetch-only token, keeping templates away from other teams' secrets, rotation, and using another secret mechanism.
+description: Bring each release's access token into its namespace with External Secrets. The ClusterSecretStore to apply once, the External Secrets token, keeping templates away from other teams' secrets, rotation, and using another secret mechanism.
 ---
 
 This page is for platform teams setting up Canyon's deploy repo
@@ -11,7 +11,7 @@ token, and replace it with your own mechanism if you don't run External Secrets.
 The sidecar in each pod needs its release's **access token** to pull the app's access list
 ([How the sidecar gets access](/self-host/hand-off/#how-the-sidecar-gets-access)). Canyon never puts it
 in git. Instead, each release's `externalsecret.yaml` asks External Secrets for it, and External
-Secrets fetches it from Canyon with the **fetch-only token**, into the Secret
+Secrets fetches it from Canyon with the **External Secrets token**, into the Secret
 `<app>-<env>-access-<hex>` that the pod reads.
 
 ## The ClusterSecretStore
@@ -54,14 +54,14 @@ ${CA_BUNDLE}
 | `${CA_BUNDLE}` | Nothing, when a public CA signed Canyon's address. Otherwise the line `      caBundle: <base64 of the CA that signed Canyon's address>`, indented under `webhook`. **For your platform team** fills it in from **Your private certificate authority, if one signed Canyon's address (optional)** |
 
 How it works: each release's ExternalSecret names the release as its key, so External Secrets calls
-`GET <your Canyon>/releases/<release>/access-token` with the fetch-only token. Canyon answers
+`GET <your Canyon>/releases/<release>/access-token` with the External Secrets token. Canyon answers
 `{"name": "CANYON_ACCESS_TOKEN", "value": "…"}`, and the store keeps `$.value` as the Secret's
 `CANYON_ACCESS_TOKEN`. External Secrets' controller reaches Canyon over `https`, so allow it out to
 your Canyon's address if your cluster restricts egress.
 
-## The fetch-only token
+## The External Secrets token
 
-Canyon shows the fetch-only token once, when the deploy repo is first saved, in **Store these now**.
+Canyon shows the External Secrets token once, when the deploy repo is first saved, in **Store these now**.
 Put it in the Secret `canyon-fetch-token`, key `token`, in the `external-secrets` namespace, from your
 own secret store, never from git. External Secrets' webhook provider reads only a Secret labelled
 `external-secrets.io/type: webhook`. By hand, for example:
@@ -75,16 +75,16 @@ You should see `secret/canyon-fetch-token created`, then `secret/canyon-fetch-to
 the label, every release's ExternalSecret reads `SecretSyncedError`: "secret does not contain needed
 label 'external-secrets.io/type: webhook'".
 
-It differs from the host token in what it opens:
+It differs from the platform token in what it opens:
 
-| | Fetch-only token | Host token |
+| | External Secrets token | Platform token |
 |---|---|---|
-| Made | By the deploy repo's first save, or **Replace the fetch-only token** | By the deploy repo's first save, or **Replace the host token** in the repo's step. The webhook, if you save one, has a host token of its own, and either works |
+| Made | By the deploy repo's first save, or **Replace the External Secrets token** | By the deploy repo's first save, or **Replace the platform token** in the repo's step. The webhook, if you save one, has a platform token of its own, and either works |
 | Fetches each release's access token | Yes | Yes |
 | Reports on a release | No | Yes |
 | Anything else | Nothing | Nothing |
 
-So the token your cluster holds can fetch access tokens and do nothing else. The host token, which
+So the token your cluster holds can fetch access tokens and do nothing else. The platform token, which
 can report, stays out of the cluster unless you send Canyon failure reports from Argo CD
 ([Reporting a failed sync](/self-host/hand-off-argo-cd/#reporting-a-failed-sync)).
 
@@ -97,7 +97,7 @@ cluster can fetch access tokens with it. Canyon's own namespaces, such as `canyo
 
 ### What it still allows
 
-The fetch-only token isn't bound to one app, and Canyon accepts the risk that leaves: any
+The External Secrets token isn't bound to one app, and Canyon accepts the risk that leaves: any
 ExternalSecret in an app namespace can fetch **any** app's newest access token through the store, by
 naming that app's release. With it, it can pull that app's access list, its members' emails and roles,
 and check in for it. Two things limit what that can do:
@@ -143,11 +143,11 @@ ECR, Vault or other generator you define cluster-wide mints its credential for w
 repo too. Don't run ClusterGenerators on a cluster where Canyon's apps run, or use namespaced
 generators in your own namespaces instead.
 
-## Rotating the fetch-only token
+## Rotating the External Secrets token
 
-If the fetch-only token is lost or leaked, an admin chooses **Replace the fetch-only token** in
+If the External Secrets token is lost or leaked, an admin chooses **Replace the External Secrets token** in
 **Settings › Hosting**, or calls `POST /api/v1/platform-repo/fetch-token`. Canyon asks first:
-"Replace the fetch-only token? The current one stops working at once: External Secrets can't fetch
+"Replace the External Secrets token? The current one stops working at once: External Secrets can't fetch
 access tokens until it has the new one." Then it shows the new one once.
 
 Put it in `canyon-fetch-token` straight away:
@@ -166,7 +166,7 @@ its pod doesn't start, and the deploy waits.
 `kubectl get externalsecret -n canyon-<app>-<env>` shows each ExternalSecret's status;
 `kubectl describe externalsecret -n canyon-<app>-<env>` says why one isn't `SecretSynced`:
 
-- **`401` from Canyon**: the Secret `canyon-fetch-token` doesn't hold the current fetch-only token.
+- **`401` from Canyon**: the Secret `canyon-fetch-token` doesn't hold the current External Secrets token.
   Put the current one in, or replace it.
 - **`404` from Canyon**: a newer release of the environment exists. The older ExternalSecret goes at
   the next sync, with the newer release's files.
@@ -184,7 +184,7 @@ replace Canyon's ExternalSecret: commit `<root>/.canyon/externalsecret.yaml` to 
 Canyon renders it in place of its own. It is a template like the others
 ([Templates](/self-host/hand-off/#templates)), and it must make the Secret `${secret}`, which is
 `<app>-<env>-access-<hex>`, with the key `CANYON_ACCESS_TOKEN`, holding what
-`GET /releases/${release}/access-token` answers with the fetch-only token. It is the only template that
+`GET /releases/${release}/access-token` answers with the External Secrets token. It is the only template that
 may make that Secret. This one is the same as Canyon's own, a starting point:
 
 ```yaml

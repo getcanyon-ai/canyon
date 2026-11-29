@@ -982,4 +982,4 @@ kubectl get events -n canyon-<app>-<env>
 
 - [Your platform runs the apps](/self-host/hand-off/): hand-off, the deploy repo and what Canyon commits.
 - [Argo CD](/self-host/hand-off-argo-cd/): the same set-up for Argo CD.
-- [External Secrets](/self-host/hand-off-external-secrets/): the ClusterSecretStore and the fetch-only token.
+- [External Secrets](/self-host/hand-off-external-secrets/): the ClusterSecretStore and the External Secrets token.

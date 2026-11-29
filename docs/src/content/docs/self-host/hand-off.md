@@ -27,9 +27,9 @@ The words this page uses:
 - **Platform webhook:** the `https` address on your side that receives releases.
 - **Webhook secret:** the shared key Canyon signs each release with, so your platform can check it
   came from Canyon.
-- **Host token:** a token Canyon gives your platform once. Your platform sends it to fetch each
+- **Platform token:** a token Canyon gives your platform once. Your platform sends it to fetch each
   release's access token and to report back. It can do nothing else, and can't sign in to Canyon.
-- **Fetch-only token:** a token Canyon gives your platform once, under the deploy repo. External
+- **External Secrets token:** a token Canyon gives your platform once, under the deploy repo. External
   Secrets sends it to fetch each release's access token, and it opens nothing else.
 - **Sidecar:** `canyon-identity`, a small container Canyon provides that runs beside each app. It
   checks who is signed in and whether they may open the app, then passes the request on.
@@ -54,8 +54,8 @@ offers two choices:
 | What Canyon sends | Each release's Kubernetes files, committed to `<path>/<app>/<env>/` in your git repo | A signed JSON release, posted to your pipeline |
 | Preview | Pushed to the preview branch | Posted |
 | Production | A pull request into the production branch, which your team merges | Posted |
-| What your platform team builds | Nothing per release. Once, under Argo CD: three AppProjects, an ApplicationSet per branch, the namespaces' ApplicationSet and the chart it reads from your own platform repo, Argo CD's read-only credential for the repo, a ClusterSecretStore and the Secret that holds its fetch-only token, and templates for your route and each kind of database or bucket ([the full list](#what-your-platform-team-sets-up-once)). Flux's equivalent makes each app's namespace from the same chart | A receiver that checks the signature, fetches the access token, runs the app and the sidecar, provisions what the app declares and reports back |
-| How the pod gets its access token | External Secrets fetches it with the fetch-only token | Your pipeline fetches it with the host token |
+| What your platform team builds | Nothing per release. Once, under Argo CD: three AppProjects, an ApplicationSet per branch, the namespaces' ApplicationSet and the chart it reads from your own platform repo, Argo CD's read-only credential for the repo, a ClusterSecretStore and the Secret that holds its External Secrets token, and templates for your route and each kind of database or bucket ([the full list](#what-your-platform-team-sets-up-once)). Flux's equivalent makes each app's namespace from the same chart | A receiver that checks the signature, fetches the access token, runs the app and the sidecar, provisions what the app declares and reports back |
+| How the pod gets its access token | External Secrets fetches it with the External Secrets token | Your pipeline fetches it with the platform token |
 | Live when | The first check-in of a pod whose app answers, while the branch holds exactly the files Canyon committed | Your platform reports the image's digest running |
 | Runs on | Kubernetes with Argo CD or Flux, and External Secrets | Any pipeline |
 
@@ -153,9 +153,9 @@ the choice. Each change is in the [audit trail](/org/audit-trail/).
    repo**, **Pull requests API**, **API address**, **Secret store** and **CA for the sign-in sidecar
    and External Secrets (optional)**. Then choose **Save the deploy repo**.
 
-   The first save opens a dialog, **Store these now**, that shows two values once. The **Fetch-only
+   The first save opens a dialog, **Store these now**, that shows two values once. The **External Secrets
    token**: "External Secrets fetches each release's access token with it, and it opens nothing else."
-   And the **Host token**, the deploy repo's own, which your platform needs only to report a failure
+   And the **Platform token**, the deploy repo's own, which your platform needs only to report a failure
    ([Reporting a failed sync](/self-host/hand-off-argo-cd/#reporting-a-failed-sync)). Copy each into
    your platform's secret store, tick the box, then choose **Done**. Canyon never shows either again.
 
@@ -179,7 +179,7 @@ the choice. Each change is in the [audit trail](/org/audit-trail/).
    filled in for your Canyon (see [below](#what-your-platform-team-sets-up-once)).
 
    **Your platform's webhook**, when Canyon calls your webhook. Enter the `https` address your platform
-   receives releases at and save it. A dialog shows the **webhook secret** and the **host token**, once:
+   receives releases at and save it. A dialog shows the **webhook secret** and the **platform token**, once:
    copy each into your platform's secret store, tick **I've stored both**, then choose **Done**. Canyon
    never shows either again. If one is lost, replace it (below).
 
@@ -189,7 +189,7 @@ the choice. Each change is in the [audit trail](/org/audit-trail/).
    `401` or `403` means your platform doesn't have the current webhook secret; a redirect means the
    address isn't the final one, since Canyon follows none. If nothing answers in 10 seconds, Canyon's
    server can't reach your platform: allow it, as [Install on Kubernetes](/self-host/kubernetes/)
-   describes. The host token isn't used until the first release.
+   describes. The platform token isn't used until the first release.
 3. **Your sign-in proxy signs people in.** **Go to How people reach apps** takes you to the front door, further
    down the page. Set it to **Your sign-in proxy signs people in** and save it there: the step is ticked once
    it is saved and the check found NetworkPolicy enforced, whatever it found of the certificate. Until
@@ -254,7 +254,7 @@ session=$(jq -r .session ~/.config/canyon/config.json)
    ```
 
    You should see `200` and the saved repo, never its token, with `fetch_token` and `token` (the deploy
-   repo's host token) on this first save only. Store them in your platform's secret store now: Canyon
+   repo's platform token) on this first save only. Store them in your platform's secret store now: Canyon
    never shows either again. Then check the repo:
 
    ```sh
@@ -273,7 +273,7 @@ session=$(jq -r .session ~/.config/canyon/config.json)
    ```
 
    You should see `200` and a JSON object with `url`, `set_by` and `set_at`, and, on this first
-   save only, `secret` (the webhook secret) and `token` (the host token). Store both in your
+   save only, `secret` (the webhook secret) and `token` (the platform token). Store both in your
    platform's secret store now: Canyon never shows either again.
 3. In **Settings › Hosting**, set the front door to **Your sign-in proxy signs people in**.
 4. Under a webhook, send a test delivery:
@@ -301,9 +301,9 @@ The webhook's calls and the preferences:
 
 | Call | What it does |
 |---|---|
-| `PUT /api/v1/platform-webhook` `{url, secret?}` | Saves where releases go. `url` must be `https://`. `secret` is 1 to 1024 printable ASCII characters, with no spaces; leave it out on the first save and Canyon makes one. The response carries a secret Canyon made, and on the first save the **host token**, once each: Canyon never shows either again. A later save without `secret` keeps the stored one. |
+| `PUT /api/v1/platform-webhook` `{url, secret?}` | Saves where releases go. `url` must be `https://`. `secret` is 1 to 1024 printable ASCII characters, with no spaces; leave it out on the first save and Canyon makes one. The response carries a secret Canyon made, and on the first save the **platform token**, once each: Canyon never shows either again. A later save without `secret` keeps the stored one. |
 | `GET /api/v1/platform-webhook` | Any member: `url`, who saved it and when, and `last_delivery`, the newest attempt to deliver a release since it was saved, with the status your platform answered (`0` for none), or `null`. Never the secret or the token. `null` before a webhook is saved. |
-| `POST /api/v1/platform-webhook/token` | Replaces the host token and answers the new one, once. The old one stops working at once. |
+| `POST /api/v1/platform-webhook/token` | Replaces the platform token and answers the new one, once. The old one stops working at once. |
 | `POST /api/v1/platform-webhook/secret` | Replaces the webhook secret with one Canyon makes and answers it, once. Every release after it is signed with the new one. The address stays; who saved the webhook and when move to this replace, so the last delivery starts again. |
 | `POST /api/v1/platform-webhook/ping` | Sends a [test delivery](#the-test-delivery) to the saved address and answers `{delivery, sent_at, status}`. One at a time: a second while one is in flight answers `429`. It's not a release, isn't recorded and isn't the last delivery. |
 | `PUT /api/v1/preferences` `{run_by, delivery, access_grace}` | Turns hand-off on (`"org"`) or off (`"canyon"`), chooses how releases reach your platform (`"repo"` or `"webhook"`), and sets `access_grace`, described [below](#when-canyon-cant-be-reached). |
@@ -313,30 +313,30 @@ is sent with `Cache-Control: no-store`.
 
 ### Replacing the token or the secret
 
-If the host token or the webhook secret is lost or leaked, replace it. In **Where apps run**, choose
-**Replace the host token** or **Replace the webhook secret**; with the API, call `POST …/token` or
+If the platform token or the webhook secret is lost or leaked, replace it. In **Where apps run**, choose
+**Replace the platform token** or **Replace the webhook secret**; with the API, call `POST …/token` or
 `POST …/secret`. Each asks first, then shows the new value once, as the first save does. The old one
 stops working at once:
 
-- With a new host token, your platform can't report or fetch access tokens until it has it.
+- With a new platform token, your platform can't report or fetch access tokens until it has it.
 - With a new webhook secret, your platform refuses every release until it checks them with it,
   including a release Canyon is retrying at that moment. Send a test delivery once your platform has
   the new secret.
 
-The deploy repo keeps a host token of its own, apart from the webhook's: a Canyon that saved both has
+The deploy repo keeps a platform token of its own, apart from the webhook's: a Canyon that saved both has
 two, and reports and access-token fetches take either. The repo's step has three replace buttons:
 
 - **Replace the repo token** asks "Replace the repo token? Canyon commits with the new one from now
   on." and takes the new token in a field below the question (`POST /api/v1/platform-repo/token`).
   Canyon never shows it, before or after.
-- **Replace the host token** asks "Replace the host token? The current one stops working at once: your
+- **Replace the platform token** asks "Replace the platform token? The current one stops working at once: your
   platform reports with the new one from now on." and shows the new one once, in the same dialog as
-  the first save (`POST /api/v1/platform-repo/host-token`). It replaces the deploy repo's host token
+  the first save (`POST /api/v1/platform-repo/host-token`). It replaces the deploy repo's platform token
   alone; the webhook's is replaced under **Where apps run**, as above.
-- **Replace the fetch-only token** asks "Replace the fetch-only token? The current one stops working
+- **Replace the External Secrets token** asks "Replace the External Secrets token? The current one stops working
   at once: External Secrets can't fetch access tokens until it has the new one." and shows the new one
   once, in the same dialog as the first save (`POST /api/v1/platform-repo/fetch-token`). See
-  [Rotating the fetch-only token](/self-host/hand-off-external-secrets/#rotating-the-fetch-only-token).
+  [Rotating the External Secrets token](/self-host/hand-off-external-secrets/#rotating-the-external-secrets-token).
 
 ### Switching back
 
@@ -365,7 +365,7 @@ steps:
   - {who: Canyon, icon: canyon, tone: canyon, step: 2, what: "Reviews, builds, and pushes the image to your registry"}
   - {who: Canyon, icon: canyon, tone: canyon, step: 3, what: "Commits the release's files to your deploy repo", more: "Preview to its branch; production as a pull request into its branch, which your team merges."}
   - {who: Argo CD or Flux, step: 4, what: Syncs the branch}
-  - {who: External Secrets, icon: key, step: 5, what: "Fetches the release's access token from Canyon", more: "With the fetch-only token."}
+  - {who: External Secrets, icon: key, step: 5, what: "Fetches the release's access token from Canyon", more: "With the External Secrets token."}
   - {who: Argo CD or Flux, step: 6, what: Runs the app and the sidecar}
   - {who: The sidecar beside the app, icon: canyon, tone: canyon, step: 7, what: "Pulls the access list from Canyon", more: "Its first check-in: the app answered."}
   - {who: Canyon, icon: canyon, tone: canyon, step: 8, what: "Checks the branch's tree is what it committed"}
@@ -403,7 +403,7 @@ Canyon. Under Argo CD, it is all of this:
 - **For External Secrets** ([External Secrets](/self-host/hand-off-external-secrets/)): the
   **ClusterSecretStore** each release's access token comes through, and the **Secret
   `canyon-fetch-token`** in `external-secrets`, key `token`, labelled `external-secrets.io/type:
-  webhook`, holding the fetch-only token.
+  webhook`, holding the External Secrets token.
 - **On your git host:** a machine user and its token for Canyon, with write access to that one
   repository ([A GitHub token for Canyon](#a-github-token-for-canyon)), and **branch rules** on
   production ([Protecting the branches](#protecting-the-branches)).
@@ -427,10 +427,10 @@ repo, with no hand step.
 2. **Make the deploy repo**, with its two branches and the templates on both, and **Canyon's machine
    user and token**, with the branch rules on production.
 3. **Save the repo in Canyon and check it**, under **Your deploy repo** in **Settings › Hosting**
-   ([Turn it on](#turn-it-on)). The first save shows the fetch-only token and the host token, once:
+   ([Turn it on](#turn-it-on)). The first save shows the External Secrets token and the platform token, once:
    store them. **For your platform team** now shows the files below, filled in for your Canyon.
-4. **Put the fetch-only token in the Secret `canyon-fetch-token`**, labelled
-   `external-secrets.io/type: webhook` ([The fetch-only token](/self-host/hand-off-external-secrets/#the-fetch-only-token)).
+4. **Put the External Secrets token in the Secret `canyon-fetch-token`**, labelled
+   `external-secrets.io/type: webhook` ([The External Secrets token](/self-host/hand-off-external-secrets/#the-external-secrets-token)).
 5. **Copy the namespaces chart into your platform repo**, and push it
    ([Namespaces](/self-host/hand-off-argo-cd/#namespaces); under Flux,
    [The chart's Flux mode](/self-host/hand-off-flux/#the-charts-flux-mode)).
@@ -469,11 +469,11 @@ repo, with no hand step.
 | Call | What it does |
 |---|---|
 | `GET /api/v1/platform-repo` | Any member: the settings above but the token, who saved them and when, `checked_at` (the last passing check since the last save, or `null`) and `last_commit`, the newest repo release's `{release, env, state, at, commit?, pull_request?, problem?}`, or `null`. `null` before a repo is saved. |
-| `PUT /api/v1/platform-repo` `{url, username?, token?, preview, prod, root?, api?, api_url?, store?, ca?}` | Admin only. Saves the repo and answers the read's shape. The first save answers, once, `fetch_token` and `token`, the deploy repo's own host token. `token` is required on the first save; later it is kept when left out. A save that moves `url` or `api_url` to another host, or changes `ca`, must carry `token` again, or it is refused `400 invalid_token`: the stored token never follows an address to a host, or a trust, it wasn't given for. Each save clears `checked_at`. |
+| `PUT /api/v1/platform-repo` `{url, username?, token?, preview, prod, root?, api?, api_url?, store?, ca?}` | Admin only. Saves the repo and answers the read's shape. The first save answers, once, `fetch_token` and `token`, the deploy repo's own platform token. `token` is required on the first save; later it is kept when left out. A save that moves `url` or `api_url` to another host, or changes `ca`, must carry `token` again, or it is refused `400 invalid_token`: the stored token never follows an address to a host, or a trust, it wasn't given for. Each save clears `checked_at`. |
 | `POST /api/v1/platform-repo/check` | Admin only. Runs the check and answers `{passed, problems, templates}`. One at a time: a second while one runs answers `429 check_in_flight`, "A check is running already. Try again once it answers." |
 | `POST /api/v1/platform-repo/token` `{token}` | Admin only. Replaces the repo token and answers who replaced it and when, never the token. |
-| `POST /api/v1/platform-repo/fetch-token` | Admin only. Makes a new fetch-only token and answers it, once, as `fetch_token`. The old one stops working at once. |
-| `POST /api/v1/platform-repo/host-token` | Admin only. Makes a new host token for the deploy repo and answers it, once, as `token`. The repo's old one stops working at once; the webhook's, if one is saved, is untouched. |
+| `POST /api/v1/platform-repo/fetch-token` | Admin only. Makes a new External Secrets token and answers it, once, as `fetch_token`. The old one stops working at once. |
+| `POST /api/v1/platform-repo/host-token` | Admin only. Makes a new platform token for the deploy repo and answers it, once, as `token`. The repo's old one stops working at once; the webhook's, if one is saved, is untouched. |
 
 A field outside its shape is refused `400` with one of `invalid_repo_url`, `invalid_username`,
 `invalid_token`, `invalid_branch`, `invalid_mode` (`push` is the only mode with no pull requests API),
@@ -1262,8 +1262,8 @@ environment itself, they let nobody in ([When an environment is stopped](#when-a
 Data you keep is yours to move: Canyon never moves a database between your platform and its own.
 
 The deploy repo and your platform repo stay yours, as they are: Canyon deletes neither, and the deploy
-repo keeps every commit Canyon made. Canyon keeps the repo's settings. Replace the fetch-only token and
-the host token in the repo's step so the ones your cluster held stop working, and revoke Canyon's token
+repo keeps every commit Canyon made. Canyon keeps the repo's settings. Replace the External Secrets token and
+the platform token in the repo's step so the ones your cluster held stop working, and revoke Canyon's token
 on your git host.
 
 ### Troubleshooting
@@ -1302,7 +1302,7 @@ A release can also be committed and still not go live:
      `canyon-deploy`, names the kind it refused: add it to both if your templates make it.
   3. Did External Secrets make the access token's Secret? `kubectl get externalsecret -n canyon-<app>-<env>`
      should show `SecretSynced`. If not, `kubectl describe externalsecret -n canyon-<app>-<env>` says
-     why: often the fetch-only token, the store's address or its CA
+     why: often the External Secrets token, the store's address or its CA
      ([External Secrets](/self-host/hand-off-external-secrets/#when-the-token-doesnt-arrive)).
   4. Is the pod waiting for a Secret? `kubectl get events -n canyon-<app>-<env>` names a missing
      `<app>-<env>-vars`, `<app>-<env>-res-<name>` or access Secret, or an image it can't pull.
@@ -1331,7 +1331,7 @@ steps:
   - {who: Canyon, icon: canyon, tone: canyon, step: 2, what: Reviews and builds}
   - {who: Canyon, icon: canyon, tone: canyon, step: 3, what: "Pushes the image to your registry, by digest"}
   - {who: Canyon, icon: canyon, tone: canyon, step: 4, what: "Sends the release, signed, to your platform's webhook", more: "Your platform answers 2xx: accepted."}
-  - {who: Your platform, icon: key, step: 5, what: "Fetches the release's access token from Canyon", more: "With the host token."}
+  - {who: Your platform, icon: key, step: 5, what: "Fetches the release's access token from Canyon", more: "With the platform token."}
   - {who: Your platform, step: 6, what: Runs the app and the sidecar}
   - {who: The sidecar beside the app, icon: canyon, tone: canyon, step: 7, what: "Pulls the app's access list from Canyon", more: "Then again every minute."}
   - {who: Your platform, step: 8, what: "Reports deployed to Canyon", more: "With the image's digest."}
@@ -1432,7 +1432,7 @@ names no release, app or report address, so there is nothing to act on. Your rec
 3. read the body's `event`, never the `Canyon-Event` header, and answer `2xx` to one it doesn't act on, such as `ping`; ignore an event it doesn't know, so a new one Canyon sends later changes nothing.
 
 A `2xx` tells the admin that Canyon reaches your platform and that your platform has the current
-secret. It says nothing about the host token, which the first release's access-token fetch and report
+secret. It says nothing about the platform token, which the first release's access-token fetch and report
 are the first to use.
 
 ### Running the app
@@ -1647,11 +1647,11 @@ saved its delete is refused `webhook_required` before anything changes.
 
 ### Reporting back
 
-Your platform reports on a release at its `report_url`, with the host token:
+Your platform reports on a release at its `report_url`, with the platform token:
 
 ```text
 POST /releases/<release>/report
-Authorization: Bearer <host token>
+Authorization: Bearer <platform token>
 ```
 
 The body is exactly one of these, with no other fields:
@@ -1668,7 +1668,7 @@ Canyon answers:
 |---|---|
 | `200` | Recorded. Sending the same status again changes nothing and answers `200`. |
 | `400 invalid_report` | The body isn't one of the three shapes, or an `address` or an endpoint isn't as described. Nothing is recorded. |
-| `401 bad_token` | No host token, or not a current one. The webhook and the deploy repo each keep their own host token, and either is taken. |
+| `401 bad_token` | No platform token, or not a current one. The webhook and the deploy repo each keep their own platform token, and either is taken. |
 | `404 not_found` | No such release. |
 | `409 superseded` | A `deployed` report on a release that no longer stands: a newer release of that environment exists, Canyon itself has deployed there since, or the release was already reported removed. The answer names the release that stands. A `removed` or `failed` report on such a release is accepted. |
 | `409 digest_mismatch` | The digest isn't the one Canyon reviewed. Nothing goes live, and the answer names the expected digest. |
@@ -1676,7 +1676,7 @@ Canyon answers:
 | `409 held` | A `deployed` report on production while a security responder or an admin has stopped it ([Stopping production](/org/who-can-do-what/#stopping-production)). Canyon sends your platform a `remove` for what it started. |
 | `429 rate_limited` | More than 60 reports a minute with this token. |
 
-The host token works only for reports and for fetching access tokens. It can't sign in to Canyon.
+The platform token works only for reports and for fetching access tokens. It can't sign in to Canyon.
 
 ### What people see
 
@@ -1733,12 +1733,12 @@ It pulls that list from Canyon, at `CANYON_ACCESS_URL` (Canyon's `/access/<app>/
 using an access token, over `https` only, which is why hand-off needs an `https`
 `CANYON_PUBLIC_URL`.
 
-Under a webhook, your pipeline fetches that token with the host token. Under the deploy repo, External
-Secrets fetches it with the fetch-only token ([External Secrets](/self-host/hand-off-external-secrets/)):
+Under a webhook, your pipeline fetches that token with the platform token. Under the deploy repo, External
+Secrets fetches it with the External Secrets token ([External Secrets](/self-host/hand-off-external-secrets/)):
 
 ```text
 GET /releases/<release>/access-token
-Authorization: Bearer <host token or fetch-only token>
+Authorization: Bearer <platform token or External Secrets token>
 ```
 
 The answer is `{"name": "CANYON_ACCESS_TOKEN", "value": "…"}`. Store the value in your own secret
@@ -1850,12 +1850,12 @@ one deployed without the sidecar shows "Your platform reported v1.4 deployed, bu
 should. After Canyon has been
 unreachable for more than 5 minutes every environment you run shows it too, and each clears within
 a minute of Canyon coming back, at the sidecar's next pull. Whoever holds a release's access token
-can pull, so treat the token as you treat the host token. Under the deploy repo, that is why only the
-fetch-only token reaches your cluster, only Canyon's app namespaces, `canyon-<app>-preview` and
+can pull, so treat the token as you treat the platform token. Under the deploy repo, that is why only the
+External Secrets token reaches your cluster, only Canyon's app namespaces, `canyon-<app>-preview` and
 `canyon-<app>-prod`, may read through Canyon's ClusterSecretStore, and a check-in makes live only a
 release whose files are on the branch, unedited, and still the newest.
 
-What that leaves, and Canyon accepts: the fetch-only token isn't bound to one app. Any ExternalSecret
+What that leaves, and Canyon accepts: the External Secrets token isn't bound to one app. Any ExternalSecret
 in an app namespace can fetch **any** app's newest access token through the store, and with it pull
 that app's access list, its members' emails and roles, and check in for it. Two things limit what that
 can do. A check-in settles only what git already holds: the files Canyon committed, on the branch,

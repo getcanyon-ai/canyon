@@ -54,8 +54,8 @@ script. Canyon has no CLI sign-in codes to approve, and no GitHub accounts to li
 
 ## Tokens that aren't a sign-in
 
-Under hand-off, Canyon gives your deployment platform a **host token**, and under a deploy repo a
-**fetch-only token** too. Only an admin makes them, by saving the platform webhook or the deploy repo,
+Under hand-off, Canyon gives your deployment platform a **platform token**, and under a deploy repo a
+**External Secrets token** too. Only an admin makes them, by saving the platform webhook or the deploy repo,
 or by replacing one. Your platform sends them to fetch each release's access token and to report back,
 and they do nothing else. They can't make any call on this page.
 

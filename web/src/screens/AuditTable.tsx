@@ -49,7 +49,7 @@ const TRIED: Record<string, string> = {
   "PUT /api/v1/platform-repo": "change the deploy repo",
   "POST /api/v1/platform-repo/check": "check the deploy repo",
   "POST /api/v1/platform-repo/token": "replace the deploy repo's token",
-  "POST /api/v1/platform-repo/fetch-token": "replace the fetch-only token",
+  "POST /api/v1/platform-repo/fetch-token": "replace the External Secrets token",
   "DELETE /api/v1/sessions": "sign someone out everywhere",
   "POST /api/v1/design-systems": "register a design system",
   "DELETE /api/v1/projects/{id}": "delete the app",
@@ -185,7 +185,7 @@ export function tableWords(event: AuditEvent): { verb: string; rest?: string } |
     case "pull request changed": return { verb: "Refused a release", rest: `in ${env(event)}: its pull request was changed after Canyon opened it` };
     case "set platform repo": return { verb: "Changed the deploy repo", rest: text(d.url) };
     case "replace platform repo token": return { verb: "Replaced the deploy repo's token" };
-    case "rotate fetch token": return { verb: "Replaced the fetch-only token" };
+    case "rotate fetch token": return { verb: "Replaced the External Secrets token" };
     case "set front door": return { verb: "Changed the front door", rest: d.secret_replaced === true ? "and replaced its secret" : undefined };
     case "set platform webhook": return { verb: "Changed the platform webhook", rest: text(d.url) };
     case "egress.set": { // one row per PUT, naming what it changed (contracts/routes.md, the egress setting row)

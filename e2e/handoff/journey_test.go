@@ -81,7 +81,7 @@ func TestHandOff(t *testing.T) {
 	must(t, err)
 	must(t, json.Unmarshal(raw, &hook))
 	if hook.Secret == "" || hook.Token == "" {
-		t.Fatal("the dialog showed the signing secret and the host token")
+		t.Fatal("the dialog showed the signing secret and the platform token")
 	}
 	ensureNamespace(t, kube)
 	toPipeline(runPipeline(t, bin["pipeline"], caFile, "PIPELINE_WEBHOOK_SECRET="+hook.Secret, "PIPELINE_HOST_TOKEN="+hook.Token, "PIPELINE_DATABASE_URL="+platformDB))

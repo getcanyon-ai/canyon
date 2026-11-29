@@ -157,7 +157,7 @@ steps:
           - {who: "`canyon-server`", icon: canyon, tone: canyon, what: "Keeps the review, approvals and who may open each app", more: "`canyon-executor` scans and builds."}
           - via: the image, by digest, to your registry
           - {who: "`canyon-server`", icon: canyon, tone: canyon, what: "Sends the release, signed, to your webhook"}
-          - via: "your platform fetches the access token and reports back, with the host token"
+          - via: "your platform fetches the access token and reports back, with the platform token"
           - {who: "Your platform: Argo CD, Flux or your CI", what: "Runs the app's pod", more: "The image pulled by digest; secret values and `CANYON_ACCESS_TOKEN` from your secret store."}
       - label: When a person opens the app
         steps:

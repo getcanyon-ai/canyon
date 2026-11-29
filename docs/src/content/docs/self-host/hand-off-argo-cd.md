@@ -576,13 +576,13 @@ on v1.4 in 30 minutes." With it, Argo CD tells Canyon at once, and the deploy en
 reported: " and the reason.
 
 Argo CD's notifications post `{"status": "failed", "reason": "…"}` to the release's report address,
-`<your Canyon>/releases/<release>/report`, with the **host token**: the deploy repo's own, shown once
-beside the fetch-only token at the repo's first save, or the webhook's, if one is saved; either works.
-Lost, it is replaced with **Replace the host token** in the repo's step. Reporting failures is the
-only thing that brings the host token into your cluster: it can report on any release and fetch access tokens, so keep it in
+`<your Canyon>/releases/<release>/report`, with the **platform token**: the deploy repo's own, shown once
+beside the External Secrets token at the repo's first save, or the webhook's, if one is saved; either works.
+Lost, it is replaced with **Replace the platform token** in the repo's step. Reporting failures is the
+only thing that brings the platform token into your cluster: it can report on any release and fetch access tokens, so keep it in
 `argocd-notifications-secret` alone.
 
-1. Put the host token in `argocd-notifications-secret`, key `canyon-host-token`, from your secret store.
+1. Put the platform token in `argocd-notifications-secret`, key `canyon-platform-token`, from your secret store.
 2. Add the service, the template and the trigger to `argocd-notifications-cm`:
 
    ```yaml
@@ -596,7 +596,7 @@ only thing that brings the host token into your cluster: it can report on any re
        url: ${CANYON_URL}
        headers:
          - name: Authorization
-           value: Bearer $canyon-host-token
+           value: Bearer $canyon-platform-token
          - name: Content-Type
            value: application/json
      template.canyon-failed: |
@@ -631,5 +631,5 @@ final, such as a sync Argo CD gave up on, not a pod that is still starting.
 ## Related
 
 - [Your platform runs the apps](/self-host/hand-off/): hand-off, the deploy repo and what Canyon commits.
-- [External Secrets](/self-host/hand-off-external-secrets/): the ClusterSecretStore and the fetch-only token.
+- [External Secrets](/self-host/hand-off-external-secrets/): the ClusterSecretStore and the External Secrets token.
 - [Flux](/self-host/hand-off-flux/): the same set-up for Flux.

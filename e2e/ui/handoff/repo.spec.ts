@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 // The hand-off set-up through a deploy repo, clicked through by the admin (#2470): e2e/handoff/repo_test.go runs R1, then
-// applies deploy/gitops with the fetch-only token R1 stored, then runs R2. R1 picks the deploy repo, saves it, stores the
+// applies deploy/gitops with the External Secrets token R1 stored, then runs R2. R1 picks the deploy repo, saves it, stores the
 // two values its first save shows once in HANDOFF_VALUES, checks the repo, and saves the front door at choice 1; R2 hands
 // apps to the platform. Trace, video and screenshots are off (setup.spec.ts): a trace would hold the values.
 
@@ -32,8 +32,8 @@ test("R1 the admin saves and checks the deploy repo, stores the two values, and 
   await page.getByLabel("Your private certificate authority, if one signed Canyon's address (optional)", { exact: true }).fill(env("HANDOFF_CA"));
   await page.getByRole("button", { name: "Save the deploy repo" }).click();
   const dialog = page.getByRole("dialog", { name: "Store these now" });
-  const fetch = await dialog.getByLabel("Fetch-only token", { exact: true }).inputValue();
-  const token = await dialog.getByLabel("Host token", { exact: true }).inputValue();
+  const fetch = await dialog.getByLabel("External Secrets token", { exact: true }).inputValue();
+  const token = await dialog.getByLabel("Platform token", { exact: true }).inputValue();
   expect(fetch).not.toBe("");
   expect(token).not.toBe("");
   writeFileSync(env("HANDOFF_VALUES"), JSON.stringify({ fetch, token }), { mode: 0o600 });

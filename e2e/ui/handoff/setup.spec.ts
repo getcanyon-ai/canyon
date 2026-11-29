@@ -25,7 +25,7 @@ test("H1 the admin saves the webhook and the front door, and stores the two valu
   await page.getByRole("button", { name: "Save the webhook" }).click();
   const dialog = page.getByRole("dialog", { name: "Store these now" });
   const secret = await dialog.getByLabel("Webhook secret", { exact: true }).inputValue();
-  const token = await dialog.getByLabel("Host token", { exact: true }).inputValue();
+  const token = await dialog.getByLabel("Platform token", { exact: true }).inputValue();
   expect(secret).not.toBe("");
   expect(token).not.toBe("");
   writeFileSync(env("HANDOFF_VALUES"), JSON.stringify({ secret, token }), { mode: 0o600 });

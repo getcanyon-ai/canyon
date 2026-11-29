@@ -118,7 +118,7 @@ Canyon's token can't write; and the deploy repo's two branches, holding nothing 
 `apps/.canyon/resources/postgres.yaml`, the test cluster's own route behind its gateway and its database. Two hooks are the
 test cluster's, as `E2E_SWITCH_FRONT_DOOR` is:
 
-- **`$E2E_STORE_FETCH`** reads the fetch-only token on stdin and puts it where External Secrets reads it (the
+- **`$E2E_STORE_FETCH`** reads the External Secrets token on stdin and puts it where External Secrets reads it (the
   Secret `canyon-fetch-token` in `external-secrets`). It never prints it, and exits 0 once it is stored.
 - **`$E2E_DEPLOY_REPO_HOOK merge <url> <commit>`** merges, as a person and never with Canyon's token, the one pull
   request at `<url>`, and only while it is Canyon's (head `canyon/…`, opened by Canyon's machine user) into the
@@ -133,7 +133,7 @@ anyone else makes during the run is handed off too. The cleanup restores under c
 a case that ran out of time still restores. `go test` runs no cleanup when its own `-timeout` fires, so the run
 starts no case unless that case's longest wait and the cleanup's 20 minutes both fit before it (the target's
 `-timeout` is 120 minutes): it stops early and cleans up instead. A signal also skips the cleanup, so the test cluster's
-runner restores `run_by` and `delivery` itself, whatever ends the run. The cleanup ends by replacing the fetch-only
+runner restores `run_by` and `delivery` itself, whatever ends the run. The cleanup ends by replacing the External Secrets
 token, so the one H4 stored opens nothing once the run is over.
 
 ## App names and redirect URIs

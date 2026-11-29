@@ -47,8 +47,8 @@ const OPEN: Record<string, (page: Page) => Promise<Locator>> = {
   "the fleet's Filter": async (page) => { await page.goto("/#/fleet"); await page.getByRole("button", { name: /^Filter/ }).click(); return page.locator("#fleet-filter"); },
   "the hand-off's one-time values": async (page) => {
     await page.goto("/#/settings/hosting");
-    await page.getByRole("button", { name: "Replace the host token" }).first().click();
-    await page.getByRole("button", { name: "Replace the host token" }).last().click();
+    await page.getByRole("button", { name: "Replace the platform token" }).first().click();
+    await page.getByRole("button", { name: "Replace the platform token" }).last().click();
     return dialog(page);
   },
 };

@@ -230,7 +230,7 @@ func (a *app) rotatePlatformWebhookToken(w http.ResponseWriter, r *http.Request)
 	ctx := r.Context()
 	newToken, err := token()
 	if err != nil {
-		a.log.Printf("canyon-server: mint a host token: %v", err)
+		a.log.Printf("canyon-server: mint a platform token: %v", err)
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
 		return
 	}

@@ -422,7 +422,7 @@ recovered): on a small test cluster, run R3 when no other build is running.
 ## H — Wave 2: hand-off (after design/HAND-OFF.md lands, its PR 8)
 
 **H1 · release to the org pipeline.** *Given* choice 1 saved, the stub "org pipeline" from HAND-OFF
-PR 8 deployed on the test cluster as a Service the webhook reaches; the platform webhook and host token set.
+PR 8 deployed on the test cluster as a Service the webhook reaches; the platform webhook and platform token set.
 Admin sets `run_by: org`. `canyon deploy` in `f-cluster` named `e2e-org`: the timeline reads
 `→ Handed to your platform · waiting for it to report` then `✓ Live https://… · reported by your
 platform`; the stub's pod runs the reported digest; alice sees herself at `/whoami`.
@@ -451,7 +451,7 @@ browser session): `PUT /api/v1/preferences {delivery: repo}`; `PUT /api/v1/platf
 a pull request, root `apps`; `POST /api/v1/platform-repo/fetch-token`, its value to `$E2E_STORE_FETCH` on stdin;
 `POST /api/v1/platform-repo/check`; `PUT /api/v1/preferences {run_by: org}`. *Assert*: each answers `200`; the
 check `passed` with templates `.canyon/resources/postgres.yaml` and `.canyon/route.yaml`; the preferences read
-`run_by: org`, `delivery: repo`. No response carrying a token is logged, and the fetch-only token is in the
+`run_by: org`, `delivery: repo`. No response carrying a token is logged, and the External Secrets token is in the
 end-of-run grep.
 
 *Who may touch the deploy repo*, GitHub's pulls or GitLab's merge requests alike (design/PERMISSIONS.md, *The deploy
@@ -491,5 +491,5 @@ both namespaces `canyon-e2e-repo-preview` and `canyon-e2e-repo-prod` are gone, a
 *Cleanup*, pass or fail, in this order: the app deleted through the repo while `run_by` is still `org` (the
 hook merging production's pull request); `$E2E_DEPLOY_REPO_HOOK remove e2e-repo`, a deletion commit on each
 branch for anything left under `apps/e2e-repo`, never a force-push; then `run_by` and `delivery` back to what
-they were before H4; then the fetch-only token is replaced, so the one in the cluster opens nothing. No case starts
+they were before H4; then the External Secrets token is replaced, so the one in the cluster opens nothing. No case starts
 unless it and the cleanup can finish before `go test`'s `-timeout`, which runs no cleanup.

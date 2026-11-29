@@ -308,10 +308,28 @@ and no build call is recorded.
   - **DNS.** A build resolves through Docker's resolver on its own loopback, which forwards from the
     daemon. Docker 28.0 and later forward to the host's own resolvers from the host's network
     namespace, so a resolver at a private address (a VPC's) answers builds. A daemon `dns` setting
-    is forwarded from the build's namespace instead, where the floor refuses a private address, so
-    builds there resolve nothing: leave the daemon's `dns` unset, or name public resolvers in it.
-    Docker before 28.0 forwards to any resolver that is not on loopback from the build's namespace,
-    and Canyon needs 28.0 or later already (`--gw-priority`).
+    (`dns` in `/etc/docker/daemon.json`, or dockerd's `--dns`) is forwarded from the build's namespace
+    instead, where the floor refuses it whatever its address: a private or link-local one by range, a
+    cloud's platform resolver by name, and a public one because only TCP 80 and 443 leave, never port 53.
+    Builds there resolve nothing, so the executor refuses to start on such a daemon (**amended
+    2026-11-29**, #10: this said to name public resolvers in it, which the floor refuses too). As it
+    starts, after its sweep and before it serves, it runs one container on `canyon-builds` (`CANYON_IMAGE_BUSYBOX`'s
+    busybox, labelled `canyon.build`) and reads the resolvers Docker hands it: each entry of the
+    `# ExtServers: [...]` lines of the `resolv.conf` Docker writes for it. Every entry must be a host
+    resolver, written `host(…)`, which Docker asks from the host's namespace. Otherwise it exits non-zero
+    on exactly one line:
+    - an entry that is not `host(…)`: `canyon-executor: Docker's dns setting names <resolvers>, which a
+      build can't reach, so every build's lookups would fail: remove "dns" from /etc/docker/daemon.json
+      (or dockerd's --dns) and restart Docker`, `<resolvers>` each such entry as Docker wrote it, joined by `, `;
+    - no `ExtServers` line, or none with an entry: `canyon-executor: Docker names no resolver for a
+      build's lookups (no "# ExtServers:" entry in the resolv.conf it writes), so Canyon can't tell
+      whether they would be answered: run Docker 28.0 or later with "dns" unset in
+      /etc/docker/daemon.json`;
+    - a container that does not run, or an `ExtServers` line that is not a bracketed list:
+      `canyon-executor: the resolvers Docker hands a build can't be read: <why>`.
+
+    It never reads as passing. Docker before 28.0 forwards to any resolver that is not on loopback
+    from the build's namespace, and Canyon needs 28.0 or later already (`--gw-priority`).
   - **pack.** pack is handed `--network container:canyon-build-<nonce>`, which it gives every phase.
     Every container of the build shares the holder's namespace and none holds `NET_ADMIN`.
   - **Cleanup.** The holder is removed when the build answers, and at the executor's start every

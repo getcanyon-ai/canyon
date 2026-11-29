@@ -941,11 +941,22 @@ describe("Settings › Outbound calls' replicas", () => {
     expect(page.getByText("Outbound proxy 2").getAttribute("title")).toBe("canyon-egress-b");
   });
 
-  it("draws no heading with no replica", async () => {
-    answering({ ...admin, replicas: [] });
+  it("draws no heading with no replica while apps call out directly", async () => {
+    answering({ ...admin, via: "off", replicas: [] });
     const page = within(await open());
     await page.findByText(S.via);
     expect(page.queryByText(S.replicasHeading)).toBeNull();
+  });
+
+  // The read lists only live proxies (#328): with apps' calls through Canyon and none live, every call out is refused,
+  // so the page says so under the heading and Advanced opens, as it does for a proxy on old rules.
+  it("says calls are refused while apps go through Canyon and no proxy is live", async () => {
+    answering({ ...admin, via: "canyon", replicas: [] });
+    const page = within(await open());
+    const warning = await page.findByText("No outbound proxy has asked Canyon for its rules in the last 30 seconds, so apps' calls out through Canyon are refused.");
+    expect(page.getByText(S.replicasHeading)).toBeDefined();
+    expect(page.getByText("Each outbound proxy asks Canyon for its rules every 5 seconds. One that hasn't asked in the last 30 seconds isn't listed: it has stopped, or it can't reach Canyon and refuses every call.")).toBeDefined();
+    expect((warning.closest("details") as HTMLDetailsElement).open).toBe(true);
   });
 
   // The limits, the gateway replicas and the certificates are Advanced (#118): folded away, and open on their own while a
@@ -1366,6 +1377,7 @@ describe("Settings › Outbound calls' mode", () => {
     expect(page.queryAllByRole("radio")).toEqual([]);
     expect(page.queryAllByRole("checkbox")).toEqual([]);
     expect(page.queryAllByRole("button")).toEqual([]);
+    expect(page.queryByText(S.replicasNoneLive)).toBeNull(); // a member's read names no proxies, so none is said to be missing (#328)
     expect(asked("/api/v1/projects")).toBe(0);
     expect(sent()).toEqual([]);
   });

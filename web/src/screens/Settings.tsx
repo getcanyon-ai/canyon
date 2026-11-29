@@ -695,7 +695,7 @@ function OutboundSettings() {
       {busy !== null && <p role="status" className={NOTE}>{busy}</p>}
       {/* Advanced (#118): the limits, the gateway replicas and the certificates, an admin's, folded away until a read needs
           a person, so a warning is never folded by itself. */}
-      {read !== null && ((caps !== null && read.caps !== undefined) || (read.replicas?.length ?? 0) > 0 || caOf(read) !== null) && (
+      {read !== null && ((caps !== null && read.caps !== undefined) || proxiesShown(read) || caOf(read) !== null) && (
         <details className="mt-6 rounded-[10px] border border-border bg-surface px-4 py-3" open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
           <summary className="cursor-pointer text-base font-semibold">{S.advanced}<span className="ml-2 font-regular text-text-dim">{S.advancedWhat}</span>
             {!advanced && capsUnsaved() && <span className="ml-2 font-regular text-amber">{S.capsUnsaved}</span>}</summary>
@@ -721,9 +721,10 @@ function OutboundSettings() {
                 </section>
               );
             })()}
-            {(read.replicas?.length ?? 0) > 0 && (<>
+            {proxiesShown(read) && (<>
               <h2 className="mt-6 text-base font-semibold">{S.replicasHeading}</h2>
               <p className={NOTE}>{S.replicasNote}</p>
+              {noneLive(read) && <p className="mt-2 text-md text-amber">{S.replicasNoneLive}</p>}
               <ul className="mt-2 grid gap-1">
                 {read.replicas?.map((one, i) => {
                   const line = policyAge(one.current_at, landed);
@@ -753,7 +754,12 @@ const CAPS: [keyof EgressCaps, string, string, [number, number]][] = [
 
 // What in a read needs a person, and opens Settings › Outbound calls' Advanced (#118): a replica that doesn't hold the current
 // policy, or the org's own sub-CA ending.
-const needsPerson = (read: EgressSetting, now: number) => (read.replicas ?? []).some((one) => policyAge(one.current_at, now) !== S.replicaCurrent) || subCAEnding(read, now) !== null;
+const needsPerson = (read: EgressSetting, now: number) => (read.replicas ?? []).some((one) => policyAge(one.current_at, now) !== S.replicaCurrent) || noneLive(read) || subCAEnding(read, now) !== null;
+
+// The read lists only live proxies (#328): with apps' calls through Canyon and none live, every call out is refused, which
+// the proxies' heading says; with calls direct and none live, there is nothing to list. A member's read names none.
+const noneLive = (read: EgressSetting) => read.via === "canyon" && read.replicas !== undefined && read.replicas.length === 0;
+const proxiesShown = (read: EgressSetting) => (read.replicas?.length ?? 0) > 0 || noneLive(read);
 
 // A replica's policy age, now less the last time it held the current one (design/EGRESS.md §3.2): an old one is
 // cut off from Canyon, which is why it alarms. Under a minute it asked within its 5 s polls.

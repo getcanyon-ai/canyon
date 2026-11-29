@@ -529,7 +529,9 @@ export const S = {
   // On the folded Advanced while a limit typed there differs from the saved one (#139).
   capsUnsaved: "Your changes to the limits aren't saved.",
   replicasHeading: "Outbound proxies",
-  replicasNote: "A proxy with old rules has stopped, or can't reach Canyon and is refusing every call.",
+  // The read lists only live proxies (#328): one that stopped asking is gone from the list, so the line says what that means.
+  replicasNote: "Each outbound proxy asks Canyon for its rules every 5 seconds. One that hasn't asked in the last 30 seconds isn't listed: it has stopped, or it can't reach Canyon and refuses every call.",
+  replicasNoneLive: "No outbound proxy has asked Canyon for its rules in the last 30 seconds, so apps' calls out through Canyon are refused.",
   replicaCurrent: "rules up to date",
   // Each outbound proxy by its number in the list, never its pod's name (#328), which its hover keeps for an operator.
   replicaName: "Outbound proxy <n>",

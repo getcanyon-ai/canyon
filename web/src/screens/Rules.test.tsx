@@ -45,11 +45,11 @@ const DEPS_IMPACT = `${impact.length} app could not promote today: ${impact.map(
 // The server answers "<METHOD> <url>" from a table and 404s anything else; the reader lists every request as
 // "<METHOD> <url>", with its body when it has one. A preview of any rule the table doesn't name blocks no app.
 type Answer = { status?: number; body: unknown };
-function server(routes: Record<string, Answer | (() => Answer | Promise<Answer>)>) {
+function server(routes: Record<string, Answer | ((asked: unknown) => Answer | Promise<Answer>)>) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const named = routes[`${init?.method} ${url}`];
     const route = named ?? (init?.method === "PUT" && url.startsWith(`${POLICIES}/`) && !url.includes("?") ? { body: { would_block: [] } } : { status: 404, body: { error: "not_found" } });
-    const { status = 200, body } = typeof route === "function" ? await route() : route;
+    const { status = 200, body } = typeof route === "function" ? await route(init?.body === undefined ? undefined : JSON.parse(String(init.body))) : route;
     return { ok: status < 300, status, json: async () => body } as unknown as Response;
   });
   vi.stubGlobal("fetch", fetch);
@@ -67,8 +67,13 @@ const routes = {
 };
 // The GET read with one rule replaced, as another sample answers it.
 const reading = (policy: Policy) => ({ body: { policies: golden.policies.policies.map((one) => (one.id === policy.id ? policy : one)) } });
-// One answer per call, in order.
+// One answer per call, in order: only where the calls' order is the test's own.
 const queue = (...answers: Answer[]) => () => answers.shift()!;
+// A rule's previews answered by what each asks, never by which came first: the row's preview of today, which an
+// effect sends, may go out before or after a control's change, as the scheduler runs it (#317). `refused` answers the
+// change it names, `asked` every other.
+const refuse = (change: PolicyChange, refused: Answer, asked: Answer = { body: { would_block: [] } }) => (body: unknown) =>
+  JSON.stringify(body) === JSON.stringify(change) ? refused : asked;
 const applied = (sent: () => string[]) => sent().filter((one) => one.includes("?apply=true"));
 const previewed = (sent: () => string[], url: string) => sent().filter((one) => one.startsWith(`PUT ${url} `));
 
@@ -257,7 +262,7 @@ describe("Guardrails › Rules", () => {
   });
 
   it("a refused preview takes its change with it, and says the server's sentence after the rule's name", async () => {
-    server({ ...routes, [`PUT ${RULE}`]: queue({ body: golden.preview.response }, { status: 403, body: golden.member }) });
+    server({ ...routes, [`PUT ${RULE}`]: refuse(golden.preview.request, { status: 403, body: golden.member }, { body: golden.preview.response }) });
     await drawn();
     choose("Before preview", rule.name, golden.preview.request.state);
     expect(await row("Before preview", rule.name).findByText(`${rule.name}: ${golden.member.message}`)).toBeDefined();
@@ -373,7 +378,7 @@ describe("Guardrails › Rules", () => {
 
   it("a refused placement takes it out again and says the server's sentence after the rule's name", async () => {
     const refused = golden.policies.policies.find((one) => one.id === golden.production_no_model.rule)!;
-    server({ ...routes, [`PUT ${POLICIES}/${refused.id}`]: queue({ body: { would_block: [] } }, { status: 409, body: golden.production_no_model.response }) });
+    server({ ...routes, [`PUT ${POLICIES}/${refused.id}`]: refuse({ production: refused.state }, { status: 409, body: golden.production_no_model.response }) });
     await drawn();
     fireEvent.click(place(refused.name));
     expect(await screen.findByText(`${refused.name}: ${golden.production_no_model.response.message}`)).toBeDefined();
@@ -382,7 +387,8 @@ describe("Guardrails › Rules", () => {
 
   it("a refused preview puts back the change the rule held before it", async () => {
     const message = golden.production_no_model.response.message;
-    server({ ...routes, [`PUT ${DEPS}`]: queue({ body: { would_block: [] } }, { body: { would_block: impact } }, { status: 409, body: golden.production_no_model.response }) });
+    server({ ...routes, [`PUT ${DEPS}`]: (body: unknown) => JSON.stringify(body) === JSON.stringify({ production: "blocking" }) ? { status: 409, body: golden.production_no_model.response }
+      : JSON.stringify(body) === JSON.stringify({ production: deps.state }) ? { body: { would_block: impact } } : { body: { would_block: [] } } });
     await drawn();
     fireEvent.click(place(deps.name));
     await (await asking("Before production", there(deps.name), deps.name)).findByText(DEPS_IMPACT);
@@ -584,7 +590,7 @@ describe("Custom rules", () => {
   });
 
   it("says a rule can't run on a host with no model, when an admin turns one on", async () => {
-    server({ ...withCustoms, [`PUT ${POLICIES}/${golden.no_model.rule}`]: queue({ body: { would_block: [] } }, { status: 409, body: golden.no_model.response }) });
+    server({ ...withCustoms, [`PUT ${POLICIES}/${golden.no_model.rule}`]: refuse(golden.no_model.request, { status: 409, body: golden.no_model.response }) });
     await drawn();
     choose("Before preview", pii.name, golden.no_model.request.state);
     expect(await row("Before preview", pii.name).findByText(`${pii.name}: ${golden.no_model.response.message}`)).toBeDefined();

@@ -1373,6 +1373,8 @@ export const RULES = {
   checking: "Checking what this blocks…",
   loosens: "Apps with these findings will be able to reach production.",
   tightens: "Apps already in production keep running: policies gate promotion, never running apps.",
+  // A gate's apps' additions, folded apart from the org's rules, which alone are its count (#321); `(<n>)` follows it.
+  addedByApps: "Added by apps",
 } as const;
 
 // Taking an environment offline and deleting the app (design plan F1): not D5's, so not in S.

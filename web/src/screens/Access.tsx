@@ -106,6 +106,10 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
   // What the card's last act did: a share's "Saved.", or an answered request's line with Undo beside it (D16, D15).
   const [did, setDid] = useState<{ line: string; undo?: () => Promise<unknown> } | "saved" | null>(null);
   const [undoing, setUndoing] = useState(false);
+  // Open while access requests wait; once open, only the person closes it, so an answered last request leaves it open.
+  const waiting = (access.requests ?? 0) > 0;
+  const [open, setOpen] = useState(waiting);
+  useEffect(() => { if (waiting) setOpen(true); }, [waiting]);
   useUnsaved(who.trim() !== ""); // someone typed to share with and not shared: leaving asks first (D16)
   // The page's poll carries the counts; when one moves, a grant or a request changed elsewhere.
   const moved = `${access.everyone} ${access.people} ${access.groups} ${access.requests}`;
@@ -194,8 +198,9 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
       danger: RANK[asking.level] < RANK[asking.row.level], go: () => change(() => share(id, asking.row.kind, asking.row.grantee, { level: asking.level!, roles: asking.row.roles })) };
   return (
     <section ref={section} aria-label="Access">
-      {/* Closed until asked for, its line on the summary; open while access requests wait on its owners. */}
-      <details open={(access.requests ?? 0) > 0}>
+      {/* Closed until asked for, its line on the summary; opened while access requests wait on its owners, and never
+          closed under the person once they're answered (#300): only the person closes it. */}
+      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
       <summary className="cursor-pointer"><h2 className={`${H2} inline`}>Who can open it<span className="ml-2 text-md font-regular text-text-faint">{words === "" ? S.private : `Shared with ${words}.`}</span></h2></summary>
       {failure !== null && <p className="mt-2 text-base text-critical">{failure}</p>}
       {read !== null && (

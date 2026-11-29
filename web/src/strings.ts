@@ -438,6 +438,9 @@ export const S = {
   modeOwn: "<mode>, set for this app",
   modeFollow: "Same as the org: <mode>",
   modeOwner: "Only an owner or an admin can change this environment's mode.",
+  // The env's choices, said where a person sees them, and why an owner's Observe is disabled (D6; #300).
+  envModeLegend: "What <env> may call",
+  modeObserveAdmin: "Only an admin can choose Observe for this environment.",
   envModeAsk: "Refuse <n> destinations in <env> now? Canyon refuses its calls to them until they're allowed.",
   envModeAskOne: "Refuse 1 destination in <env> now? Canyon refuses its calls to it until it's allowed.",
   // The question before an env's mode changes to one that refuses nothing more (D16), and its answer.
@@ -496,6 +499,8 @@ export const S = {
   answered3xx: "redirected (3xx)",
   answered4xx: "refused by the destination (4xx)",
   answered5xx: "failed at the destination (5xx)",
+  // A tunnel Envoy flagged as failed, in words: never its response flags (#300).
+  tunnelFailed: "couldn't connect",
   // Under an env's table holding one of those rows: prod.egress-allowed's how-to-fix (gate/policy/canonical.go), byte for byte.
   egressHowToFix: "A person allows each host name in Canyon's dashboard; anything else has to change in the code.",
   // The Outbound card's own line under its heading while the app's calls may go around Canyon, by the host's runtime (#2723).

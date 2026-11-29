@@ -27,7 +27,7 @@ const forGood = (row: EgressDestination) => row.last_outcome !== "refused" ? nul
   : row.destination !== "invalid" && !named(row.destination) ? S.refusedAddress : row.port !== 80 && row.port !== 443 ? S.refusedPort.replace("<port>", () => String(row.port)) : null;
 const result = (row: EgressDestination) =>
   row.last_outcome === "refused" ? forGood(row) ?? "refused"
-    : row.last_protocol === "connect" && failed(row).length > 0 ? `tunnel failed: ${failed(row).join(",")}`
+    : row.last_protocol === "connect" && failed(row).length > 0 ? S.tunnelFailed
       : row.last_status_class === "none" ? "no answer" : ANSWERED[row.last_status_class] ?? row.last_status_class;
 const ANSWERED: Record<string, string> = { "2xx": S.answered2xx, "3xx": S.answered3xx, "4xx": S.answered4xx, "5xx": S.answered5xx };
 // A destination by its name and port; one whose name Canyon couldn't read, in words (#102).
@@ -460,7 +460,7 @@ function EnvMode({ id, env, name, read, orgMode, platform, admin, saved, allow }
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <fieldset disabled={busy} className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <legend className="sr-only">{`${name}'s mode`}</legend>
+        <legend className="mb-1 w-full text-md text-text-dim">{S.envModeLegend.replace("<env>", () => name.toLowerCase())}</legend>
         {choices.map(([value, word]) => (
           <label key={value} className="flex items-center gap-1.5 text-md has-disabled:text-text-faint">
             <input type="radio" name={`egress-mode-${env}`} checked={choice === value} disabled={value === "observe" && !admin}
@@ -469,6 +469,7 @@ function EnvMode({ id, env, name, read, orgMode, platform, admin, saved, allow }
           </label>
         ))}
       </fieldset>
+      {!admin && current === "observe" && <p className={NOTE}>{S.modeObserveAdmin}</p>}
       {refusal !== null && <p role="alert" className="text-md text-critical">{refusal}</p>}
       {choice === current && saved_ && <Saved then={S.modeSavedThen} pending={pending} />}
       {choice !== current && (

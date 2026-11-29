@@ -2758,6 +2758,33 @@ describe("taking an environment offline and deleting the app", () => {
     await waitFor(() => expect(sent().filter((request) => request === CONFIRMED)).toHaveLength(2));
   });
 
+  // An app is named by its display name (design/specs/screens.md, Shared vocabulary; #300): a renamed app's offline
+  // question and delete dialog say its name, the name is what a person types, and the delete still sends the id.
+  it("names a renamed app by its name, and deletes it by its id once the name is typed", async () => {
+    window.location.hash = "#/apps/claims-portal";
+    const renamed = { ...project, name: "Claims Portal" };
+    let status = promoted;
+    const sent = server({ ...reads(() => status), "GET /api/v1/projects/claims-portal": { body: { project: renamed } },
+      [DELETE]: { status: 409, body: { error: "confirm_required", resources } }, [CONFIRMED]: { status: 204, body: null }, [OFFLINE]: () => { status = open; return { status: 204, body: null }; } });
+    render(<App id="claims-portal" auth="oidc" />);
+    await askOffline();
+    expect(screen.getByText("Take Claims Portal's production offline? The link stops working. Its databases, data and secrets are kept. Promote again to bring it back.")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete app…" }));
+    const ask = await screen.findByRole("dialog", { name: "Delete Claims Portal" });
+    const field = await within(ask).findByLabelText("Type Claims Portal to enable this button.");
+    expect(within(ask).getByText(/^This permanently deletes Claims Portal: /)).toBeDefined();
+    const button = () => within(ask).getByRole("button", { name: "Delete Claims Portal" }) as HTMLButtonElement;
+    fireEvent.change(field, { target: { value: "claims-portal" } }); // the id is not the name
+    expect(button().disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "Claims Portal" } });
+    fireEvent.click(button());
+    await waitFor(() => expect(window.location.hash).toBe("#/fleet"));
+    expect(sent()).toContain(CONFIRMED);
+    window.location.hash = "";
+  });
+
   it("a teardown failure says the server's sentence", async () => {
     const message = "the postgres db in prod could not be deleted: its data is kept, and deleting again resumes";
     server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources } }, [CONFIRMED]: { status: 502, body: { error: "teardown_failed", message } } });

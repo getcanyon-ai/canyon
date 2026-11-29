@@ -16,7 +16,8 @@ const FIELD = "w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 f
 // the page, which then shows nothing running there; `cancel` closes it unsent. A run already switching
 // the environment stops it once it lands (202 {stopping}): the panel closes all the same, and the
 // page, polling, shows the environment leaving when it has.
-export function TakeOffline({ id, env, done, cancel }: { id: string; env: "preview" | "prod"; done: () => Promise<void>; cancel: () => void }) {
+// The app is named by its name (design/specs/screens.md, Shared vocabulary; #300); the routes take its id.
+export function TakeOffline({ id, name, env, done, cancel }: { id: string; name: string; env: "preview" | "prod"; done: () => Promise<void>; cancel: () => void }) {
   const [failure, setFailure] = useState<string | null>(null);
   const cancelling = useRef<HTMLButtonElement>(null);
   const sending = useRef(false);
@@ -36,7 +37,7 @@ export function TakeOffline({ id, env, done, cancel }: { id: string; env: "previ
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="text-md text-text-dim">{T.offlineConfirm.replace("<app>", () => id).replace("<env>", WORD[env]).replace("<back>", env === "prod" ? "Promote" : "Deploy")}</p>
+      <p className="text-md text-text-dim">{T.offlineConfirm.replace("<app>", () => name).replace("<env>", WORD[env]).replace("<back>", env === "prod" ? "Promote" : "Deploy")}</p>
       {env === "prod" && <p className="text-md text-text-dim">{S.offlineOrStop}</p>}
       <span className="flex flex-wrap gap-2">
         <Button variant="danger" onClick={() => void send()}>{T.takeOffline.replace("<env>", WORD[env])}</Button>
@@ -50,7 +51,7 @@ export function TakeOffline({ id, env, done, cancel }: { id: string; env: "previ
 // Deleting the app, from the header's ⋯ (the redesign: risky actions are not in the reading flow).
 // Opening it sends the call without confirm, so the server lists what would go and changes nothing;
 // the typed name enables the confirmed call, which a 202 or a 502 sends again. Cancel sends nothing.
-export function DeleteApp({ id, live, cancel }: { id: string; live?: string; cancel: () => void }) {
+export function DeleteApp({ id, name, live, cancel }: { id: string; name: string; live?: string; cancel: () => void }) {
   const [resources, setResources] = useState<Resource[] | null>(null);
   const [typed, setTyped] = useState("");
   const [pending, setPending] = useState<Resource[] | null>(null);
@@ -83,23 +84,23 @@ export function DeleteApp({ id, live, cancel }: { id: string; live?: string; can
     sending.current = false;
   };
 
-  const name = T.deleteButton.replace("<app>", () => id);
+  const title = T.deleteButton.replace("<app>", () => name);
   return (
     <section aria-label="Delete this app" className="grid gap-2">
-      <h3 className="text-base font-semibold text-critical">{name}?</h3>
+      <h3 className="text-base font-semibold text-critical">{title}?</h3>
       {resources === null && failure === null && <p className="text-md text-text-faint">Checking what this deletes…</p>}
       {resources !== null && (
         <>
-          <p className="text-md text-text-dim">{resources.length === 0 ? T.destroysNothing.replace("<app>", () => id) : T.destroys.replace("<app>", () => id).replace("<resources>", () => named(resources))}</p>
+          <p className="text-md text-text-dim">{resources.length === 0 ? T.destroysNothing.replace("<app>", () => name) : T.destroys.replace("<app>", () => name).replace("<resources>", () => named(resources))}</p>
           {live !== undefined && <p className="text-md text-amber">{T.prodLive.replace("<url>", () => live)}</p>}
           <label className="w-full text-md text-text-dim">
-            {T.typeName.replace("<app>", () => id)}
+            {T.typeName.replace("<app>", () => name)}
             <input ref={field} className={`${FIELD} mt-1`} autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
           </label>
         </>
       )}
       <span className="flex flex-wrap items-start gap-2">
-        {resources !== null && (typed === id ? <Button variant="danger" onClick={() => void send()}>{name}</Button> : <Button disabled reason="Type the name above first.">{name}</Button>)}
+        {resources !== null && (typed === name ? <Button variant="danger" onClick={() => void send()}>{title}</Button> : <Button disabled reason="Type the name above first.">{title}</Button>)}
         <Button variant="ghost" onClick={cancel}>Cancel</Button>
       </span>
       {pending !== null && (

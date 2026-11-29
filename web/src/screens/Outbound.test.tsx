@@ -52,7 +52,7 @@ describe("the Outbound card", () => {
     await settle();
     // every env's table keeps the Allow column, so stacked tables line up; production's allowlist allows both: no Allow
     expect(rows("Preview")).toEqual([["a call with no valid host name, port 443", "", "1", "refused", ""], ["registry.npmjs.org:80", "", "1", "redirected (3xx)", ""]]);
-    expect(rows("Production")).toEqual([["api.stripe.com:443", "", "1,840", "answered (2xx)", ""], ["hooks.slack.com:443", "", "12", "tunnel failed: UF,URX", ""]]);
+    expect(rows("Production")).toEqual([["api.stripe.com:443", "", "1,840", "answered (2xx)", ""], ["hooks.slack.com:443", "", "12", "couldn't connect", ""]]);
     expect(screen.queryByText(FLOOR)).toBeNull();
     expect(screen.queryByText(AGAIN)).toBeNull();
   });
@@ -80,7 +80,7 @@ describe("the Outbound card", () => {
     ]));
     render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    expect(rows("Production").map((one) => one[3])).toEqual(["refused", "failed at the destination (5xx)", "no answer", "answered (2xx)", "tunnel failed: UF", "redirected (3xx)"]);
+    expect(rows("Production").map((one) => one[3])).toEqual(["refused", "failed at the destination (5xx)", "no answer", "answered (2xx)", "couldn't connect", "redirected (3xx)"]);
   });
 
   // A call no allowlist can let through says why beside its row (#2723): an IP address, or a port other than 80 or 443,
@@ -520,6 +520,22 @@ describe("the Outbound card's mode and Allow", () => {
     expect(radios("Preview")).toEqual([["Same as the org: Observe", false], ["Allowlist", false], ["Observe", true]]);
     expect((env("Preview").getByRole("radio", { name: "Observe" }) as HTMLInputElement).disabled).toBe(true);
     expect((env("Preview").getByRole("radio", { name: "Allowlist" }) as HTMLInputElement).disabled).toBe(false);
+    // a disabled choice says why, beside it (D6; #300)
+    expect(env("Preview").getByText("Only an admin can choose Observe for this environment.")).toBeDefined();
+  });
+
+  // The choices say what they choose, in words a person sees (#300): the group is named by its visible legend.
+  it("labels each env's mode choices where a person sees them", async () => {
+    host(() => egress);
+    render(<Outbound id="claims-portal" envs={envs} level="owner" />);
+    await settle();
+    for (const [name, word] of [["Preview", "preview"], ["Production", "production"]] as const) {
+      const legend = env(name).getByText(`What ${word} may call`);
+      expect(legend.tagName).toBe("LEGEND");
+      expect(legend.className).not.toContain("sr-only");
+      expect(env(name).getByRole("group", { name: `What ${word} may call` })).toBeDefined();
+    }
+    expect(screen.queryByText("Only an admin can choose Observe for this environment.")).toBeNull(); // no disabled choice, no reason
   });
 
   it("says a refused mode in the server's words, and the choice is the env's again", async () => {

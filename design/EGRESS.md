@@ -1204,7 +1204,7 @@ Canyon last refused it, so an agent can place the app's failures before the Allo
 ones with Allow and Dismiss, then dismissed ones with Allow, marked so; under Production, what preview connected
 to that production's allowlist doesn't hold, each with Allow, so a person can answer the receipt's line; then
 destinations called in the last 30 days, the latest seen first — last seen, calls, last
-result (`2xx` · `tunnel failed: UF` · `refused` · `no answer`, a call whose class is `none`; `refused: an IP address` and `refused: port <port>` where no allowlist can let it through, #2723; Envoy's `DC` and `UC`, a side closing, are how a tunnel ends, and any other flag says it failed) — the env's `over_cap` gap as *N calls to destinations
+result (`2xx` · `couldn't connect` · `refused` · `no answer`, a call whose class is `none`; `refused: an IP address` and `refused: port <port>` where no allowlist can let it through, #2723; Envoy's `DC` and `UC`, a side closing, are how a tunnel ends, and any other flag reads `couldn't connect`, never the flag, #300) — the env's `over_cap` gap as *N calls to destinations
 past 500, not listed* (*1 call* for one), platform destinations apart, routes (never a value). **Settings › Outbound calls** (every member reads `via` and the org default
 mode; an admin changes them and reads the rest, #2422): `via`, org default mode, networks to
 recreate, resolvers, each replica's policy age, the fleet's destinations, key dates. **Fleet:**

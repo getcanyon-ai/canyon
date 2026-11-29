@@ -156,6 +156,24 @@ describe("the Access card", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: S.undo })).toBeNull());
   });
 
+  // The card a person is working in stays open (#300): answering the last request, then the page's poll counting none,
+  // never closes it under them; a person's own close stays closed.
+  it("stays open after the last request is answered and the page counts none", async () => {
+    server({ [`GET ${ACCESS}`]: { body: golden.read }, [`PUT ${ACCESS}/email/sam%40meridian.example`]: { body: { ...golden.read, requests: [] } } });
+    const props = { id: "claims-portal", owners: [dana], groups: [] as string[], org: "Meridian", auth: "oidc" as const };
+    const { rerender } = render(<Access {...props} access={owner} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Add sam@meridian.example as read-only" }));
+    expect(await screen.findByText(S.needAdded.replace("<who>", "Sam Ortiz"))).toBeDefined();
+    rerender(<Access {...props} access={{ ...owner, requests: 0, people: 1 }} />);
+    const details = screen.getByRole("region", { name: "Access" }).querySelector("details")!;
+    await waitFor(() => expect(screen.getByText(S.needAdded.replace("<who>", "Sam Ortiz"))).toBeDefined());
+    expect(details.open).toBe(true);
+    details.open = false; // the person closes it
+    fireEvent(details, new Event("toggle"));
+    rerender(<Access {...props} access={{ ...owner, requests: 0, people: 2 }} />);
+    expect(details.open).toBe(false);
+  });
+
   it("adds a read-only member to the team with Undo, which gives them back read-only with their roles", async () => {
     const viewer = { kind: "email" as const, grantee: "sam@meridian.example", display: "Sam Ortiz", level: "viewer" as const, roles: ["approver"] };
     const read = { ...golden.read, entries: [...golden.read.entries, viewer], requests: [{ ...golden.read.requests[0]!, level: "viewer" as const }] };

@@ -584,7 +584,22 @@ client it is, told `none`.
 
 **Revoking.** An admin's revoke-all of a person (`DELETE /api/v1/sessions?subject=`) ends their OAuth sessions with the
 rest. A person sees their own sessions in Settings › Agents, an admin everyone's, and ends one there by its
-digest, in a browser alone, so no MCP client and no CLI ever ends a session.
+digest, in a browser alone. A client may end only the session it holds (amended 2026-11-29, getcanyon-ai/canyon#263):
+its sign-out sends `POST /oauth/revoke` (RFC 7009) with one of that session's tokens and its own `client_id`, and the
+session ends, both its tokens with it, when the token is that session's and the session was issued to that client.
+A public client has no secret, so holding the token is the proof:
+- its current access or refresh token ends the session as the person's own disconnect, the client signing out;
+- a refresh token the session already rotated away, or the pair a retry replaced, ends it as `POST /oauth/token`'s reuse
+  does, by Canyon, because one of its holders isn't the client;
+- an access token already rotated away is no longer kept, so it ends nothing; a client signing out sends its refresh
+  token, as RFC 7009 §2.1 asks;
+- a live token issued to another client ends nothing, and its answer confirms to whoever holds the token that its
+  session is live, as `POST /oauth/token`'s answer to the wrong client does;
+- an unknown, revoked or expired token is answered as revoked, so no client learns what it doesn't hold;
+- no client ends a session by its digest, another session of the same person, or a browser's or the CLI's.
+A token that matches no live session is answered without taking the lock every audited write takes, so revocations of
+unknown tokens never queue behind Canyon's writes. Like `POST /oauth/token`, the route isn't bounded per address: a
+token is 32 random bytes, and a revocation a bucket refused would leave live a session its client believes ended.
 
 **With sign-in off there is none of it.** A host where every caller is the anonymous admin serves neither the
 metadata nor the OAuth routes, and neither does one whose public URL is plain `http` anywhere but loopback.

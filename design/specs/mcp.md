@@ -151,7 +151,7 @@ Canyon follows the MCP authorization specification: `/mcp` is an OAuth 2.1 prote
   - expiring as a CLI session does.
   - It is a person's session, so a tool acts as that person: `kind: person`, recorded under their name (AUTH.md §4.4).
   - `dashboard_required` refuses it, as it refuses a CLI session.
-- **Revoking.** Sign-outs revoke these sessions like any other (`DELETE /api/v1/sessions`). Settings › Agents lists them with their client's name, through a new sessions list (§5; moved 2026-11-23 from People & sign-in).
+- **Revoking.** A client's sign-out ends its session through `POST /oauth/revoke` (RFC 7009; design/AUTH.md §4.7; amended 2026-11-29, getcanyon-ai/canyon#263: an OAuth token reaches no cookie route, so `DELETE /api/v1/sessions` never ended one). A person ends any of theirs, and an admin anyone's, in Settings › Agents, which lists them with their client's name, through a new sessions list (§5; moved 2026-11-23 from People & sign-in).
 - **With sign-in off, it fails closed.** On a host with `CANYON_AUTH` off, Canyon serves neither `/mcp` nor the metadata or OAuth routes. `/mcp` answers `404 {error:"mcp_needs_sign_in", message}`, D5's line naming `canyon mcp` as the way on this machine. A host where every caller is the anonymous admin must not hand that power to anything that can reach a port. The laptop demo is such a host, with no exception: its `/mcp` answers `mcp_needs_sign_in` too.
 
 ### 2.3 Tools

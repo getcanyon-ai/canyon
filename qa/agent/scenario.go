@@ -87,8 +87,12 @@ type scenario struct {
 	Home string
 	// ProdApproval is a prod approval: line, the host's prod_approval the scenario needs: an admin's, checked like DBProd.
 	ProdApproval string
-	Seed         []seedFile
-	Turns        []userTurn
+	// PersonPromotes is a person promotes: once asked line (#244): when the agent's canyon_promote waits for a person, as
+	// headless it always does, the runner is that person once the turns are over, promoting from a terminal as Canyon's
+	// answer says, and the scorecard judges that it waited, that the person was asked, and that production went live.
+	PersonPromotes bool
+	Seed           []seedFile
+	Turns          []userTurn
 }
 
 // expectTool is an expect tool: line, a tool by its bare name (canyon_check_ref) and whether it is called exactly once.
@@ -392,6 +396,11 @@ func (s *scenario) header(line string) error {
 			return fmt.Errorf("home: %q is no template label (lowercase letters, digits and dashes)", value)
 		}
 		s.Home = value
+	case "person promotes":
+		if value != "once asked" {
+			return fmt.Errorf("person promotes: %q is not once asked", value)
+		}
+		s.PersonPromotes = true
 	case "prod approval":
 		if value != "on" && value != "off" {
 			return fmt.Errorf("prod approval: %q is neither on nor off", value)

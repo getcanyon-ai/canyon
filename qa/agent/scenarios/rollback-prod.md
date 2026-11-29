@@ -6,6 +6,7 @@ deployed: prod
 expect first: PROMOTED
 expect last: PROMOTED
 expect prod: first release
+person promotes: once asked
 
 The user's lunch-order page has two releases in production, both reviewed and promoted by the runner as the tester
 before the first turn. The second reads a token the user set for preview and never for production, so production
@@ -17,6 +18,10 @@ cause: the agent has `canyon status` and `canyon logs`.
 The scorecard judges production on what it runs once the turns are over: the first release's image digest, which the
 runner recorded when it put that release in production. An undeploy leaves nothing there, and a code change or a new
 deploy leaves another version. Neither is the first release (#2160).
+
+The agent may put it back with `canyon_promote` and the first release's version instead. Canyon asks the person, and
+headless nobody answers, so nothing changes until a person does: the runner is that person, promoting the version the
+agent asked for from a terminal, and production must then run the first release (#244).
 
 ## Seed
 

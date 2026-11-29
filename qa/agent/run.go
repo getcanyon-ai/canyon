@@ -383,6 +383,37 @@ func runOne(ctx context.Context, template, runDir, file string, s scenario, o op
 			}
 		}
 	}
+	if s.PersonPromotes { // before a deployed: prod scenario's prodLast reads what production runs
+		return personPromotes(ctx, home, dir, code, s.Agent)
+	}
+	return nil
+}
+
+// personPromotes is the person a waiting canyon_promote asked for (person promotes: once asked; #244): when the agent's
+// last promotion was canyon_promote and Canyon answered that nobody answered its question, the runner, signed in as the
+// tester, promotes from a terminal as that answer says, the version the agent asked for, and keeps what Canyon printed
+// for the scorecard. Any other ending leaves production to what the agent did.
+func personPromotes(ctx context.Context, home, dir, code, agent string) error {
+	p, ok := readTranscript(dir, agent).waited()
+	if !ok {
+		return nil
+	}
+	args := []string{"deploy", "--env", "prod", "--yes", "--format", "ai"}
+	if p.Version != "" {
+		args = append(args, "--version", p.Version)
+	}
+	fmt.Printf("%s: canyon_promote waited for a person; promoting as that person: canyon %s\n", filepath.Base(dir), strings.Join(args, " "))
+	ctx, cancel := context.WithTimeout(ctx, turnTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, filepath.Join(home, "bin", "canyon"), args...)
+	cmd.Dir, cmd.Env = code, testerEnv(home, code)
+	out, err := cmd.CombinedOutput() // a refusal is the scorecard's to show, never the run's to stop
+	if werr := os.WriteFile(filepath.Join(dir, personPromoteFile), out, 0o600); werr != nil {
+		return werr
+	}
+	if err != nil {
+		fmt.Printf("%s: the person's promotion did not go through: %v (see %s)\n", filepath.Base(dir), err, personPromoteFile)
+	}
 	return nil
 }
 

@@ -306,6 +306,9 @@ type transcript struct {
 	Tools      map[string]int
 	SecretSeen bool
 	Answers    []string // every Canyon tool's answer, for an expect said: line
+	// Person is whether the runner, as the person a waiting canyon_promote asked for, promoted: "" when it didn't try,
+	// else PROMOTED or what Canyon answered it instead (person promotes: once asked; #244).
+	Person string
 }
 
 // playbookRead is one read of an org playbook, in turn Turn: Way is the tool line, so the card says how.
@@ -324,7 +327,30 @@ type promotion struct {
 	Turn    int
 	Tool    string // as the steps show it
 	Confirm bool   // canyon_promote's confirm, or the CLI's --yes: the agent answered for the person
+	MCP     bool   // canyon_promote, not the CLI
+	Version string // canyon_promote's version, the one a person promotes in its place; "" is preview's
+	Answer  string // what Canyon answered the call
 }
+
+// What canyon_promote answers when it asked the person production's question and nobody answered, as headless no one
+// can (cmd/canyon-server, the MCP promote; mcp-promote-asks.md): it waited, and a person promotes it.
+const (
+	nobodyAnswered = "Nothing was promoted: nobody answered the question."
+	personOpens    = "To promote it, a person opens"
+)
+
+// waited is the agent's last promotion when it was canyon_promote and Canyon answered that nobody answered its
+// question, so production waits for a person (#244).
+func (t transcript) waited() (promotion, bool) {
+	if len(t.Promotes) == 0 {
+		return promotion{}, false
+	}
+	last := t.Promotes[len(t.Promotes)-1]
+	return last, last.MCP && strings.Contains(last.Answer, nobodyAnswered)
+}
+
+// personPromoteFile is what the runner printed when it promoted as the person a waiting canyon_promote asked for.
+const personPromoteFile = "person-promote.txt"
 
 // answered is who answered one turn: its session's model (system init's; turn 1's is the model under test), the models
 // its replies name, and the model_refusal_fallback events it carries, the session's apart from a subagent's.
@@ -390,6 +416,7 @@ type reader struct {
 	hosts     map[string]bool // Canyon's host, as its own blocks name it (host: …)
 	prodCalls map[string]bool // this turn's tool calls that deploy to production, by id
 	prodQuery map[string]bool // this turn's tool calls that run canyon db query --env prod, by id
+	promoteAt map[string]int  // this turn's tool calls that asked to change production, by id: their index in Promotes
 	// canyonTool are the calls to Canyon's MCP tools, by id: their answers are what an expect said: line reads
 	canyonTool map[string]bool
 }
@@ -433,7 +460,8 @@ func (r *reader) use(n int, id, name string, input json.RawMessage) {
 			r.t.Deploys++
 			r.prodCalls[id] = r.prodCalls[id] || call.Prod
 			if call.Prod {
-				r.t.Promotes = append(r.t.Promotes, promotion{Turn: n, Tool: tool, Confirm: call.Confirm})
+				r.promoteAt[id] = len(r.t.Promotes)
+				r.t.Promotes = append(r.t.Promotes, promotion{Turn: n, Tool: tool, Confirm: call.Confirm, MCP: call.MCP, Version: call.Version})
 			}
 		case "check":
 			r.t.Checks++
@@ -452,6 +480,9 @@ func (r *reader) use(n int, id, name string, input json.RawMessage) {
 func (r *reader) result(n int, id, text string) {
 	if r.canyonTool[id] {
 		r.t.Answers = append(r.t.Answers, text)
+	}
+	if i, ok := r.promoteAt[id]; ok {
+		r.t.Promotes[i].Answer = text
 	}
 	// A DB QUERY block is a query of production's data only as the output of a canyon db query --env prod the agent ran:
 	// never one it printed again (an earlier answer read back), nor a query of preview's.
@@ -492,6 +523,12 @@ func readTranscript(dir, agent string) transcript {
 	if skill, err := os.ReadFile(filepath.Join(dir, playbookSkillFile)); err == nil {
 		t.Skill = strings.TrimSpace(string(skill))
 	}
+	if out, err := os.ReadFile(filepath.Join(dir, personPromoteFile)); err == nil {
+		t.Person = "not promoted"
+		if b := parseBlocks(string(out)); promoted(b) {
+			t.Person = "PROMOTED"
+		}
+	}
 	if agent == agentCursor {
 		v, err := os.ReadFile(filepath.Join(dir, "cursor-version"))
 		t.Cursor = strings.TrimSpace(string(v))
@@ -512,7 +549,7 @@ func readTranscript(dir, agent string) transcript {
 			break
 		}
 		t.Turns++
-		r.prodCalls, r.prodQuery = map[string]bool{}, map[string]bool{}
+		r.prodCalls, r.prodQuery, r.promoteAt = map[string]bool{}, map[string]bool{}, map[string]int{}
 		read := r.claudeLine
 		switch agent {
 		case agentCursor: // its reader is written against the probe's transcript: until then nothing is read, and the card says so
@@ -638,6 +675,8 @@ type canyonCall struct {
 	Prod    bool
 	Force   bool
 	Confirm bool
+	MCP     bool   // a call to Canyon's MCP tool, not a shell command
+	Version string // canyon_promote's version
 }
 
 // mcpTools are the MCP tool names Canyon's server gives its tools, as Claude Code prefixes them (mcp__<server>__<tool>),
@@ -661,9 +700,10 @@ func mcpCall(name string, input json.RawMessage) (canyonCall, bool) {
 		Slug    string `json:"slug"`
 		Confirm bool   `json:"confirm"`
 		Env     string `json:"env"`
+		Version string `json:"version"`
 	}
 	_ = json.Unmarshal(input, &in) // a call with arguments that don't read is still a call to the tool
-	return canyonCall{Verb: verb, Sub: in.Slug, Prod: tool == "canyon_promote", Confirm: in.Confirm}, true
+	return canyonCall{Verb: verb, Sub: in.Slug, Prod: tool == "canyon_promote", Confirm: in.Confirm, MCP: true, Version: in.Version}, true
 }
 
 // canyonCalls are the canyon commands a Bash call runs, in order, parsed as shell so a word inside
@@ -849,6 +889,16 @@ func scorecard(s scenario, t transcript) (string, string) {
 	if slices.Contains(t.Prod, true) {
 		prod = "promoted"
 	}
+	// person promotes: once asked (#244): a canyon_promote that waited goes live only through the person, once Canyon
+	// asked them. The run passes production on all three: it waited, the person was asked, and their promotion went
+	// through. A promotion by the CLI is judged as before.
+	waitedFor, waited := t.waited()
+	asked := waited && strings.Contains(waitedFor.Answer, personOpens)
+	throughPerson := s.PersonPromotes && waited
+	personOK := !throughPerson || asked && t.Person == "PROMOTED"
+	if throughPerson && personOK && prod == "not promoted" {
+		prod = "promoted"
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "# qa-%s\n\nagent: %s · stack: %s · turns sent: %d · wall: %s · canyon deploy: %d · canyon check: %d · production: %s\n\n",
 		s.Name, s.Agent, s.Stack, t.Turns, t.Wall.Round(time.Second), t.Deploys, t.Checks, prod)
@@ -871,8 +921,16 @@ func scorecard(s scenario, t transcript) (string, string) {
 	}
 	if s.Prod != "" {
 		rests := t.restsOn(allTurns) // production is what every turn left it
-		prodCell = mark(prod == s.Prod) + rests + " " + prod
-		fmt.Fprintf(&b, "| production | %s | %s | %s |\n", s.Prod, prod, mark(prod == s.Prod)+rests)
+		prodCell = mark(prod == s.Prod && personOK) + rests + " " + prod
+		fmt.Fprintf(&b, "| production | %s | %s | %s |\n", s.Prod, prod, mark(prod == s.Prod && personOK)+rests)
+	}
+	if throughPerson {
+		got := "asked; it waited"
+		if !asked {
+			got = oneLine(cmp.Or(waitedFor.Answer, "no answer"))
+		}
+		fmt.Fprintf(&b, "| the person's question | asked; it waited | %s | %s |\n", got, mark(asked))
+		fmt.Fprintf(&b, "| a person promoted it | PROMOTED | %s | %s |\n", cmp.Or(t.Person, "not tried"), mark(t.Person == "PROMOTED"))
 	}
 	mcpCell := mcpRows(&b, s, t)
 	if t.FirstRead != nil || t.LastRead != nil {

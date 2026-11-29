@@ -3,6 +3,7 @@
 # applies them, and fails on an image the pinned manifests or the rendered chart run that this list lacks
 # (internal/tools/kindimages). Move a pin, then add what it brings here.
 platform ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1
+platform ghcr.io/external-secrets/external-secrets:v2.12.0
 # CloudNativePG 1.30.1's built-in default for a Cluster with no imageName, which deploy/gitops's has none of: its
 # manifest names no image for it, so the check can't see it move. Read it again when the cnpg pin moves.
 platform ghcr.io/cloudnative-pg/postgresql:18.6-system-trixie

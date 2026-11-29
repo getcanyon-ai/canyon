@@ -2,7 +2,8 @@
 # The platform a deploy repo hands releases to, on the cluster `up.sh calico` made (e2e/handoff/README.md, the repo
 # journey): Gateway API's CRDs, CloudNativePG and External Secrets, then the GitOps controller the argument names,
 # argocd (Argo CD's core install) or flux (Flux's install, source-watcher among it), each a pinned release,
-# checksum-verified. Nothing of Canyon's: the journey applies deploy/gitops itself, with the values it makes.
+# checksum-verified, its images pulled into the node first (images.txt). Nothing of Canyon's: the journey applies
+# deploy/gitops itself, with the values it makes.
 set -euo pipefail
 
 gitops=${1:?usage: platform.sh argocd|flux}
@@ -21,6 +22,19 @@ named() {
   missing=$(cd "$repo" && go run ./internal/tools/kindimages "$@" | comm -23 - <(listed "$scope"))
   [ -z "$missing" ] || { echo "platform.sh: .github/kind/images.txt lacks, under $scope: $(echo $missing)" >&2; return 1; }
 }
+# pull scope: each image the list has under scope, into the kind node before anything runs it, each pull ended after 90 s
+# and tried three times: a registry that stalls costs a retry, never the 5 minutes a rollout waits (#311)
+pull() {
+  local image i
+  for image in $(listed "$1"); do
+    for i in 1 2 3; do
+      docker exec kind-control-plane timeout 90 crictl pull "$image" >/dev/null && continue 2
+      echo "platform.sh: pulling $image, try $i of 3, did not finish" >&2
+    done
+    echo "platform.sh: could not pull $image" >&2
+    return 1
+  done
+}
 fetch https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.6.3/standard-install.yaml \
   356c2b8e286a964dc20995435659ad1095386329974793af10bbfe3eff977fe5 "$work/gateway-api.yaml"
 fetch https://github.com/cloudnative-pg/cloudnative-pg/releases/download/v1.30.1/cnpg-1.30.1.yaml \
@@ -30,6 +44,7 @@ fetch https://github.com/external-secrets/external-secrets/releases/download/hel
 
 helm template external-secrets "$work/external-secrets.tgz" -n external-secrets >"$work/external-secrets.yaml"
 named platform "$work/cnpg.yaml" "$work/external-secrets.yaml"
+pull platform
 
 kubectl apply --server-side -f "$work/gateway-api.yaml" >/dev/null
 kubectl apply --server-side -f "$work/cnpg.yaml" >/dev/null
@@ -40,6 +55,7 @@ if [ "$gitops" = argocd ]; then
   fetch https://raw.githubusercontent.com/argoproj/argo-cd/v3.5.6/manifests/core-install.yaml \
     d3d9d3555ad77eb4b6d27b1ec0d2af7978a91537e84d54631f983c227f0a3d31 "$work/argocd.yaml"
   named argocd "$work/argocd.yaml"
+  pull argocd
   kubectl create namespace argocd
   kubectl -n argocd apply --server-side -f "$work/argocd.yaml" >/dev/null
   # How often Argo CD looks at the repo: its default, 3 minutes, is most of a journey.
@@ -57,6 +73,7 @@ fi
 fetch https://github.com/fluxcd/flux2/releases/download/v2.9.6/install.yaml \
   9c1fda7e401429531ed1478f67ba06b3edff6513b75da7ee47bde9f1c4d4251c "$work/flux.yaml"
 named flux "$work/flux.yaml"
+pull flux
 kubectl apply --server-side -f "$work/flux.yaml" >/dev/null
 args() { # deployment flag...: each flag appended to the controller's arguments
   local d=$1 ops=() f

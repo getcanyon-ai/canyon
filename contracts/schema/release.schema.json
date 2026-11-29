@@ -40,7 +40,7 @@
       }
     },
     "repo_saved": {
-      "description": "The PUT's answer: the read's shape, plus, once, on the first save, `fetch_token` and `token`, the host token, both kept on the platform-repo row, never a platform-webhook row. Every answer is Cache-Control: no-store.",
+      "description": "The PUT's answer: the read's shape, plus, once, on the first save, `fetch_token` and `token`, the platform token, both kept on the platform-repo row, never a platform-webhook row. Every answer is Cache-Control: no-store.",
       "type": "object", "additionalProperties": false, "required": ["url", "username", "preview", "prod", "root", "api", "api_url", "store", "ca", "set_by", "set_at", "checked_at", "last_commit"],
       "properties": { "url": { "$ref": "#/properties/repo_get/properties/url" }, "username": { "$ref": "#/properties/repo_get/properties/username" }, "preview": { "$ref": "#/properties/repo_get/properties/preview" }, "prod": { "$ref": "#/properties/repo_get/properties/prod" }, "root": { "$ref": "#/properties/repo_get/properties/root" }, "api": { "$ref": "#/properties/repo_get/properties/api" }, "api_url": { "$ref": "#/properties/repo_get/properties/api_url" }, "store": { "$ref": "#/properties/repo_get/properties/store" }, "ca": { "$ref": "#/properties/repo_get/properties/ca" }, "set_by": { "$ref": "#/properties/repo_get/properties/set_by" }, "set_at": { "$ref": "#/properties/repo_get/properties/set_at" }, "checked_at": { "$ref": "#/properties/repo_get/properties/checked_at" }, "last_commit": { "$ref": "#/properties/repo_get/properties/last_commit" }, "fetch_token": { "$ref": "#/definitions/token" }, "token": { "$ref": "#/definitions/token" } }
     },
@@ -55,11 +55,11 @@
       }
     },
     "fetch_token": {
-      "description": "POST /api/v1/platform-repo/fetch-token's answer: a new fetch-only token, answered once, the old one dead at that instant. It opens GET /releases/:id/access-token and nothing else.",
+      "description": "POST /api/v1/platform-repo/fetch-token's answer: a new External Secrets token, answered once, the old one dead at that instant. It opens GET /releases/:id/access-token and nothing else.",
       "type": "object", "additionalProperties": false, "required": ["fetch_token"], "properties": { "fetch_token": { "$ref": "#/definitions/token" } }
     },
     "repo_host_token": {
-      "description": "POST /api/v1/platform-repo/host-token's answer: a new host token for the platform-repo row, answered once, its old one dead at that instant. Reports and the access-token fetch take it.",
+      "description": "POST /api/v1/platform-repo/host-token's answer: a new platform token for the platform-repo row, answered once, its old one dead at that instant. Reports and the access-token fetch take it.",
       "type": "object", "additionalProperties": false, "required": ["token"], "properties": { "token": { "$ref": "#/definitions/token" } }
     },
     "canyon_json": {
@@ -77,7 +77,7 @@
       "properties": { "url": { "$ref": "#/definitions/https_url" }, "secret": { "$ref": "#/definitions/token" } }
     },
     "webhook_saved": {
-      "description": "The PUT's answer. `secret`, what Canyon signs with, is present only when Canyon minted one — the first save with none in the body; `token`, the host token the org reports with, only on the first save. A PUT that keeps the stored secret answers neither. Neither is ever answered again.",
+      "description": "The PUT's answer. `secret`, what Canyon signs with, is present only when Canyon minted one — the first save with none in the body; `token`, the platform token the org reports with, only on the first save. A PUT that keeps the stored secret answers neither. Neither is ever answered again.",
       "type": "object", "additionalProperties": false, "required": ["url", "set_by", "set_at"],
       "properties": { "url": { "$ref": "#/definitions/https_url" }, "secret": { "$ref": "#/definitions/token" }, "token": { "$ref": "#/definitions/token" }, "set_by": { "$ref": "#/definitions/actor" }, "set_at": { "$ref": "#/definitions/ts" } }
     },

@@ -383,7 +383,7 @@ host setting, an admin's, like where apps run; what a release waits on is an app
 
 - A check-in that settles a deploy is Canyon's, never a member's: its audit row's actor is
   `{kind: canyon, subject: check-in}`, and nobody's level is read for it.
-- The fetch-only token is the platform's, as the host token is: it reads one release's access token and
+- The External Secrets token is the platform's, as the platform token is: it reads one release's access token and
   nothing else, and no level of anyone's is ever given by it.
 
 ## Platform patches — who decides Canyon's fixes

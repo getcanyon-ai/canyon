@@ -42,12 +42,12 @@ the `via` it was made under, and a remove follows the environment's last deploy'
 setting.
 
 The Settings screen shows it above the front door as two choices, *Canyon runs apps on this
-cluster* · *Your platform runs apps*, and under the second the webhook URL, the host token, the
+cluster* · *Your platform runs apps*, and under the second the webhook URL, the platform token, the
 grace and the last delivery. **Amended 2026-10-23** (#2439): under the second, a checklist an admin
 follows from the dashboard alone — the server's settings, the webhook saved, a front door at choice 1
 (after the webhook, so a door this cluster can't pass the probe for still saves), a test delivery
 (§3), then the switch — and once it is on, a summary with the last delivery,
-the grace and what the platform team needs. The webhook secret and the host token are shown once,
+the grace and what the platform team needs. The webhook secret and the platform token are shown once,
 when they are made, in a dialog that stays until the admin says both are stored; from then on the
 screen offers to replace each (`POST …/secret`, `POST …/token`), never to show it.
 
@@ -149,7 +149,7 @@ any transaction, and answers `{delivery, sent_at, status}` — the HTTP status, 
 why. It is not retried, not a release, not audited and never `last_delivery`; one is in flight per
 server (`429`). A receiver verifies the signature first and answers a bad one `401`, checks
 `sent_at` as for any delivery, and answers `2xx` to an event it does not act on: so a `2xx` says the
-address and the secret are right. It says nothing of the host token, which the first release's
+address and the secret are right. It says nothing of the platform token, which the first release's
 report and access-token fetch are the first to use. **A receiver dispatches on the signed body's
 `event`, never the header**, which the signature does not cover; a ping names no release, app or
 report address, so a receiver that confused one has nothing to act on.
@@ -203,7 +203,7 @@ report that arrives later still lands (§4).
 
 **Option A, the deploy repo** (decided 2026-10-24, #2470). Canyon commits each hand-off release's
 files to the company's deploy repo with a repo-scoped token over HTTPS; preview is pushed, production is
-a pull request; Argo CD or Flux syncs it; External Secrets brings the access token through a fetch-only
+a pull request; Argo CD or Flux syncs it; External Secrets brings the access token through an External Secrets
 token; a pod's first check-in, after the app answers and the branch tree matches Canyon's render,
 settles the deploy. Everything before the step after the build stays as it is, and so does everything in
 §4–§7 that is not said again here.
@@ -223,7 +223,7 @@ certificates the sidecar needs to trust Canyon's address when a private CA signe
 HTTPS alone — the server's NetworkPolicy lets it out to public addresses on 443, so a private git host
 needs a rule of its own (deploy/k8s, *Where `canyon-server` may connect*) — with the token in one HTTP
 header, never a URL or an argument, redirects refused, and every failure kept as a problem code, never
-the remote's words. The first save also answers, once, the **fetch-only token** (§5) and a host token
+the remote's words. The first save also answers, once, the **External Secrets token** (§5) and a platform token
 (§4), both kept on the repo's own row and replaced there (`POST …/fetch-token`, `POST …/host-token`) —
 never on a platform-webhook row, so a release from before the deploy repo, which reads only that row,
 boots and serves on a host that saved only a deploy repo (decision 26, amended 2026-10-24). That release
@@ -232,7 +232,7 @@ and switch delivery to `webhook` (a host with none answers that switch `webhook_
 org`), or switch to Canyon running the apps. A release before #2480 has no GitLab client, and a remove follows
 the environment's last deploy's way whatever delivery says: before rolling back to one, save the repo with the pull
 requests API `none` and production `push` (decided 2026-10-25). Reports
-and the access-token fetch take either row's host token. A save that names another host for `url` or
+and the access-token fetch take either row's platform token. A save that names another host for `url` or
 `api_url`, changes the CA or changes the pull requests API must carry the token again.
 
 **Check the repo** (`POST …/check`, admin, one at a time) reads both branches, reads the templates,
@@ -335,7 +335,7 @@ in the deploy repo's words, the pull request's link when production waits on a m
 ## 4. The report
 
 `POST /releases/:id/report` in the Open group, like `POST /webhooks/github`: no session, authenticated
-by `Authorization: Bearer <host token>` — **one token per host**, created with the webhook (its
+by `Authorization: Bearer <platform token>` — **one token per host**, created with the webhook (its
 `PUT` answers `{url, token}` once), stored as its SHA-256, replaced by `POST /api/v1/platform-webhook/token`
 (answers the new one once; the old one dies at that instant). One token because one pipeline
 reports for the org; a per-app token would be a tier with one example.
@@ -416,17 +416,17 @@ unless it cached a list within the grace (below).
 
 **The route.** `GET /access/:app/:env`, Open group, `200` the access file (`PUT /access`'s `access`
 object, the same producer), or the deny-all file for a stopped environment (below), `401` on a bad token. **The token** is minted per release, for that
-app and environment, and the org's pipeline fetches it with the host token:
+app and environment, and the org's pipeline fetches it with the platform token:
 `GET /releases/:id/access-token` → `200 {name: "CANYON_ACCESS_TOKEN", value}`, answered every
 time — a pipeline that re-runs must not be stranded — and put in the org's secret store by the
 pipeline, never by Canyon and never in the webhook. It grants that one read on that one
 app-environment and nothing else: a pod that leaks it exposes one team list, not a report route.
 It dies when a newer release of the environment reports `deployed` (§4's superseded rule), so
 every deploy rotates it. Under `delivery: repo` (§3b) External Secrets fetches it, through a
-ClusterSecretStore the platform team applies once, with the **fetch-only token**: a token of its own,
+ClusterSecretStore the platform team applies once, with the **External Secrets token**: a token of its own,
 stored as its hash on the platform-repo row, made by the repo's first save or
 `POST /api/v1/platform-repo/fetch-token` and answered once, that opens `GET /releases/:id/access-token`
-and nothing else — the report-capable host token stays out of the cluster unless the platform sends
+and nothing else — the report-capable platform token stays out of the cluster unless the platform sends
 reports (an Argo CD notification's `failed`). Kubernetes projected service-account tokens were the alternative and
 lose on two counts: Canyon would have to reach the org's cluster issuer to verify them, and
 hand-off would be Kubernetes-only, which nothing else here requires.
@@ -501,7 +501,7 @@ deploy** (amended 2026-10-24, #2470; §3b): there is no pipeline to report, so a
 first check-in whose pull carries `Canyon-App: answered` — the sidecar dials the app's port before each
 pull and sends it when the app accepts the connection, since the sidecar is a native init container that
 pulls before the app starts — and whose branch agrees with Canyon. The access token is then what a
-deploy is proven with, which is acceptable only because the fetch-only token (above) is the one the
+deploy is proven with, which is acceptable only because the External Secrets token (above) is the one the
 cluster holds, the `canyon` store serves only `canyon-` namespaces (deploy/gitops), and the branch's tree
 must be Canyon's render (§10).
 
@@ -597,7 +597,7 @@ Each off `main`, ≤500 lines, contract first, failing test first (rule 2), merg
 consumer.
 
 1. **contracts: hand-off** — §8 whole; `validate.py` red on a body missing `report_url`, then green.
-2. **platform webhook + host token** — the rows, the sealed secret, the hashed token, rotation;
+2. **platform webhook + platform token** — the rows, the sealed secret, the hashed token, rotation;
    test: a member is `403`, the secret is answered once and never on `GET`, a delivery signed
    under the stored secret verifies, a rotated token is `401`.
 3. **releases: send** — the row, the deploy step under `org` (build → publish → release → wait),
@@ -628,7 +628,7 @@ consumer.
 
 - **Webhook forgery** (someone posts a fake release to the org's pipeline): the HMAC over the raw
   body under a secret only Canyon and the pipeline hold; the pipeline verifies before it acts.
-- **Report forgery** (someone tells Canyon an environment is live): the host token, hashed at
+- **Report forgery** (someone tells Canyon an environment is live): the platform token, hashed at
   rest, rotatable, bounded per token; a forged `deployed` still cannot pass the digest check with
   a digest it does not have, and a matching one only claims what the org would have deployed.
 - **Digest substitution** (the pipeline runs another image): the report must name the release's
@@ -647,11 +647,11 @@ consumer.
   makes an environment read *your platform reported it running* while no pod runs. Under `delivery: webhook` it is shown,
   never a gate, and the next release's report kills the token. **Under `delivery: repo` it is a gate
   threat** (amended 2026-10-24, #2470): a faked check-in could settle a deploy. It is bounded three ways:
-  the token reaches the cluster only through the fetch-only token, which opens nothing but the token
+  the token reaches the cluster only through the External Secrets token, which opens nothing but the token
   fetch; the reference set-up lets only `canyon-` namespaces read from the `canyon` store and keeps the
   deploy repo free of anything but Canyon's root; and a check-in settles only a release whose committed
   tree is on the branch, unedited, and still the environment's newest — so a faked check-in at most claims
-  live what git already says runs. **Accepted residual risk** (2026-10-24): the fetch-only token is not
+  live what git already says runs. **Accepted residual risk** (2026-10-24): the External Secrets token is not
   bound to an app, so any ExternalSecret in a `canyon-` namespace can fetch any app's newest access token,
   and with it pull that app's member list and check in for it. The tree check bounds what such a check-in
   settles to what git already holds, and the deny-all ends every stopped environment's list; the reference
@@ -730,11 +730,11 @@ consumer.
   the writer's too, so a rule holding an HTTPRoute's backend to the sidecar's 4180 bounds nothing the
   writer cannot change beside it, and an HTTPRoute reaches no other namespace's Service without a
   ReferenceGrant, a kind the AppProjects don't list.
-- **Token leakage**: the host token is answered once, the access token on demand to the host token
-  and the fetch-only token alone, neither in a webhook, a commit, a log, a finding or an event; the deploy
+- **Token leakage**: the platform token is answered once, the access token on demand to the platform token
+  and the External Secrets token alone, neither in a webhook, a commit, a log, a finding or an event; the deploy
   repo's token is sealed, sent only in git's one HTTP header and the pull or merge requests API's, and never in a log, an
-  error, an audit row or an answer; the host token is replaced in one
-  call — with both a webhook and a deploy repo saved, each row's host token can report, so rotate both — the access token by the next release. The webhook secret is answered once too, on the first
+  error, an audit row or an answer; the platform token is replaced in one
+  call — with both a webhook and a deploy repo saved, each row's platform token can report, so rotate both — the access token by the next release. The webhook secret is answered once too, on the first
   save or `POST …/secret`, and every answer carrying either is `Cache-Control: no-store`; the
   dashboard holds them in the dialog that shows them and nowhere else.
 - **The test delivery as a probe of the network**: it posts only to the saved URL, which an admin

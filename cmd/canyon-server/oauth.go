@@ -754,14 +754,7 @@ func (a *app) oauthRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	const matches = `(s.access_hash = $1 OR s.refresh_hash = $1 OR s.refresh_prev_hash = $1 OR s.refresh_lost_hash = $1) AND s.flow = 'oauth' AND s.revoked_at IS NULL AND s.expires_at > now()`
 	var id, issuedTo string
-	locked, err := a.mutation(r.Context()) // FAULT, planted to show the tests red: every revoke takes the write lock first
-	if err != nil {
-		unavailable(err)
-		return
-	}
-	defer func() { _ = locked.Rollback(context.WithoutCancel(r.Context())) }()
-	err = locked.QueryRow(r.Context(), "SELECT s.id, s.oauth_client FROM sessions s WHERE "+matches, hash[:]).Scan(&id, &issuedTo)
-	_ = locked.Rollback(r.Context())
+	err := a.pool.QueryRow(r.Context(), "SELECT s.id, s.oauth_client FROM sessions s WHERE "+matches, hash[:]).Scan(&id, &issuedTo)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		revoked()
@@ -795,7 +788,7 @@ func (a *app) oauthRevoke(w http.ResponseWriter, r *http.Request) {
 		unavailable(err)
 		return
 	case !current: // a token the session already rotated away: one of its holders isn't the client
-		if err := a.signOutOAuthSession(r, tx, id, clientName, p); err != nil { // FAULT, planted to show the tests red: a rotated token signs the person out
+		if err := a.endOAuthSession(r, tx, id, p.act.Subject, "refresh token reused"); err != nil {
 			unavailable(err)
 			return
 		}

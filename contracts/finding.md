@@ -1071,11 +1071,15 @@ A finding in the image an app runs, composed by Canyon from trivy's re-match of 
   - a buildpack's `key`: each of that buildpack's `layers`.
 
   A layer the label names under two owners, or does not name, has none, and its packages are `unknown`.
+  **A layer the image names twice** (amended 2026-11-29) — its config may repeat a diff ID, two
+  layers of the same bytes — is one layer: owned as each of its places is, so two places of two owners
+  give it none, and its packages are listed and matched once, never counted twice.
   When no layer can be owned at all, the read is `could not check`,
   never every package `unknown`. That covers four cases:
   - the image has no label;
   - the label does not parse;
-  - its `runImage.topLayer` is not one of the image's diff IDs;
+  - its `runImage.topLayer` is not one of the image's diff IDs, or is two of them, so where the run image
+    ends cannot be told;
   - no layer up to that top layer is owned `run-image`.
 - **Class** is f(owner, package type, purl): the type is trivy's `aquasecurity:trivy:PkgType`, the purl
   parsed by the purl spec. The first rule that holds is the class:
@@ -1167,7 +1171,7 @@ A finding in the image an app runs, composed by Canyon from trivy's re-match of 
   - a stored report that is not trivy's: `SchemaVersion` 2 and `Results` a list;
   - in a report, a result or a vulnerability that is `null`, or a vulnerability without its
     `VulnerabilityID`, `PkgIdentifier.BOMRef` or `Layer.DiffID`;
-  - an image's diff IDs holding one that is not `sha256:` and 64 lowercase hex, or one named twice;
+  - an image's diff IDs holding one that is not `sha256:` and 64 lowercase hex;
   - a match whose database was built after the read.
 
 ### An imported image result

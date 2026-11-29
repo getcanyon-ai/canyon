@@ -173,6 +173,24 @@ func TestPlatformKnownVulnReadsTheGolden(t *testing.T) {
 	}
 }
 
+// An image that repeats a layer reads as one without the repeat: the layer listed at each of its places, its
+// packages and findings once (contracts/finding.md, Whose layer; #267). A run image top layer named twice reads
+// could not check (TestPlatformKnownVulnFailsClosed).
+func TestPlatformKnownVulnReadsARepeatedLayerOnce(t *testing.T) {
+	g := loadPlatformGolden(t)
+	once := g.read(t, g.facts(t), g.ReadAt)
+	f := g.facts(t)
+	f.diffIDs = append(slices.Clone(g.Image.DiffIDs), g.Image.DiffIDs[2]) // the node-engine layer, again on top
+	read := g.read(t, f, g.ReadAt)
+	if read.State != "checked" || len(read.Layers) != len(f.diffIDs) {
+		t.Fatalf("an image that repeats a layer: %s %q, %d layers", read.State, read.Why, len(read.Layers))
+	}
+	sameJSON(t, "the repeat, at its place", read.Layers[len(read.Layers)-1], mustJSON(read.Layers[2]))
+	sameJSON(t, "its findings, each once", read.Findings, mustJSON(once.Findings))
+	sameJSON(t, "its notes, each once", read.Notes, mustJSON(once.Notes))
+	sameJSON(t, "its row", platformRow(g.rule(), read), mustJSON(platformRow(g.rule(), once)))
+}
+
 // The round trip keeps the layer: a vulnerability is joined to the package its BOMRef names in the layer
 // its match is stored under, and its dependency names that layer, the package's own LayerDiffID. One
 // whose Layer.DiffID is another layer, or whose BOMRef names a package the layer does not hold, makes the
@@ -525,7 +543,7 @@ func TestPlatformKnownVulnFailsClosed(t *testing.T) {
 	junk := g.facts(t) // a layer holding a component that names no layer: decoded, it is no package of any layer
 	junk.layers[g.Image.DiffIDs[7]] = []trivy.Component{{BOMRef: "x", Type: "application", Name: "x"}}
 	twice := g.facts(t)
-	twice.diffIDs = append(slices.Clone(twice.diffIDs), twice.diffIDs[7])
+	twice.diffIDs = append(slices.Clone(twice.diffIDs), twice.diffIDs[1]) // the run image's top layer: where it ends cannot be told (#267)
 	blank := g.facts(t)
 	blank.diffIDs = append(slices.Clone(blank.diffIDs), "")
 	blank.layers[""] = []trivy.Component{}
@@ -550,7 +568,7 @@ func TestPlatformKnownVulnFailsClosed(t *testing.T) {
 		"a package stored under another layer":           {moved, notRead},
 		"a database built after the read":                {future, notRead},
 		"a component naming no layer":                    {junk, notRead},
-		"a layer named twice":                            {twice, notRead},
+		"a run image top layer named twice":              {twice, notRead},
 		"a layer that is no diff ID":                     {blank, notRead},
 	} {
 		read := g.read(t, c.f, g.ReadAt)

@@ -4179,7 +4179,8 @@ def platform_owners(diff_ids, label):
     layers up to its top one, the lifecycle's launcher and config layers, the app's and the sbom layer (its
     documents skipped, what is listed there the build put), a buildpack's by its
     id, None for a layer the label names twice over or not at all. None for the whole image when no layer can be
-    owned: no label, one that does not parse, a top layer not the image's, or no layer the run image's."""
+    owned: no label, one that does not parse, a top layer not the image's or named twice (where the run image
+    ends cannot be told, #267), or no layer the run image's."""
     named = {}
     try:
         meta = json.loads(label) if label else {}
@@ -4204,7 +4205,7 @@ def platform_owners(diff_ids, label):
             if layer.get("sha"):
                 add(layer["sha"], bp["key"])
     owners = {d: next(iter(named[d])) if len(named.get(d, ())) == 1 else None for d in diff_ids}
-    if not label or top not in diff_ids or "run-image" not in owners.values():
+    if not label or top not in diff_ids or diff_ids.count(top) > 1 or "run-image" not in owners.values():
         return None
     return owners
 
@@ -4245,7 +4246,7 @@ def platform_read(doc):
         layer = prop(c, "aquasecurity:trivy:LayerDiffID")
         cls = platform_class(owners.get(layer), prop(c, "aquasecurity:trivy:PkgType"), c.get("purl")) if layer in owners else "unknown"
         packages.append((c, layer if layer in owners else None, cls))
-    covered = [d for d in diff_ids if any(layer == d and cls != "app" for _, layer, cls in packages)]
+    covered = [d for d in dict.fromkeys(diff_ids) if any(layer == d and cls != "app" for _, layer, cls in packages)]  # a repeated layer once (#267)
     newest = {}
     for m in doc["matches"]:
         if m["diff_id"] not in newest or m["answer"]["db_built_at"] > newest[m["diff_id"]]["answer"]["db_built_at"]:
@@ -4293,7 +4294,7 @@ def platform_read(doc):
         findings, notes = [], set()
     rank = {s: n for n, s in enumerate(SEVERITIES)}
     findings.sort(key=lambda f: (rank[f["properties"]["canyon"]["severity"]], f["dependency"]["name"], f["dependency"]["version"], f["dependency"]["vulnerability"]))
-    position = {d: n for n, d in enumerate(diff_ids)}
+    position = {d: diff_ids.index(d) for d in diff_ids}  # a repeated layer at its first place, as the server sorts
     note_rows = [{"name": n, "version": v, "layer": l, "class": c, "why": w}
                  for n, v, l, c, w in sorted(notes, key=lambda t: (position.get(t[2], len(diff_ids)), t[0], t[1], t[4]))]
     counted = len({(f["dependency"]["name"], f["dependency"]["version"]) for f in findings if f["properties"]["canyon"]["severity"] in ("critical", "high")})
@@ -4428,6 +4429,7 @@ def seam3_platform(snap):
             ("a lifecycle label that does not parse", lambda d: d["image"].update(lifecycle_metadata='{"runImage":')),
             ("an image with no lifecycle label", lambda d: d["image"].pop("lifecycle_metadata")),
             ("a run image's top layer that is not the image's", lambda d: d["image"].update(lifecycle_metadata=d["image"]["lifecycle_metadata"].replace('"topLayer":"sha256:2222', '"topLayer":"sha256:9222'))),
+            ("a run image's top layer named twice", lambda d: (d["image"]["diff_ids"].append(d["image"]["diff_ids"][1]), d["image_read"]["layers"].append(d["image_read"]["layers"][1]))),
             ("a database built after the read", lambda d: d["matches"][0]["answer"].update(db_built_at="2026-10-15T09:00:01Z")),
             ("an image scan listing nothing of Canyon's", lambda d: d["image"]["sbom"].update(components=[c for c in d["image"]["sbom"]["components"] if c["type"] != "library"])),
             ("a 6-day-old match read as current", lambda d: d.update(stale))):
@@ -4437,6 +4439,10 @@ def seam3_platform(snap):
         PLATFORM_RUNTIMES.discard("paketo-buildpacks/npm-install")
         if not found:
             errors.append(f"selftest: the platform fixture with {name} was not refused")
+    repeat = copy.deepcopy(doc)  # an image that repeats a layer reads as it does without the repeat, listed at each place (#267)
+    repeat["image"]["diff_ids"].append(repeat["image"]["diff_ids"][2])
+    repeat["image_read"]["layers"].append(repeat["image_read"]["layers"][2])
+    errors.extend(f"platform: an image that repeats a layer: {e}" for e in problems(repeat))
     if not platform_row_errors("selftest", {**doc["receipt_row"], "passed": True, "why": "no known-vulnerable package with a published fix, in the system libraries and build tools Canyon adds", "read_at": later}):
         errors.append("selftest: a receipt row that passes on a 6-day-old match was not refused")
     image_elsewhere = copy.deepcopy(first)
@@ -4509,7 +4515,7 @@ def built_app_read(doc, approved=frozenset()):
     layer_of = lambda c: prop(c, "aquasecurity:trivy:LayerDiffID")
     packages = [(c, layer_of(c), platform_class(owners.get(layer_of(c)), prop(c, "aquasecurity:trivy:PkgType"), c.get("purl")))
                 for c in img["sbom"]["components"] if c["type"] == "library" and layer_of(c) in owners]
-    layers = [d for d in diff_ids if any(layer == d and cls in BUILT_APP_CLASSES for _, layer, cls in packages)]
+    layers = [d for d in dict.fromkeys(diff_ids) if any(layer == d and cls in BUILT_APP_CLASSES for _, layer, cls in packages)]
     newest = {}
     for m in doc["matches"]:
         if m["diff_id"] not in newest or m["answer"]["db_built_at"] > newest[m["diff_id"]]["answer"]["db_built_at"]:

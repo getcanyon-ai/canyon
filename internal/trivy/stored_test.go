@@ -23,18 +23,22 @@ func component(ref, typ, name, purl, layer string) Component {
 	return c
 }
 
-// An image's diff IDs read whole only as sha256: and 64 lowercase hex, each named once.
+// An image's diff IDs read whole only as sha256: and 64 lowercase hex; one named twice is an image that
+// repeats a layer, and reads (#267). Its layers are the distinct diff IDs, bottom first.
 func TestDiffIDsRead(t *testing.T) {
 	for ids, want := range map[string]bool{
 		base + " " + top:                      true,
 		"":                                    true,
-		base + " " + base:                     false,
+		base + " " + top + " " + base:         true,
 		strings.ToUpper(base[7:]) + " " + top: false,
 		"sha512:00 " + top:                    false,
 	} {
 		if got := DiffIDsRead(strings.Fields(ids)); got != want {
 			t.Errorf("%q: %v, want %v", ids, got, want)
 		}
+	}
+	if got := Layers([]string{base, top, base, top}); !slices.Equal(got, []string{base, top}) {
+		t.Errorf("the layers of an image that repeats both: %v", got)
 	}
 }
 
@@ -91,6 +95,13 @@ func TestPackagesAndTheLayersARematchCovers(t *testing.T) {
 	}
 	if got := Covered([]string{base, top}, pkgs, true); !slices.Equal(got, []string{base, top}) { // deps.known-vuln placed before production reads the app's layers too
 		t.Fatalf("covered with the app's layers: %v, want both", got)
+	}
+	repeated := []string{base, top, base} // an image that repeats a layer: one layer, its packages listed once (#267)
+	if got := Packages(repeated, map[string]string{base: RunImage, top: App}, layers); len(got) != 2 {
+		t.Fatalf("a repeated layer's packages, listed once: %+v", got)
+	}
+	if got := Covered(repeated, pkgs, true); !slices.Equal(got, []string{base, top}) {
+		t.Fatalf("a repeated layer covered once: %v", got)
 	}
 }
 

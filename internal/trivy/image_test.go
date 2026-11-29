@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -60,6 +61,16 @@ func TestPlatformClassOwnersFromTheLifecycleLabel(t *testing.T) {
 	ownerless := strings.Replace(label, `"app":[{"sha":"`+layer("6")+`"}]`, `"app":[{"sha":"`+layer("6")+`"},{"sha":"`+layer("1")+`"},{"sha":"`+layer("2")+`"}]`, 1)
 	if ownerless == label {
 		t.Fatal("the golden's label names its app layer otherwise")
+	}
+	again := append(slices.Clone(diffIDs), layer("8")) // the image repeats its config layer: one layer, owned as before (#267)
+	if got, ok := Owners(again, label); !ok || !maps.Equal(got, want) {
+		t.Fatalf("an image that repeats a layer: %v, %v", got, ok)
+	}
+	if got, _ := Owners(append(slices.Clone(diffIDs), layer("1")), label); got[layer("1")] != RunImage { // the label names its second place nothing else
+		t.Fatalf("a run-image layer repeated above the run image is owned by %q", got[layer("1")])
+	}
+	if owners, ok := Owners(append(slices.Clone(diffIDs), layer("2")), label); ok { // where the run image ends cannot be told
+		t.Fatalf("a run image top layer named twice read as %v", owners)
 	}
 	for name, bad := range map[string]string{
 		"no label":                                  "",

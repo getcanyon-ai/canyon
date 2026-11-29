@@ -77,10 +77,22 @@ type storedReport struct {
 // diffID is a layer's diff ID as trivy and the image config write it.
 var diffID = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
-// DiffIDsRead is whether an image's diff IDs read whole: each sha256: and 64 lowercase hex, none twice.
+// DiffIDsRead is whether an image's diff IDs read whole: each sha256: and 64 lowercase hex. One may be named
+// twice: an image's config repeats a layer of the same bytes (#267), which Layers reads once.
 func DiffIDsRead(ids []string) bool {
-	return len(slices.Compact(slices.Sorted(slices.Values(ids)))) == len(ids) &&
-		!slices.ContainsFunc(ids, func(d string) bool { return !diffID.MatchString(d) })
+	return !slices.ContainsFunc(ids, func(d string) bool { return !diffID.MatchString(d) })
+}
+
+// Layers are an image's distinct diff IDs, bottom first: a layer the image names twice is one layer, its
+// packages listed and matched once (contracts/finding.md, Whose layer).
+func Layers(diffIDs []string) []string {
+	var out []string
+	for _, d := range diffIDs {
+		if !slices.Contains(out, d) {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // DecodeComponents is a stored list of components; false when it is not one, null included, or when any
@@ -144,7 +156,7 @@ type Package struct {
 // layer's owner (owners as Owners answers them).
 func Packages(diffIDs []string, owners map[string]string, layers map[string][]Component) []Package {
 	var out []Package
-	for _, d := range diffIDs {
+	for _, d := range Layers(diffIDs) {
 		for _, c := range layers[d] {
 			if c.Type == "library" {
 				out = append(out, Package{c, d, Class(owners[d], c.Prop("aquasecurity:trivy:PkgType"), c.PURL)})
@@ -159,7 +171,7 @@ func Packages(diffIDs []string, owners map[string]string, layers map[string][]Co
 // reads them for a project that places it before production (contracts/finding.md, The built app).
 func Covered(diffIDs []string, pkgs []Package, app bool) []string {
 	var out []string
-	for _, d := range diffIDs {
+	for _, d := range Layers(diffIDs) {
 		if slices.ContainsFunc(pkgs, func(p Package) bool { return p.Layer == d && (app || p.Class != "app") }) {
 			out = append(out, d)
 		}

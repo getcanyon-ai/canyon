@@ -160,7 +160,7 @@ func packagesOf(ctx context.Context, q querier, project, digest string) ([]trivy
 	}); err != nil {
 		return nil, false, err
 	}
-	if !whole || len(layers) != len(diffIDs) {
+	if !whole || len(layers) != len(trivy.Layers(diffIDs)) {
 		return nil, false, nil
 	}
 	return trivy.Packages(diffIDs, owners, layers), true, nil

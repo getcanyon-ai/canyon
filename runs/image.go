@@ -334,7 +334,7 @@ func imageOf(res executor.ScanResult) (storedImage, error) {
 	if _, ok := trivy.DecodeComponents(img.Unplaced); !ok {
 		return storedImage{}, errors.New("a component without its bom-ref, type or name")
 	}
-	for _, d := range res.DiffIDs {
+	for _, d := range trivy.Layers(res.DiffIDs) { // a layer the image names twice, stored once (#267)
 		raw, err := json.Marshal(append([]json.RawMessage{}, layers[d]...)) // a layer holding no package is stored with none
 		if err != nil {
 			return storedImage{}, err

@@ -145,7 +145,7 @@ func (p *Pipeline) runImageToMatch(ctx context.Context, digest string) (*rescanI
 	}); err != nil {
 		return nil, false, err
 	}
-	if !whole || len(layers) != len(diffIDs) {
+	if !whole || len(layers) != len(trivy.Layers(diffIDs)) {
 		return nil, false, nil
 	}
 	img := rescanImage{Digest: digest, RunImage: true}

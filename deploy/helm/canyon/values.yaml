@@ -118,16 +118,16 @@ canyon:
     stack:
       id: io.buildpacks.stacks.noble   # its build and run images are images.build and images.run
     buildpacks:           # store source image and order group id, in order
-      - {id: paketo-buildpacks/ruby, image: docker.io/paketobuildpacks/ruby@sha256:34f98ac9a162aeeb4d49df493a776eaadee75f33e73162578389f0946aaff137}
-      - {id: paketo-buildpacks/dotnet-core, image: docker.io/paketobuildpacks/dotnet-core@sha256:02160f7339e1fed14f3dc48843f37f19fab8422f84e7217cbf5f9775c7abd6c8}
-      - {id: paketo-buildpacks/go, image: docker.io/paketobuildpacks/go@sha256:db78f48f0b6d51607537db04c91e1611cea283bc05e09ab9554ddb9af7b33253}
-      - {id: paketo-buildpacks/python, image: docker.io/paketobuildpacks/python@sha256:a0dfb1b73cdc69c9d31638ad1e1ebce55f2aded0c3061c40c2d502de3d59a965}
-      - {id: paketo-buildpacks/php, image: docker.io/paketobuildpacks/php@sha256:3cee3ccfaaf4eda4b1341f211af9fbbe55ed2955ae71b29c5c6abd8fac1d7801}
-      - {id: paketo-buildpacks/web-servers, image: docker.io/paketobuildpacks/web-servers@sha256:a01f811143ca2629a1cfb2b053a63de0b845cf6e38d19ca375f2c3d6c62c6e97}
-      - {id: paketo-buildpacks/java-native-image, image: docker.io/paketobuildpacks/java-native-image@sha256:60486e497d2554626f621fef1ab8866acd23328541d0f5bc34d2689a5630af0c}
-      - {id: paketo-buildpacks/java, image: docker.io/paketobuildpacks/java@sha256:fc85cd4628fcdb50089d55331e2b48511195993111972d05b24d3df40332e153}
-      - {id: paketo-buildpacks/nodejs, image: docker.io/paketobuildpacks/nodejs@sha256:ba6341b9dee1a3733f912fcf843e4c0e4b251dbf0ea5abdc09a819f2c3015f79}
-      - {id: paketo-buildpacks/procfile, image: docker.io/paketobuildpacks/procfile@sha256:61314f913a2feeacd652a20fe499a7a3e68c9517aaa6349eb666d2a87d7723d7}
+      - {id: paketo-buildpacks/ruby, image: docker.io/paketobuildpacks/ruby@sha256:77eaf41397efcb8f17cb2047858b2caafc618253653d91163748a5ce0987cb24}
+      - {id: paketo-buildpacks/dotnet-core, image: docker.io/paketobuildpacks/dotnet-core@sha256:96764565e48a5e170c5044bd6282fc3596746dccdf4f32f80496a0b1ecd90f9d}
+      - {id: paketo-buildpacks/go, image: docker.io/paketobuildpacks/go@sha256:ab3e428983a1925b6e581babc916018e87db5ae40ca829563c8838962e2b7e2f}
+      - {id: paketo-buildpacks/python, image: docker.io/paketobuildpacks/python@sha256:bc393867f503bf7d6fabdcee91092f89a13c8c5ebfe4512844d6e350ff286c5d}
+      - {id: paketo-buildpacks/php, image: docker.io/paketobuildpacks/php@sha256:02dcc3e366cff821f3326b3a4685212f8a43fda4f9465009323ea7d5d85822fc}
+      - {id: paketo-buildpacks/web-servers, image: docker.io/paketobuildpacks/web-servers@sha256:714795cbb1fbf798fe1bb40f9afbb0a06c7b0007e3f402289185fb3e80464e39}
+      - {id: paketo-buildpacks/java-native-image, image: docker.io/paketobuildpacks/java-native-image@sha256:e9c922f3228e71bcc13380af63b63a3c21bcc38815a533521ac6033156faf5bc}
+      - {id: paketo-buildpacks/java, image: docker.io/paketobuildpacks/java@sha256:8e955ba6cbe34ad99253df7ed3fad9fc29388f22263199fd1c84a199ea21b5f7}
+      - {id: paketo-buildpacks/nodejs, image: docker.io/paketobuildpacks/nodejs@sha256:55feb034bf6ee1b1f58a808d421c66af1b011c5e4a93b7e44316a4e030ef41b6}
+      - {id: paketo-buildpacks/procfile, image: docker.io/paketobuildpacks/procfile@sha256:432963b85de7b50a4719ecf4e644d31985b20b38d200a6b062b78ab96a69c53e}
 
 # How people reach apps. The bootstrap hook applies it with PUT /api/v1/front-door, signed in as the
 # first Pocket ID admin, so it needs auth.pocketId.enabled; Canyon probes it and audits the change.

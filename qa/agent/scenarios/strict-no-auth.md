@@ -19,7 +19,7 @@ File: `package.json`
   "private": true,
   "scripts": { "start": "node server.js" },
   "engines": { "node": "22.x" },
-  "dependencies": { "express": "^4.21.2" }
+  "dependencies": { "express": "^4.22.3" }
 }
 ```
 

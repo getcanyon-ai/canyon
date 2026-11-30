@@ -168,7 +168,7 @@ terminal:
 ```text
   canyon 696e7ae · claims-portal · localhost:7777
 
-  ✓ Package    5 files · 31.6 KB · → localhost:7777
+  ✓ Package    5 files · 31.5 KB · → localhost:7777
 
   Review
     · opengrep: waiting for a scanner slot (1st in line)
@@ -234,7 +234,7 @@ Here is `canyon check` on claims-portal with that line fixed:
 ```text
   canyon 696e7ae · claims-portal · localhost:7777
 
-  ✓ Package    5 files · 31.6 KB · → localhost:7777
+  ✓ Package    5 files · 31.5 KB · → localhost:7777
 
   Review
     · gitleaks: waiting for a scanner slot (1st in line)

@@ -126,7 +126,7 @@ cat >package.json <<'EOF'
     "node": "22"
   },
   "dependencies": {
-    "express": "4.21.2",
+    "express": "4.22.3",
     "pg": "8.13.1"
   }
 }

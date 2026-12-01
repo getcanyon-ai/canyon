@@ -5,6 +5,9 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Preferences } from "../api";
 import { S } from "../strings";
+
+// A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (#372).
+const whole = (line: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === line;
 import { OrganisationSettings, PeopleSettings } from "./OrgSettings";
 
 // Every address, domain and variable on this page comes from the golden at runtime; nothing here
@@ -262,7 +265,7 @@ describe("Settings › General and People", () => {
   it("without a licence, an admin may clear the groups claim but not set or change it", async () => {
     const sent = server({ body: ADMIN }, LAPSED);
     show({ ...ADMIN, groups_claim: "groups" });
-    expect(await region("Groups").findByText(S.licenceRequiredGroups)).toBeTruthy();
+    expect(await region("Groups").findByText(whole(S.licenceRequiredGroups))).toBeTruthy();
     expect(region("Groups").getByText(S.enterprise)).toBeTruthy();
     expect(region("Groups").queryByRole("textbox")).toBeNull();
     expect(region("Groups").getByText("groups")).toBeTruthy();
@@ -343,12 +346,13 @@ describe("Settings › People, the security responders", () => {
     expect(region(RESPONDERS).getByRole("textbox", { name: "Responder 1" })).not.toBe(document.activeElement);
   });
 
-  // An admin or a responder approves a blocking finding: the admins' note never says everyone else does.
-  it("the admins' note says who approves a blocking finding", () => {
+  // An admin or a responder approves a blocking finding, a read-only member deploys nothing, and Guardrails holds rules
+  // (#277): the admins' note says each as it is (wave 1).
+  it("the admins' note says who approves a blocking finding, and that read-only members only open an app", () => {
     show(ADMIN);
     const admins = region("Who administers Canyon");
-    expect(admins.queryByText(/Everyone else deploys, promotes and approves/)).toBeNull();
-    expect(admins.getByText("Admins change these settings and the policies. Everyone else deploys and promotes; only an admin or a security responder approves a blocking finding.")).toBeTruthy();
+    expect(admins.queryByText(/Everyone else deploys/)).toBeNull();
+    expect(admins.getByText("Admins change these settings and the rules. On each app, its owners and contributors deploy and promote it, its read-only members can only open it, and only an admin or a security responder approves a blocking finding.")).toBeTruthy();
   });
 
   it("an admin reads who the responders are, by address and by claim, and what they may do", () => {

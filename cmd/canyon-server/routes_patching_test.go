@@ -81,6 +81,37 @@ func TestFleetApprovalAdminBrowserOnly(t *testing.T) {
 }
 
 // With sign-in off nobody can decide a patch approval, so the Platform rows are not served.
+// While the org's patching is off, the fleet approval is refused 409 patching_off and writes nothing, an approved
+// identity's too: its counts are the last plan's from before patching went off (#323). Once patching is on, the same
+// approval goes through.
+func TestFleetApprovalRefusedWhilePatchingIsOff(t *testing.T) {
+	pool, ctx, base, browser, _, deploy := patchHost(t)
+	passedPatch(t, ctx, pool, deploy, "gr_patcha", "6a")
+	at := base + identitiesAt + "/" + patchIdentity + "/approve"
+	const off = `{"error":"patching_off","message":"Turn on patching first: approving a patch for every app works only while Canyon patches apps."}`
+	if _, err := pool.Exec(ctx, "UPDATE org_preferences SET patching = 'off'"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := do(t, browser, http.MethodPost, at, approveReason); got != 409 || lastBody != off {
+		t.Fatalf("approving while patching is off: %d %s", got, lastBody)
+	}
+	if n := count(t, ctx, pool, "SELECT count(*) FROM patch_identities WHERE approved_at IS NOT NULL") + count(t, ctx, pool, "SELECT count(*) FROM audit_events WHERE action = 'approve patch identity'"); n != 0 {
+		t.Fatalf("a refused approval wrote %d rows", n)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE org_preferences SET patching = 'ask'"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := do(t, browser, http.MethodPost, at, approveReason); got != 200 {
+		t.Fatalf("approving once patching is on: %d %s", got, lastBody)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE org_preferences SET patching = 'off'"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := do(t, browser, http.MethodPost, at, approveReason); got != 409 || lastBody != off {
+		t.Fatalf("an approved identity while patching is off: %d %s", got, lastBody)
+	}
+}
+
 func TestPatchingIdentitiesNeedSignIn(t *testing.T) {
 	_, _, base, c := withProject(t)
 	for _, step := range []struct{ method, path string }{{http.MethodGet, ""}, {http.MethodPost, "/" + patchIdentity + "/approve"}, {http.MethodPost, "/" + patchIdentity + "/resume"}} {

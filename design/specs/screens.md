@@ -381,8 +381,9 @@ who administers Canyon, the security responders — to an admin alone, since the
 keys to nobody else: `Security responders can stop any app's production and approve its blocking
 findings. They never deploy, promote or change secrets.`, the responders by address, and the claim and
 value that name them, set both or neither (amended 2026-10-14, #2068); the admins' note under who
-administers Canyon reads `Admins change these settings and the policies. Everyone else deploys and
-promotes; only an admin or a security responder approves a blocking finding.`, and an address list's
+administers Canyon reads `Admins change these settings and the rules. On each app, its owners and contributors
+deploy and promote it, its read-only members can only open it, and only an admin or a security responder approves a
+blocking finding.` (amended 2026-12-01, wave 1), and an address list's
 *Add* puts the cursor in the row it adds, a field wide enough for a whole address (amended 2026-10-15,
 #2258) — and the groups claim; on a host with sign-in off, one line saying so and no
 form), **Agents** (`#/settings/agents`: *Connect an agent*, then *Signed in now*, the sessions list),

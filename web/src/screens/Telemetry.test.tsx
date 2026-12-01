@@ -34,6 +34,8 @@ function host(state: TelemetryState, page: FleetPage = fleet, record: Preference
   }));
   return calls;
 }
+const pretty = (sent: string) => JSON.stringify(JSON.parse(sent), null, 2); // a report one field to a line, as the page draws it
+const asIs = { normalizer: getDefaultNormalizer({ trim: false, collapseWhitespace: false }) }; // every space and line, as drawn
 const telemetryCalls = (calls: ReturnType<typeof host>) => calls.filter((c) => c.url.startsWith("/api/v1/telemetry"));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.location.hash = ""; });
@@ -56,7 +58,7 @@ describe("Settings › Telemetry", () => {
     const calls = host({ ...on, enabled: false, off_because: "unreachable", last_sent_at: null, last_report: null });
     render(<TelemetrySettings />);
     await screen.findByText(S.telemetryOffUnreachable);
-    expect(screen.getByText(asSent)).toBeTruthy();
+    expect(screen.getByText(pretty(asSent), asIs)).toBeTruthy();
     expect(screen.getByText(S.telemetryNotSent)).toBeTruthy();
     expect(telemetryCalls(calls).map((c) => c.method)).toEqual(["GET"]); // a read, and nothing said about having seen it
     expect(screen.getByRole("link", { name: S.telemetryFields }).getAttribute("href")).toBe("https://www.getcanyon.ai/docs/org/usage-reports/");
@@ -92,7 +94,23 @@ describe("Settings › Telemetry", () => {
     host({ ...on, enabled: true, off_because: undefined, last_sent_at: new Date(Date.now() - 3 * 3600_000).toISOString(), last_report: asSent });
     render(<TelemetrySettings />);
     await screen.findByText(S.telemetryLast.replace("<when>", "3 hours ago"));
-    expect(screen.getAllByText(asSent)).toHaveLength(2);
+    expect(screen.getAllByText(pretty(asSent), asIs)).toHaveLength(2);
+  });
+
+  // Above the reports, what is sent, how often and when it last went, in words; the reports below, one field to a line
+  // in a box that scrolls (wave 1).
+  it("sums up what is sent, how often and when last, above the reports in a scroll box", async () => {
+    host({ ...on, enabled: true, off_because: undefined, last_sent_at: new Date(Date.now() - 3 * 3600_000).toISOString(), last_report: asSent });
+    render(<TelemetrySettings />);
+    expect(await screen.findByText(S.telemetrySummary)).toBeTruthy();
+    expect(screen.getByText(S.telemetryLastSent.replace("<when>", "3 hours ago"))).toBeTruthy();
+    const box = screen.getAllByText(pretty(asSent), asIs)[0]!;
+    expect(box.className.split(" ")).toEqual(expect.arrayContaining(["overflow-auto", "max-h-80"]));
+    cleanup();
+    host({ ...on, enabled: true, off_because: undefined, last_sent_at: null, last_report: null });
+    render(<TelemetrySettings />);
+    expect(await screen.findByText(S.telemetrySummary)).toBeTruthy();
+    expect(screen.getAllByText(S.telemetryNotSent)).toHaveLength(1);
   });
 
   it("is an admin's page: a member sees no Telemetry tab and the page never calls the routes", async () => {
@@ -107,14 +125,20 @@ describe("Settings › Telemetry", () => {
 });
 
 describe("the report as sent", () => {
-  it("shows the next report and the last one sent exactly as the host's strings hold them, never re-written", async () => {
-    // the host answers each report as a string of the send's bytes: spacing JSON.stringify would change stays
+  it("shows each report's fields in the order and with the values the host's strings hold, one to a line", async () => {
+    // the host answers each report as a string of the send's bytes: its keys keep their order, its values theirs
     const next = '{"version":"v0.9.0", "apps":7,"checks":{"passed":12,  "advisory":1,"blocked":3}}';
     const last = '{"apps": 6,"version":"v0.9.0"}';
     host({ ...on, enabled: true, off_because: undefined, report: next, last_sent_at: "2026-11-12T09:00:00Z", last_report: last });
     render(<TelemetrySettings />);
-    const exact = { normalizer: getDefaultNormalizer({ trim: false, collapseWhitespace: false }) }; // every space, as sent
-    await screen.findByText(next, exact);
-    expect(screen.getByText(last, exact)).toBeTruthy();
+    const exact = { normalizer: getDefaultNormalizer({ trim: false, collapseWhitespace: false }) }; // every space, as drawn
+    await screen.findByText('{\n  "version": "v0.9.0",\n  "apps": 7,\n  "checks": {\n    "passed": 12,\n    "advisory": 1,\n    "blocked": 3\n  }\n}', exact);
+    expect(screen.getByText('{\n  "apps": 6,\n  "version": "v0.9.0"\n}', exact)).toBeTruthy();
+  });
+
+  it("shows a report it can't read as JSON as the host's string holds it", async () => {
+    host({ ...on, enabled: true, off_because: undefined, report: "not json", last_sent_at: null, last_report: null });
+    render(<TelemetrySettings />);
+    expect(await screen.findByText("not json")).toBeTruthy();
   });
 });

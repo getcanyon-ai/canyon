@@ -34,12 +34,15 @@ export const unlocks = (licence: LicenceState | null, feature: LicenceFeature) =
 // EnterpriseBadge is the mark beside a feature that needs Canyon Enterprise.
 export const EnterpriseBadge = () => <Pill tone="beta">{S.enterprise}</Pill>;
 
-// EnterpriseLine stands in place of an action the licence doesn't unlock: the badge and the server's own words for it.
+// EnterpriseLine stands in place of an action the licence doesn't unlock: the badge and the server's own words for it,
+// where to add a licence a link (wave 1).
+const LICENCE = "Settings › Licence";
 export function EnterpriseLine({ feature }: { feature: LicenceFeature }) {
+  const [before, after] = REQUIRED[feature].split(LICENCE);
   return (
     <p className="flex flex-wrap items-center gap-2 text-md text-text-dim">
       <EnterpriseBadge />
-      <span>{REQUIRED[feature]}</span>
+      <span>{before}{after !== undefined && <><a className="text-link no-underline hover:underline" href="#/settings/licence">{LICENCE}</a>{after}</>}</span>
     </p>
   );
 }

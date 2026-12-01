@@ -3,9 +3,12 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EgressSetting, FrontDoorRead, Preferences, ProjectEgress } from "../api";
-import { PATCHING, S, SAVE } from "../strings";
+import { DATABASES, PATCHING, S, SAVE } from "../strings";
 // The yes of the question a change to how apps call out asks first (D16), whichever way it goes.
 const VIA_YES = new RegExp(`^(${S.viaYes}|${S.viaYesOff})$`);
+
+// A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (#372).
+const whole = (line: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === line;
 import { Settings } from "./Settings";
 
 // The contract's own front door: its PUT is what the form sends, its GET what the server answers.
@@ -199,6 +202,43 @@ describe("Settings' pages", () => {
     render(<Settings />);
     expect(await screen.findByText("An admin changes these settings.")).toBeDefined();
     expect(within(screen.getByRole("main")).queryByRole("button", { name: /^Save/ })).toBeNull();
+  });
+});
+
+// Every refusal a member meets in Settings names the org's admins by address, as the no-access page does (design/PERMISSIONS.md,
+// The model, Who to ask): admin_emails and bootstrap_admins together, sorted (wave 1).
+describe("Settings' refusals to a member", () => {
+  const ADMINS = "Admins: dana@meridian.example, founder@meridian.example.";
+  for (const [hash, lines] of [
+    ["general", ["An admin changes these settings."]],
+    ["people", ["An admin changes these settings."]],
+    ["patching", [S.patchingAdmin]],
+    ["github", [S.githubAdmin]],
+    ["outbound", [S.outboundAdmin]],
+    ["notifications", [S.integrationsAdmin]],
+    ["telemetry", [S.telemetryAdmin]],
+    ["licence", [S.licenceAdmin]],
+  ] as const) {
+    it(`${hash}: each refusal names the admins`, async () => {
+      window.location.hash = `#/settings/${hash}`;
+      server(golden.get, { status: 404 }, prefs.preferences_member);
+      render(<Settings />);
+      for (const line of lines) {
+        const said = (await screen.findByText(line)).closest("p")!;
+        expect(said.textContent).toBe(`${line} ${ADMINS}`);
+      }
+    });
+  }
+
+  // Hosting has an admin's line in each of its sections: the admins are named once, above them.
+  it("hosting: names the admins once, above its sections' lines", async () => {
+    window.location.hash = "#/settings/hosting";
+    server(golden.get, { status: 404 }, prefs.preferences_member);
+    render(<Settings />);
+    for (const line of [S.runAdmin, S.frontDoorAdmin, DATABASES.admin]) expect((await screen.findByText(line)).textContent).toBe(line);
+    const named = screen.getAllByText(ADMINS);
+    expect(named).toHaveLength(1);
+    expect(named[0]!.compareDocumentPosition(screen.getByText(S.runAdmin)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
@@ -1348,7 +1388,7 @@ describe("Settings › Outbound calls' mode", () => {
     const box = await page.findByRole("checkbox", { name: S.routesAdd });
     fireEvent.click(box);
     fireEvent.click(within(page.getByRole("group", { name: S.routesAskOff })).getByRole("button", { name: S.routesYesOff }));
-    expect(await page.findByText(S.licenceRequiredOutbound)).toBeDefined();
+    expect(await page.findByText(whole(S.licenceRequiredOutbound))).toBeDefined();
     expect(page.queryByRole("checkbox", { name: S.routesAdd })).toBeNull();
     expect(page.getByText(S.enterprise)).toBeDefined();
   });
@@ -1436,18 +1476,19 @@ describe("Settings › Patching", () => {
     const sent = patching({ ...admin, rebuilds: "off" }, { status: 200, body: { identities: [], run_image: null } }, lapsed);
     render(<Settings />);
     const section = within(await screen.findByRole("region", { name: /Patching/ }));
-    expect(await section.findByText(S.licenceRequiredPatching)).toBeDefined(); // rebuilds are off: no turning them on
+    expect(await section.findByText(whole(S.licenceRequiredPatching))).toBeDefined(); // rebuilds are off: no turning them on
+    expect(section.getAllByRole("link", { name: "Settings › Licence" })[0]!.getAttribute("href")).toBe("#/settings/licence"); // where to add one, a link (wave 1)
     expect(section.queryByRole("radio", { name: "Canyon rebuilds previews on newer Node.js, Python, Java and Go releases and asks before production" })).toBeNull();
     fireEvent.click(section.getByRole("radio", { name: "Canyon doesn't patch apps" }));
     fireEvent.click(within(section.getByRole("group", { name: PATCHING.askOff })).getByRole("button", { name: PATCHING.yesOff }));
     await waitFor(() => expect(sent("/api/v1/preferences").filter((call) => call.startsWith("PUT"))).toEqual(['PUT /api/v1/preferences {"patching":"off"}']));
-    expect(await section.findByText(S.licenceRequiredPatching)).toBeDefined();
+    expect(await section.findByText(whole(S.licenceRequiredPatching))).toBeDefined();
     expect(section.queryByRole("radio", { name: "Canyon patches previews and asks before production" })).toBeNull();
     cleanup();
     patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [], run_image: null } });
     render(<Settings />);
     expect(await screen.findByRole("radio", { name: "Canyon patches previews and asks before production" })).toBeDefined();
-    expect(screen.queryByText(S.licenceRequiredPatching)).toBeNull();
+    expect(screen.queryByText(whole(S.licenceRequiredPatching))).toBeNull();
   });
 
   it("an admin sees the switch, the system libraries image and the apps behind it, and a paused identity they resume", async () => {
@@ -1482,6 +1523,19 @@ describe("Settings › Patching", () => {
     await waitFor(() => expect(sent("/api/v1/preferences").filter((call) => call.startsWith("PUT"))).toEqual(['PUT /api/v1/preferences {"patching":"ask"}']));
     expect(await section.findByText(PATCHING.startsNext)).toBeDefined();
     expect(section.queryByText("Patching is off for this organization")).toBeNull();
+  });
+
+  // While patching is off, nothing plans: a card's counts are the last plan's from before, so it says so and offers no
+  // Resume or Approve for every app, which the server refuses (#323).
+  it("while patching is off, a card says its counts are from before, with no Resume or Approve for every app", async () => {
+    const sent = patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [paused], run_image: null } });
+    render(<Settings />);
+    const card = within(await screen.findByRole("group", { name: NEWEST }));
+    expect(card.getByText(PATCHING.offCard)).toBeDefined();
+    expect(card.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`)).toBeDefined(); // what happened stays
+    expect(card.queryByRole("button", { name: /^Resume/ })).toBeNull();
+    expect(card.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
+    expect(sent("/api/v1/patching/identities/")).toEqual([]);
   });
 
   it("an admin turns patching off, and the PUT names patching alone", async () => {

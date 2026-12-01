@@ -25,7 +25,7 @@ import (
 // stopped (#2271). Left at DBOS's default, a hash of the binary, every build would be a version of its
 // own. handOver moves queued work across versions. DBOS__APPVERSION and DBOS__VMID in the environment
 // would override this and the executor id; neither is ever set for the server.
-const durableVersion = "canyon-v13"
+const durableVersion = "canyon-v14"
 
 // workflowSets records, sorted, the workflows each application version names; a recorded set never
 // changes. Launch refuses a server whose workflows are not its version's set.
@@ -52,6 +52,10 @@ var workflowSets = map[string][]string{
 	// first (#269): a v12 tick a v13 server resumed would meet its journaled steps out of order, and the version keeps
 	// it from claiming one. Back, a queued tick handOver gives the release before runs as v12's did
 	"canyon-v13": {"build", "gate-run", "github-check", "github-keep", "image.sbom", "patch.rescan", "patch.watch", "release-remove", "scan"},
+	// patch.rescan reads and matches the run image before its rematches, where a v13 tick read it after them (#353): a v13
+	// tick a v14 server resumed would meet its journaled steps out of order, and the version keeps it from claiming one.
+	// Back, a queued tick handOver gives the release before runs as v13's did
+	"canyon-v14": {"build", "gate-run", "github-check", "github-keep", "image.sbom", "patch.rescan", "patch.watch", "release-remove", "scan"},
 }
 
 // beatEvery is how often a server writes its durable_executors row, and staleAfter how long another's

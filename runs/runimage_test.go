@@ -2,8 +2,12 @@ package runs
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -240,5 +244,89 @@ func TestARunImageNeverChecksAnApp(t *testing.T) {
 	}
 	if _, notFinished, _, _, ok := runImageScan(t, ctx, p, moved); !ok || notFinished != "timeout" {
 		t.Fatalf("the moved run image's scan: %q, stored %v", notFinished, ok)
+	}
+}
+
+// refusedBuilder is the executor's transport while its pod is replaced: GET /builder's first n connections are refused,
+// a dial of an address nothing listens on; every other call reaches the fake.
+type refusedBuilder struct {
+	closed string
+	n      atomic.Int32
+}
+
+func (r *refusedBuilder) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodGet && req.URL.Path == "/builder" && r.n.Add(-1) >= 0 {
+		req = req.Clone(req.Context())
+		req.URL.Host = r.closed
+	}
+	return http.DefaultTransport.RoundTrip(req)
+}
+
+func refuseBuilder(t *testing.T, n int32) {
+	t.Helper()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	r := &refusedBuilder{closed: gone.Listener.Addr().String()}
+	r.n.Store(n)
+	pipe.Executor.HTTP = &http.Client{Transport: r}
+}
+
+// A GET /builder that finds no executor, its pod replaced, is asked again while it comes back, and the tick still reads
+// and matches the run image; one that keeps failing drops nothing, the scan stored standing, where an executor that
+// answers and names no run image drops it (design/PATCHING.md §3.2; #353, where a refused /builder emptied
+// run_image_scans and Settings could not tell which system libraries apps use).
+func TestATickAsksAgainAnExecutorThatRefusedBuilder(t *testing.T) {
+	every, wait := runImageEvery, runImageWait
+	runImageEvery, runImageWait = 50*time.Millisecond, 2*time.Second
+	t.Cleanup(func() { runImageEvery, runImageWait = every, wait })
+	p, ctx, f := deploying(t, runstest.CleanGolden)
+	g := loadGolden(t)
+	rematching(t, f, g)
+	run := "sha256:" + strings.Repeat("c", 64) // the fake's GET /builder run_image
+	answer := g.runImageOf(t, "3.0.13-0ubuntu3.4")
+	f.RunImageAnswer.Store(&answer)
+	storedGolden(t, ctx, p, &g, freshImage(t, f)) // an image runs in a project whose rule is on
+	refuseBuilder(t, 1)
+	tick(t, time.Now())
+	if _, notFinished, matched, _, ok := runImageScan(t, ctx, p, run); !ok || notFinished != "" || !matched {
+		t.Fatalf("a /builder refused once: the run image stored %v, not finished %q, matched %v; want read and matched in the same tick", ok, notFinished, matched)
+	}
+	refuseBuilder(t, 1<<20) // the executor stays away past the wait
+	tick(t, time.Now())
+	if _, _, _, _, ok := runImageScan(t, ctx, p, run); !ok {
+		t.Fatal("a /builder that kept failing dropped the run image's scan: only an executor that answers naming none drops it")
+	}
+}
+
+// The tick reads the run image first, before any of its rematches: a fleet's rematches run past many intervals, and a
+// run image read at their end was lost with the tick (design/PATCHING.md §3.2; #353).
+func TestATickReadsTheRunImageBeforeItsRematches(t *testing.T) {
+	p, ctx, f := deploying(t, runstest.CleanGolden)
+	g := loadGolden(t)
+	rematching(t, f, g)
+	answer := g.runImageOf(t, "3.0.13-0ubuntu3.4")
+	f.RunImageAnswer.Store(&answer)
+	storedGolden(t, ctx, p, &g, freshImage(t, f))
+	var mu sync.Mutex
+	var order []string
+	note := func(what string) {
+		mu.Lock()
+		order = append(order, what)
+		mu.Unlock()
+	}
+	rematch := *f.Rematch.Load()
+	recorded := func(part []byte) executor.ScanResult { note("rematch"); return rematch(part) }
+	f.Rematch.Store(&recorded)
+	on := func(image string) {
+		if !strings.HasPrefix(image, "canyon/") {
+			note("run image")
+		}
+	}
+	f.OnImageScan.Store(&on)
+	tick(t, time.Now())
+	mu.Lock()
+	defer mu.Unlock()
+	if len(order) == 0 || order[0] != "run image" || !slices.Contains(order, "rematch") {
+		t.Fatalf("the tick's calls, in order: %q; want the run image read first, then the rematches", order)
 	}
 }

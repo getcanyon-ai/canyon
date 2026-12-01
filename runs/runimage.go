@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -22,25 +23,57 @@ func RunImageDigest(run string) string {
 	return ImageDigest(run)
 }
 
+// runImageEvery and runImageWait are how often, and how long, a GET /builder that finds no executor — its pod
+// replaced, say — is asked again (design/PATCHING.md §3.2; #353); variables so a test can lower them.
+var (
+	runImageEvery = 10 * time.Second
+	runImageWait  = 2 * time.Minute
+)
+
+// runImageNamed is GET /builder's run_image, asked again every runImageEvery for runImageWait while the call finds no
+// executor; any other failure, or one that outlasts the wait, is the call's error.
+func (p *Pipeline) runImageNamed(ctx context.Context) (string, error) {
+	until := time.Now().Add(runImageWait)
+	for {
+		run, err := p.Executor.RunImage(ctx)
+		var gone *executor.Gone
+		if !errors.As(err, &gone) || time.Now().Add(runImageEvery).After(until) {
+			return run, err
+		}
+		select {
+		case <-ctx.Done():
+			return "", ctx.Err()
+		case <-time.After(runImageEvery):
+		}
+	}
+}
+
 // rescanRunImage is a tick's read of the run image GET /builder names now (design/PATCHING.md §3.2): it
 // drops any other run image's scan, reads the image while no finished scan of its digest is stored whole —
 // one a layer of which the release before swept is dropped and read again — and matches its covered layers'
-// slices not matched yet this tick. An executor that names none, from before run_image, or that cannot tell
-// drops every run image's scan, so none is ever read stale. It answers the slices it matched.
+// slices not matched yet this tick. An executor that answers and names none, or none by digest, as one from before
+// run_image does, drops every run image's scan, so none is ever read stale; a call that fails drops nothing, after
+// runImageNamed asks again an executor it found away (#353). It answers the slices it matched.
 func (p *Pipeline) rescanRunImage(ctx context.Context, matched map[string]bool) ([]string, error) {
 	if p.Executor == nil {
 		return nil, errors.New("runs: no executor configured")
 	}
-	run, err := p.Executor.RunImage(ctx)
-	digest := RunImageDigest(run)
-	if err != nil || digest == "" {
+	run, err := p.runImageNamed(ctx)
+	if err != nil { // planted fault: a call that fails drops the scan stored, as before #353
 		if _, derr := p.Pool.Exec(ctx, "DELETE FROM run_image_scans"); derr != nil {
 			return nil, errors.Join(err, derr)
 		}
-		if err == nil && run != "" {
-			err = fmt.Errorf("GET /builder's run_image %q is no image by digest", run)
-		}
 		return nil, err
+	}
+	digest := RunImageDigest(run)
+	if digest == "" { // the executor answered and names none by digest: every run image's scan goes
+		if _, err := p.Pool.Exec(ctx, "DELETE FROM run_image_scans"); err != nil {
+			return nil, err
+		}
+		if run != "" {
+			return nil, fmt.Errorf("GET /builder's run_image %q is no image by digest", run)
+		}
+		return nil, nil
 	}
 	var finished bool
 	if err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {

@@ -74,6 +74,8 @@ async function finding(page: Page, who: string) {
     await expect(page.getByText(/^Every app carries RELEASE-WALK\.md/)).toHaveCount(0); // no finding: technical detail is contributor and above
     await expect(step).toHaveCount(0);
   } else {
+    // A finding that doesn't block is one line until it's opened (#366): open it by its summary, as a reader does, then its step shows.
+    await page.getByRole("article").filter({ has: step }).locator("summary").first().click();
     await expect(step).toBeVisible();
     // With production's approval asked, the page offers its one step, Review and approve, never a second Promote.
     await expect(page.getByText("Review and approve", { exact: true })).toBeVisible();

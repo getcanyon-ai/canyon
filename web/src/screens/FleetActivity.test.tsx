@@ -172,7 +172,7 @@ describe("the fleet's recent activity", () => {
       row("13:59", alice, "app_policy.set", { rule: "platform.known-vuln", state: { before: "advisory", after: "blocking" } }),
     ];
     expect(said(activity(events, "Meridian", NOW).lines)).toEqual([
-      "Alice Moreau|removed claims-portal's guardrail No known-vulnerable system libraries or build tools.|",
+      'Alice Moreau|removed claims-portal\'s guardrail "No known-vulnerable system libraries or build tools".|',
       "Alice Moreau|removed one of claims-portal's guardrails.|",
       "Alice Moreau|changed one of claims-portal's guardrails.|",
     ]);

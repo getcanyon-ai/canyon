@@ -1447,7 +1447,7 @@ export const SETUP = {
 // Guardrails › Rules (#277): a rule's change asks first under the rule, saying what it would keep from production today
 // (D16), in place of the save bars Policies and Pipeline had. `<rule>` is the rule's name.
 export const RULES = {
-  ask: "Change <rule>?",
+  ask: "Change \"<rule>\"?",
   now: "Change now",
   later: "Change in 14 days",
   // A held line past its first five apps (#327): how many more, and the button that names them all in place.
@@ -1524,8 +1524,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "start failed": "<version> didn't stay up after it started",
   "detect failed": "this host can't build <version>'s kind of app",
   "build had no room": "the cluster had no room to build <version>",
-  "policy.set": "set the policy <rule> to <state>",
-  "custom_rule.set": "saved version <number> of the custom rule <rule>",
+  "policy.set": "set the rule \"<rule>\" to <state>",
+  "custom_rule.set": "saved version <number> of the custom rule \"<rule>\"",
   "set playbook": "saved version <number> of the playbook <slug>",
   "restore playbook": "restored version <from> of the playbook <slug> as version <number>",
   "remove playbook": "removed the playbook <slug>",
@@ -1583,8 +1583,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "stop app": "held production: <reason>",
   "lift hold": "lifted the hold without starting production",
   // An app's own guardrail (contracts/routes.md, the app policies row), as the Audit page's verb says it (#2603).
-  "app_policy.set": "changed the app's guardrail <rule>",
-  "app_policy.remove": "removed the app's guardrail <rule>",
+  "app_policy.set": "changed the app's guardrail \"<rule>\"",
+  "app_policy.remove": "removed the app's guardrail \"<rule>\"",
   // Canyon's patches (design/PATCHING.md §0.1; #2603): its own rows, Canyon the actor, but patch prod, whose actor is
   // the person who approved it. <image> is how Settings › Patching names the identity: system libraries image <12 hex>.
   "patch preview": "patched <version> in preview",

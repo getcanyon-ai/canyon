@@ -158,7 +158,7 @@ export const folded = (event: AuditEvent) => event.action === "attach report" &&
 function placement(detail: Record<string, unknown>): string {
   const { before, after } = detail.production as { before?: unknown; after?: unknown };
   const changed = detail.before !== detail.after;
-  const it = changed ? "it" : `the policy ${ruleName(detail)}`;
+  const it = changed ? "it" : `the rule "${ruleName(detail)}"`; // a name inside a sentence is quoted
   const words = after === "off" ? AUDIT_PRODUCTION.removed : before === "off" ? AUDIT_PRODUCTION.placed : AUDIT_PRODUCTION.set;
   const said = words.replace("<it>", it).replace("<state>", () => stateWord(after));
   const set = (AUDIT_ACTIONS["policy.set"] ?? "").replace("<rule>", () => ruleName(detail)).replace("<state>", () => stateWord(detail.after));

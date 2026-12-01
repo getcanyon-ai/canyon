@@ -10,7 +10,7 @@ const dial = (page: Page) => row(page).getByRole("radiogroup", { name: rule, exa
 const pick = (page: Page, word: string) => dial(page).getByText(word, { exact: true }).click();
 const state = (page: Page, word: string) => dial(page).getByRole("radio", { name: word });
 // The question a change asks under its rule (D16), in place of a save bar.
-const question = (page: Page) => row(page).getByRole("group", { name: `Change ${rule}?` });
+const question = (page: Page) => row(page).getByRole("group", { name: `Change "${rule}"?` });
 
 journey("change a rule, then change it back", {
   given: async () => {

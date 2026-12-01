@@ -123,9 +123,9 @@ const asked = ({ rule, change }: Change) => {
   if (production === undefined) return `${rule.name}, ${turn(rule.state, state!)}`;
   const was = now(rule, "production");
   const preview = state ?? rule.state;
-  const there = production === "off" && was !== "off" ? `${rule.name} comes out of before production.`
-    : was === "off" && production !== "off" ? `${rule.name} ${preview === "off" ? "" : "also "}${DOES[production]} before production.`
-    : `${rule.name}, ${turn(was, production)} before production.`;
+  const there = production === "off" && was !== "off" ? `"${rule.name}" comes out of before production.`
+    : was === "off" && production !== "off" ? `"${rule.name}" ${preview === "off" ? "" : "also "}${DOES[production]} before production.`
+    : `"${rule.name}", ${turn(was, production)} before production.`;
   if (state !== undefined) return `${there} It is ${WORD[state]} before preview.`;
   return rule.state === "off" ? there : `${there} It stays ${WORD[rule.state]} before preview.`;
 };

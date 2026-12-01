@@ -681,6 +681,40 @@ Two columns. Left 62% is the gate. Right 38% is state and the promote decision. 
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
+### The release view (big move B; decided 2026-12-01, the owner)
+
+The page reads as a release, its sections as tabs, and replaces the single column above for a reader on the app's team
+(a contributor, an owner, an admin). A read-only member's and a responder's reduced page stay as they are, with no tabs,
+and someone with no access is sent to the no-access screen.
+
+- **Always visible, above the tabs:** the breadcrumb, the name, summary and owner, the access line (`Who can open it` ·
+  `Share`, Share an owner's and an admin's); the status band with its one primary action (Promote, asking once; Rotate the
+  key; Review and approve; Allow) and the needs band; and the environment strip, Preview and Production.
+- **Tabs**, each its own address, `#/apps/<id>/<tab>`, which the hash router serves without drawing the page anew; `#/apps/<id>`
+  is Overview and `#/apps/<id>?run=<run>` opens Review on that run; `#/apps/<id>/outbound` (an egress refusal's link) and
+  `#/apps/<id>/secrets?name=&env=` (`canyon_secret_link`'s) open their tabs, as before at their cards. The bar is labelled
+  `This app's sections`; the arrow keys move between tabs. A badge beside a tab counts what waits there:
+
+  | Tab | Badge | Holds |
+  |---|---|---|
+  | `Overview` (the default) | — | the versions on their way; `Review of <version>` with its verdict and one line a rule, `<rule> · <n> blocking` or `<rule> · <n> warnings` (`1 warning`), and `See the review`; System libraries as each environment's one sentence; `Recent activity`, the app's newest five rows on its trail with who and when, Canyon's own patches, reverts and promotions of its patch led by its mark and `Canyon` (what Canyon did, #366, folded in), to a reader the trail answers (contributor and up), nothing to one it refuses |
+  | `Review` | `<n> blocking` (red) or `<n> warnings` (`1 warning`) | the review in full, as before; System libraries in full |
+  | `Outbound` | `<n> refused` (red) | the Outbound card, and what the org's platform provided |
+  | `Secrets` | `<n>`, its secrets by name | the Secrets card |
+  | `Access` | `<n> request` / `<n> requests` (amber), its owners' and admins' | the Access card |
+  | `History` | — | Versions, reviews and activity, no longer folded; the reviews' columns `Blocks` and `Warnings` |
+  | `Settings` | — | an owner's and an admin's alone: `Where its code comes from` (the repository, auto-deploy, the hand-over), `Rename…` and `Delete app…`, each control keeping its own rule (D16) |
+
+- **The go-live rail, on every tab:** `Go-live checks for <version>` with Promote (disabled with its reason, D6) where the
+  band doesn't carry it, and What Canyon checked of the newest review, which no longer moves under the review's heading
+  when it found nothing (#2696). Sticky beside the tabs from 1200px; narrower, it stands under the environment strip on
+  Overview alone.
+- **One Disclosure** folds everything on the page that folds: a button that says whether it is open (`aria-expanded`),
+  its chevron turned when it is, what it folds hidden until then. It replaces the browser's own details, whose triangle
+  differs by browser. One the page names (what doesn't block) stays as this viewer left it, in this browser (D16:
+  collapse is navigation, never `Saved.`).
+- A contributor has no Settings tab: `Where its code comes from` stays under the name for them, as before.
+
 ### Renaming it (#1909)
 
 The header's ⋯ offers **Copy link** first, to everyone who opens the page, a read-only member and a responder
@@ -689,8 +723,9 @@ names it, never the page's own address with its pinned run or section, and says 
 `Couldn't copy. The browser did not allow it.` Until that URL is read it isn't offered. A link opened signed out comes
 back to the app after sign-in (A0), and one opened without access is the no-access screen.
 
-The header's ⋯ offers **Rename…** to the app's owners and admins, above **Delete app…**, and to nobody
-else. It opens a panel under the ⋯: `Name` and a field holding the current name, `Save` and `Cancel`,
+The Settings tab offers **Rename…** to the app's owners and admins, above **Delete app…**, and to nobody
+else (moved from the header's ⋯, big move B, 2026-12-01; the ⋯ keeps Copy link and taking an environment offline).
+It opens a panel under its button: `Name` and a field holding the current name, `Save` and `Cancel`,
 and under them `Only the name changes. Its address, canyon.toml and the CLI keep <id>.` Save sends
 `PUT /api/v1/projects/:id/name`; the page then reads the app again, so the title, the breadcrumb and
 the id beside the name (*Shared vocabulary*) follow. A refusal (`invalid_name`, `owner_required`)

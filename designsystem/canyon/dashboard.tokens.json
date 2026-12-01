@@ -70,18 +70,18 @@
 
   "size": {
     "$type": "dimension",
-    "$description": "Four sizes: 12, 13, 14 and 24px, and nothing on a screen under 12px. The other names alias the four until each screen's redesign PR (#1401) moves its classes onto them.",
+    "$description": "Six sizes, 12, 13, 14, 16, 20 and 24px, each larger than the one before, and nothing on a screen under 12px (#368; validate.py checks it). 2xs, xs, 3xl and 4xl alias the ends, so Tailwind's own sizes under those names never reach a screen.",
     "sm":    { "$value": "12px", "$description": "Small: pills, table heads, meta lines, captions." },
     "md":    { "$value": "13px", "$description": "Secondary: sub-lines, descriptions, help under a control." },
-    "base":  { "$value": "14px", "$description": "Body: text, table cells, buttons, and section headings in semibold." },
-    "title": { "$value": "24px", "$description": "Page titles." },
+    "base":  { "$value": "14px", "$description": "Body: text, table cells, buttons, and a heading inside a section, in semibold." },
+    "lg":    { "$value": "16px", "$description": "Section heads, in semibold." },
+    "xl":    { "$value": "20px", "$description": "Page titles, as title." },
+    "2xl":   { "$value": "24px", "$description": "The top of the scale." },
+    "title": { "$value": "{size.xl}", "$description": "Page titles: every h1." },
     "2xs":   { "$value": "{size.sm}" },
     "xs":    { "$value": "{size.sm}" },
-    "lg":    { "$value": "{size.base}" },
-    "xl":    { "$value": "{size.base}" },
-    "2xl":   { "$value": "{size.base}" },
-    "3xl":   { "$value": "{size.base}" },
-    "4xl":   { "$value": "{size.title}" }
+    "3xl":   { "$value": "{size.2xl}" },
+    "4xl":   { "$value": "{size.2xl}" }
   },
 
   "weight": {

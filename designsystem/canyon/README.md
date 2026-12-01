@@ -51,6 +51,10 @@ self-hosted faces (IBM Plex Sans, Space Grotesk, JetBrains Mono), and the Tailwi
 generated and committed, never hand-edited — `make tokens` rewrites it and `make tokens-check`
 reds on any drift, in CI and in `make preflight`. A wrong value is wrong in the token file.
 
+The type scale is six sizes, 12, 13, 14, 16, 20 and 24px (`sm`, `md`, `base`, `lg`, `xl`, `2xl`), each larger
+than the one before, which `validate.py` checks: no size name stands in for a size it isn't. Body is `base`, a
+section's head is `lg` in semibold, a page's title (`title`) is `xl`, and no head is larger than its page's title.
+
 Space Grotesk and JetBrains Mono are static instances of google/fonts' variable TTFs
 (`ofl/spacegrotesk` at 00a38a5, `ofl/jetbrainsmono` at 6e4b84c; fontTools' instancer and
 subsetter), cut to IBM Plex's character set, JetBrains Mono without its `calt` code ligatures so

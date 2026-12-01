@@ -4,7 +4,7 @@ import { FLEET } from "../strings";
 import { Button } from "../ui/Button";
 import { AdminFields, domainOf, OrganisationFields, SignInFields, useOrgDraft } from "./OrgSettings";
 
-const H2 = "mt-5 text-2xl font-semibold";
+const H2 = "mt-5 text-lg font-semibold";
 const NOTE = "mt-2 text-md text-text-dim";
 const ROW = "text-xs tracking-caps text-text-faint uppercase";
 
@@ -79,7 +79,7 @@ export function Onboarding({ record, done }: { record: Preferences; done: () => 
   return (
     <main className="mx-auto max-w-[680px] px-8 pt-8 pb-24 max-[860px]:px-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-4xl font-semibold tracking-tight">Set up Canyon</h1>
+        <h1 className="text-title font-semibold tracking-tight">Set up Canyon</h1>
         <span className="text-md text-text-dim">{`${step} of ${STEPS.length}`}</span>
       </div>
       {/* a first admin meets this knowing nothing of Canyon: what it is, and the four steps (the UX review) */}

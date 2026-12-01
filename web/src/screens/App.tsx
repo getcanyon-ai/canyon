@@ -462,7 +462,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
   // The version the review section shows: a pinned run's own once it is read — a check's as a check — else the newest (#2696).
   const titled = pinned === null ? newest : pinnedOwn?.check === true ? "a check" : pinnedName ?? (reading === null ? null : version(reading.package, named(reading.package)));
   // The story of a fix (#2696): once the newest version's own review passed, the run before this version's runs — never
-  // a check's or a pull request's — when it was blocked, and whether this version fixed it. Told only of the version
+  // a check's, a pull request's or Canyon's patch run — when it was blocked, and whether this version fixed it. Told only of the version
   // uploaded just before this one, and one production never ran: a rollback review reviews only a version production ran
   // (contracts/routes.md, rollback_to) and the runs list does not say which runs are one, so where one might be, nothing
   // is said. Fixed only where this review proves it (provesFixed), never where it left something unchecked.
@@ -476,7 +476,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
     void (async () => {
       const [{ runs }, { packages }] = await Promise.all([listRuns(id, null), listPackages(id, null)]);
       const at = runs.findIndex((row) => row.id === passed.id);
-      const before = at < 0 ? undefined : runs.slice(at + 1).find((row) => row.package !== passed.package && row.check !== true && row.pull_request === undefined);
+      const before = at < 0 ? undefined : runs.slice(at + 1).find((row) => row.package !== passed.package && row.check !== true && row.pull_request === undefined && row.kind !== "patch");
       const previous = packages[0]?.id === passed.package ? packages[1]?.id : undefined;
       const ran = ranThere.current;
       if (before === undefined || before.package !== previous || ran === undefined || ran.some((one) => one.package === before.package)) return;

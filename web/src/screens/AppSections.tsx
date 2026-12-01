@@ -145,7 +145,7 @@ export function AppSections({ project, envs, refreshed }: { project: AppRead; en
               try {
                 while (runs.next !== null && read.packages.some((one) => !runs.of.has(one.id))) {
                   const page = await listRuns(project.id, runs.next ?? null);
-                  for (const one of page.runs) if (!runs.of.has(one.package)) runs.of.set(one.package, one);
+                  for (const one of page.runs) if (one.kind !== "patch" && !runs.of.has(one.package)) runs.of.set(one.package, one); // a patch run is Canyon's, never a version's review (#362)
                   runs.next = page.next;
                   if ((page.runs.at(-1)?.started_at ?? "") < oldest) break;
                 }
@@ -184,7 +184,7 @@ export function AppSections({ project, envs, refreshed }: { project: AppRead; en
                 {row.newest && (row.state === "clean" || row.approved === true) && <Button size="sm" onClick={() => void deployPR(row)}>{S.prDeploy}</Button>}
                 {deploying?.run === row.id && <span role="status" className="text-sm text-text-dim">{deploying.said}</span>}
               </span>
-            ) : <a className="text-link no-underline hover:underline" href={reviewOf(row)}>{version(row.package, row.label)}</a>, result(row), row.blocking, row.warnings, row.started_by === null ? "Canyon (automatic)" : <Actor actor={row.started_by} />, <Age at={row.started_at} long />]}
+            ) : <a className="text-link no-underline hover:underline" href={reviewOf(row)}>{row.kind === "patch" ? `${version(row.package, row.label)} · patched by Canyon` : version(row.package, row.label)}</a>, result(row), row.blocking, row.warnings, row.started_by === null ? "Canyon (automatic)" : <Actor actor={row.started_by} />, <Age at={row.started_at} long />]}
             empty="Not reviewed yet."
           />
         )}

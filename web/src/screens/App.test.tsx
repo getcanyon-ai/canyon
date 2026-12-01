@@ -1871,6 +1871,24 @@ describe("the app page", () => {
     expect(within(row).getAllByRole("cell")[1]!.textContent).toBe("Failed · no buildpack on this host recognised the package");
   });
 
+  // Canyon's patch runs are its own rows of Reviews: the version patched by Canyon, linked to the run, and a failed
+  // one's reason in words (design/EXPERIENCE.md, a patch run's row; #362).
+  it("names a patch run as Canyon's on the Reviews tab, and why one failed in words", async () => {
+    const at = "2026-10-09T10:00:00Z";
+    const row = (id: string, failure_reason?: string) => ({ id, package: "pkg_7a1c", label: "v1.3", kind: "patch", state: failure_reason === undefined ? "clean" : "failed", ...(failure_reason === undefined ? {} : { failure_reason }), blocking: 0, warnings: 0, started_by: null, started_at: at, ended_at: at });
+    const reasons: [string, string][] = [["not_platform_only", "the patch changed more than the system libraries"], ["not_same_inputs", "the rebuild's code, settings or dependencies changed"],
+      ["patch_regressed", "the patch brought a new high-severity finding"], ["patch_ineffective", "the patch fixed nothing"], ["reverted", "the patched app restarted, so Canyon reverted it"]];
+    server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [row("gr_p0"), ...reasons.map(([reason], i) => row(`gr_p${i + 1}`, reason))], next: null } } });
+    render(<App id="claims-portal" auth="oidc" />);
+    await screen.findByText(BLOCKED);
+    openHistory();
+    fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
+    const reviews = within(screen.getByRole("tabpanel", { name: "Reviews" }));
+    const links = await reviews.findAllByRole("link", { name: "v1.3 · patched by Canyon" });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["gr_p0", ...reasons.map((_, i) => `gr_p${i + 1}`)].map((id) => `#/apps/claims-portal?run=${id}`));
+    expect(links.map((link) => within(link.closest("tr")!).getAllByRole("cell")[1]!.textContent)).toEqual(["Passed", ...reasons.map(([, words]) => `Failed · ${words}`)]);
+  });
+
   // A pull request's runs name it; its newest one that passed offers the deploy to preview (#1947), an
   // older or blocked one does not, and a refusal reads in the host's words.
   it("offers a passing pull request's newest run the deploy to preview", async () => {
@@ -2237,7 +2255,7 @@ describe("the blocked-then-fixed story", () => {
   const runPages = golden<{ gate_runs: { runs: unknown[]; next: string | null }[] }>("app-page/claims-portal.json").gate_runs;
   const anonymous = { kind: "person" as const, subject: "anonymous", display: "" }; // contracts/routes.md: person / anonymous, with no display
   const at = "2026-11-07T21:59:06Z";
-  type Row = { id: string; package: string; state: "clean" | "blocked"; blocking: number; warnings: number; started_by: typeof anonymous; started_at: string; ended_at: string; label?: string; check?: true; approved?: true; pull_request?: { number: number; branch: string } };
+  type Row = { id: string; package: string; state: "clean" | "blocked"; blocking: number; warnings: number; started_by: typeof anonymous; started_at: string; ended_at: string; label?: string; check?: true; approved?: true; pull_request?: { number: number; branch: string }; kind?: "patch" };
   const listed = (id: string, pkg: string, state: "clean" | "blocked", blocking: number, more: Partial<Row> = {}): Row => ({ id, package: pkg, state, blocking, warnings: 0, started_by: anonymous, started_at: at, ended_at: at, ...more });
   const uploaded = (id: string): Package => ({ id, commit: "c0ffee1", source: { kind: "upload", ref: "", actor: "anonymous" }, created_at: at });
   // The golden's blocking finding as an imported tool's run read names it: gitleaks' rule under the policy secrets.client-bundle.
@@ -2273,6 +2291,14 @@ describe("the blocked-then-fixed story", () => {
     expect(await review.findByText("Blocked earlier, fixed in d295")).toBeDefined();
     expect(review.getByText("ef49 had 1 blocking finding, and it isn't in d295's review.")).toBeDefined();
     expect(review.getByRole("link", { name: "See ef49's review →" }).getAttribute("href")).toBe("#/apps/claims-portal?run=gr_ef49");
+  });
+
+  // A patch run of the version before, newer than its review, is Canyon's and never that version's review (#362).
+  it("tells the story past a patch run of the version before", async () => {
+    const patched = listed("gr_ef4p", "pkg_ef49", "clean", 0, { kind: "patch", started_by: null as unknown as typeof anonymous });
+    server(story({ runs: [tour[0]!, tour[1]!, patched, ...tour.slice(2)] }));
+    render(<App id="claims-portal" auth="off" />);
+    expect(await (await reviewOn()).findByText("Blocked earlier, fixed in d295")).toBeDefined();
   });
 
   it("says none of several blocking findings is in the newest review", async () => {
@@ -2451,6 +2477,14 @@ describe("the blocked-then-fixed story", () => {
     expect(review("v1.4").textContent).toBe("Blocked");
     expect(versions.getByRole("link", { name: "Passed" }).getAttribute("href")).toBe("#/apps/claims-portal?run=gr_6c12");
     expect(review("v1.3").textContent).toBe("Passed");
+  });
+
+  // A version's review is its newest review, never a newer patch run of it, which is Canyon's (#362).
+  it("marks a version by its review, past a newer patch run of it", async () => {
+    const rows = (runPages[0] as { runs: Row[] }).runs;
+    const patched = listed("gr_p14", rows.find((row) => row.id === "gr_8f2a")!.package, "clean", 0, { kind: "patch" });
+    const { review } = await versionsTab({ [RUNS]: { body: { ...(runPages[0] as { runs: Row[] }), runs: [patched, ...rows] } } });
+    await waitFor(() => expect(review("v1.4").textContent).toBe("Blocked"));
   });
 
   // Approved past every blocking finding is what the deploy went on by: never marked Blocked.

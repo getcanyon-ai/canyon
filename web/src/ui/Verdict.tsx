@@ -38,6 +38,12 @@ const FAILURE: Record<string, string> = {
   no_room: "the cluster had no room to run the build",
   scan_no_room: "the cluster had no room to scan the package",
   image_gone: "the image production ran is no longer on this Canyon",
+  // a patch run's (design/EXPERIENCE.md, a patch run's row; #362)
+  not_platform_only: "the patch changed more than the system libraries",
+  not_same_inputs: "the rebuild's code, settings or dependencies changed",
+  patch_regressed: "the patch brought a new high-severity finding",
+  patch_ineffective: "the patch fixed nothing",
+  reverted: "the patched app restarted, so Canyon reverted it",
 };
 // The step a run Canyon itself failed in, as the reason's words name it; one this list does not name reads as itself.
 const STEP: Record<string, string> = {

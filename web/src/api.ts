@@ -112,7 +112,8 @@ export interface RunRead extends Run { not_checked?: true; approvable?: true; li
 export interface ProducerLog { producer: string; category?: string; results?: unknown[]; sarif?: { runs: { invocations?: { toolExecutionNotifications?: { message: { text: string } }[] }[]; results: unknown[] }[] } }
 export interface TimelineRow { id: number; kind: string; data: unknown }
 // approved: a blocked run every blocking finding of which an approval covers now (#1955).
-export interface RunRow extends Run { label?: string; check?: true; approved?: true; pull_request?: PullRequest; started_by: Actor | null; started_at: string; ended_at: string | null }
+// kind: patch on Canyon's patch run, absent on a review (contracts/routes.md, the gate-runs list; #362).
+export interface RunRow extends Run { kind?: "patch"; label?: string; check?: true; approved?: true; pull_request?: PullRequest; started_by: Actor | null; started_at: string; ended_at: string | null }
 export interface Package { id: string; label?: string; commit: string; source: { kind: "upload" | "repo"; ref: string; actor: string }; created_at: string }
 // One row of the trail (contracts/routes.md, GET /audit): `action` is a route pattern or a step's
 // name and `detail` is whatever that action recorded — ui/Audit.tsx turns the two into a sentence.

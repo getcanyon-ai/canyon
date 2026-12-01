@@ -62,6 +62,9 @@ describe("the headline", () => {
     ["ready, with an advisory open", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4", receipt: advisory }, "v1.4 is ready for production", /meets 1 of 2 go-live checks, with 1 advisory open\./, "promote", undefined],
     ["ready, with advisories open", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4", receipt: { ...advisory, rules: [...advisory.rules, { id: "app.described", name: "Every app is described", blocks: false, passed: false, why: "no description" }] } },
       "v1.4 is ready for production", /meets 1 of 3 go-live checks, with 2 advisories open\./, "promote", undefined],
+    // Every row the checklist lists is counted (#366): a check not set up is named, never left out of "all".
+    ["ready, with a check not set up", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4", receipt: { ...advisory, rules: [{ ...advisory.rules[0]!, passed: true }, { id: "stacks.approved", name: "Approved stacks only", blocks: false, passed: false, unset: true, why: "no approved stacks set" }] } },
+      "v1.4 is ready for production", /meets every go-live check that's set up \(1 met · 1 not set up\)\./, "promote", undefined],
     ["answered 400, with an advisory open", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4", { answered: { status: 400, said: "" } }), previewName: "v1.4", receipt: advisory },
       "v1.4 meets 1 of 2 go-live checks, with 1 advisory open, but answered 400 at /", /^Check the app/, "promote", undefined],
     ["a redirect at / is an answer", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4", { answered: { status: 302, said: "" } }), previewName: "v1.4" }, "v1.4 is ready for production", /nothing is rebuilt\.$/, "promote", undefined],
@@ -127,6 +130,26 @@ describe("the headline", () => {
       "Nobody has allowed api.stripe.com in production yet, so Canyon refuses the app's calls to it.", "outbound"]);
     expect(headline(facts({ ...live, refused: ["api.stripe.com", "hooks.slack.com", "api.openai.com"] })).title).toBe("v1.4 can't reach api.stripe.com in production · and 2 more");
     expect(headline(facts({ ...live, refused: [] })).title).toBe("v1.4 is live in production");
+  });
+
+  // Ready is never said over open High findings in silence (#366): the band names how many don't block and how many
+  // are High, with the way to them; with none High it says nothing more.
+  it("names the High findings that don't block under a ready band, with the way to them", () => {
+    const ready14 = { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4" };
+    const band = headline(facts({ ...ready14, warnings: { n: 11, high: 4, critical: false } }));
+    expect(band.warned).toEqual({ line: "11 warnings don't block, 4 are High", them: "Review them" });
+    expect(headline(facts({ ...ready14, warnings: { n: 3, high: 1, critical: true } })).warned).toEqual({ line: "3 warnings don't block, 1 is High or Critical", them: "Review them" });
+    expect(headline(facts({ ...ready14, warnings: { n: 1, high: 1, critical: false } })).warned).toEqual({ line: "1 warning doesn't block, and it's High", them: "Review it" });
+    expect(headline(facts({ ...ready14, warnings: { n: 5, high: 0, critical: false } })).warned).toBeUndefined();
+    render(<Headline band={band} />);
+    const review = document.createElement("section");
+    review.setAttribute("aria-label", "Review");
+    review.scrollIntoView = vi.fn();
+    document.body.append(review);
+    expect(screen.getByText(/^11 warnings don't block, 4 are High ·$/)).toBeDefined();
+    screen.getByRole("button", { name: "Review them" }).click();
+    expect(review.scrollIntoView).toHaveBeenCalled();
+    review.remove();
   });
 
   // Production's own last line rides under the sentence; a stopped environment never "keeps running".

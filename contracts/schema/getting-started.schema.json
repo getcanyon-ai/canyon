@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://docs.getcanyon.ai/contracts/schema/getting-started.schema.json",
+  "title": "Canyon getting started",
+  "description": "GET and PUT /api/v1/getting-started (contracts/routes.md, Getting started; big move C): each person's checklist, every step done by what the server holds, and whether they dismissed it. An admin reads the admin list, everyone else the member list, each in its order; the root is unused and each shape is a definition.",
+  "definitions": {
+    "admin_step": { "enum": ["add_team", "front_door", "ai_review", "connect_agent", "first_app", "rules", "notifications", "github", "responders"] },
+    "member_step": { "enum": ["cli", "agents", "deploy", "production", "share"] },
+    "step": {
+      "type": "object", "additionalProperties": false, "required": ["id", "done"],
+      "properties": { "id": { "oneOf": [{ "$ref": "#/definitions/admin_step" }, { "$ref": "#/definitions/member_step" }] }, "done": { "type": "boolean" } }
+    },
+    "read": {
+      "type": "object", "additionalProperties": false, "required": ["steps", "dismissed"],
+      "properties": {
+        "steps": { "type": "array", "minItems": 5, "maxItems": 9, "items": { "$ref": "#/definitions/step" } },
+        "dismissed": { "type": "boolean" }
+      }
+    },
+    "edit": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": { "dismissed": { "type": "boolean" }, "rules_checked": { "type": "boolean" } }
+    }
+  }
+}

@@ -391,6 +391,20 @@ outbound calls, database sessions, the licence and telemetry have sections of th
 | `GET /api/v1/scanners/data`: how old the scanners' vulnerability databases are, shown on Guardrails › Scanners | admin | `403 admin_required`: a member's page never asks |
 | `GET /api/v1/github/app/new`: registering Canyon's GitHub App on a GitHub organization | admin | `403 admin_required` |
 
+## Get started — each person's checklist
+
+Decided 2026-12-01 with big move C (the owner's approval). Each person reads their own checklist: an admin the steps
+that set up the host, everyone else the steps to a first app in production (contracts/routes.md, *Getting started*).
+Every step is read from what the server already holds, so the checklist shows no one anything they could not read
+another way, and names no other person. Dismissing it is a person's own view; `These are fine` on the rules is the
+org's, so an admin's.
+
+| What | Minimum | Below it |
+|---|---|---|
+| `GET /api/v1/getting-started`: the reader's own checklist, the admin's or the member's by their role | any signed-in member | — (`401` signed out) |
+| `dismissed` on `PUT /api/v1/getting-started`: hiding or showing one's own checklist | any signed-in member, for themselves | — |
+| `rules_checked` on `PUT /api/v1/getting-started`: the org's `These are fine` on its rules, audited | admin | `403 admin_required`, before anything is written |
+
 ## The deploy repo — how releases reach the platform
 
 Decided 2026-10-24 with `design/HAND-OFF.md` §3b (#2470). How releases reach the org's platform is a

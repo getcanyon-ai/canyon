@@ -6097,7 +6097,29 @@ seam3_egress()
 seam4_egress_ca()
 seam3_db_sessions()
 seam3_telemetry(snapshot)
+def seam_getting_started():
+    """GET and PUT /api/v1/getting-started (routes.md, Getting started): the samples are the schema's, an admin's list is the
+    admin steps in their order — front_door only on a Kubernetes host — and a member's the member steps in theirs."""
+    golden = load(CONTRACTS / "testdata" / "getting-started" / "meridian.json")
+    schema = CONTRACTS / "schema" / "getting-started.schema.json"
+    if golden is None:
+        return
+    for name, definition in (("admin", "read"), ("admin_docker", "read"), ("member", "read"), ("dismiss", "edit"), ("rules_checked", "edit")):
+        if not takes(schema, definition, golden[name]):
+            errors.append(f"getting-started: the golden {name} is not the {definition} shape")
+    defs = load(schema)["definitions"]
+    admin, member = defs["admin_step"]["enum"], defs["member_step"]["enum"]
+    ids = lambda read: [step["id"] for step in read["steps"]]
+    if ids(golden["admin"]) != admin or ids(golden["admin_docker"]) != [one for one in admin if one != "front_door"]:
+        errors.append("getting-started: an admin reads the admin steps in their order, front_door on Kubernetes alone")
+    if ids(golden["member"]) != member:
+        errors.append("getting-started: a member reads the member steps in their order")
+    if takes(schema, "edit", {}) or takes(schema, "edit", {"dismissed": "yes"}) or takes(schema, "edit", {"other": True}):
+        errors.append("getting-started: an edit names dismissed or rules_checked, booleans, and nothing else")
+
+
 seam3_licence()
+seam_getting_started()
 access_lines()
 
 if errors:

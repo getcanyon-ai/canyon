@@ -1,0 +1,41 @@
+{
+  "admin": {
+    "steps": [
+      { "id": "add_team", "done": true },
+      { "id": "front_door", "done": true },
+      { "id": "ai_review", "done": false },
+      { "id": "connect_agent", "done": true },
+      { "id": "first_app", "done": false },
+      { "id": "rules", "done": false },
+      { "id": "notifications", "done": false },
+      { "id": "github", "done": false },
+      { "id": "responders", "done": true }
+    ],
+    "dismissed": false
+  },
+  "admin_docker": {
+    "steps": [
+      { "id": "add_team", "done": false },
+      { "id": "ai_review", "done": true },
+      { "id": "connect_agent", "done": false },
+      { "id": "first_app", "done": false },
+      { "id": "rules", "done": false },
+      { "id": "notifications", "done": false },
+      { "id": "github", "done": false },
+      { "id": "responders", "done": false }
+    ],
+    "dismissed": false
+  },
+  "member": {
+    "steps": [
+      { "id": "cli", "done": true },
+      { "id": "agents", "done": false },
+      { "id": "deploy", "done": false },
+      { "id": "production", "done": false },
+      { "id": "share", "done": false }
+    ],
+    "dismissed": true
+  },
+  "dismiss": { "dismissed": true },
+  "rules_checked": { "rules_checked": true }
+}

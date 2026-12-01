@@ -1868,6 +1868,37 @@ server beyond that is said where its code moves to `ee/`.
 Each `403` writes one `denied` audit row; a `PUT` that stores a licence writes one audit row, `PUT /api/v1/licence`,
 `detail{customer, expires, features}`. The usage report (*Telemetry*) carries nothing of the licence.
 
+## Getting started
+
+Each person's checklist (big move C, the owner's approval 2026-12-01; design/PERMISSIONS.md, *Get started*): the
+dashboard's `Get started` page, its rail item and the fleet's card read it. A step is **done** by what the server already
+holds, read live at each GET, never stored — but for the org's `rules_checked` — so a step done another way is ticked
+too. An admin reads the admin list; everyone else, a responder among them, the member list; each in this order, the
+optional steps last (which are optional is the screen's, design/specs/screens.md, *Get started*). The schema is
+`contracts/schema/getting-started.schema.json`; the samples are `contracts/testdata/getting-started/meridian.json`.
+
+| Step `id` | Read | Done when |
+|---|---|---|
+| `add_team` | admin | someone besides the first can sign in: `allowed_emails` longer than one, any `allowed_domains`, or a `groups_claim` set — each as the preferences read answers it, the environment's value over the row's |
+| `front_door` | admin, on a `kubernetes` host only (absent on `docker`) | a front door is saved (the front-door row) |
+| `ai_review` | admin | the preferences read's `ai_review`: whoever runs Canyon set a model on the server; nothing in the dashboard turns it on |
+| `connect_agent` | admin | the caller has a live session of flow `device` or `oauth`, or an audit `sign in` row of theirs whose `detail.flow` is either: an expired session is deleted, the row stays |
+| `first_app` | admin | any run of `kind` `gate` |
+| `rules` | admin | the org's `rules_checked` (PUT, below), or any `policy.set` row on the trail |
+| `notifications` | admin | at least one chat channel (the channels row) |
+| `github` | admin | at least one live GitHub App installation |
+| `responders` | admin | `responder_emails` not empty, or the responder claim set |
+| `cli` | member | the caller has a live session of flow `device`, or an audit `sign in` row of theirs whose `detail.flow` is `device` |
+| `agents` | member | the caller has a live `oauth` session or an audit `sign in` row of theirs whose `detail.flow` is `oauth`, or a run they started (`started_by_subject` theirs) that an agent asked for: `harness` or `transport` recorded |
+| `deploy` | member | a run of `kind` `gate` on an app the caller is `contributor` or above on |
+| `production` | member | an app the caller is `contributor` or above on has a production deploy |
+| `share` | member | a grant the caller made (`granted_by_subject` theirs, `granted_by_kind` `person`) to anyone but themselves |
+
+| Route | Who | Answers |
+|---|---|---|
+| `GET /api/v1/getting-started` | any signed-in member, about themselves | `200 {steps: [{id, done}], dismissed}` — `steps` the reader's list in the order above; `dismissed` whether the caller dismissed it (PUT, below), `false` until they do |
+| `PUT /api/v1/getting-started` `{dismissed?, rules_checked?}` | any signed-in member for `dismissed`; admin for `rules_checked` | `200` the GET's shape after it · `dismissed` the caller's own, per person (by subject; with sign-in off, the one anonymous caller's), `true` hides the checklist for them alone, `false` shows it again · `rules_checked` the org's `These are fine` on its rules, `true` or `false` (the screen's Undo) · `400 {error:"invalid_body"}` for a body naming neither, any other key, or a value that is not a boolean · `403 admin_required` for a member naming `rules_checked`, before anything is written, with one `denied` row · one audit row `getting-started.rules_checked` `detail{before, after}` when `rules_checked` changes, none for `dismissed` (a person's own view) or for a PUT that changes nothing |
+
 ## Platform
 
 | Route | Response |

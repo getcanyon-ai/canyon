@@ -4,6 +4,7 @@
   preview      v1.3   http://claims-portal.preview.localhost:7777   1d ago
   production   v1.3   http://claims-portal.prod.localhost:7777   1h ago
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
   outbound     preview: recorded · 2 destinations in the last 7 days (beta)
                production: only allowed destinations · 1 destination refused since v1.3 went live

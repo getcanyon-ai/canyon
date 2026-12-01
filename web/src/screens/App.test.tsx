@@ -579,14 +579,34 @@ describe("the app page", () => {
 
   // No single status for the app in its header: one badge always lies about some of its versions. The
   // headline says it once, of the newest version, with what keeps running.
-  it("carries no stage badge in the header, and says why the newest version stopped", async () => {
+  // The header carries the app's one status, the fleet row's (the big-moves design, A): the status read's, in D5's words.
+  it("carries the app's status in the header, and says why the newest version stopped", async () => {
     server(reads(() => page.status));
     render(<App id="claims-portal" auth="oidc" />);
     const header = (await screen.findByRole("heading", { level: 1 })).closest("header") as HTMLElement;
-    expect(within(header).queryByText("Blocked")).toBeNull();
+    expect(await within(header).findByText("Blocked")).toBeDefined();
+    expect(within(header).getAllByText("Blocked")).toHaveLength(1);
     expect(await screen.findByRole("heading", { name: BLOCKED })).toBeDefined();
     expect(screen.getByRole("region", { name: "Where it stands" }).textContent).toMatch(/v1\.3 keeps running in preview\./);
     expect(screen.getAllByText(/blocking finding/).filter((one) => one.closest("[aria-label='Review']") !== null && one.tagName !== "SPAN")).toEqual([]); // said once
+  });
+
+  // In preview, refined from the receipt the fleet never evaluates (the big-moves design, A): Ready to promote while every
+  // go-live rule is met, Can't go to production yet while a placed rule blocks it; a state it doesn't know, Couldn't check.
+  it("refines In preview from the receipt, and says a state it doesn't know as Couldn't check", async () => {
+    const met: Status = { ...open, needs: [], status: { state: "in_preview", env: null } };
+    const label = async () => within((await screen.findByRole("heading", { level: 1 })).closest("header") as HTMLElement);
+    for (const [read, said] of [
+      [met, "Ready to promote"],
+      [{ ...met, needs: [{ kind: "blocked_prod", env: "prod", rank: 6, since: null, you: true, ask: [], version: "v1.3", count: 1 }] }, "Can't go to production yet"],
+      [{ ...met, receipt: { ...met.receipt, waiting: "Deploy a new version to preview to promote it." } }, "In preview"],
+      [{ ...met, status: { state: "brand_new", env: null } }, "Couldn't check"],
+    ] as const) {
+      server(reads(() => read as Status));
+      const { unmount } = render(<App id="claims-portal" auth="oidc" />);
+      expect(await (await label()).findByText(said)).toBeDefined();
+      unmount();
+    }
   });
 
   // A preview that stopped is never said to keep running.

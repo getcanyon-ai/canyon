@@ -6,6 +6,7 @@
   platform     ! a fix is ready for production: cross-spawn 7.0.3 → 7.0.5, app rebuilt
                approve it in Canyon: http://localhost:7777/#/approve?code=K7QF-2M9X
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
 
   ✓ Production needs a passing review

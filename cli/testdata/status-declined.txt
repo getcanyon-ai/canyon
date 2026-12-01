@@ -5,6 +5,7 @@
   production   v1.3   http://claims-portal.prod.localhost:7777   3d ago
   platform     ! Your team turned down Canyon's fix for production. Production still has libssl3 3.0.13-0ubuntu3.4. Canyon will ask again when a newer fix is out.
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
 
   ✓ Production needs a passing review

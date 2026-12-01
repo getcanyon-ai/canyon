@@ -9,6 +9,7 @@ platform: a fix is ready for production: libssl3 3.0.13-0ubuntu3.4 → 3.0.13-0u
   approval url: http://localhost:7777/#/approve?code=K7QF-2M9X
   Canyon is asking a person to approve its fix for production in Canyon's dashboard. Tell the user this, with the approval url. Do not promote or redeploy to apply the fix unless the user asks.
 access: shared with everyone at Meridian · you are an owner
+status: Blocked
 review: blocked · 1 blocking finding, 3 warnings · run gr_8f2a (2026-09-02T09:31:12Z)
 fleet url: http://localhost:7777/#/apps/claims-portal
 

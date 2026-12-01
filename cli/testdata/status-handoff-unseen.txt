@@ -6,6 +6,7 @@
                       ! your platform reported v3.1 deployed, but not running
                       being removed by your platform
   access       shared with 1 person and 1 group · you are an owner
+  status       Waiting for review
   review       ✓ passed   0 blocking findings, 0 warnings   8d ago
 
   · Deploy a new version to preview to promote it.

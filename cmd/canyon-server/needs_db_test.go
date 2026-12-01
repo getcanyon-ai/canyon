@@ -522,3 +522,50 @@ func TestAFailedVersionIsANeed(t *testing.T) {
 		t.Errorf("the status read's failed need: %v", status["needs"])
 	}
 }
+
+// The app's status reaches the fleet row, the status read and the counts as one (contracts/routes.md, *The app's
+// status*): each row read whole carries the state its needs and environments decide, stats.status counts them every
+// state named, and the status read says the row's; still no statement more for a fleet of two hundred.
+func TestTheAppsStatusIsOneOnEveryRead(t *testing.T) {
+	pool, ctx, base, dana, _ := needyHost(t)
+	seedNeedy(t, ctx, pool, 1, 3)
+	for _, q := range []string{
+		`DELETE FROM deploys WHERE project_id = 'app-0002'`,
+		`UPDATE runs SET state = 'failed', failure_reason = 'build' WHERE project_id = 'app-0002'`,
+		`DELETE FROM egress_requests WHERE project_id = 'app-0003'`, `DELETE FROM egress_destinations WHERE app = 'app-0003'`,
+		`DELETE FROM promotion_approvals WHERE project_id = 'app-0003'`,
+	} {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			t.Fatalf("%v\n%s", err, q)
+		}
+	}
+	code, body, _ := do(t, dana, http.MethodGet, base+"/api/v1/fleet?limit=200", "")
+	if code != 200 {
+		t.Fatalf("the fleet read: %d %s", code, lastBody)
+	}
+	validJSON(t, contractSchema(t, "fleet.schema.json"), lastBody)
+	got := map[string]any{}
+	for _, row := range body["apps"].([]any) {
+		got[row.(map[string]any)["id"].(string)] = row.(map[string]any)["status"]
+	}
+	want := map[string]any{
+		"app-0001": map[string]any{"state": "down", "env": "prod"},      // nothing started: production reads stopped
+		"app-0002": map[string]any{"state": "didnt_deploy", "env": nil}, // its newest run failed
+		"app-0003": map[string]any{"state": "down", "env": "prod"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the rows' statuses:\n got %v\nwant %v", got, want)
+	}
+	counts, _ := body["stats"].(map[string]any)["status"].(map[string]any)
+	if len(counts) != 16 || counts["down"] != 2.0 || counts["didnt_deploy"] != 1.0 || counts["live"] != 0.0 {
+		t.Errorf("stats.status: %v", counts)
+	}
+	code, status, _ := do(t, dana, http.MethodGet, base+"/api/v1/projects/app-0002/status", "")
+	if code != 200 {
+		t.Fatalf("the status read: %d %s", code, lastBody)
+	}
+	validJSON(t, contractSchema(t, "app-page.schema.json#/definitions/status"), lastBody)
+	if !reflect.DeepEqual(status["status"], want["app-0002"]) {
+		t.Errorf("the status read's status %v, the row's %v", status["status"], want["app-0002"])
+	}
+}

@@ -129,6 +129,8 @@ type needFacts struct {
 	open                      []openFinding        // the package's run's blocking findings no unexpired approval covers, while it is blocked
 	failure                   *string              // why the package's run failed, while it did; nil where it recorded none
 	buildpacks                []string             // the buildpacks a failed start ran, which name the file it is missing
+	pending                   map[string]bool      // env → the org's release of it is open (envs.<env>.pending)
+	seen                      map[string]bool      // env → the org runs it and a pod of its live release checked in (envs.<env>.seen_at)
 }
 
 // openFinding is one of those findings: its rule and, for gate.unreadable, why it could not check.

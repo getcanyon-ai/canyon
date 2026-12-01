@@ -52,11 +52,11 @@ describe("the fleet screen", () => {
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
     expect(names()).toEqual(golden.apps.map((app) => app.name));
-    expect([cell("commission-calc", 1), cell("commission-calc", 2)]).toEqual(["v0.9", "Blocked"]);
+    expect([cell("commission-calc", 1), cell("commission-calc", 2)]).toEqual(["v0.9", "Blocked"]); // its status (the big-moves design, A)
     expect(cell("claims-portal", 4)).toBe("—"); // nothing runs; holding it is the row's peek's, never every row's (the UX review)
     expect(cell("claims-portal", 3)).toBe("v1.3"); // the version preview runs, named as the server names it
     expect(cell("quote-engine", 5)).toBe("No ownerClaim");
-    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["App", "Version", "Review", "Preview", "Production", "Owner", "Updated", ""]); // the last is the row's way into its panel
+    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["App", "Version", "Status", "Preview", "Production", "Owner", "Updated", ""]); // the last is the row's way into its panel
   });
 
   // Two people can carry one name, so the link to a person's apps carries the subject: here the
@@ -71,36 +71,43 @@ describe("the fleet screen", () => {
   });
 
 
-  // A never-reviewed app's newest upload is awaiting review, but the Review cell says what matters:
-  // no run has ever looked at it. One word for one state (the audit's C5).
-  it("says Never reviewed in the Review cell of an app nobody has reviewed, and nowhere else", async () => {
-    server(() => golden);
+  // The Status column is the app's one status, the server's (contracts/routes.md, *The app's status*; the big-moves design,
+  // A), in D5's words, and the line under the name the one that state gives: a need's where a need decides it, a live
+  // app's version and its warnings, a never-reviewed app's summary.
+  it("says each row's status and the line it gives, in the server's words", async () => {
+    server(() => ({ ...golden, apps: golden.apps.map((app) => (app.id === "premium-ledger" ? { ...app, warnings: 2 } : app)) }));
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
-    expect(cell("quote-engine", 2)).toBe("Never reviewed");
-    expect(screen.getAllByText("Never reviewed")).toHaveLength(1);
+    const line = (name: string) => rows().find((row) => named(row) === name)!.cells[0]!.querySelector("a")!.nextElementSibling!.textContent;
+    expect(golden.apps.map((app) => [app.name, cell(app.name, 2), line(app.name)])).toEqual([
+      ["claims-archive", "Down in production", "Down in production"],
+      ["claims-portal", "Blocked", "A secret is in its code"],
+      ["commission-calc", "Blocked", "A secret is in its code"],
+      ["quote-engine", "Not reviewed yet", "Never reviewed · and 1 more"],
+      ["fnol-intake", "Reviewed, not deployed", "No description yet"],
+      ["endorsement-hub", "In preview", "v1.0"],
+      ["premium-ledger", "Live", "v5.0 · 2 warnings"],
+    ]);
   });
 
-  // The Review column is the review's word, not where the version went next: once a version runs,
-  // the app's newest run says what its review said, and a block is never hidden behind preview.
-  it("reads a running version's review from the app's newest run, never from where it runs", async () => {
+  // The words a state's chip says beside it: a working app by its stage, preview's trouble by its need, a live app's newer
+  // version, and a state this dashboard doesn't know as Couldn't check, never green.
+  it("words each state as its stage, its need or its environments say it", async () => {
     const hub = golden.apps.find((app) => app.id === "endorsement-hub") as FleetRow;
-    server(() => ({ ...golden, apps: [...golden.apps.filter((app) => app.id !== "endorsement-hub"), { ...hub, gate_state: "blocked" }] }));
+    const ledger = golden.apps.find((app) => app.id === "premium-ledger") as FleetRow;
+    const stopped: Need = { kind: "down", env: "preview", rank: 7, since: null, you: true, ask: [], state: "restarting" };
+    server(() => ({ ...golden, apps: [
+      { ...hub, id: "a1", name: "a1", latest: { ...hub.latest, stage: "building" }, status: { state: "working", env: null }, needs: [] },
+      { ...hub, id: "a2", name: "a2", status: { state: "preview_trouble", env: "preview" }, needs: [stopped] },
+      { ...ledger, id: "a3", name: "a3", envs: { ...ledger.envs, preview: { ...hub.envs.preview!, package: "pkg_ffff", label: "v5.2" } }, status: { state: "live", env: null } },
+      { ...hub, id: "a4", name: "a4", status: { state: "brand_new", env: null } },
+      { ...hub, id: "a5", name: "a5", latest: { ...hub.latest, stage: "approved" }, status: { state: "approved", env: null }, needs: [] },
+    ] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByText("commission-calc");
-    expect(["premium-ledger", "fnol-intake", "endorsement-hub"].map((name) => cell(name, 2))).toEqual(["Passed", "Passed", "Blocked"]);
-    expect(cell("claims-archive", 2)).toBe("Awaiting review");
-  });
-
-  // A passed review with advisories says how many beside its pill, so it never looks like a clean one
-  // (the test cluster audit: case-vuln-dep's 7 CVEs looked like case-next-live); a blocked one's pill says enough.
-  it("says how many warnings a passed review carries, and no more", async () => {
-    server(() => ({ ...golden, apps: golden.apps.map((app) => (app.id === "premium-ledger" || app.id === "claims-portal" ? { ...app, warnings: 2 } : app)) }));
-    render(<Fleet org="Meridian Insurance" />);
-    await screen.findByText("commission-calc");
-    expect(cell("premium-ledger", 2)).toBe("Passed2 warnings");
-    expect(cell("fnol-intake", 2)).toBe("Passed"); // none
-    expect(cell("claims-portal", 2)).not.toMatch(/warning/); // blocked: the block is what it says
+    await screen.findByText("a1");
+    expect(["a1", "a2", "a3", "a4", "a5"].map((name) => cell(name, 2))).toEqual(["Building", "Restarting in preview", "Live", "Couldn't check", "Approved to deploy"]);
+    expect(rows().find((row) => named(row) === "a3")!.cells[0]!.textContent).toContain("v5.2 in preview, not promoted");
+    expect(rows().find((row) => named(row) === "a4")!.cells[2]!.innerHTML).not.toContain("text-ok");
   });
 
   // Below contributor the server answers an app as its name, owners and summary and nothing else,
@@ -334,16 +341,6 @@ describe("the fleet screen", () => {
   });
 
 
-
-  it("reads an app whose every blocker is approved as approved, never blocked (D1)", async () => {
-    const claims = golden.apps.find((app) => app.id === "claims-portal") as FleetRow;
-    server(() => ({ ...golden, apps: [{ ...claims, latest: { ...claims.latest, stage: "approved" } }] }));
-    render(<Fleet org="Meridian Insurance" />);
-    await waitFor(() => expect(names()).toEqual(["claims-portal"]));
-    const row = rows()[0]!;
-    expect(within(row).getByText("Approved")).toBeDefined();
-    expect(within(row).queryByText("Blocked")).toBeNull();
-  });
 
   it("drops an answer to a query the screen has already left", async () => {
     let release: (page: unknown) => void = () => {};
@@ -704,7 +701,15 @@ describe("what needs a person, on the fleet", () => {
   const none = { secrets_exposed: 0, blocked: 0, approved: 0, never_reviewed: 0, unowned: 0, failed: 0, refused: 0, needs_you: 0 };
   const box = () => within(screen.getByRole("region", { name: "Needs you" }));
   const items = () => box().queryAllByRole("listitem").map((one) => one.textContent);
-  const app = (id: string, needs: Need[], extra: Partial<FleetRow> = {}) => ({ ...(golden.apps[0] as FleetRow), id, name: id, last_run: `gr_${id}`, needs, ...extra });
+  // A row's status as the server derives it from its first need ranked 1 to 8 (contracts/routes.md, *The app's status*),
+  // else one no need decides: the row's chip agrees with its needs.
+  const decided = (needs: Need[]): FleetRow["status"] => {
+    const n = needs.find((one) => one.rank <= 8 && !["blocked_prod", "will_refuse"].includes(one.kind));
+    if (n === undefined) return { state: "checked", env: null };
+    if (["down", "refused", "refused_code"].includes(n.kind)) return n.env === "prod" ? { state: n.kind === "down" ? "down" : "refused", env: "prod" } : { state: "preview_trouble", env: "preview" };
+    return { state: ({ held: "held", secret: "blocked", blocked: "blocked", unchecked: "blocked", approval: "waiting", patch: "waiting", failed: "didnt_deploy" } as Record<string, string>)[n.kind] ?? "checked", env: n.kind === "held" ? "prod" : null };
+  };
+  const app = (id: string, needs: Need[], extra: Partial<FleetRow> = {}) => ({ ...(golden.apps[0] as FleetRow), id, name: id, last_run: `gr_${id}`, needs, status: decided(needs), ...extra });
   const refused = (over: Partial<Need> = {}): Need => ({ kind: "refused", env: "prod", rank: 3, since: "2026-11-08T09:00:00Z", you: true, ask: [], destination: "api.stripe.com", refusals: 14,
     last_refused_at: new Date(Date.now() - 2 * 60_000).toISOString(), other_calls: 212, held: false, ...over });
   // A server that answers the reads with page, records every call with its method, and answers the rest 204.
@@ -798,9 +803,10 @@ describe("what needs a person, on the fleet", () => {
       "theta v0.8's run failed. Its logs, on its page, say why. Fix the cause, then deploy again.Open logs",
     ]));
     expect(box().getByRole("link", { name: "Open logs: alpha" }).getAttribute("href")).toBe("#/apps/alpha?run=gr_alpha");
-    for (const [name, line, chip] of [["alpha", "Didn't start: it needs a Procfile", "Didn't start"], ["beta", "Didn't build", "Didn't build"], ["gamma", "Didn't start", "Didn't start"],
-      ["delta", "Canyon couldn't tell how to build it", "Failed"], ["epsilon", "Canyon ran out of room: deploy again", "Failed"], ["zeta", "Canyon's review stopped: deploy again", "Failed"],
-      ["eta", "Its image is gone: deploy again", "Failed"], ["theta", "Its run failed", "Failed"]] as const) {
+    // its chip, the app's status, says Didn't deploy, and the line why (the big-moves design, A)
+    for (const [name, line, chip] of [["alpha", "Didn't start: it needs a Procfile", "Didn't deploy"], ["beta", "Didn't build", "Didn't deploy"], ["gamma", "Didn't start", "Didn't deploy"],
+      ["delta", "Canyon couldn't tell how to build it", "Didn't deploy"], ["epsilon", "Canyon ran out of room: deploy again", "Didn't deploy"], ["zeta", "Canyon's review stopped: deploy again", "Didn't deploy"],
+      ["eta", "Its image is gone: deploy again", "Didn't deploy"], ["theta", "Its run failed", "Didn't deploy"]] as const) {
       const row = rows().find((one) => named(one) === name)!;
       expect(row.cells[0]!.querySelector("a")!.nextElementSibling!.textContent).toBe(line);
       expect(row.cells[2]!.textContent).toBe(chip);
@@ -879,7 +885,9 @@ describe("what needs a person, on the fleet", () => {
     await screen.findByRole("region", { name: "Needs you" });
     expect((await screen.findByText("No owner")).className).not.toContain("text-critical");
     expect(screen.getByText("Can't reach api.stripe.com in preview").className).toContain("text-amber");
-    expect(screen.getByText("Can't reach api.stripe.com in production").className).toContain("text-critical");
+    // production refusing is red on the chip, the app's status, so the line under the name is grey: red once a row
+    expect(screen.getByText("Can't reach api.stripe.com in production").className).toContain("text-text-dim");
+    expect(rows().find((row) => named(row) === "gamma")!.cells[2]!.innerHTML).toContain("text-critical");
   });
 
   it("says one line when nothing needs you, and nothing of a zero", async () => {
@@ -908,7 +916,7 @@ describe("what needs a person, on the fleet", () => {
   });
 
   // Red once a row (the UX review, 2026-12-01): a blocked row's chip is red, so the line under its name is not.
-  it("draws a blocked row's red once, on its Review chip", async () => {
+  it("draws a blocked row's red once, on its status chip", async () => {
     server(() => golden);
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
@@ -918,8 +926,8 @@ describe("what needs a person, on the fleet", () => {
     expect(line.className).not.toContain("text-critical");
     expect(line.className).toContain("text-text-dim");
     expect(row.cells[2]!.innerHTML).toContain("critical"); // the chip keeps it
-    const down = rows().find((one) => named(one) === "claims-archive")!; // a row whose chip isn't red keeps its line's tone
-    expect(down.cells[0]!.querySelector("a")!.nextElementSibling!.className).toContain("text-critical");
+    const quiet = rows().find((one) => named(one) === "quote-engine")!; // a row whose chip isn't red keeps its line's tone
+    expect(quiet.cells[0]!.querySelector("a")!.nextElementSibling!.className).toContain("text-amber");
   });
 
   // The fleet read couldn't tell whether some deployments run: a down need may hide among them, so never all clear.

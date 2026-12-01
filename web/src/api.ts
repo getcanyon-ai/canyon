@@ -54,13 +54,18 @@ export interface Need {
   reason?: string; file?: string; // a failed need's (#367): the run's failure_reason, and the file a failed start is missing
 }
 // A fleet row is the project read plus the newest gate run's id — `null` when no run has looked at it.
-export interface FleetRow extends App { last_run: string | null; warnings?: number; needs?: Need[] }
+// The app's one status (contracts/routes.md, *The app's status*): a row read whole's and the status read's; a responder's
+// reduced row's only while held. A state this dashboard doesn't know reads as Couldn't check (StatusPill).
+export type AppStatusState = "held" | "down" | "refused" | "blocked" | "waiting" | "didnt_deploy" | "preview_trouble" | "unchecked_env" | "live" | "working"
+  | "approved" | "in_preview" | "platform_pending" | "checked" | "never_reviewed" | "empty";
+export interface AppStatus { state: AppStatusState | (string & {}); env: "preview" | "prod" | null }
+export interface FleetRow extends App { last_run: string | null; warnings?: number; needs?: Need[]; status?: AppStatus }
 // github_logins are the GitHub accounts the reader linked, github_link whether this host can link one (#2228).
 export interface Viewer { display: string; role: "member" | "responder" | "admin"; github_logins: string[]; github_link: boolean }
 // banner is none on an authenticated host, where the rail shows the viewer instead of a D5 line.
 // total counts every row the query selects across its pages; page is the page served, null on a read by cursor.
 // stats count what the tiles count, every app for an admin and the caller's team apps otherwise; no filter narrows them.
-export interface FleetStats { apps: number; owners: number; production: number; preview: number; passed: number; deploys_7d: number; production_7d: number }
+export interface FleetStats { apps: number; owners: number; production: number; preview: number; passed: number; deploys_7d: number; production_7d: number; status?: Record<string, number> }
 export interface FleetPage { tiles: Record<TileKey, number> & { needs_you?: number }; stats: FleetStats; apps: (FleetRow | Reduced)[]; total: number; page: number | null; next: string | null; banner: "none" | "loopback" | "exposed"; viewer: Viewer; unchecked?: number; org_needs?: Need[] }
 export type RuleId = "prod.clean-gate" | "prod.human-approval" | "stack.blessed" | "owner.required" | "platform.known-vuln" | "prod.egress-allowed";
 // The go-live rules: never placed before preview, their `state` is their state before production (contracts/snapshot.md, *Two gates*).
@@ -80,7 +85,7 @@ export interface Receipt { org: string; blocked_by: string[]; rules: { id: strin
 // One of production's earlier versions (contracts/routes.md, the status row's earlier[]): `kept` when Canyon still has its image.
 // A host from before earlier[] answers none.
 export interface Earlier { package: string; version: string; image_digest: string; deployed_at: string; promoted_by: Actor | null; patched?: true; kept: boolean }
-export interface Status { project: string; envs: App["envs"]; last_run: string | null; promote_run: string | null; receipt: Receipt; earlier?: Earlier[]; hold?: Hold; needs?: Need[] }
+export interface Status { project: string; envs: App["envs"]; last_run: string | null; promote_run: string | null; receipt: Receipt; earlier?: Earlier[]; hold?: Hold; needs?: Need[]; status?: AppStatus }
 // How many problems findings are: their entries, as the CLI and the server count them (contracts/finding.md,
 // One problem, one entry).
 export const entries = (findings: Finding[]) => new Set(findings.map((one) => one.entry)).size;

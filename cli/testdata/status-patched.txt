@@ -6,6 +6,7 @@
   platform     ! a fix is ready for production: libssl3 3.0.13-0ubuntu3.4 → 3.0.13-0ubuntu3.5, app unchanged
                approve it in Canyon: http://localhost:7777/#/approve?code=K7QF-2M9X
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
 
   ✓ Production needs a passing review

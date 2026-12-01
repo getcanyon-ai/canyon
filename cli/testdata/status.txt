@@ -4,6 +4,7 @@
   preview      v1.3   http://claims-portal.preview.localhost:7777   1d ago
   production   —      not promoted yet
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
 
   ✓ Production needs a passing review

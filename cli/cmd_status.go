@@ -52,11 +52,25 @@ type statusRead struct {
 	// Needs is what needs a person (contracts/routes.md, *What needs a person*): the review row reads the failed need's
 	// why (#367); nil from a host before it.
 	Needs []statusNeed `json:"needs"`
+	// Status is the app's one status (contracts/routes.md, *The app's status*): declared alone on the red head.
+	Status *appStatus `json:"status"`
+	Stage  string     `json:"-"`
 }
+
+// appStatus is the status read's status: declared alone on the red head.
+type appStatus struct {
+	State string  `json:"state"`
+	Env   *string `json:"env"`
+}
+
+// statusWords is declared alone on the red head.
+func statusWords(*appStatus, []statusNeed, string) string { return "" }
 
 // statusNeed is one need as the review row reads it: a failed run's reason and the file a failed start is missing.
 type statusNeed struct {
 	Kind   string `json:"kind"`
+	Env    string `json:"env,omitempty"`
+	State  string `json:"state,omitempty"` // a down need's: stopped or restarting
 	Reason string `json:"reason,omitempty"`
 	File   string `json:"file,omitempty"`
 }

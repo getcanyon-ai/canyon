@@ -5,6 +5,7 @@
   production   v1.3   ✗ stopped   canyon logs --env prod says why
                ! ORDERS_TOKEN is set for preview but not production. Set it with: canyon secret set ORDERS_TOKEN --env prod
   access       shared with 1 person · you are an owner
+  status       Down in production
   review       ✓ passed   0 blocking findings, 0 warnings   2h ago
 
   ✓ Production needs a passing review

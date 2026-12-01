@@ -5,6 +5,7 @@
   production   —      not promoted yet
   resources    s3 files · preview · s3://claims-portal-files   your platform's
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
 
   ✓ Production needs a passing review

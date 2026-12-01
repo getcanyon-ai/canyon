@@ -810,6 +810,12 @@ export const S = {
   // The review's two lists after what blocks (#102): what blocks production alone, and what doesn't block, its chip too.
   blocksLive: "Blocks going live",
   doesntBlock: "Doesn't block",
+  canyonDid: "What Canyon did", // its patches, reverts and promotions of its patch, under the environments (#366)
+  // Why a finding doesn't block, under its head (#366): its severity, a Dockerfile check, or its rule, set on Rules.
+  warnsLow: "Warns only: only High and Critical findings block",
+  warnsDockerfile: "Warns only: Canyon builds without a Dockerfile, so this check doesn't apply",
+  warnsRule: "Warns only: set on ",
+  warnsRuleLink: "Rules",
   // A secret's finding by where it is: its scanner's own sentence is its Why (#102).
   secretIn: "A secret is in <file>:<line>",
   // Approving a secret's finding, said above its Approve (#102).
@@ -1348,10 +1354,21 @@ export const LIBRARIES = {
   inOs: "system libraries",
   inTools: "build tools",
   advisory: "<vulnerability> · fixed in <fixed>",
-  packages: "<n> packages with known vulnerabilities",
-  packagesOne: "1 package with known vulnerabilities",
-  notes: "<n> notes",
-  notesOne: "1 note",
+  // One sentence, one set of numbers (#366): every package Canyon adds with a published fix, and how many of them are High
+  // or Critical, the go-live check's count.
+  counted: "<n> packages Canyon adds have a known vulnerability with a published fix<high>.",
+  countedOne: "1 package Canyon adds has a known vulnerability with a published fix<high>.",
+  high: ", <h> of them High or Critical",
+  highAll: ", all High or Critical",
+  highOne: ", and it's High or Critical",
+  // What fixes them, by the org's patching (#366): never "nothing for you to do" while patching is off.
+  patchingOn: "Canyon patches these, not your app's code: nothing for you to do.",
+  patchingOffAdmin: "Canyon patches these once an admin turns on patching in <settings>.",
+  patchingOffSettings: "Settings › Patching",
+  patchingOff: "Canyon patches these once an admin turns on patching.",
+  list: "List them",
+  notes: "<n> notes: no fix published, or Canyon can't tell what put it there",
+  notesOne: "1 note: no fix published, or Canyon can't tell what put it there",
   note: { no_fix: "no fix published", unknown: "Canyon can't tell what put it there", not_checked: "not checked", unplaced: "Canyon can't tell which part of the image it's in" } as Record<string, string>,
   fixed: "Fixed by Canyon · <name> <from> → <to> · <vulnerability> · <place>",
   unread: "Canyon couldn't read what runs in <env>: <error>",
@@ -1561,6 +1578,7 @@ export const AUDIT_MORE = {
   disconnect: "disconnected the agent <client>",
   disconnectSignedOut: "disconnected the agent <client>: it signed out",
   disconnectTheirs: "disconnected <subject>'s agent <client>",
+  patchProdCanyon: "promoted its patch of <version> to production", // Canyon's own promotion of its patch, never a person's (#366)
   disconnectCanyon: "disconnected <subject>'s agent: <ended>",
   revokeBrowser: "ended a browser sign-in",
   revokeCLI: "ended a CLI sign-in",

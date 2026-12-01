@@ -33,7 +33,7 @@ export function OwnerApps({ apps }: { apps: (App | Reduced)[] }) {
       <ul className="mt-3 grid grid-cols-2 gap-3 max-[860px]:grid-cols-1">
         {apps.map((app) => (
           <li key={app.id} className={CARD}>
-            <h2 className="flex flex-wrap items-baseline gap-2 text-2xl font-semibold">
+            <h2 className="flex flex-wrap items-baseline gap-2 text-lg font-semibold">
               <a className="text-link no-underline hover:underline" href={`#/apps/${app.id}`}>{app.name}</a>
               {!reduced(app) && <span className="text-md font-regular text-text-dim">{app.stack}</span>}
               {!reduced(app) && app.gate_state === "never_reviewed" && <span className="text-md font-regular text-amber">{S.neverReviewedMark}</span>}

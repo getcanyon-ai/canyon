@@ -3,8 +3,8 @@ import { getAgentAddress, said } from "../api";
 import { CONNECT as T, CONNECTOR_DOCS, S } from "../strings";
 import { Button } from "../ui/Button";
 
-const H2 = "text-2xl font-semibold";
-const H3 = "text-lg font-semibold";
+const H2 = "text-lg font-semibold";
+const H3 = "text-base font-semibold";
 const SUB = "mt-1 text-md text-text-dim";
 const CARD = "mt-4 rounded-xl border border-border bg-surface px-4 py-3.5";
 // A line to run scrolls inside itself, never the page (#99: on a phone the install line widened every Settings tab).

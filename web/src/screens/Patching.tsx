@@ -56,9 +56,16 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
   const send = (edit: Edit) => putPreferences(edit).then((row) => { adopt(row); setAsking(null); setSaved("patching" in edit ? "patching" : "rebuilds"); }, (err: unknown) => setFailure(said(err)));
   const question = (edit: Edit) => {
     const on = ("patching" in edit ? edit.patching : edit.rebuilds) === "ask";
-    const [ask, yes, means] = "patching" in edit ? (on ? [PATCHING.askOn, PATCHING.yesOn, PATCHING.ask] : [PATCHING.askOff, PATCHING.yesOff, PATCHING.off])
-      : on ? [PATCHING.rebuildsAskOn, PATCHING.rebuildsYesOn, PATCHING.rebuildsAsk] : [PATCHING.rebuildsAskOff, PATCHING.rebuildsYesOff, PATCHING.rebuildsOff];
-    return <AskFirst question={ask} yes={yes} danger={!on} onYes={() => void send(edit)} onNo={() => setAsking(null)}><p className="text-md">{means}</p></AskFirst>;
+    const [ask, yes, means] = "patching" in edit ? (on ? [PATCHING.askOn, PATCHING.yesOn, PATCHING.onMeans] : [PATCHING.askOff, PATCHING.yesOff, PATCHING.offMeans])
+      : on ? [PATCHING.rebuildsAskOn, PATCHING.rebuildsYesOn, PATCHING.rebuildsOnMeans] : [PATCHING.rebuildsAskOff, PATCHING.rebuildsYesOff, PATCHING.rebuildsOffMeans];
+    // Patching off turns rebuilds off with it (design/PATCHING.md §5), which its question says while they are on (#363).
+    const too = "patching" in edit && !on && record.rebuilds === "ask";
+    return (
+      <AskFirst question={ask} yes={yes} danger={!on} onYes={() => void send(edit)} onNo={() => setAsking(null)}>
+        <p className="text-md">{means}</p>
+        {too && <p className="text-md">{PATCHING.offRebuildsToo}</p>}
+      </AskFirst>
+    );
   };
   const shownAs = <K extends "patching" | "rebuilds">(key: K) => (asking !== null && key in asking ? (asking as Record<K, "off" | "ask">)[key] : record[key]);
   const identities = read === null || read === "unserved" ? null : read;
@@ -109,7 +116,7 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
       )}
       {failure !== null && <p className="mt-1 text-base text-critical">{failure}</p>}
       {identities !== null && <RunImage read={identities} />}
-      {plan !== null && beside === null && <LastCheck plan={plan} />}
+      {plan !== null && beside === null && <LastCheck plan={plan} on={record.patching === "ask"} />}
       {identities?.identities.filter(shown).map((identity) => (
         <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={identity.id === beside ? plan : null} reload={() => void load()} />
       ))}
@@ -146,7 +153,8 @@ function RunImage({ read }: { read: Identities }) {
 
 // What Canyon's last check said (#2588; contracts/routes.md, the identities row's plan): why it checked no app, or each
 // cause with the apps it names, linked, in PATCHING.why's order; a cause the page does not know reads unknown.
-function LastCheck({ plan }: { plan: PlanSaid }) {
+// A check from while the org's patching was off gives way to the saved setting at once (#363), not at the next check.
+function LastCheck({ plan, on = false }: { plan: PlanSaid; on?: boolean }) {
   const by = new Map<string, string[]>();
   for (const app of plan.apps) {
     const why = Object.hasOwn(PATCHING.why, app.why) ? app.why : "unknown";
@@ -156,7 +164,7 @@ function LastCheck({ plan }: { plan: PlanSaid }) {
   return (
     <div className={NOTE}>
       <p>{PATCHING.lastCheck.replace("<ago>", () => ago(plan.at))}</p>
-      {plan.why !== undefined ? <p>{Object.hasOwn(PATCHING.checkedNone, plan.why) ? PATCHING.checkedNone[plan.why] : PATCHING.why.unknown}</p> : (
+      {plan.why !== undefined ? <p>{plan.why === "org_off" && on ? PATCHING.startsNext : Object.hasOwn(PATCHING.checkedNone, plan.why) ? PATCHING.checkedNone[plan.why] : PATCHING.why.unknown}</p> : (
         <ul>
           {Object.keys(PATCHING.why).filter((why) => by.has(why)).map((why) => (
             <li key={why}>

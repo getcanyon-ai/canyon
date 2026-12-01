@@ -817,6 +817,12 @@ export const S = {
   // The review's two lists after what blocks (#102): what blocks production alone, and what doesn't block, its chip too.
   blocksLive: "Blocks going live",
   doesntBlock: "Doesn't block",
+  canyonDid: "What Canyon did", // its patches, reverts and promotions of its patch, under the environments (#366)
+  // Why a finding doesn't block, under its head (#366): its severity, a Dockerfile check, or its rule, set on Rules.
+  warnsLow: "Warns only: only High and Critical findings block",
+  warnsDockerfile: "Warns only: Canyon builds without a Dockerfile, so this check doesn't apply",
+  warnsRule: "Warns only: set on ",
+  warnsRuleLink: "Rules",
   // A secret's finding by where it is: its scanner's own sentence is its Why (#102).
   secretIn: "A secret is in <file>:<line>",
   // Approving a secret's finding, said above its Approve (#102).
@@ -1176,6 +1182,12 @@ export const PATCHING = {
   off: "Canyon doesn't patch apps",
   // The questions before patching or rebuilds change (D16), and their answers.
   askOn: "Let Canyon patch apps?",
+  // What each choice does, under its question (#363): never the choice's label again.
+  onMeans: "At its next check, Canyon starts patching the system libraries of apps that have a known fix, in their previews: one app first, then a few more at a time. If an app restarts after its patch, Canyon undoes it. Production is patched only when a person approves.",
+  offMeans: "Canyon starts no new patches. Patches waiting for approval can no longer be approved; patches already in production stay.",
+  rebuildsOnMeans: "At its next check, Canyon rebuilds the previews of apps whose known vulnerabilities a newer Node.js, Python, Java or Go release fixes, from the same code and dependencies: one app first, then a few more at a time. If an app restarts after its rebuild, Canyon undoes it. Production gets a rebuild only when someone on the app's team approves it, each time.",
+  offRebuildsToo: "Rebuilds turn off with it.", // after offMeans while rebuilds is on: patching off turns them off (#363)
+  rebuildsOffMeans: "Canyon starts no new rebuilds. Rebuilds waiting for approval can no longer be approved; rebuilds already in production stay.",
   askOff: "Stop Canyon patching apps?",
   yesOn: "Turn on patching",
   yesOff: "Turn off patching",
@@ -1218,6 +1230,8 @@ export const PATCHING = {
   // it checked against: why it checked no app, or each app it checked under its one cause, in this order. A cause the
   // page does not know reads `unknown`, never nothing to do.
   lastCheck: "Canyon's last check, <ago>",
+  // In place of org_off once patching is saved on, until the next check says what it did (#363).
+  startsNext: "Patching is on. Canyon starts at its next check.",
   checkedNone: {
     server_off: "Patching is off on this Canyon server",
     org_off: "Patching is off for this organization",
@@ -1375,10 +1389,21 @@ export const LIBRARIES = {
   inOs: "system libraries",
   inTools: "build tools",
   advisory: "<vulnerability> · fixed in <fixed>",
-  packages: "<n> packages with known vulnerabilities",
-  packagesOne: "1 package with known vulnerabilities",
-  notes: "<n> notes",
-  notesOne: "1 note",
+  // One sentence, one set of numbers (#366): every package Canyon adds with a published fix, and how many of them are High
+  // or Critical, the go-live check's count.
+  counted: "<n> packages Canyon adds have a known vulnerability with a published fix<high>.",
+  countedOne: "1 package Canyon adds has a known vulnerability with a published fix<high>.",
+  high: ", <h> of them High or Critical",
+  highAll: ", all High or Critical",
+  highOne: ", and it's High or Critical",
+  // What fixes them, by the org's patching (#366): never "nothing for you to do" while patching is off.
+  patchingOn: "Canyon patches these, not your app's code: nothing for you to do.",
+  patchingOffAdmin: "Canyon patches these once an admin turns on patching in <settings>.",
+  patchingOffSettings: "Settings › Patching",
+  patchingOff: "Canyon patches these once an admin turns on patching.",
+  list: "List them",
+  notes: "<n> notes: no fix published, or Canyon can't tell what put it there",
+  notesOne: "1 note: no fix published, or Canyon can't tell what put it there",
   note: { no_fix: "no fix published", unknown: "Canyon can't tell what put it there", not_checked: "not checked", unplaced: "Canyon can't tell which part of the image it's in" } as Record<string, string>,
   fixed: "Fixed by Canyon · <name> <from> → <to> · <vulnerability> · <place>",
   unread: "Canyon couldn't read what runs in <env>: <error>",
@@ -1591,6 +1616,7 @@ export const AUDIT_MORE = {
   disconnect: "disconnected the agent <client>",
   disconnectSignedOut: "disconnected the agent <client>: it signed out",
   disconnectTheirs: "disconnected <subject>'s agent <client>",
+  patchProdCanyon: "promoted its patch of <version> to production", // Canyon's own promotion of its patch, never a person's (#366)
   disconnectCanyon: "disconnected <subject>'s agent: <ended>",
   revokeBrowser: "ended a browser sign-in",
   revokeCLI: "ended a CLI sign-in",

@@ -1,9 +1,11 @@
-import { useRef, useState } from "react";
+import { useContext, useRef, useState, type ReactNode } from "react";
 import { said, type Finding as FindingRead, type PlaybookRef } from "../api";
 import { S } from "../strings";
 import { actorName } from "./Actor";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
+import { Titled } from "./Markdown";
+import { RailContext } from "./Rail";
 import { shortDate } from "./Verdict";
 
 // A producer in the words a person reads, the CLI's words (cli.md §3.1: plain names): the reviewer
@@ -157,6 +159,34 @@ export const AFTER = "Then run: canyon check\n" +
   "If canyon check still prints RESULT: BLOCKED after two full rounds of fixes,\n" +
   "stop and show the user the remaining findings. Do not keep looping.";
 
+// Why a finding doesn't block, in the words of the rule that decides it (#366; gate/finding's Blocks): only a High or
+// Critical finding of a blocking rule blocks, and never one of checkov's Dockerfile checks, since Canyon builds from none.
+// So a Medium or Low one never blocks, and a High or Critical one that doesn't is its rule's choice, set on Rules: an admin
+// reads the way there, anyone else the words.
+const DOCKERFILE = ["iac.misconfig.checkov.CKV_DOCKER_", "iac.misconfig.checkov.CKV2_DOCKER_"];
+export function WarnsOnly({ ruleId, policy, severity }: { ruleId: string; policy: string; severity: string }) {
+  const { admin } = useContext(RailContext);
+  const why = severity !== "high" && severity !== "critical" ? <>{S.warnsLow}</>
+    : DOCKERFILE.some((prefix) => ruleId.startsWith(prefix)) ? <>{S.warnsDockerfile}</>
+    : admin ? <>{S.warnsRule}<a className="text-link no-underline hover:underline" href={`#/guardrails/rules?rule=${encodeURIComponent(policy)}`}>{S.warnsRuleLink}</a></>
+    : <>{S.warnsRule}{S.warnsRuleLink}</>;
+  return <p className="mt-1.5 text-md text-text-dim">{why}</p>;
+}
+
+// A card that doesn't block folds to its head, one line, and opens on a click (#366); one that blocks stays open.
+export function Folded({ quiet, head, children }: { quiet: boolean; head: ReactNode; children: ReactNode }) {
+  if (!quiet) return <>{head}{children}</>;
+  return (
+    <details className="group">
+      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">{head}</summary>
+      {children}
+    </details>
+  );
+}
+
+// The rule a finding is judged by, as Rules names it: a tool's result its policy, an imported one sarif.<tool>.
+export const policyOf = (finding: FindingRead) => { const from = toolRule(finding); return from === undefined ? finding.ruleId : from.policy ?? `sarif.${from.tool}`; };
+
 // One finding as the gate wrote it: its severity, whether it stops production, where it is, and
 // the two paragraphs. Whether it blocks is the finding's own field — read, never worked out here
 // from the severity (D6: the display cannot fail open). Approved is the finding's own field too: it
@@ -192,17 +222,24 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
   // A check that couldn't finish is no finding in the code (contracts/finding.md, gate.unreadable): it has
   // no severity to weigh and no line to point at, so it is a short row, its digest behind Details.
   const unread = finding.ruleId === "gate.unreadable";
+  // What doesn't block, nobody approved and stops nothing: folded to its head, its severity neutral, and why it warns (#366).
+  const quiet = approval === undefined && !unread && !blocks && !atProduction;
+  const head = (
+    <div className="flex flex-wrap items-baseline gap-2">
+      {approval !== undefined
+        ? <Chip tone="approved">{`approved by ${actorName(approval.approved_by)} until ${shortDate(approval.expires_at)}`}</Chip>
+        : unread ? <Chip tone="blocks">couldn't finish</Chip>
+        : blocks ? <Chip tone="blocks">blocks</Chip> : atProduction ? <Chip tone="blocks">{S.blocksLive}</Chip> : <Chip tone="advisory">{S.doesntBlock}</Chip>}
+      {!unread && <Chip tone={quiet ? "advisory" : severity}>{capital(severity)}</Chip>}
+      {carried_from !== undefined && <Chip tone="advisory">{CARRIED}</Chip>}
+      <span className="text-lg font-semibold wrap-anywhere">{secret ? heading : <Titled text={heading} />}</span>
+      {quiet && <span className="font-mono text-sm wrap-anywhere text-text-faint">{`${artifactLocation.uri}:${region.startLine}`}</span>}
+    </div>
+  );
   return (
     <article aria-label={heading} className={`mt-2.5 min-w-0 rounded-xl border border-border bg-surface px-3.5 py-3 ${unread ? "border-l-[3px] border-l-critical" : ""}`}>
-      <div className="flex flex-wrap items-baseline gap-2">
-        {approval !== undefined
-          ? <Chip tone="approved">{`approved by ${actorName(approval.approved_by)} until ${shortDate(approval.expires_at)}`}</Chip>
-          : unread ? <Chip tone="blocks">couldn't finish</Chip>
-          : blocks ? <Chip tone="blocks">blocks</Chip> : atProduction ? <Chip tone="blocks">{S.blocksLive}</Chip> : <Chip tone="advisory">{S.doesntBlock}</Chip>}
-        {!unread && <Chip tone={severity}>{capital(severity)}</Chip>}
-        {carried_from !== undefined && <Chip tone="advisory">{CARRIED}</Chip>}
-        <span className="text-lg font-semibold wrap-anywhere">{heading}</span>
-      </div>
+      <Folded quiet={quiet} head={head}>
+      {quiet && <WarnsOnly ruleId={finding.ruleId} policy={policyOf(finding)} severity={severity} />}
       {/* the short chip, the sentence under it: a chip that can't wrap stretched a phone's page (#102) */}
       {approval === undefined && !unread && !blocks && atProduction && <p className="mt-1.5 text-md text-text-dim">{S.blocksAtProduction}</p>}
       {approval !== undefined && <p className="mt-1.5 text-base text-text-dim">{approval.reason}</p>}
@@ -211,7 +248,7 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
         : finding.tool !== undefined && <p className="mt-1.5 text-base text-text-dim">{`Found by ${plainName(finding.tool)}`}</p>}
       {!unread && (
         <>
-          <p className="mt-1.5 font-mono text-sm wrap-anywhere text-text-faint">{artifactLocation.uri}:{region.startLine}</p>
+          {!quiet && <p className="mt-1.5 font-mono text-sm wrap-anywhere text-text-faint">{artifactLocation.uri}:{region.startLine}</p>}
           <pre className="mt-1.5 overflow-x-auto rounded-lg bg-surface-2 px-3 py-2 font-mono text-sm">
             {(pointed ? [line, `${" ".repeat(caret)}^`, ...rest] : [line, ...rest]).join("\n")}
           </pre>
@@ -237,6 +274,7 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
       {approve !== undefined && approving && approval === undefined && (
         <ApproveForm id={finding.partialFingerprints["canyon/v1"]} org={approve.org} secret={secret} send={async (body) => { await approve.send(body); setApproving(false); }} close={() => setApproving(false)} />
       )}
+      </Folded>
     </article>
   );
 }

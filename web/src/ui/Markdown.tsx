@@ -70,3 +70,9 @@ function inline(tokens: Token[], at?: number): ReactNode {
   });
   return at === undefined ? out : <span key={at}>{out}</span>;
 }
+
+// A title a tool or the review wrote, its backticked code drawn as code (#366): marked's inline lexer finds the code spans,
+// and every other token reads as written, so an identifier's underscores or asterisks never turn into emphasis.
+export function Titled({ text }: { text: string }) {
+  return <>{Lexer.lexInline(text).map((token, i) => (token.type === "codespan" ? <code key={i} className="rounded bg-surface-2 px-1 font-mono text-[0.9em]">{(token as Tokens.Codespan).text}</code> : token.raw))}</>;
+}

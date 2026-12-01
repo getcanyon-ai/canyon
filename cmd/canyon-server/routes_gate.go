@@ -42,7 +42,10 @@ type runRow struct {
 	Check         bool         `json:"check,omitempty"` // the run reviewed a check's package: never a version of the app
 	State         string       `json:"state"`
 	FailureReason *string      `json:"failure_reason,omitempty"`
-	FailedIn      *string      `json:"failed_in,omitempty"` // the step a run Canyon itself failed in (contracts/routes.md, A failure reason in words)
+	FailedIn      *string      `json:"failed_in,omitempty"`         // the step a run Canyon itself failed in (contracts/routes.md, A failure reason in words)
+	NotPlatform   *string      `json:"not_platform_only,omitempty"` // beside a patch run's failure reason not_platform_only alone (contracts/events.md)
+	NotSame       *string      `json:"not_same_inputs,omitempty"`   // beside a rebuild's failure reason not_same_inputs alone (contracts/events.md)
+	Kind          string       `json:"kind,omitempty"`              // patch on a patch run, absent on every other (#362)
 	Blocking      int          `json:"blocking"`
 	Warnings      int          `json:"warnings"`
 	StartedBy     *actor       `json:"started_by"`
@@ -59,17 +62,18 @@ type pullRequest struct {
 	Branch string `json:"branch"`
 }
 
-// runsPageSQL is one page of a project's runs, newest first, from the cursor (an empty id is the
+// runsPageSQL is one page of a project's runs, its reviews and patch runs, newest first, from the cursor (an empty id is the
 // start), one row past the limit; runs_latest serves it, the verdict row is one lookup on
 // timeline_rows_dedupe, and a run without one counts zero.
 const runsPageSQL = `SELECT r.id, r.package_id, p.label, p.source_kind IS NOT DISTINCT FROM 'check', r.state, r.failure_reason, r.failed_in,
+       r.not_platform_only, r.not_same_inputs, CASE WHEN r.kind = 'patch' THEN 'patch' ELSE '' END,
        COALESCE((v.data->>'blocking')::int, 0), COALESCE((v.data->>'warnings')::int, 0),
        r.started_by_kind, r.started_by_subject, r.started_by_display, r.created_at, r.ended_at,
        p.source_kind IS NOT DISTINCT FROM 'repo-pr', COALESCE(p.pr_number, 0), COALESCE(p.pr_branch, ''), v.data->'findings'
 FROM runs r
 LEFT JOIN packages p ON p.project_id = r.project_id AND p.id = r.package_id
 LEFT JOIN LATERAL (SELECT data FROM timeline_rows t WHERE t.run_id = r.id AND t.dedupe = 'verdict') v ON true
-WHERE r.project_id = $1 AND r.kind = 'gate' AND ($3::text = '' OR (r.created_at, r.id) < ($2::timestamptz, $3))
+WHERE r.project_id = $1 AND r.kind IN ('gate', 'patch') AND ($3::text = '' OR (r.created_at, r.id) < ($2::timestamptz, $3))
 ORDER BY r.created_at DESC, r.id DESC LIMIT $4`
 
 // listGateRuns answers one page of the live project's runs. A read, so no audit row.
@@ -96,7 +100,7 @@ func (a *app) listGateRuns(w http.ResponseWriter, r *http.Request) {
 		var ended *time.Time
 		var pr pullRequest
 		var fromPR bool
-		if err := rows.Scan(&row.ID, &row.Package, &row.Label, &row.Check, &row.State, &row.FailureReason, &row.FailedIn, &row.Blocking, &row.Warnings, &kind, &subject, &display, &at, &ended, &fromPR, &pr.Number, &pr.Branch, &row.findings); err != nil {
+		if err := rows.Scan(&row.ID, &row.Package, &row.Label, &row.Check, &row.State, &row.FailureReason, &row.FailedIn, &row.NotPlatform, &row.NotSame, &row.Kind, &row.Blocking, &row.Warnings, &kind, &subject, &display, &at, &ended, &fromPR, &pr.Number, &pr.Branch, &row.findings); err != nil {
 			writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
 			return
 		}

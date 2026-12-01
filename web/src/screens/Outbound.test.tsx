@@ -247,13 +247,16 @@ describe("the Outbound card", () => {
   // not_enforced only an env not run under canyon says its next deploy or promotion floors it, never an admin's
   // recreation; a floor this build does not know says so of the app, fail closed.
   it("says on Kubernetes that the next deploy or promotion enforces the floor", async () => {
-    const KUBE = "may skip Canyon until its next deploy or promotion";
+    // the step to take is the env's own: promote production again, deploy preview again (#366)
+    const KUBE = "may skip Canyon: promote it again to record its calls";
     server({ ...egress, floor: "not_enforced", envs: { ...egress.envs, prod: { ...egress.envs.prod, via: "off" } } }, "canyon", "kubernetes");
     const { unmount } = render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
     expect(screen.queryByRole("note")).toBeNull();
     expect(env("Production").getByText(KUBE)).toBeDefined();
-    expect(env("Preview").queryByText(KUBE)).toBeNull();
+    // the env's name and its label are two words wherever the heading's text is read
+    expect(env("Production").getByRole("heading", { level: 3 }).textContent).toBe(`Production ${KUBE}`);
+    expect(env("Preview").queryByText(/may skip Canyon/)).toBeNull();
     expect(screen.queryByText(FLOOR)).toBeNull();
     unmount();
     server({ ...egress, floor: "unknown" } as unknown as ProjectEgress, "canyon", "kubernetes");

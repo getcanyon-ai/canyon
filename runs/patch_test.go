@@ -607,6 +607,26 @@ func TestThePlanFailsClosedOnTheRunImage(t *testing.T) {
 	}
 }
 
+// The plan asks again an executor its GET /builder found away, its pod replaced, and plans in the same tick once it
+// answers; one that stays away past the wait plans nothing and says why (design/PATCHING.md §3.2; #357, where a plan
+// failed on one refused call).
+func TestThePlanAsksAgainAnExecutorThatRefusedBuilder(t *testing.T) {
+	every, wait := runImageEvery, runImageWait
+	runImageEvery, runImageWait = 50*time.Millisecond, time.Second
+	t.Cleanup(func() { runImageEvery, runImageWait = every, wait })
+	p, ctx, f := patching(t)
+	runningPreview(t, ctx, p, f, "again-a", sha('a'))
+	matchedRunImage(t, ctx, p, fakeRunImage)
+	refuseBuilder(t, 1)
+	if n, err := pipe.planPatches(ctx); err != nil || n != 1 {
+		t.Fatalf("a /builder refused once: %d started (%v), want the patch started in the same tick", n, err)
+	}
+	refuseBuilder(t, 1<<20)
+	if n, err := pipe.planPatches(ctx); err == nil || n != 0 {
+		t.Fatalf("a /builder refused past the wait: %d started (%v), want nothing planned and the plan's error", n, err)
+	}
+}
+
 // The rescan's sweep keeps the scan of the image a patch run rebased while the run is pending or running — no
 // deploy row names it between the run's step 3 and its deploy — and drops it once the run ended, clean or failed,
 // as it drops any image nothing runs or keeps (#2587; design/PATCHING.md §4.3).

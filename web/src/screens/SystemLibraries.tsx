@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
-import { ApiError, getImage, said, waiting, type ImageFinding, type ImageRead, type Status } from "../api";
+import { useContext, useEffect, useState } from "react";
+import { ApiError, getImage, getPreferences, said, waiting, type ImageFinding, type ImageRead, type Status } from "../api";
 import { KNOWN_VULN, LIBRARIES as L, S } from "../strings";
 import { ago } from "../ui/Age";
 import { Chip } from "../ui/Chip";
+import { RailContext } from "../ui/Rail";
 
 const H2 = "text-base font-semibold";
 const ENVS = [["preview", "Preview"], ["prod", "Production"]] as const;
@@ -71,14 +72,31 @@ function PackageCard({ findings }: { findings: ImageFinding[] }) {
   );
 }
 
-function EnvRead({ name, read }: { name: string; read: ImageRead }) {
+// What fixes the packages Canyon adds, by the org's patching (#366): on, nothing for the team to do; off, an admin turns
+// it on, linked for an admin; unread, nothing is said, so "nothing for you to do" is never said while patching is off.
+function WhoFixes({ patching }: { patching: "off" | "ask" | null }) {
+  const { admin } = useContext(RailContext);
+  if (patching === null) return null;
+  if (patching === "ask") return <p className="text-base text-text-dim">{L.patchingOn}</p>;
+  if (!admin) return <p className="text-base text-text-dim">{L.patchingOff}</p>;
+  const [before, after] = L.patchingOffAdmin.split("<settings>");
+  return <p className="text-base text-text-dim">{before}<a className="text-link no-underline hover:underline" href="#/settings/patching">{L.patchingOffSettings}</a>{after}</p>;
+}
+
+function EnvRead({ name, read, patching }: { name: string; read: ImageRead; patching: "off" | "ask" | null }) {
   const mark = read.state === "could_not_check" ? "✗ " : read.state === "checked" && read.findings.length === 0 ? "✓ " : ""; // no mark, never a stray "· " (#326)
   const tone = mark === "✗ " ? "text-critical" : mark === "✓ " ? "text-ok" : "text-text-dim";
   const packages = byPackage(read.findings);
+  // One sentence, one set of numbers, where it counted something (#366): the server's why counts High and Critical alone,
+  // as the go-live check does, and the list every severity, so the two read as one count with its High part.
+  const high = packages.filter((one) => one.some((finding) => finding.properties.canyon.severity === "high" || finding.properties.canyon.severity === "critical")).length;
+  const part = high === 0 ? "" : high === packages.length ? (packages.length === 1 ? L.highOne : L.highAll) : fill(L.high, { h: String(high) });
+  const said = packages.length === 0 ? `${mark}${read.why}` : fill(packages.length === 1 ? L.countedOne : L.counted, { n: String(packages.length), high: part });
   return (
     <section aria-label={`${name} system libraries`} className="grid grid-cols-[minmax(0,1fr)] gap-2">
       <h3 className="text-md font-semibold">{name}</h3>
-      <p className={`text-base ${tone}`}>{`${mark}${read.why}`}</p>
+      <p className={`text-base ${tone}`}>{said}</p>
+      {packages.length > 0 && <WhoFixes patching={patching} />}
       {read.state === "checked" && read.scanned_at !== null && read.db_built_at !== null && (
         <p className="text-md text-text-faint">{fill(L.checked, { listed: ago(read.scanned_at), data: ago(read.db_built_at) })}</p>
       )}
@@ -86,7 +104,7 @@ function EnvRead({ name, read }: { name: string; read: ImageRead }) {
       {/* folded, as the notes are (#326): the why above counts them */}
       {packages.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-md text-text-dim">{packages.length === 1 ? L.packagesOne : fill(L.packages, { n: String(packages.length) })}</summary>
+          <summary className="cursor-pointer text-md text-text-dim">{L.list}</summary>
           <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-2">
             {packages.map((findings) => <PackageCard key={`${findings[0]!.dependency.name} ${findings[0]!.dependency.version}`} findings={findings} />)}
           </div>
@@ -116,6 +134,12 @@ export function SystemLibraries({ id, envs }: { id: string; envs: Status["envs"]
   const live = ENVS.filter(([key]) => { const env = envs[key]; return env !== undefined && !waiting(env); });
   const deployed = live.map(([key]) => { const env = envs[key]!; return waiting(env) ? "" : `${key}:${env.package}@${env.deployed_at}`; }).join(" ");
   const [answers, setAnswers] = useState<{ key: string; read: Partial<Record<EnvKey, Answer>> } | null>(null);
+  const [patching, setPatching] = useState<"off" | "ask" | null>(null); // the org's, unread until it answers
+  useEffect(() => {
+    let on = true;
+    getPreferences().then((prefs) => { if (on && (prefs.patching === "off" || prefs.patching === "ask")) setPatching(prefs.patching); }, () => {});
+    return () => { on = false; };
+  }, []);
   useEffect(() => {
     let on = true;
     const answer = (key: EnvKey) => getImage(id, key).then(
@@ -134,7 +158,7 @@ export function SystemLibraries({ id, envs }: { id: string; envs: Status["envs"]
       <p className="text-md text-text-dim">{L.about}</p>
       {shown.map(({ key, name, read }) => ("failed" in read
         ? <p key={key} className="text-base text-critical">{fill(L.unread, { env: key === "preview" ? "preview" : "production", error: read.failed })}</p>
-        : <EnvRead key={key} name={name} read={read} />))}
+        : <EnvRead key={key} name={name} read={read} patching={patching} />))}
     </section>
   );
 }

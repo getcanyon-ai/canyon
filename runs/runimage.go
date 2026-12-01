@@ -30,9 +30,10 @@ var (
 	runImageWait  = 2 * time.Minute
 )
 
-// runImageNamed is GET /builder's run_image, asked again every runImageEvery for runImageWait while the call finds no
-// executor; any other failure, or one that outlasts the wait, is the call's error.
-func (p *Pipeline) runImageNamed(ctx context.Context) (string, error) {
+// RunImageNamed is GET /builder's run_image, asked again every runImageEvery for runImageWait while the call finds no
+// executor; any other failure, or one that outlasts the wait, is the call's error. The tick's read and its plan both
+// ask it so (design/PATCHING.md §3.2; #357).
+func (p *Pipeline) RunImageNamed(ctx context.Context) (string, error) {
 	until := time.Now().Add(runImageWait)
 	for {
 		run, err := p.Executor.RunImage(ctx)
@@ -53,12 +54,12 @@ func (p *Pipeline) runImageNamed(ctx context.Context) (string, error) {
 // one a layer of which the release before swept is dropped and read again — and matches its covered layers'
 // slices not matched yet this tick. An executor that answers and names none, or none by digest, as one from before
 // run_image does, drops every run image's scan, so none is ever read stale; a call that fails drops nothing, after
-// runImageNamed asks again an executor it found away (#353). It answers the slices it matched.
+// RunImageNamed asks again an executor it found away (#353). It answers the slices it matched.
 func (p *Pipeline) rescanRunImage(ctx context.Context, matched map[string]bool) ([]string, error) {
 	if p.Executor == nil {
 		return nil, errors.New("runs: no executor configured")
 	}
-	run, err := p.runImageNamed(ctx)
+	run, err := p.RunImageNamed(ctx)
 	if err != nil { // a call that fails is no executor naming no run image: the scan stored stands (#353)
 		return nil, err
 	}

@@ -6,6 +6,7 @@ import type { Finding as FindingRead } from "../api";
 import type { RunRead } from "../api";
 import { S } from "../strings";
 import { Finding, forAgent } from "./Finding";
+import { RailContext } from "./Rail";
 import { verdict } from "./Verdict";
 
 const golden = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/finding/claims-portal.sarif.json"), "utf8")) as { runs: [{ results: [] }, { results: [FindingRead, FindingRead, FindingRead] }, { results: [FindingRead] }] }).runs;
@@ -24,6 +25,43 @@ afterEach(() => {
 });
 
 describe("Finding", () => {
+  // A finding that doesn't block is one line, folded, its severity neutral, and says why it only warns, in the words of
+  // the rule that decides it (#366): a High one's rule is set on Rules, linked for an admin; a Medium one never blocks.
+  it("folds a finding that doesn't block to one line, with a neutral severity and why it only warns", () => {
+    const [high, , medium] = golden[1].results;
+    const { container } = render(<RailContext.Provider value={{ org: null, viewer: null, admin: true }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
+    const fold = container.querySelector("details")!;
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector("summary")!.textContent).toBe(`${S.doesntBlock}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
+    expect(screen.getByText("High").className).not.toMatch(/critical/);
+    expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
+    expect(fold.querySelector("p")!.textContent).toBe("Warns only: set on Rules");
+    cleanup();
+    render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
+    expect(screen.getByText("Warns only: set on Rules")).toBeDefined();
+    expect(screen.queryByRole("link", { name: "Rules" })).toBeNull();
+    cleanup();
+    render(<Finding finding={medium} app="claims-portal" />);
+    expect(screen.getByText("Warns only: only High and Critical findings block")).toBeDefined();
+    cleanup();
+    const docker = { ...high, ruleId: "iac.misconfig.checkov.CKV_DOCKER_2" };
+    render(<Finding finding={docker} app="claims-portal" />);
+    expect(screen.getByText("Warns only: Canyon builds without a Dockerfile, so this check doesn't apply")).toBeDefined();
+    cleanup();
+    // a finding that blocks stays open, its severity in colour
+    const { container: open } = render(<Finding finding={blocking} app="claims-portal" />);
+    expect(open.querySelector("details")).toBeNull();
+    expect(screen.getByText("High").className).toMatch(/critical/);
+  });
+
+  // A title's backticked code reads as code, never as raw backticks; nothing else in it is read as markup (#366).
+  it("draws a title's backticked code as code", () => {
+    const titled = { ...advisory, properties: { canyon: { ...advisory.properties.canyon, title: "Unpatched `path-to-regexp` ReDoS in __proto__ *paths*" } } };
+    const { container } = render(<Finding finding={titled} app="claims-portal" />);
+    expect(container.querySelector("summary code")!.textContent).toBe("path-to-regexp");
+    expect(container.querySelector("summary")!.textContent).toContain("Unpatched path-to-regexp ReDoS in __proto__ *paths*");
+  });
+
   // Approving a secret's finding lets the version run with the key in its code: said above its Approve, never on another (#102).
   it("says above a secret's Approve that the key is still to be rotated", () => {
     const approve = { org: "Meridian", send: async () => {} };

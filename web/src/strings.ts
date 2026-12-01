@@ -1149,6 +1149,8 @@ export const PATCHING = {
   off: "Canyon doesn't patch apps",
   // The questions before patching or rebuilds change (D16), and their answers.
   askOn: "Let Canyon patch apps?",
+  // What turning patching on does, under its question (#363): never the choice's label again.
+  onMeans: "At its next check, Canyon starts patching the system libraries in apps' previews: one app first, then more at a time. It puts a preview back if its app restarts after the patch, and patches production only once a person approves.",
   askOff: "Stop Canyon patching apps?",
   yesOn: "Turn on patching",
   yesOff: "Turn off patching",
@@ -1191,6 +1193,8 @@ export const PATCHING = {
   // it checked against: why it checked no app, or each app it checked under its one cause, in this order. A cause the
   // page does not know reads `unknown`, never nothing to do.
   lastCheck: "Canyon's last check, <ago>",
+  // In place of org_off once patching is saved on, until the next check says what it did (#363).
+  startsNext: "Patching is on. Canyon starts at its next check.",
   checkedNone: {
     server_off: "Patching is off on this Canyon server",
     org_off: "Patching is off for this organization",

@@ -197,6 +197,18 @@ describe("Guardrails › Rules", () => {
     expect(ask.queryByRole("button", { name: RULES.later })).toBeNull();
   });
 
+  // An Advisory rule never held an app back, so turning it Off lets nothing through that was stopped: its question never
+  // says apps will be able to reach the gate (#363).
+  it("Advisory to Off says nothing gets through that was stopped", async () => {
+    const warns = golden.policies.policies.find((one) => one.state === "advisory" && !GO_LIVE.some((id) => id === one.id))!;
+    server(routes);
+    await drawn();
+    choose("Before preview", warns.name, "off");
+    const ask = await asking("Before preview", warns.name, warns.name);
+    expect(await ask.findByRole("button", { name: RULES.now })).toBeDefined(); // the preview answered
+    expect(ask.queryByText(/will be able to reach/)).toBeNull();
+  });
+
   // One question at a time: another rule's control puts the first back, and nothing collects to save together (D16).
   it("asks of one rule at a time: another rule's change puts the first back", async () => {
     const loose = golden.policies.policies.find((one) => one.state === "blocking" && !GO_LIVE.some((id) => id === one.id))!;

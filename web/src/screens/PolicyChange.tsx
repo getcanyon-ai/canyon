@@ -29,6 +29,10 @@ const tightens = ({ rule, change }: Change) => named(change).some((gate) => RANK
 const loosens = ({ rule, change }: Change) => named(change).some((gate) => RANK[change[gate]!] < RANK[now(rule, gate)]);
 // Only a change that tightens and loosens nothing may wait a grace: one that moves both ways saves now.
 const waits = (one: Change) => tightens(one) && !loosens(one);
+// The gates a change stops blocking in (#363): only there do apps with its findings get through that were held. An
+// Advisory rule held none, so Advisory to Off is not among them.
+const unblocked = ({ rule, change }: Change): PolicyChange =>
+  Object.fromEntries(named(change).filter((gate) => now(rule, gate) === "blocking" && change[gate] !== "blocking").map((gate) => [gate, change[gate]]));
 // A grace is offered only where the change makes a gate block (#330): one that only comes to warn blocks nothing to wait
 // for, such as ticking Also before production on an Advisory rule.
 const graced = (one: Change) => waits(one) && named(one.change).some((gate) => one.change[gate] === "blocking" && now(one.rule, gate) !== "blocking");
@@ -196,7 +200,7 @@ export function RuleQuestion({ flow, rule, here }: { flow: Flow; rule: Policy; h
       also={graced(one) && <Button onClick={() => void flow.save(GRACE)}>{RULES.later}</Button>}>
       <p className="text-md">{asked(one)}</p>
       <Impact flow={flow} rule={rule} />
-      {loosens(one) && <p className="text-md text-text-dim">{RULES.loosens[where]}</p>}
+      {named(unblocked(one)).length > 0 && <p className="text-md text-text-dim">{RULES.loosens[whereOf(rule, unblocked(one))]}</p>}
       {waits(one) && <p className="text-md text-text-dim">{RULES.tightens[where]}</p>}
       {flow.refusal !== null && <p role="alert" className="text-md font-medium text-critical">{flow.refusal}</p>}
     </AskFirst>

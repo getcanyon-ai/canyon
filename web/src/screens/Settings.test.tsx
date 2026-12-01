@@ -1467,6 +1467,23 @@ describe("Settings › Patching", () => {
     await waitFor(() => expect(sent("/api/v1/patching/identities/")).toEqual([`POST /api/v1/patching/identities/${encodeURIComponent(ID)}/resume`]));
   });
 
+  // Turning patching on asks with what happens, not the choice's label again; once saved, a last check from while it was
+  // off gives way to the setting at once, not at the next check, hours on (#363).
+  it("turning patching on says what happens, and after Saved. the page follows the setting", async () => {
+    const sent = patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [], run_image: null, plan: { at: "2026-11-30T15:00:00Z", identity: null, why: "org_off", apps: [] } } });
+    render(<Settings />);
+    const section = within(await screen.findByRole("region", { name: /Patching/ }));
+    expect(await section.findByText("Patching is off for this organization")).toBeDefined();
+    fireEvent.click(section.getByRole("radio", { name: "Canyon patches previews and asks before production" }));
+    const ask = within(section.getByRole("group", { name: PATCHING.askOn }));
+    expect(ask.getByText(PATCHING.onMeans)).toBeDefined();
+    expect(ask.queryByText(PATCHING.ask)).toBeNull();
+    fireEvent.click(ask.getByRole("button", { name: PATCHING.yesOn }));
+    await waitFor(() => expect(sent("/api/v1/preferences").filter((call) => call.startsWith("PUT"))).toEqual(['PUT /api/v1/preferences {"patching":"ask"}']));
+    expect(await section.findByText(PATCHING.startsNext)).toBeDefined();
+    expect(section.queryByText("Patching is off for this organization")).toBeNull();
+  });
+
   it("an admin turns patching off, and the PUT names patching alone", async () => {
     const sent = patching(admin, { status: 200, body: { identities: [], run_image: { image: RUN, behind: 0, projects: [] } } });
     render(<Settings />);
@@ -1616,7 +1633,7 @@ describe("Settings › Patching", () => {
     ]);
     expect(within(causes[2]!).getByRole("link", { name: "intake-forms" }).getAttribute("href")).toBe("#/apps/intake-forms");
     unmount();
-    patching(admin, { status: 200, body: { identities: [identity], run_image: null, plan: { at: golden.at, identity: null, why: "org_off", apps: [] } } });
+    patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [identity], run_image: null, plan: { at: golden.at, identity: null, why: "org_off", apps: [] } } });
     render(<Settings />);
     const section = within(await screen.findByRole("region", { name: /Patching/ }));
     expect(await section.findByText("Patching is off for this organization")).toBeDefined();

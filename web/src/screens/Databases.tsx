@@ -18,7 +18,7 @@ export function DatabasesSettings({ record, admin, adopt }: { record: Preference
   const turn = (to: "on" | "off") => void choice.save(() => putPreferences({ db_sessions: to }).then(adopt)).then(() => setAsking(false));
   return (
     <section aria-labelledby="databases" className="mt-2">
-      <h2 id="databases" className="text-base font-semibold">{DATABASES.title}</h2>
+      <h2 id="databases" className="text-lg font-semibold">{DATABASES.title}</h2>
       <p className={NOTE}>{on ? DATABASES.on : DATABASES.off}</p>
       {admin ? (
         <>

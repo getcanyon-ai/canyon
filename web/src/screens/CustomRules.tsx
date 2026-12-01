@@ -5,7 +5,7 @@ import { shortDate } from "../ui/Verdict";
 import { actorName } from "../ui/Actor";
 import { Button } from "../ui/Button";
 
-const H3 = "mt-6 text-base font-semibold";
+const H2 = "mt-6 text-lg font-semibold";
 const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 const NAME_MAX = 80;
@@ -49,7 +49,7 @@ export function CustomRules({ saved }: { saved: () => void }) {
   };
   return (
     <section aria-label="Custom rules">
-      <h2 className={H3}>Custom rules</h2>
+      <h2 className={H2}>Custom rules</h2>
       <p className="mt-1 text-md text-text-dim">Your org's own rules, checked on every review: by code where what Canyon reads of an app decides the rule, and by Canyon's AI otherwise. A new rule starts Off: start in Advisory to see what it finds.</p>
       {refusal !== null && <p className="mt-2.5 text-base text-critical">{refusal}</p>}
       {rules?.map((rule) => {

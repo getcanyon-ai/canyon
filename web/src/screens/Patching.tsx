@@ -87,7 +87,7 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
   const beside = plan !== null && plan.why === undefined && identities!.identities.some((identity) => identity.id === plan.identity && shown(identity)) ? plan.identity : null;
   return (
     <section aria-labelledby="patching" className="mt-2">
-      <h2 id="patching" className="flex items-center gap-2 text-base font-semibold">{PATCHING.title}<Chip tone="beta">{S.beta}</Chip></h2>
+      <h2 id="patching" className="flex items-center gap-2 text-lg font-semibold">{PATCHING.title}<Chip tone="beta">{S.beta}</Chip></h2>
       <fieldset className="mt-2">
         <legend className="sr-only">{PATCHING.title}</legend>
         {([["off", PATCHING.off], ["ask", PATCHING.ask]] as const).filter(offered(record.patching)).map(([value, word]) => (

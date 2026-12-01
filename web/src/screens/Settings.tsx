@@ -172,7 +172,7 @@ export function Settings() {
         )}
         {read !== null && page === "hosting" && (
           <section aria-label="How people reach apps">
-            <h2 id="front-door" tabIndex={-1} className="text-base font-semibold">How people reach apps</h2>
+            <h2 id="front-door" tabIndex={-1} className="text-lg font-semibold">How people reach apps</h2>
             {read.runtime === "docker"
               ? <p className={NOTE}>{S.frontDoorDocker}</p>
               : (
@@ -584,7 +584,7 @@ function OutboundSettings() {
       {read !== null && (
         <fieldset disabled={busy !== null} className="min-w-0">
           <fieldset aria-describedby="egress-via-beta">
-            <legend className="text-base font-semibold">{S.via} <Chip tone="beta" why="egress-via-beta">{S.beta}</Chip></legend>
+            <legend className="text-lg font-semibold">{S.via} <Chip tone="beta" why="egress-via-beta">{S.beta}</Chip></legend>
             {refused && <p role={refusal === read.canyon_refused ? "alert" : "note"} className="text-md text-amber">{read.canyon_refused}</p>}
             {VIA.map(([value, word, note]) => (
               <div key={value} className="mt-2">
@@ -623,7 +623,7 @@ function OutboundSettings() {
           )}
           {!known(read.mode) ? <p className="mt-6 text-md text-critical">What apps may call couldn't be read.</p> : (<>
             <fieldset aria-describedby="egress-mode-beta" disabled={!through} className="mt-6">
-              <legend className="text-base font-semibold">{S.mode} <Chip tone="beta" why="egress-mode-beta">{S.beta}</Chip></legend>
+              <legend className="text-lg font-semibold">{S.mode} <Chip tone="beta" why="egress-mode-beta">{S.beta}</Chip></legend>
               {!through && <p role="note" className={NOTE}>{S.modeViaOff}</p>}
               {MODES.map(([value, word, note]) => (
                 <div key={value} className="mt-2">
@@ -651,7 +651,7 @@ function OutboundSettings() {
           </>)}
           {typeof read.credential_routes !== "boolean" ? <p className="mt-6 text-md text-critical">{S.routesUnread}</p> : (<>
             <fieldset aria-describedby="egress-routes-beta" className="mt-6">
-              <legend className="text-base font-semibold">{S.routes} <Chip tone="beta" why="egress-routes-beta">{S.beta}</Chip></legend>
+              <legend className="text-lg font-semibold">{S.routes} <Chip tone="beta" why="egress-routes-beta">{S.beta}</Chip></legend>
               {!read.credential_routes && !unlocks(licence, "outbound_keys") ? licence !== null && <div className="mt-2"><EnterpriseLine feature="outbound_keys" /></div> : <label className="mt-2 flex items-center gap-2 text-base font-semibold">
                 <input type="checkbox" checked={routes} aria-describedby="egress-routes-note" onChange={(e) => { setRoutes(e.target.checked); setRoutesSaved(false); setRoutesPending(null); }} />
                 {S.routesAdd}
@@ -667,7 +667,7 @@ function OutboundSettings() {
             {routesSaved && routes === read.credential_routes && <Saved pending={routesPending} />}
           </>)}
           {listed !== null && (<>
-            <h2 className="mt-6 text-base font-semibold">{S.recreateHeading}</h2>
+            <h2 className="mt-6 text-lg font-semibold">{S.recreateHeading}</h2>
             <p className={NOTE}>{S.recreateNote}</p>
             {listed === undefined ? <p className="mt-1 text-md text-critical">The apps to restart couldn't be read.</p>
               : listed.length === 0 ? <p className={NOTE}>None.</p> : (
@@ -699,7 +699,7 @@ function OutboundSettings() {
           a person, so a warning is never folded by itself. */}
       {read !== null && ((caps !== null && read.caps !== undefined) || proxiesShown(read) || caOf(read) !== null) && (
         <details className="mt-6 rounded-[10px] border border-border bg-surface px-4 py-3" open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
-          <summary className="cursor-pointer text-base font-semibold">{S.advanced}<span className="ml-2 font-regular text-text-dim">{S.advancedWhat}</span>
+          <summary className="cursor-pointer text-lg font-semibold">{S.advanced}<span className="ml-2 font-regular text-text-dim">{S.advancedWhat}</span>
             {!advanced && capsUnsaved() && <span className="ml-2 font-regular text-amber">{S.capsUnsaved}</span>}</summary>
           <fieldset disabled={busy !== null} className="min-w-0">
             {/* The limits, an admin's (#2691): a server from before them names none, and then none is shown. */}
@@ -787,7 +787,7 @@ function OutboundRead({ record }: { record: Preferences }) {
   const unread = read !== null && (via === undefined || mode === undefined || routes === undefined);
   const shown = (id: string, legend: string, [, word, note]: readonly [unknown, string, string]) => (
     <div role="group" aria-labelledby={`${id}-legend`} aria-describedby={`${id}-beta`} className="mt-4">
-      <p id={`${id}-legend`} className="text-base font-semibold">{legend} <Chip tone="beta" why={`${id}-beta`}>{S.beta}</Chip></p>
+      <p id={`${id}-legend`} className="text-lg font-semibold">{legend} <Chip tone="beta" why={`${id}-beta`}>{S.beta}</Chip></p>
       <p className="mt-1.5 text-base font-medium">{word}</p>
       <p className={NOTE}>{note}</p>
     </div>

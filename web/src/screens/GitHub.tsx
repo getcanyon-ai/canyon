@@ -39,7 +39,7 @@ export function GitHubSettings() {
   return (
     <section aria-label="GitHub" className="grid min-w-0 grid-cols-1 gap-6">
       <div className="min-w-0">
-        <h2 className="text-base font-semibold">{S.githubConnect}</h2>
+        <h2 className="text-lg font-semibold">{S.githubConnect}</h2>
         <p className={NOTE}>{S.githubConnectNote}</p>
         <label className={LABEL} htmlFor="github-org">GitHub organization</label>
         <span className="flex w-full max-w-[520px] items-center rounded-lg border border-border bg-surface text-base">
@@ -78,7 +78,7 @@ export function GitHubSettings() {
       </div>
       {read.orgs.length > 0 && (
         <div className="min-w-0">
-          <h2 className="text-base font-semibold">{S.githubConnected}</h2>
+          <h2 className="text-lg font-semibold">{S.githubConnected}</h2>
           {/* on a phone each organization is a card: the table's end starts past its edge (#126) */}
           {phone
             ? <ul className="mt-2.5 grid gap-2.5">{read.orgs.map((one) => <OrgCard key={one.app_slug} org={one} />)}</ul>
@@ -156,7 +156,7 @@ function Repositories() {
     unlink: (app) => { setFailure(null); setUnlinking({ id: app.id, name: app.name, repo: repo.full_name }); }, keep, unlinking: unlinking?.id ?? null, question });
   return (
     <div>
-      <h2 className="text-base font-semibold">{S.githubRepositories}</h2>
+      <h2 className="text-lg font-semibold">{S.githubRepositories}</h2>
       {list.unreachable.map((org) => <p key={org} className={NOTE}>{S.githubUnanswered.replace("<org>", () => org)}</p>)}
       {failure !== null && unlinking === null && <p className="mt-1 text-base text-critical">{failure}</p>}
       {/* on a phone each repository is a card: the table's buttons start past its edge (#126) */}

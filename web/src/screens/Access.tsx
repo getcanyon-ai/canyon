@@ -11,7 +11,7 @@ import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 import { useMedia } from "../ui/media";
 import { CELL, Table, TableWrap } from "../ui/Table";
 
-const H2 = "text-base font-semibold";
+const H2 = "text-lg font-semibold";
 const LINE = "mt-2.5 text-base text-text-dim";
 const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 // Screens say read-only for the API's viewer, and never the words grant or level (EXPERIENCE.md D6).

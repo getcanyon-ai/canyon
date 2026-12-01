@@ -8,7 +8,7 @@ import { Button } from "../ui/Button";
 import { useMedia } from "../ui/media";
 import { CELL, Table, TableWrap } from "../ui/Table";
 
-const H2 = "text-base font-semibold";
+const H2 = "text-lg font-semibold";
 const LABEL = "mb-1 block text-md font-medium";
 const FIELD = "w-full rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const NOTE = "text-md text-text-dim";

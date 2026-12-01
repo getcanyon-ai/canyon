@@ -27,7 +27,7 @@ const record = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../cont
 const POLICIES = "/api/v1/policies";
 const CUSTOM = "/api/v1/custom-rules";
 const PREFS = "/api/v1/preferences";
-const WORD = { off: "Off", advisory: "Advisory", blocking: "Blocking" } as const;
+const WORD = { off: "Off", advisory: "Warn", blocking: "Block" } as const;
 // Every route needs sign-in: Advisory before preview, the rule the samples preview and apply at Blocking.
 const rule = golden.policies.policies.find((one) => one.id === golden.preview.rule)!;
 const RULE = `${POLICIES}/${rule.id}`;
@@ -586,7 +586,7 @@ describe("Custom rules", () => {
     expect(card(email.name).queryByRole("radiogroup")).toBeNull(); // one control a gate: the row's
     expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed 30 Sept`)).toBeDefined();
     expect(card(email.name).getByText(email.instructions, { normalizer: (text) => text })).toBeDefined();
-    expect(screen.getByText(/start in Advisory to see what it finds/)).toBeDefined();
+    expect(screen.getByText(/start at Warn to see what it finds/)).toBeDefined();
   });
 
   it("writes a new rule in the editor and lists it, Off", async () => {

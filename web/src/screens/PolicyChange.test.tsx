@@ -19,7 +19,7 @@ const said = (rule: Partial<Policy>, change: PolicyChange | undefined, wouldBloc
 const NONE = "No app is affected today.";
 const PROMOTED = "Canyon checks this rule when an app is promoted, so it can't say which apps this affects.";
 const LOOSER = "Canyon doesn't check which apps this lets through.";
-const WARNS = "Advisory warns and blocks no app.";
+const WARNS = "A rule set to Warn blocks no app.";
 
 describe("a rule change's impact", () => {
   it("says no app is affected only where the preview read one that could be", () => {

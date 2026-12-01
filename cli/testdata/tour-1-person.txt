@@ -19,7 +19,7 @@
     canyon skill install       Canyon's skill, hook and tools for your coding agent
     canyon fleet               what is running, and the link to the dashboard
     (open http://localhost:7777/#/guardrails/rules?rule=design.org-system, set the marked
-     row to Blocking, and press Change now)
+     row to Block, and press Change now)
     canyon manifest            the rules a coding agent is handed
     canyon demo tour plant     writes the app into ./canyon-tour
     cd canyon-tour

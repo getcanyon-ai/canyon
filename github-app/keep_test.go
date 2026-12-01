@@ -190,7 +190,7 @@ func TestAVersionAReviewPassedIsCommittedToTheRepositoryCanyonMade(t *testing.T)
 	if err != nil || commit == "" || git(t, remote, "rev-parse", "main") != commit {
 		t.Fatalf("the commit %q is main: %v", commit, err)
 	}
-	if got := git(t, remote, "log", "-1", "--format=%an <%ae>|%P|%B", "main"); got != "canyon-acme[bot] <77+canyon-acme[bot]@users.noreply.github.com>||"+strings.TrimPrefix(pkg, "pkg_")+" · claims-portal\n\nUploaded by Dana.\nCanyon's review passed: 0 blocking, 0 advisory.\n\nCanyon-Version: "+pkg+"\nCanyon-Review: https://canyon.example/#/apps/claims-portal\nCo-authored-by: Dana <dana@acme.example>" {
+	if got := git(t, remote, "log", "-1", "--format=%an <%ae>|%P|%B", "main"); got != "canyon-acme[bot] <77+canyon-acme[bot]@users.noreply.github.com>||"+strings.TrimPrefix(pkg, "pkg_")+" · claims-portal\n\nUploaded by Dana.\nCanyon's review passed: 0 blocking, 0 warnings.\n\nCanyon-Version: "+pkg+"\nCanyon-Review: https://canyon.example/#/apps/claims-portal\nCo-authored-by: Dana <dana@acme.example>" {
 		t.Fatalf("the kept commit: %s", got)
 	}
 	var state string

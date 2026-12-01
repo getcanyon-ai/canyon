@@ -859,16 +859,16 @@ func TestAIGroupsAPackagesCVEs(t *testing.T) {
 	for _, want := range []string{
 		"\nfindings: 6 · blocking: 0\n", // the entries the list numbers (QA round 9)
 		// each CVE's lowest fix in the installed major line, the highest of those: 5.1.12, never 5.2.6
-		"\nadvisory 1 of 6 (high): deps.known-vuln at requirements.txt:1\n  django 5.1.4: 3 known vulnerabilities, fixed in 5.1.12 (1 with none)\n  found by: trivy\n  " + aiOwnDeps + "\n  " + aiAdvisory + "\n",
-		"\nadvisory 2 of 6 (medium): perf.unbounded-refetch at apps/web/src/components/ClaimsTable.tsx:61\n",
-		"\nadvisory 3 of 6 (medium): deps.known-vuln at requirements.txt:1\n  sqlparse: CVE-2023-30608\n  problem: sqlparse: CVE-2023-30608. Package: sqlparse\n    Installed Version: 0.4.3\n",
+		"\nwarning 1 of 6 (high): deps.known-vuln at requirements.txt:1\n  django 5.1.4: 3 known vulnerabilities, fixed in 5.1.12 (1 with none)\n  found by: trivy\n  " + aiOwnDeps + "\n  " + aiAdvisory + "\n",
+		"\nwarning 2 of 6 (medium): perf.unbounded-refetch at apps/web/src/components/ClaimsTable.tsx:61\n",
+		"\nwarning 3 of 6 (medium): deps.known-vuln at requirements.txt:1\n  sqlparse: CVE-2023-30608\n  problem: sqlparse: CVE-2023-30608. Package: sqlparse\n    Installed Version: 0.4.3\n",
 		"  found by: trivy's rule CVE-2023-30608\n",
 		// a dotted id is the rule's rest after trivy; a version that is not plain X.Y.Z lists every one
-		"\nadvisory 4 of 6 (medium): deps.known-vuln at requirements.txt:1\n  flask 2.0.1: 2 known vulnerabilities, fixed versions 2.2.5, 2.3.2-1+deb12u1\n",
+		"\nwarning 4 of 6 (medium): deps.known-vuln at requirements.txt:1\n  flask 2.0.1: 2 known vulnerabilities, fixed versions 2.2.5, 2.3.2-1+deb12u1\n",
 		// a >= bound reads as its version
-		"\nadvisory 5 of 6 (medium): deps.known-vuln at requirements.txt:1\n  lodash 4.17.4: 2 known vulnerabilities, fixed in 4.17.21\n",
+		"\nwarning 5 of 6 (medium): deps.known-vuln at requirements.txt:1\n  lodash 4.17.4: 2 known vulnerabilities, fixed in 4.17.21\n",
 		// no fix in the installed major: the lowest above it that fixes both, never 3.1.3, which leaves 3.1.4's open
-		"\nadvisory 6 of 6 (low): deps.known-vuln at requirements.txt:1\n  jinja2 2.11.3: 2 known vulnerabilities, fixed in 3.1.4\n",
+		"\nwarning 6 of 6 (low): deps.known-vuln at requirements.txt:1\n  jinja2 2.11.3: 2 known vulnerabilities, fixed in 3.1.4\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("want\n%s\nin\n%s", want, out.String())
@@ -879,7 +879,7 @@ func TestAIGroupsAPackagesCVEs(t *testing.T) {
 	failed.Result.State, failed.Result.FailureReason = "failed", "build"
 	out.Reset()
 	aiApp(&out, "deploy").verdict(failed)
-	if want := "\nreview: passed · 0 blocking, 6 warnings\n"; !strings.Contains(out.String(), want) || !strings.Contains(out.String(), "\nadvisory 6 of 6 ") {
+	if want := "\nreview: passed · 0 blocking, 6 warnings\n"; !strings.Contains(out.String(), want) || !strings.Contains(out.String(), "\nwarning 6 of 6 ") {
 		t.Errorf("want\n%s\nin\n%s", want, out.String())
 	}
 	// A package's CVEs no policy covers keep the tool's rule, sarif.trivy, never sarif (contracts/snapshot.md).
@@ -888,7 +888,7 @@ func TestAIGroupsAPackagesCVEs(t *testing.T) {
 	}
 	out.Reset()
 	aiApp(&out, "check").verdict(run)
-	if want := "\nadvisory 1 of 6 (high): sarif.trivy at requirements.txt:1\n  django 5.1.4: 3 known vulnerabilities"; !strings.Contains(out.String(), want) {
+	if want := "\nwarning 1 of 6 (high): sarif.trivy at requirements.txt:1\n  django 5.1.4: 3 known vulnerabilities"; !strings.Contains(out.String(), want) {
 		t.Errorf("want\n%s\nin\n%s", want, out.String())
 	}
 }
@@ -951,7 +951,7 @@ func TestAnAdvisoryNoPolicyCoversNamesSarifTool(t *testing.T) {
 	run.Result.Findings, run.Result.Warnings = []finding{f}, 1
 	var out strings.Builder
 	aiApp(&out, "check").verdict(run)
-	want := "\nadvisory 1 of 1 (low): sarif.opengrep at main.go:17\n  Allocation of resources without limits or throttling\n" +
+	want := "\nwarning 1 of 1 (low): sarif.opengrep at main.go:17\n  Allocation of resources without limits or throttling\n" +
 		"  problem: Allocation of resources without limits or throttling. Go's `net/http` serve functions may be vulnerable to resource consumption attacks.\n" +
 		"  fix: Change this code so opengrep no longer reports go_http_rule-http-serve here; the line above says what it found.\n" +
 		"  found by: opengrep's rule go_http_rule-http-serve\n  " + aiAdvisory + "\n"
@@ -1060,13 +1060,13 @@ func TestOneRuleOnOneLineIsOneAdvisory(t *testing.T) {
 	run.Result.Warnings = len(run.Result.Findings)
 	var out strings.Builder
 	aiApp(&out, "check").verdict(run)
-	want := "\nadvisory 1 of 2 (high): code.injection at server.js:37\n" +
+	want := "\nwarning 1 of 2 (high): code.injection at server.js:37\n" +
 		`  Detects variable in filename argument of "fs" calls, which might allow an attacker to access anything on your system` + "\n" +
 		`  problem: Detects variable in filename argument of "fs" calls, which might allow an attacker to access anything on your system. Found readFile from package "fs" with non literal argument at index 0` + "\n" +
 		"  fix: Keep the user's input data: pass it as an argument or a parameter, never as part of a command, path, page, URL or code, and check it against the values allowed.\n" +
 		"  found by: eslint's rule security/detect-non-literal-fs-filename, opengrep's rule javascript_pathtraversal_rule-non-literal-fs-filename, opengrep's rule rules_lgpl_javascript_traversal_rule-generic-path-traversal\n" +
 		"  " + aiAdvisory + "\n" +
-		"\nadvisory 2 of 2 (medium): code.injection at server.js:36\n  " + traversal + "\n"
+		"\nwarning 2 of 2 (medium): code.injection at server.js:36\n  " + traversal + "\n"
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("want\n%s\nin\n%s", want, out.String())
 	}
@@ -1077,7 +1077,7 @@ func TestOneRuleOnOneLineIsOneAdvisory(t *testing.T) {
 	run.Result.Findings, run.Result.Warnings = []finding{x, y}, 2
 	out.Reset()
 	aiApp(&out, "check").verdict(run)
-	if !strings.Contains(out.String(), "advisory 1 of 1 (low): sarif.opengrep at server.js:5\n  Allocation of resources without limits or throttling\n  problem: Allocation.\n") ||
+	if !strings.Contains(out.String(), "warning 1 of 1 (low): sarif.opengrep at server.js:5\n  Allocation of resources without limits or throttling\n  problem: Allocation.\n") ||
 		!strings.Contains(out.String(), "found by: opengrep's rule x, opengrep's rule y\n") {
 		t.Errorf("two rules no policy covers on one line:\n%s", out.String())
 	}
@@ -1087,7 +1087,7 @@ func TestOneRuleOnOneLineIsOneAdvisory(t *testing.T) {
 	run.Result.Findings, run.Result.Warnings = []finding{a, b}, 2
 	out.Reset()
 	aiApp(&out, "check").verdict(run)
-	if !strings.Contains(out.String(), "advisory 2 of 2 (medium): auth.unauthenticated-route at server.js:10\n  GET /b has no sign-in\n") {
+	if !strings.Contains(out.String(), "warning 2 of 2 (medium): auth.unauthenticated-route at server.js:10\n  GET /b has no sign-in\n") {
 		t.Errorf("two reviewer findings on one line:\n%s", out.String())
 	}
 }
@@ -1116,9 +1116,9 @@ func TestAToolsFindingAloneNamesItsCanyonRule(t *testing.T) {
 	run.Result.Warnings = 2
 	var out strings.Builder
 	aiApp(&out, "check").verdict(run)
-	want := "\nadvisory 1 of 2 (medium): code.injection at server.js:31\n  " + traversal + "\n  problem: " + traversal + ".\n  fix: " + keep +
+	want := "\nwarning 1 of 2 (medium): code.injection at server.js:31\n  " + traversal + "\n  problem: " + traversal + ".\n  fix: " + keep +
 		"\n  found by: opengrep's rule rules_lgpl_javascript_traversal_rule-join-resolve-path-traversal\n  " + aiAdvisory + "\n" +
-		"\nadvisory 2 of 2 (high): sql.string-concat at app.py:26\n  " + sqli + "\n  problem: " + sqli + ".\n  fix: " + bind +
+		"\nwarning 2 of 2 (high): sql.string-concat at app.py:26\n  " + sqli + "\n  problem: " + sqli + ".\n  fix: " + bind +
 		"\n  found by: opengrep's rule python_sql_rule-hardcoded-sql-expression\n  " + aiAdvisory + "\n"
 	if !strings.Contains(out.String(), want) {
 		t.Errorf("want\n%s\nin\n%s", want, out.String())

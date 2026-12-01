@@ -185,7 +185,7 @@ func TestAIVerdictCarriesEachProducersNotesBeforeTheFindings(t *testing.T) {
 	for _, c := range []struct {
 		name, first string
 		run         checkRun
-	}{{"blocked", "--- FINDING 1 of", goldenRun(t)}, {"passed", "advisory 1 of", cleanGate(t)}} {
+	}{{"blocked", "--- FINDING 1 of", goldenRun(t)}, {"passed", "warning 1 of", cleanGate(t)}} {
 		out := aiNotes(t, c.run, producerRows(t))
 		at, first := strings.Index(out, coverage), strings.Index(out, c.first)
 		if at < 0 || first < 0 || at > first {

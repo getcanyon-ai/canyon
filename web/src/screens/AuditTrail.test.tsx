@@ -62,9 +62,9 @@ describe("the audit screen", () => {
     // The approved redesign: what came in waits in a bar, so the rows never move under the reader.
     expect(rows()).toHaveLength(first.events.length);
     fireEvent.click(await screen.findByRole("button", { name: "1 new event · Show" }));
-    expect(await screen.findByText("Set the policy No hand-built SQL from user input to advisory")).toBeDefined();
+    expect(await screen.findByText("Set the policy No hand-built SQL from user input to Warn")).toBeDefined();
     expect(rows()).toHaveLength(first.events.length + 1);
-    expect(rows()[0]).toMatch(/Set the policy No hand-built SQL from user input to advisory \| Every app/);
+    expect(rows()[0]).toMatch(/Set the policy No hand-built SQL from user input to Warn \| Every app/);
     expect(document.activeElement?.textContent).toMatch(/^Set the policy/); // the keyboard on the newest row
     expect([...asked()[1]!]).toEqual([["since", "2026-09-01T10:00:00.000Z"], ["limit", "50"]]); // the same view, its first page
   });

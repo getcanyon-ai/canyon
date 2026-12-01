@@ -172,7 +172,7 @@ func TestAPromotionUnderAINamesTheKnownVulnerablePackages(t *testing.T) {
 		r["rules"] = append(r["rules"].([]any), row)
 	})
 	out, errs, code := promoting(t, h, "", false, "--yes", "--format", "ai")
-	want := "\nadvisory: No known-vulnerable system libraries or build tools (platform.known-vuln): 6 known-vulnerable packages with a published fix, in the system libraries and build tools Canyon adds; 18 notes: no fix published, or Canyon can't tell what put it there\n" +
+	want := "\nwarning: No known-vulnerable system libraries or build tools (platform.known-vuln): 6 known-vulnerable packages with a published fix, in the system libraries and build tools Canyon adds; 18 notes: no fix published, or Canyon can't tell what put it there\n" +
 		"    package: brace-expansion 5.0.9 · CVE-2026-102276 fixed in 5.0.10, 3.0.7, 2.1.5, 1.1.19; CVE-2026-102278 fixed in 5.0.11, 3.0.8, 2.1.6, 1.1.20\n" +
 		"    package: libssl3t64 3.0.13-0ubuntu3.15 · CVE-2026-84782 fixed in 3.0.13-0ubuntu3.16\n"
 	if code != exitOK || errs != "" || !strings.Contains(out, want) || !strings.Contains(out, "\n    package: undici 6.28.0 · CVE-2026-19534 fixed in 6.28.1, 7.29.1, 8.10.2\n") {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, fireEvent, getDefaultNormalizer, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, getDefaultNormalizer, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FleetPage, Preferences, TelemetryState } from "../api";
 import { S } from "../strings";
@@ -62,31 +62,42 @@ describe("Settings › Telemetry", () => {
     expect(screen.getByText(S.telemetryNotSent)).toBeTruthy();
     expect(telemetryCalls(calls).map((c) => c.method)).toEqual(["GET"]); // a read, and nothing said about having seen it
     expect(screen.getByRole("link", { name: S.telemetryFields }).getAttribute("href")).toBe("https://www.getcanyon.ai/docs/org/usage-reports/");
-    fireEvent.click(screen.getByRole("button", { name: S.telemetryTurnOn }));
+    // Turning it on sends counts out of the host, so it asks first, saying what starts (big move C; D16); Cancel sends nothing.
+    fireEvent.click(screen.getByRole("switch", { name: "Telemetry", checked: false }));
+    const ask = within(screen.getByRole("group", { name: S.telemetryOnAsk }));
+    expect(ask.getByText(S.telemetryOnMeans)).toBeTruthy();
+    fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
+    expect(telemetryCalls(calls).map((c) => c.method)).toEqual(["GET"]);
+    expect(screen.getByRole("switch", { name: "Telemetry", checked: false })).toBeTruthy(); // back to what is saved
+    fireEvent.click(screen.getByRole("switch", { name: "Telemetry" }));
+    fireEvent.click(within(screen.getByRole("group", { name: S.telemetryOnAsk })).getByRole("button", { name: S.telemetryTurnOn }));
     await screen.findByText(S.telemetryOn);
-    fireEvent.click(screen.getByRole("button", { name: S.telemetryTurnOff }));
+    fireEvent.click(screen.getByRole("switch", { name: "Telemetry", checked: true }));
     await screen.findByText(S.telemetryOffAdmin);
     expect(screen.getByText("Saved.")).toBeTruthy(); // a choice says it saved (D16)
   });
 
-  // Turn off and Turn on are choices, so each reads as a button, bordered as Canyon's buttons are (#332; D16 ¶1), never
-  // as a ghost that reads as text.
-  it("draws Turn off and Turn on as buttons", async () => {
+  // On or off is one switch, a control that says which it is, never text (#332; big move C): turnable after an admin's or an
+  // unreachable off, never where the server's configuration turns it off.
+  it("draws telemetry as a switch, which the server's configuration can hold off", async () => {
     host({ ...on, enabled: true });
     const { unmount } = render(<TelemetrySettings />);
-    const off = await screen.findByRole("button", { name: S.telemetryTurnOff });
-    expect(off.className).toContain("border-border-strong");
+    expect((await screen.findByRole("switch", { name: "Telemetry" })).getAttribute("aria-checked")).toBe("true");
     unmount();
     host({ ...on, enabled: false, off_because: "admin" });
+    const second = render(<TelemetrySettings />);
+    expect((await screen.findByRole("switch", { name: "Telemetry" })).hasAttribute("disabled")).toBe(false);
+    second.unmount();
+    host({ ...on, enabled: false, off_because: "env" });
     render(<TelemetrySettings />);
-    expect((await screen.findByRole("button", { name: S.telemetryTurnOn })).className).toContain("border-border-strong");
+    expect((await screen.findByRole("switch", { name: "Telemetry" })).hasAttribute("disabled")).toBe(true);
   });
 
   it("says while no report has reached the collector that it still tries, when next and until when", async () => {
     host({ ...golden.state_retrying, report: asSent, next_try_at: "2026-11-24T21:04:00", gives_up_at: "2027-02-21T14:04:00" }); // local times, whatever the machine's zone
     render(<TelemetrySettings />);
     await screen.findByText("Telemetry is on, but no report has reached Canyon's collector yet. Canyon tries again after 24 Nov, 21:04, and gives up by 21 Feb.");
-    expect(screen.getByRole("button", { name: S.telemetryTurnOff })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Telemetry", checked: true })).toBeTruthy();
     expect(screen.queryByText(S.telemetryOn)).toBeNull();
   });
 
@@ -99,6 +110,15 @@ describe("Settings › Telemetry", () => {
 
   // Above the reports, what is sent, how often and when it last went, in words; the reports below, one field to a line
   // in a box that scrolls (wave 1).
+  // The reports sit in a fold, closed until a person opens it, under the summary that says what they hold (big move C).
+  it("folds the reports under Show the report, closed", async () => {
+    host({ ...on, enabled: true, off_because: undefined, last_sent_at: new Date(Date.now() - 3 * 3600_000).toISOString(), last_report: asSent });
+    render(<TelemetrySettings />);
+    const fold = (await screen.findByText(S.telemetryShow)).closest("details")!;
+    expect(fold.open).toBe(false);
+    expect(within(fold).getAllByText(pretty(asSent), asIs)).toHaveLength(2);
+  });
+
   it("sums up what is sent, how often and when last, above the reports in a scroll box", async () => {
     host({ ...on, enabled: true, off_because: undefined, last_sent_at: new Date(Date.now() - 3 * 3600_000).toISOString(), last_report: asSent });
     render(<TelemetrySettings />);

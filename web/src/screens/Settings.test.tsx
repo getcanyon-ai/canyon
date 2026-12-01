@@ -3,12 +3,13 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EgressSetting, FrontDoorRead, Preferences, ProjectEgress } from "../api";
-import { DATABASES, PATCHING, S, SAVE } from "../strings";
+import { AUTH, DATABASES, PATCHING, S, SAVE } from "../strings";
 // The yes of the question a change to how apps call out asks first (D16), whichever way it goes.
 const VIA_YES = new RegExp(`^(${S.viaYes}|${S.viaYesOff})$`);
 
 // A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (#372).
 const whole = (line: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === line;
+import { RailContext } from "../ui/Rail";
 import { Settings } from "./Settings";
 
 // The contract's own front door: its PUT is what the form sends, its GET what the server answers.
@@ -58,27 +59,34 @@ describe("Settings' pages", () => {
     expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain("/api/v1/integrations/channels");
   });
 
-  it("opens on General and names the pages, the one shown marked, five of them an admin's alone", async () => {
+  // Settings' pages under three headings, You, Organization and This Canyon (big move C): bare #/settings opens General,
+  // the one shown marked. A member sees no heading with no page for them.
+  it("opens on General and names the pages under You, Organization and This Canyon, the one shown marked", async () => {
     window.location.hash = "#/settings";
     server(golden.get);
     const { unmount } = render(<Settings />);
     expect(await screen.findByLabelText("Organization name")).toBeDefined();
-    const pages = within(screen.getByRole("navigation", { name: "Settings" })).getAllByRole("link");
-    expect(pages.map((one) => [one.firstChild?.textContent, one.getAttribute("href")])).toEqual([
-      ["General", "#/settings/general"], ["People", "#/settings/people"], ["Agents", "#/settings/agents"], ["Hosting", "#/settings/hosting"],
-      ["Patching", "#/settings/patching"], ["GitHub", "#/settings/github"], ["Outbound calls", "#/settings/outbound"], ["Notifications", "#/settings/notifications"],
-      ["Telemetry", "#/settings/telemetry"], ["Licence", "#/settings/licence"],
+    const nav = () => within(screen.getByRole("navigation", { name: "Settings" }));
+    const grouped = () => nav().getAllByRole("group").map((group) => [group.getAttribute("aria-label"), within(group).getAllByRole("link").map((one) => [one.firstChild?.textContent, one.getAttribute("href")])]);
+    expect(grouped()).toEqual([
+      ["You", [["Sign-ins", "#/settings/sign-ins"], ["GitHub account", "#/settings/github-account"]]],
+      ["Organization", [["General", "#/settings/general"], ["People", "#/settings/people"], ["Database sessions", "#/settings/database-sessions"],
+        ["Notifications", "#/settings/notifications"], ["Outbound calls", "#/settings/outbound"], ["Patching", "#/settings/patching"]]],
+      ["This Canyon", [["Hosting", "#/settings/hosting"], ["GitHub", "#/settings/github"], ["Licence", "#/settings/licence"], ["Telemetry", "#/settings/telemetry"]]],
     ]);
-    expect(pages[0]!.getAttribute("aria-current")).toBe("page");
+    expect(nav().getByRole("link", { name: "General", current: "page" })).toBeDefined();
     expect(screen.getByText(S.aiOn)).toBeDefined(); // General holds whether AI review is on, under the org's name
     unmount();
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
     await screen.findByText("Organization name");
-    // Patching (design/PERMISSIONS.md, Platform patches), GitHub, Notifications (#2725), Telemetry and Licence (#2879) are
-    // an admin's alone; every member reads Outbound calls (#2422) and Hosting, where database sessions are (#2835).
-    const strip = within(screen.getByRole("navigation", { name: "Settings" }));
-    expect(strip.getAllByRole("link").map((one) => one.getAttribute("href"))).toEqual(["#/settings/general", "#/settings/people", "#/settings/agents", "#/settings/hosting", "#/settings/outbound"]);
+    // Notifications (#2725), Patching (design/PERMISSIONS.md, Platform patches), GitHub, Licence and Telemetry (#2879) are
+    // an admin's alone; every member reads the rest.
+    expect(grouped()).toEqual([
+      ["You", [["Sign-ins", "#/settings/sign-ins"], ["GitHub account", "#/settings/github-account"]]],
+      ["Organization", [["General", "#/settings/general"], ["People", "#/settings/people"], ["Database sessions", "#/settings/database-sessions"], ["Outbound calls", "#/settings/outbound"]]],
+      ["This Canyon", [["Hosting", "#/settings/hosting"]]],
+    ]);
   });
 
   // On a phone the tabs scroll sideways: the page shown is scrolled into view, never left off-screen.
@@ -109,15 +117,15 @@ describe("Settings' pages", () => {
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull(); // nothing typed yet, so nothing to save (D16)
   });
 
-  // Agents is every member's tab (#100's review): Connect an agent, then Signed in now, found by name; People keeps the
-  // admin's forms alone.
-  it("Agents holds Connect an agent and Signed in now, and People neither", async () => {
-    window.location.hash = "#/settings/agents";
+  // You › Sign-ins is every member's: Signed in now, with Disconnect; Connect an agent is the rail's own page now (big
+  // move C), and People keeps the admin's forms alone.
+  it("Sign-ins holds Signed in now, and neither Connect an agent nor People does", async () => {
+    window.location.hash = "#/settings/sign-ins";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    const connect = await screen.findByRole("region", { name: "Connect an agent" });
-    expect(connect.nextElementSibling).toBe(await screen.findByRole("region", { name: "Signed in now" }));
-    expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Agents", current: "page" }).getAttribute("href")).toBe("#/settings/agents");
+    expect(await screen.findByRole("region", { name: "Signed in now" })).toBeDefined();
+    expect(screen.queryByRole("region", { name: "Connect an agent" })).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Sign-ins", current: "page" }).getAttribute("href")).toBe("#/settings/sign-ins");
     cleanup();
     window.location.hash = "#/settings/people";
     server(golden.get);
@@ -205,6 +213,30 @@ describe("Settings' pages", () => {
   });
 });
 
+// You › GitHub account (big move C): the reader's own GitHub link, moved off the rail's foot, with why it matters. The
+// accounts linked, or the link with the reason, or that this Canyon has no GitHub to link; the fleet's viewer says which.
+describe("Settings › GitHub account", () => {
+  const as = (github_logins: string[], github_link: boolean) => {
+    window.location.hash = "#/settings/github-account";
+    server(golden.get, { status: 404 }, prefs.preferences_member);
+    return render(<RailContext value={{ org: null, viewer: { display: "Tomas Berg", role: "member", github_logins, github_link }, admin: false }}><Settings /></RailContext>);
+  };
+  it("offers the link with why, names the accounts linked, and says when there's nothing to link", async () => {
+    let { unmount } = as([], true);
+    const page = within(await screen.findByRole("region", { name: "GitHub account" }));
+    expect(page.getByText(AUTH.githubWhy)).toBeDefined();
+    expect(page.getByRole("link", { name: AUTH.githubLink }).getAttribute("href")).toBe("/api/v1/github/link");
+    unmount();
+    ({ unmount } = as(["tomas-gh", "tomas-work"], true));
+    expect(await screen.findByText("Your GitHub account: tomas-gh, tomas-work")).toBeDefined();
+    expect(screen.queryByRole("link", { name: AUTH.githubLink })).toBeNull();
+    unmount();
+    as([], false);
+    expect(await screen.findByText(AUTH.githubNone)).toBeDefined();
+    expect(screen.queryByRole("link", { name: AUTH.githubLink })).toBeNull();
+  });
+});
+
 // Every refusal a member meets in Settings names the org's admins by address, as the no-access page does (design/PERMISSIONS.md,
 // The model, Who to ask): admin_emails and bootstrap_admins together, sorted (wave 1).
 describe("Settings' refusals to a member", () => {
@@ -212,6 +244,7 @@ describe("Settings' refusals to a member", () => {
   for (const [hash, lines] of [
     ["general", ["An admin changes these settings."]],
     ["people", ["An admin changes these settings."]],
+    ["database-sessions", [DATABASES.admin]],
     ["patching", [S.patchingAdmin]],
     ["github", [S.githubAdmin]],
     ["outbound", [S.outboundAdmin]],
@@ -235,7 +268,8 @@ describe("Settings' refusals to a member", () => {
     window.location.hash = "#/settings/hosting";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    for (const line of [S.runAdmin, S.frontDoorAdmin, DATABASES.admin]) expect((await screen.findByText(line)).textContent).toBe(line);
+    for (const line of [S.runAdmin, S.frontDoorAdmin]) expect((await screen.findByText(line)).textContent).toBe(line);
+    expect(screen.queryByRole("heading", { name: DATABASES.title })).toBeNull(); // its own page now, under Organization
     const named = screen.getAllByText(ADMINS);
     expect(named).toHaveLength(1);
     expect(named[0]!.compareDocumentPosition(screen.getByText(S.runAdmin)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

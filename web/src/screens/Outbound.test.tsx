@@ -229,7 +229,7 @@ describe("the Outbound card", () => {
     render(<Outbound id="claims-portal" envs={envs} level="owner" />);
     await settle();
     expect(screen.getByRole("note").textContent).toBe(FLOOR);
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Settings › Outbound calls" })).toBeNull(); // the licence line's link is another
   });
 
   // Fail closed: a floor this build does not know, or none at all under via canyon, is not enforced.

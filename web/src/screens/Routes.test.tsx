@@ -5,6 +5,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EgressEnv, LicenceState, ProjectEgress, Status } from "../api";
 import { S } from "../strings";
 import { Outbound } from "./Outbound";
+
+// A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (#372).
+const whole = (line: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === line;
 import { Routes } from "./Routes";
 
 const golden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/egress/claims-portal.json"), "utf8")) as { project_read: ProjectEgress };
@@ -257,7 +260,7 @@ describe("a credential without Canyon Enterprise", () => {
   it("offers no add or move, says why, and keeps Replace and Remove: a leaked key can always be rotated", () => {
     server();
     card(prod, "owner", vi.fn(async () => {}), LAPSED);
-    expect(screen.getByText(S.licenceRequiredOutbound)).toBeDefined();
+    expect(screen.getByText(whole(S.licenceRequiredOutbound))).toBeDefined();
     expect(screen.getByText(S.enterprise)).toBeDefined();
     expect(screen.queryByRole("button", { name: "Add a credential" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Move a secret into a credential" })).toBeNull();
@@ -266,7 +269,7 @@ describe("a credential without Canyon Enterprise", () => {
     expect(routeRow("api.stripe.com").getByText("authorization · Bearer token")).toBeDefined();
     cleanup();
     card(prod, "owner");
-    expect(screen.queryByText(S.licenceRequiredOutbound)).toBeNull();
+    expect(screen.queryByText(whole(S.licenceRequiredOutbound))).toBeNull();
     expect(screen.getByRole("button", { name: "Add a credential" })).toBeDefined();
   });
 
@@ -274,6 +277,6 @@ describe("a credential without Canyon Enterprise", () => {
     server();
     card(prod, "owner", vi.fn(async () => {}), null);
     expect(screen.queryByRole("button", { name: "Add a credential" })).toBeNull();
-    expect(screen.queryByText(S.licenceRequiredOutbound)).toBeNull();
+    expect(screen.queryByText(whole(S.licenceRequiredOutbound))).toBeNull();
   });
 });

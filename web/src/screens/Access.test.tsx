@@ -4,6 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AccessRead, Actor, TeamAccess } from "../api";
 import { S, SAVE } from "../strings";
+
+// A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (#372).
+const whole = (line: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === line;
 import { Access } from "./Access";
 
 // The contract's own access read, share and refusals: a change to their shape breaks this test.
@@ -283,11 +286,11 @@ describe("the Access card", () => {
     yes("Change the group claims-engineering's access to read-only?", S.accessLevelYes);
     await waitFor(() => expect(sent().some((call) => call.startsWith(`PUT ${ACCESS}/group/claims-engineering {"level":"viewer"`))).toBe(true));
     fireEvent.change(screen.getByRole("combobox", { name: "Share with" }), { target: { value: "group:ops" } });
-    expect(screen.getByText(S.licenceRequiredGroups)).toBeDefined();
+    expect(screen.getByText(whole(S.licenceRequiredGroups))).toBeDefined();
     expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Share with" }), { target: { value: "sam@meridian.example" } });
     expect(screen.getByRole("button", { name: "Share" })).toBeDefined();
-    expect(screen.queryByText(S.licenceRequiredGroups)).toBeNull();
+    expect(screen.queryByText(whole(S.licenceRequiredGroups))).toBeNull();
     fireEvent.click(row("claims-engineering").getByRole("button", { name: "Remove the group claims-engineering" }));
     yes("Remove the group claims-engineering's access?", S.accessRemoveYes);
     await waitFor(() => expect(sent()).toContain(`DELETE ${ACCESS}/group/claims-engineering`));
@@ -310,7 +313,7 @@ describe("the Access card", () => {
     await screen.findByText("Dana Whitfield");
     expect(screen.getByRole("combobox", { name: "Share with" }).getAttribute("placeholder")).toBe("An email address or Everyone at Meridian");
     fireEvent.change(screen.getByRole("combobox", { name: "Share with" }), { target: { value: "sam" } });
-    expect(screen.queryByText(S.licenceRequiredGroups)).toBeNull();
+    expect(screen.queryByText(whole(S.licenceRequiredGroups))).toBeNull();
     expect(screen.getByRole("button", { name: "Share" })).toBeDefined();
   });
 

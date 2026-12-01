@@ -7,7 +7,7 @@ import { DATABASES, PATCHING, S, SAVE } from "../strings";
 // The yes of the question a change to how apps call out asks first (D16), whichever way it goes.
 const VIA_YES = new RegExp(`^(${S.viaYes}|${S.viaYesOff})$`);
 
-// A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (wave 1).
+// A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (#372).
 const whole = (line: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === line;
 import { Settings } from "./Settings";
 

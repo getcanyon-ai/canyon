@@ -181,8 +181,9 @@ one domain is needed. An empty membership is either an open door or a brick.
 │  Anyone whose sign-in carries this claim is an admin. We read it at        │
 │  sign-in, so this takes effect for you at your next one.                   │
 │                                                                            │
-│  Admins change these settings and the policies. Everyone else deploys      │
-│  and promotes; only an admin or a security responder approves a blocking   │
+│  Admins change these settings and the rules. On each app, its owners       │
+│  and contributors deploy and promote it, its read-only members can only    │
+│  open it, and only an admin or a security responder approves a blocking    │
 │  finding.                                                                  │
 ```
 

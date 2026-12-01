@@ -334,7 +334,9 @@ function Said({ band, app }: { band: Band; app?: string }) {
 
 // The band: the state's colour on its left edge, the sentence, the reason under it, the app's own last
 // line when one says why, and the actions on the right. The headline is the page's status.
-export function Headline({ band, app, children }: { band: Band; app?: string; children?: ReactNode }) {
+export function Headline({ band, app, review, children }: { band: Band; app?: string; children?: ReactNode;
+  review?: () => void; // where "Review them" goes: the app page's Review tab (big move B); none, the page's Review section
+}) {
   const tone = TONE[band.tone];
   const text = app !== undefined && band.tail !== undefined ? band.lined ?? band.text : band.text; // the lines say why where they're shown
   return (
@@ -343,12 +345,12 @@ export function Headline({ band, app, children }: { band: Band; app?: string; ch
       {band.running ? <span className="mt-1.5 grid size-5 place-items-center"><span aria-hidden="true" className="size-2.5 rounded-full bg-ok" /></span>
         : <span className={`mt-0.5 ${tone.ink}`}><Icon name={band.going ? "working" : tone.icon} size={20} /></span>}
       <div role="status" className="grid gap-1">
-        <h2 className="text-[17px] font-semibold tracking-tight">{band.title}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{band.title}</h2>
         {text !== "" && <p className="max-w-[720px] text-base text-text-dim">{text}</p>}
         {band.warned !== undefined && (
           <p className="max-w-[720px] text-base text-text-dim">
             {`${band.warned.line} · `}
-            <button type="button" className="text-link hover:underline" onClick={() => document.querySelector<HTMLElement>('section[aria-label="Review"]')?.scrollIntoView?.({ block: "start" })}>{band.warned.them}</button>
+            <button type="button" className="text-link hover:underline" onClick={() => (review ?? (() => document.querySelector<HTMLElement>('section[aria-label="Review"]')?.scrollIntoView?.({ block: "start" })))()}>{band.warned.them}</button>
           </p>
         )}
       </div>

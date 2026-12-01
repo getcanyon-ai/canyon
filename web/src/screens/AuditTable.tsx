@@ -57,8 +57,8 @@ const TRIED: Record<string, string> = {
   "PUT /api/v1/projects/{id}/access/{kind}/{grantee}": "share the app",
   "DELETE /api/v1/projects/{id}/access/{kind}/{grantee}": "remove someone from the app",
   "DELETE /api/v1/projects/{id}/access-requests/{email}": "dismiss a request for access",
-  "PUT /api/v1/projects/{id}/policies/{rule}": "change the app's guardrail",
-  "DELETE /api/v1/projects/{id}/policies/{rule}": "remove the app's guardrail",
+  "PUT /api/v1/projects/{id}/policies/{rule}": "change the app's rule",
+  "DELETE /api/v1/projects/{id}/policies/{rule}": "remove the app's rule",
   "POST /api/v1/projects/{id}/packages": "upload a version",
   "POST /api/v1/projects/{id}/gate-runs": "start a review",
   "POST /api/v1/projects/{id}/deploys": "deploy a version",
@@ -127,8 +127,8 @@ export function tableWords(event: AuditEvent): { verb: string; rest?: string } |
     // A policy edit can move its preview state, its production placement, its settings or its run, and can wait a grace:
     // the trail's own sentence says each of these, so it is said whole.
     case "policy.set": { const said = sentence(event); return { verb: said.charAt(0).toUpperCase() + said.slice(1) }; }
-    case "app_policy.set": return { verb: "Changed the app's guardrail", rest: text(d.rule) };
-    case "app_policy.remove": return { verb: "Removed the app's guardrail", rest: text(d.rule) };
+    case "app_policy.set": return { verb: "Changed the app's rule", rest: text(d.rule) };
+    case "app_policy.remove": return { verb: "Removed the app's rule", rest: text(d.rule) };
     case "custom_rule.set": return { verb: "Saved a custom rule", rest: `${text(d.rule)}, version ${String(d.version ?? "")}` };
     case "set playbook": return { verb: "Saved a playbook", rest: `${text(d.slug)}, version ${String(d.version ?? "")}` };
     case "restore playbook": return { verb: "Restored a playbook", rest: `${text(d.slug)}, version ${String(d.from ?? "")} as version ${String(d.version ?? "")}` };

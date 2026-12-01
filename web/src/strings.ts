@@ -1583,8 +1583,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "stop app": "held production: <reason>",
   "lift hold": "lifted the hold without starting production",
   // An app's own guardrail (contracts/routes.md, the app policies row), as the Audit page's verb says it (#2603).
-  "app_policy.set": "changed the app's guardrail \"<rule>\"",
-  "app_policy.remove": "removed the app's guardrail \"<rule>\"",
+  "app_policy.set": "changed the app's rule \"<rule>\"",
+  "app_policy.remove": "removed the app's rule \"<rule>\"",
   // Canyon's patches (design/PATCHING.md §0.1; #2603): its own rows, Canyon the actor, but patch prod, whose actor is
   // the person who approved it. <image> is how Settings › Patching names the identity: system libraries image <12 hex>.
   "patch preview": "patched <version> in preview",
@@ -1602,9 +1602,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 export const AUDIT_LIFT_STARTED = "lifted the hold and started <version>";
 // The rows the trail had no words for until #152, and the forms of them a row's detail picks (ui/Audit.tsx, more).
 export const AUDIT_MORE = {
-  // An app's guardrail row that names no rule, written before rows carried its name: never its id (the UX review, 2026-12-01).
-  appGuardrailSet: "changed one of the app's guardrails",
-  appGuardrailRemoved: "removed one of the app's guardrails",
+  // An app's rule row that names no rule, written before rows carried its name: never its id (the UX review, 2026-12-01).
+  appGuardrailSet: "changed one of the app's rules",
+  appGuardrailRemoved: "removed one of the app's rules",
   linkRepo: "linked the GitHub repository <repo>",
   unlinkRepo: "unlinked the GitHub repository <repo>",
   importRepo: "made the app from the GitHub repository <repo>",

@@ -28,7 +28,7 @@ const grantee = (detail: Record<string, unknown>) => (detail.kind === "group" ? 
 export function sentence(event: AuditEvent): string {
   const { action, detail } = event;
   if (action === "policy.set") return policySet(detail);
-  // An app's guardrail by the rule's name; a row with none says which app, never the rule's id (the UX review, 2026-12-01).
+  // An app's rule by its name; a row with none says which app, never the rule's id (the UX review, 2026-12-01).
   if ((action === "app_policy.set" || action === "app_policy.remove") && !(typeof detail.name === "string" && detail.name !== "")) {
     return action === "app_policy.set" ? AUDIT_MORE.appGuardrailSet : AUDIT_MORE.appGuardrailRemoved;
   }

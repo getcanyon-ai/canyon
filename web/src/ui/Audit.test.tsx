@@ -256,7 +256,7 @@ describe("an audit row's sentence", () => {
 
   // Canyon's patches and an app's own guardrail (#2603), each row as the server writes its detail, rendered as the Audit
   // page and the fleet's Recent activity draw it: plain words, never the action's name, and each of them D5's.
-  it("says patching's rows and an app's guardrail in plain words, each of them D5's", () => {
+  it("says patching's rows and an app's rule in plain words, each of them D5's", () => {
     const canyon = { kind: "canyon" as const, subject: "patch", display: "Canyon" };
     const identity = "sha256:" + "4dc4df20c917".repeat(5) + "abcd";
     const patched = { package: "pkg_9e40", run: "gr_9c4e1a", replaces: "sha256:aa", image: "sha256:bb", proof: "layers", fixed: [{ name: "libssl3", from: "3.0.13-0ubuntu3.4", to: "3.0.13-0ubuntu3.5", vulnerability: "CVE-2024-5535" }] };
@@ -271,11 +271,11 @@ describe("an audit row's sentence", () => {
       ["approve patch identity", dana, { identity, run_image: "canyon-run:noble", reason: "USN-7001" }, "Dana W. approved system libraries image 4dc4df20c917 for production on every app: USN-7001"],
       ["pause patching", canyon, { identity, run_image: "canyon-run:noble", projects: ["r1-exits-b", "r1-exits-a"] }, "Canyon paused patching with system libraries image 4dc4df20c917"],
       ["resume patching", dana, { identity, run_image: "canyon-run:noble" }, "Dana W. resumed patching with system libraries image 4dc4df20c917"],
-      ["app_policy.set", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools", state: { before: "off", after: "advisory" } }, "Dana W. changed the app's guardrail \"No known-vulnerable system libraries or build tools\""],
-      ["app_policy.remove", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools" }, "Dana W. removed the app's guardrail \"No known-vulnerable system libraries or build tools\""],
-      // a row that names no rule says the app's guardrail, never the rule's id (the UX review, 2026-12-01)
-      ["app_policy.set", dana, { rule: "platform.known-vuln", state: { before: "off", after: "advisory" } }, "Dana W. changed one of the app's guardrails"],
-      ["app_policy.remove", dana, { rule: "platform.known-vuln" }, "Dana W. removed one of the app's guardrails"],
+      ["app_policy.set", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools", state: { before: "off", after: "advisory" } }, "Dana W. changed the app's rule \"No known-vulnerable system libraries or build tools\""],
+      ["app_policy.remove", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools" }, "Dana W. removed the app's rule \"No known-vulnerable system libraries or build tools\""],
+      // a row that names no rule says one of the app's rules, never the rule's id (the UX review, 2026-12-01)
+      ["app_policy.set", dana, { rule: "platform.known-vuln", state: { before: "off", after: "advisory" } }, "Dana W. changed one of the app's rules"],
+      ["app_policy.remove", dana, { rule: "platform.known-vuln" }, "Dana W. removed one of the app's rules"],
     ] as const) {
       for (const stacked of [false, true]) {
         const { container, unmount } = render(<ul><AuditRow event={{ ...event(action, detail), actor }} stacked={stacked} /></ul>);

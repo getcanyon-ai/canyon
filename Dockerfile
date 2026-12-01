@@ -10,7 +10,7 @@ COPY deploy/gitops /deploy/gitops
 COPY executor/buildpacks.json /executor/buildpacks.json
 RUN npm run build
 
-FROM golang:1.26.11@sha256:4165ee6bf3b7811fd7b40373290405c83d0167dcb87ee5f29c427cdcef45ff8f AS build
+FROM golang:1.26.11@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62 AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum* ./
@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 go build -trimpath -tags "${GOTAGS}" -ldflags "-s -w -X main.v
 FROM build AS cli
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/canyon ./cmd/canyon
 
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc AS demo-apps
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS demo-apps
 # curl: run.sh sets the demo's design-system rule over the server's API, as the dashboard does.
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=cli /out/canyon /usr/local/bin/canyon
@@ -40,7 +40,7 @@ ENV HOME=/tmp
 ENTRYPOINT ["/demo/run.sh"]
 
 # Not distroless: ingest materialises each upload as a commit with git (design/ARCHITECTURE.md §2).
-FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 65532 canyon \
  && mkdir -p /var/lib/canyon/keys /var/lib/canyon/repos && chown canyon /var/lib/canyon/keys /var/lib/canyon/repos && chmod 700 /var/lib/canyon/keys /var/lib/canyon/repos

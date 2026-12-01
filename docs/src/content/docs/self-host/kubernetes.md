@@ -147,6 +147,11 @@ your overlay. Under hand-off, your platform runs the image on its own nodes: eac
 `platform`, and the deploy repo's Deployment pins it to nodes of that architecture
 ([Hand-off](/self-host/hand-off/)). Canyon's CI builds and runs an app this way on arm64 and on amd64.
 
+Run the executor on on-demand nodes, not spot: it is one replica, so each time its spot node is reclaimed,
+scans, rescans and patch steps fail for the minute or two it takes to start again on another node. Pin
+it with a `nodeSelector` on the `canyon-executor` Deployment in your overlay, such as
+`eks.amazonaws.com/capacityType: ON_DEMAND` on an EKS managed node group.
+
 ## You bring
 
 | Requirement | Why Canyon needs it | How Canyon checks it | Examples |

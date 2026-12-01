@@ -27,8 +27,11 @@
       "description": "The same apps the tiles count, never narrowed by a filter, scope or sort (routes.md, the fleet read): how many, their distinct owners, those deployed to production and to preview, those whose gate_state is clean, and their deploys in the seven days before the read, production's among them.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["apps", "owners", "production", "preview", "passed", "deploys_7d", "production_7d"],
+      "required": ["apps", "owners", "production", "preview", "passed", "deploys_7d", "production_7d", "status"],
       "properties": {
+        "status": { "description": "Added 2026-12-01: how many of these apps are in each state of routes.md's *The app's status*, every state named.", "type": "object", "additionalProperties": false,
+                    "required": ["held", "down", "refused", "blocked", "waiting", "didnt_deploy", "preview_trouble", "unchecked_env", "live", "working", "approved", "in_preview", "platform_pending", "checked", "never_reviewed", "empty"],
+                    "patternProperties": { "^(held|down|refused|blocked|waiting|didnt_deploy|preview_trouble|unchecked_env|live|working|approved|in_preview|platform_pending|checked|never_reviewed|empty)$": { "$ref": "#/definitions/count" } } },
         "apps": { "$ref": "#/definitions/count" }, "owners": { "$ref": "#/definitions/count" },
         "production": { "$ref": "#/definitions/count" }, "preview": { "$ref": "#/definitions/count" },
         "passed": { "$ref": "#/definitions/count" },
@@ -129,6 +132,20 @@
       ]
     },
     "needs": { "description": "An app's needs, in the server's order (routes.md, *What needs a person*): never the org's own, which org_needs carries.", "type": "array", "items": { "allOf": [{ "$ref": "#/definitions/need" }, { "not": { "required": ["kind"], "properties": { "kind": { "enum": ["notify_failing", "licence", "patching_unlicensed"] } } } }] } },
+    "status": {
+      "description": "Added 2026-12-01: the app's one status (routes.md, *The app's status*): the first line of its table that matches, and the environment its state is of, null but for held, down, refused and preview_trouble.",
+      "type": "object", "additionalProperties": false, "required": ["state", "env"],
+      "properties": { "state": { "enum": ["held", "down", "refused", "blocked", "waiting", "didnt_deploy", "preview_trouble", "unchecked_env", "live", "working", "approved", "in_preview", "platform_pending", "checked", "never_reviewed", "empty"] }, "env": { "enum": ["preview", "prod", null] } },
+      "allOf": [
+        { "if": { "properties": { "state": { "enum": ["held", "down", "refused"] } } }, "then": { "properties": { "env": { "const": "prod" } } } },
+        { "if": { "properties": { "state": { "const": "preview_trouble" } } }, "then": { "properties": { "env": { "const": "preview" } } } },
+        { "if": { "properties": { "state": { "not": { "enum": ["held", "down", "refused", "preview_trouble"] } } } }, "then": { "properties": { "env": { "const": null } } } }
+      ]
+    },
+    "heldStatus": {
+      "description": "A responder's reduced row, and the status read trimmed for one: its status only while production is held (routes.md, *The app's status*).",
+      "allOf": [{ "$ref": "#/definitions/status" }, { "properties": { "state": { "const": "held" } } }]
+    },
     "heldNeeds": { "description": "A responder's reduced row, and the status read trimmed for one: the held need alone (routes.md, *What needs a person*).", "type": "array", "maxItems": 1, "items": { "allOf": [{ "$ref": "#/definitions/need" }, { "properties": { "kind": { "const": "held" } } }] } },
     "ts": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
     "runId": { "type": "string", "pattern": "^gr_[a-z0-9]{4,}$" },
@@ -229,6 +246,7 @@
         },
         "hold": { "$ref": "#/definitions/hold" },
         "needs": { "$ref": "#/definitions/heldNeeds" },
+        "status": { "$ref": "#/definitions/heldStatus" },
         "id": { "type": "string", "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$", "maxLength": 55 },
         "name": { "type": "string", "minLength": 1 },
         "owners": { "type": "array", "items": { "$ref": "#/definitions/owner" } },
@@ -283,7 +301,7 @@
     "teamApp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "gate_state", "envs", "latest", "last_run", "warnings", "needs"],
+      "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "gate_state", "envs", "latest", "last_run", "warnings", "needs", "status"],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$", "maxLength": 55 },
         "name": { "type": "string", "minLength": 1 },
@@ -306,7 +324,8 @@
         "last_run": { "type": ["string", "null"], "pattern": "^gr_[a-z0-9]{4,}$" },
         "warnings": { "type": "integer", "minimum": 0, "description": "the last run's verdict's advisory count, 0 before its verdict and with no run (routes.md, the fleet read)" },
         "hold": { "$ref": "#/definitions/hold" },
-        "needs": { "$ref": "#/definitions/needs" }
+        "needs": { "$ref": "#/definitions/needs" },
+        "status": { "$ref": "#/definitions/status" }
       }
     }
   }

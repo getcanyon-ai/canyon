@@ -35,7 +35,7 @@
     "earlier": [],
     "needs": [
       { "kind": "secret", "env": null, "rank": 4, "since": null, "you": true, "ask": [], "version": "v1.4" }
-    ]
+    ], "status": {"state": "blocked", "env": null}
   },
   "status_approved": {
     "project": "claims-portal",
@@ -67,7 +67,7 @@
     "earlier": [],
     "needs": [
       { "kind": "secret", "env": null, "rank": 4, "since": null, "you": true, "ask": [], "version": "v1.4" }
-    ]
+    ], "status": {"state": "blocked", "env": null}
   },
   "packages": [
     {

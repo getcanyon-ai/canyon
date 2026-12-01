@@ -11,6 +11,9 @@ const signedIn: FleetPage = { ...golden, banner: "none", viewer: { display: "Dan
 const prefs = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/guardrails/preferences.json"), "utf8")) as { preferences_admin: Preferences }).preferences_admin;
 const answer = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body }) as unknown as Response;
 
+// What GET /api/v1/getting-started answers, a 404 while a test sets none (big move C).
+let startedRead: unknown = null;
+
 // The server answers the fleet from a queue, one page per read, and the rest as the routes say.
 // `row` is what the preferences read answers the shell's setup gate; the golden is an onboarded host.
 function server(row: Preferences, ...fleet: (() => Response)[]) {
@@ -18,6 +21,7 @@ function server(row: Preferences, ...fleet: (() => Response)[]) {
     if (url === "/auth/config") return answer(200, { canyon: true, auth: "oidc", org: "Meridian Insurance", device: true });
     if (url === "/api/v1/preferences" && init?.method !== "PUT") return answer(200, row);
     if (init?.method === "DELETE") return answer(204, null);
+    if (url === "/api/v1/getting-started") return startedRead === null ? answer(404, { error: "not_found" }) : answer(200, startedRead);
     if (url.startsWith("/api/v1/audit")) return answer(200, { events: [], total: 0, page: 1, next: null });
     return (fleet.length > 1 ? fleet.shift() : fleet[0])?.() ?? answer(404, null);
   });
@@ -46,6 +50,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  startedRead = null;
   vi.useRealTimers();
   vi.unstubAllGlobals();
   window.location.hash = "";
@@ -189,6 +194,27 @@ describe("the shell", () => {
     render(<Shell />);
     expect(await screen.findByRole("heading", { level: 1, name: "Meridian Insurance" })).toBeDefined();
     expect(sent().some((request) => request.includes("/api/v1/projects/"))).toBe(false);
+  });
+
+  // Get started (big move C): the rail offers it above Fleet while the reader's checklist is incomplete and not dismissed,
+  // as the getting-started read says, and #/start is its page.
+  it("offers Get started in the rail while the checklist is incomplete, and opens it at #/start", async () => {
+    startedRead = { steps: [{ id: "cli", done: true }, { id: "agents", done: false }, { id: "deploy", done: false }, { id: "production", done: false }, { id: "share", done: false }], dismissed: false };
+    window.location.hash = "#/start";
+    server(prefs, () => answer(200, signedIn));
+    render(<Shell />);
+    expect(await screen.findByRole("link", { name: "Get started", current: "page" })).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "Get started", level: 1 })).toBeDefined();
+  });
+
+  it("offers no Get started once the checklist is dismissed", async () => {
+    startedRead = { steps: [{ id: "cli", done: false }, { id: "agents", done: false }, { id: "deploy", done: false }, { id: "production", done: false }, { id: "share", done: false }], dismissed: true };
+    window.location.hash = "#/audit";
+    const sent = server(prefs, () => answer(200, signedIn));
+    render(<Shell />);
+    await waitFor(() => expect(sent()).toContain("GET /api/v1/getting-started"));
+    expect(await screen.findByText("Dana Whitfield")).toBeDefined();
+    expect(screen.queryByRole("link", { name: "Get started" })).toBeNull();
   });
 
   // Connect an agent is a rail item of its own, every role's (big move C): #/connect is its page, the rail marking it.

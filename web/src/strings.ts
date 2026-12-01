@@ -1360,6 +1360,39 @@ export const SECRETS = {
 
 // Connect an agent, the rail's own page (design/specs/screens.md, Connect an agent; design/specs/mcp.md §12;
 // EXPERIENCE.md D5): every member's, its org-managed snippets an admin's alone.
+// Get started (#/start; big move C; contracts/routes.md, Getting started): each person's checklist, its page, its rail
+// item and the fleet's card. Each step by the id the read answers it under, in its order.
+export const GET_STARTED = {
+  title: "Get started",
+  aboutAdmin: "A few steps to get Canyon ready for your team.",
+  aboutMember: "A few steps to your first app in production.",
+  headingAdmin: "Get Canyon ready · <done> of <n>",
+  headingMember: "Start deploying · <done> of <n>",
+  optional: "Optional",
+  done: "Done",
+  steps: {
+    add_team: "Add your team",
+    front_door: "Decide how people reach apps",
+    ai_review: "Turn on AI review",
+    connect_agent: "Connect your coding agent",
+    first_app: "Deploy a first app",
+    rules: "Check your rules",
+    notifications: "Choose where Canyon posts",
+    github: "Connect GitHub",
+    responders: "Name security responders",
+    cli: "Install the CLI and sign in",
+    agents: "Set up your agents",
+    deploy: "Deploy an app",
+    production: "Put it in production",
+    share: "Share it",
+  },
+  aiReviewWho: "Whoever runs Canyon sets a model on the server.",
+  aiReviewDocs: "How to set a model",
+  rulesFine: "These are fine",
+  dismiss: "Dismiss",
+  showAgain: "Show it again",
+} as const;
+
 export const CONNECT = {
   title: "Connect an agent",
   about: "Give your coding agents Canyon's tools. An agent acts as the person who connects it, and each one you connect is listed under Settings › Sign-ins, where you can disconnect it.",

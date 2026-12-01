@@ -50,6 +50,16 @@ describe("the rail", () => {
     expect(screen.queryByText(/Admin/)).toBeNull();
   });
 
+  // Get started sits above Fleet while the reader's checklist is incomplete and not dismissed (big move C), the shell says.
+  it("offers Get started above Fleet while the checklist is incomplete, and not otherwise", () => {
+    const { unmount } = render(<RailContext value={{ org: null, viewer: null, admin: true, start: true }}><Rail current="fleet" /></RailContext>);
+    const first = screen.getAllByRole("link")[0]!;
+    expect([first.textContent, first.getAttribute("href")]).toEqual(["Get started", "#/start"]);
+    unmount();
+    render(<RailContext value={{ org: null, viewer: null, admin: true, start: false }}><Rail current="fleet" /></RailContext>);
+    expect(screen.queryByRole("link", { name: "Get started" })).toBeNull();
+  });
+
   // Guardrails is an admin's screen (design/specs/screens.md, A4b): a member's rail never offers it.
   it("offers a member no Guardrails, and an admin all four views", () => {
     const { unmount } = render(<RailContext value={{ org: null, viewer: { display: "Sam Reyes", role: "member", github_logins: [], github_link: false }, admin: false }}><Rail current="fleet" /></RailContext>);

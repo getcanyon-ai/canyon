@@ -1447,7 +1447,7 @@ Rules                                           Meridian Insurance
 >
 > 3 apps could not reach preview today: adjuster-notes, quote-engine, renewal-reminder
 >
-> Apps with these findings will be able to reach preview. *(when a change loosens; `production`, or `preview and production`, as the change's gate is)*
+> Apps with these findings will be able to reach preview. *(when a change stops a gate blocking — never Advisory to Off, which held no app back (#363); `production`, or `preview and production`, as the gates it stops blocking are)*
 >
 > Apps already in preview keep running: rules gate deploys, never running apps. *(when a change tightens; before production `Apps already in production keep running: rules gate promotion, never running apps.`, and for both gates `Apps already running keep running: rules gate deploys and promotion, never running apps.`)*
 >

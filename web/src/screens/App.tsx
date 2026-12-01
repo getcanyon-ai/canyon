@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { ApiError, approve, approveFindings, askForAccess, cancelRun, getPolicies, getPreferences, getProject, getRun, getStatus, listPackages, listRuns, promote, pullRequestName, redeploy, reduced, said, startReview, version, waiting, type App as AppRead, type Earlier, type Env, type FleetRow, type Need, type Policy, type ProjectEgress, type PolicyState, type Receipt as ReceiptRead, type Reduced, type Finding as FindingRead, type RunRead, type RunRow, type Status, type ViewerEnv, type Waiting } from "../api";
-import { AUTH, RENAME, S, TEARDOWN } from "../strings";
+import { AUTH, RENAME, S, STATUS, TEARDOWN } from "../strings";
 import { Actor, actorName } from "../ui/Actor";
 import { Age } from "../ui/Age";
 import { AppName } from "../ui/AppName";
@@ -21,6 +21,7 @@ import type { Tone } from "../ui/Pill";
 import { Rail, RailContext } from "../ui/Rail";
 import { Receipt } from "../ui/Receipt";
 import { reviewOf, type StageKey } from "../ui/Stage";
+import { StatusPill } from "../ui/StatusPill";
 import { approved, blockingEntries, failedAfterReview, TONE, verdict } from "../ui/Verdict";
 import { Access, sharedLine, type Asked } from "./Access";
 import { empty, HoldDialog, lifts, stops, type Acting } from "./HoldDialog";
@@ -123,6 +124,16 @@ function cleared(run: RunRead | Error | undefined): Cell {
 // One app: what runs where, the button that moves preview to production, and the checklist that
 // decides it. The checklist, its verdicts and the stage are the server's, never worked out here.
 // `run` pins the findings to that run; the promote button still sends the newest.
+// The header refines In preview from the receipt, which the fleet never evaluates (the big-moves design, A): Can't go to
+// production yet while a placed rule or production's outbound blocks it, Ready to promote while every go-live rule is met.
+function headerLabel(status: Status): string | undefined {
+  if (status.status?.state !== "in_preview") return undefined;
+  const needs = status.needs ?? [];
+  if (needs.some((need) => need.kind === "blocked_prod" || (need.kind === "will_refuse" && need.blocks === true))) return STATUS.notYet;
+  const { receipt } = status;
+  return receipt.waiting === undefined && receipt.held === undefined && receipt.blocked_by.length === 0 && receipt.rules.every((rule) => rule.passed || !rule.blocks) ? STATUS.ready : undefined;
+}
+
 export function App({ id, run: pinned = null, auth, outbound = false, secret }: { id: string; run?: string | null; auth: "oidc" | "off" | null; outbound?: boolean; secret?: { name: string | null; env: string | null } }) {
   const { viewer, admin } = useContext(RailContext);
   const [project, setProject] = useState<AppRead | Reduced | null>(null);
@@ -663,7 +674,13 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
           {/* the actions stay top-right whatever grows under the title; only a phone stacks them */}
           <div className="flex items-start justify-between gap-3 max-[860px]:flex-wrap">
             <div className="grid min-w-0 flex-1 gap-1">
-              <h1 className="text-title font-semibold tracking-tight wrap-anywhere"><AppName app={project ?? { id, name: id }} /></h1>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h1 className="text-title font-semibold tracking-tight wrap-anywhere"><AppName app={project ?? { id, name: id }} /></h1>
+                {/* the app's one status, the fleet row's (the big-moves design, A); In preview refined from the receipt */}
+                {status?.status !== undefined && project !== null && !reduced(project) && (
+                  <StatusPill status={status.status} needs={status.needs ?? []} stage={project.latest.stage} label={headerLabel(status)} />
+                )}
+              </div>
               {project !== null && (
                 <p className="text-md text-text-dim">
                   {[project.summary || S.noDescription, reduced(project) ? null : project.stack].filter(Boolean).join(" · ")}

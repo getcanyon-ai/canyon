@@ -60,7 +60,6 @@ const FAILED: Record<string, Failed> = {
 };
 const failedOf = (need: Need): Failed => FAILED[need.reason ?? ""] ?? { title: S.needFailedRun, short: S.needRowFailedRun, fix: S.needFailedFix };
 export const failedShort = (need: Need) => (need.file === undefined ? failedOf(need).short : S.needRowFailedStartFile.replace("<file>", () => need.file!));
-export const failedStep = (need: Need) => (need.reason === "build" ? S.needRowFailedBuild : need.reason === "start" ? S.needRowFailedStart : undefined);
 
 // The row's own short line, under the app's name in the fleet.
 export function needShort(need: Need): string {

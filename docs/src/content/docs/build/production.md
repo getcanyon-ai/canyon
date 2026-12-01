@@ -32,6 +32,7 @@ canyon status
   preview      e87c28   http://amber-gecko-w4g.preview.localhost:7777   just now
   production   —        not promoted yet
   access       anyone who can reach this Canyon (sign-in is off)
+  status       In preview
   review       ✓ passed   0 blocking findings, 0 warnings   just now
 
   ✓ Production needs a passing review

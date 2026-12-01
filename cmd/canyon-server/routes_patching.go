@@ -255,6 +255,9 @@ func (a *app) namedNow(ctx context.Context) (*namedNow, error) {
 // errNoIdentity is an id no identity has: the 404.
 var errNoIdentity = errors.New("no such identity")
 
+// errPatchingOff is the fleet approval while the org's patching is off: the 409 (contracts/routes.md; #323).
+var errPatchingOff = errors.New("patching is off")
+
 // approveIdentity is the fleet approval (contracts/routes.md): an admin, in the browser, approves one identity for
 // production across the fleet, and its open patch approvals are decided at once, each later one as it comes due
 // (runs' DecideFleet). Approving an approved identity answers it and writes nothing.
@@ -293,10 +296,16 @@ func (a *app) approveIdentity(w http.ResponseWriter, r *http.Request) {
 	approved := false
 	err = a.inMutation(ctx, func(tx pgx.Tx) error {
 		var runImage string
-		var already bool
+		var already, off bool
 		err := tx.QueryRow(ctx, "SELECT run_image, approved_at IS NOT NULL FROM patch_identities WHERE id = $1 FOR UPDATE", id).Scan(&runImage, &already)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errNoIdentity
+		}
+		if err == nil { // FOR SHARE: a preferences PUT under way is waited for, never read past
+			err = tx.QueryRow(ctx, "SELECT patching = 'off' FROM org_preferences FOR SHARE").Scan(&off)
+		}
+		if err == nil && off { // nothing plans while it is off: its counts are the last plan's from before (#323)
+			return errPatchingOff
 		}
 		if err != nil || already {
 			return err
@@ -314,6 +323,9 @@ func (a *app) approveIdentity(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, errNoIdentity):
 		writeErr(w, http.StatusNotFound, "not_found", noIdentity, nil)
+		return
+	case errors.Is(err, errPatchingOff):
+		writeErr(w, http.StatusConflict, "patching_off", "Turn on patching first: approving a patch for every app works only while Canyon patches apps.", nil)
 		return
 	case errors.As(err, &lic):
 		writeLicenceRequired(w, lic)

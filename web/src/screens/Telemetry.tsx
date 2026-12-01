@@ -23,13 +23,21 @@ const retrying = (next: string, until: string) =>
 
 export const statusLine = (s: TelemetryState) => (s.enabled ? (s.next_try_at && s.gives_up_at ? retrying(s.next_try_at, s.gives_up_at) : S.telemetryOn) : s.off_because === undefined ? S.telemetryOffDone : OFF[s.off_because]);
 
-// Report is a report exactly as the host's string holds the send's bytes, as canyon telemetry show prints it.
+// Report is a report one field to a line, its keys in the order and its values as the host's string holds the send's
+// bytes, in a box that scrolls (wave 1); one it can't read as JSON stays as the string holds it.
+const fields = (sent: string) => {
+  try {
+    return JSON.stringify(JSON.parse(sent), null, 2);
+  } catch {
+    return sent;
+  }
+};
 function Report({ sent }: { sent: string }) {
-  return <pre className="mt-1 overflow-x-auto rounded-lg bg-surface px-2.5 py-2 font-mono text-sm whitespace-pre-wrap break-all">{sent}</pre>;
+  return <pre className="mt-1 max-h-80 overflow-auto rounded-lg bg-surface px-2.5 py-2 font-mono text-sm whitespace-pre">{fields(sent)}</pre>;
 }
 
-// TelemetrySettings is Settings › Telemetry: on or off and why, the last report sent and when, Turn off or Turn on,
-// and the next report exactly as it is sent.
+// TelemetrySettings is Settings › Telemetry: on or off and why, what a report holds and when the last went, Turn off
+// or Turn on, then the next report and the last one sent, one field to a line.
 export function TelemetrySettings() {
   const [state, setState] = useState<TelemetryState | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -41,7 +49,11 @@ export function TelemetrySettings() {
   const canTurnOn = !state.enabled && (state.off_because === "admin" || state.off_because === "unreachable");
   return (
     <section aria-label="Telemetry" className="grid gap-3">
-      <p className="text-base">{statusLine(state)}</p>
+      <div className="grid gap-1">
+        <p className="text-base">{statusLine(state)}</p>
+        <p className="text-md text-text-dim">{S.telemetrySummary}</p>
+        <p className="text-md text-text-dim">{state.last_sent_at === null ? S.telemetryNotSent : S.telemetryLastSent.replace("<when>", () => ago(state.last_sent_at))}</p>
+      </div>
       <div className="flex flex-wrap gap-2">
         {/* A choice, drawn as a button, never a ghost that reads as text (#332). */}
         {state.enabled && <Button variant="secondary" size="sm" onClick={() => set(false)}>{S.telemetryTurnOff}</Button>}
@@ -52,11 +64,12 @@ export function TelemetrySettings() {
         <p className="text-md text-text-dim">{S.telemetryNext}</p>
         <Report sent={state.report} />
       </div>
-      <div className={CARD}>
-        {state.last_sent_at === null || state.last_report === null
-          ? <p className="text-md text-text-dim">{S.telemetryNotSent}</p>
-          : <><p className="text-md text-text-dim">{S.telemetryLast.replace("<when>", () => ago(state.last_sent_at))}</p><Report sent={state.last_report} /></>}
-      </div>
+      {state.last_sent_at !== null && state.last_report !== null && (
+        <div className={CARD}>
+          <p className="text-md text-text-dim">{S.telemetryLast.replace("<when>", () => ago(state.last_sent_at))}</p>
+          <Report sent={state.last_report} />
+        </div>
+      )}
       <p className="text-md text-text-dim"><a className="text-link" href={FIELDS}>{S.telemetryFields}</a></p>
     </section>
   );

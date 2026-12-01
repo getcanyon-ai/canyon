@@ -118,12 +118,12 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
       {identities !== null && <RunImage read={identities} />}
       {plan !== null && beside === null && <LastCheck plan={plan} on={record.patching === "ask"} />}
       {identities?.identities.filter(shown).map((identity) => (
-        <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={identity.id === beside ? plan : null} reload={() => void load()} />
+        <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={identity.id === beside ? plan : null} off={record.patching === "off"} reload={() => void load()} />
       ))}
       {folded.length > 0 && (
         <details className="mt-3">
           <summary className="cursor-pointer text-md text-text-dim">{plural(folded.length, PATCHING.earlierOne, PATCHING.earlier)}</summary>
-          {folded.map((identity) => <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={null} reload={() => void load()} />)}
+          {folded.map((identity) => <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={null} off={record.patching === "off"} reload={() => void load()} />)}
         </details>
       )}
     </section>
@@ -186,7 +186,9 @@ const plannedAt = (at: string) => new Date(at).toLocaleString("en-GB", { day: "n
 // One platform identity: its system libraries image by 12 hex, its wave while it has work left, and its apps by patch state; Resume
 // while its breaker paused or stalled it; Approve for every app while it has work left and no admin has, with a reason;
 // then who approved it, when and why; and what Canyon's last check said of its apps, when it checked against this one.
-function IdentityCard({ identity, newest, plan, reload }: { identity: Identity; newest: boolean; plan: PlanSaid | null; reload: () => void }) {
+// While patching is off nothing plans, so its counts are the last plan's from before: it says so in place of Resume and
+// Approve for every app, which the server refuses then (#323).
+function IdentityCard({ identity, newest, plan, off, reload }: { identity: Identity; newest: boolean; plan: PlanSaid | null; off: boolean; reload: () => void }) {
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [sending, setSending] = useState(false);
@@ -222,13 +224,14 @@ function IdentityCard({ identity, newest, plan, reload }: { identity: Identity; 
         <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => shortDate(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>
       )}
       {plan !== null && <LastCheck plan={plan} />}
-      <span className="mt-2 flex flex-wrap items-start gap-2">
+      {off && <p className={NOTE}>{PATCHING.offCard}</p>}
+      {!off && <span className="mt-2 flex flex-wrap items-start gap-2">
         {(identity.paused !== undefined || identity.stalled !== undefined) && (
           <Button variant="secondary" size="sm" label={`${PATCHING.resume}: ${title}`} onClick={() => send(() => resumeIdentity(identity.id))}>{PATCHING.resume}</Button>
         )}
         {identity.kind !== "rebuild" && identity.approved === undefined && left(identity) > 0 && !asking && <Button variant="secondary" size="sm" label={`${PATCHING.approveAll}: ${title}`} onClick={() => setAsking(true)}>{PATCHING.approveAll}</Button>}
-      </span>
-      {asking && (
+      </span>}
+      {!off && asking && (
         <div className="mt-2 grid max-w-[520px] gap-2">
           <p className="text-base font-medium">{PATCHING.approveAllAsk.replace("<image>", () => image)}</p>
           <label className="grid gap-1 text-md font-medium text-text-dim">

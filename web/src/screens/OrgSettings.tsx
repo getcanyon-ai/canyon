@@ -11,6 +11,19 @@ const SUB = "mt-1 text-md text-text-dim";
 const LABEL = "mb-1 block text-md font-semibold text-text-dim";
 const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const NOTE = "mt-2 text-md text-text-dim";
+
+// adminsLine names the org's admins by address to a member, as the no-access page does (design/PERMISSIONS.md, The model,
+// Who to ask): admin_emails and bootstrap_admins together, each once, sorted; null when no admin is listed by address.
+export const adminsLine = (record: Preferences) => {
+  const admins = [...new Set([...record.admin_emails, ...record.bootstrap_admins])].sort();
+  return admins.length === 0 ? null : S.needAdmins.replace("<admins>", () => admins.join(", "));
+};
+
+// AdminOnly is a line telling a member that only an admin does something, then who the admins are (adminsLine).
+export function AdminOnly({ line, record, className = SUB }: { line: string; record: Preferences; className?: string }) {
+  const admins = adminsLine(record);
+  return <p className={className}><span>{line}</span>{admins !== null && <> <span>{admins}</span></>}</p>;
+}
 const PINNED = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 
 // The variable each pinned key is set from (design/ONBOARDING.md §1). A read-only field names it,
@@ -217,7 +230,7 @@ export function AdminFields({ record, draft, admin, mine = null }: Fields) {
           )}
         <p className={NOTE}>Anyone whose sign-in has this claim set to this value is an admin. Canyon reads it each time someone signs in, so it takes effect at your next sign-in.</p>
       </>)}
-      <p className={NOTE}>Admins change these settings and the policies. Everyone else deploys and promotes; only an admin or a security responder approves a blocking finding.</p>
+      <p className={NOTE}>Admins change these settings and the rules. On each app, its owners and contributors deploy and promote it, its read-only members can only open it, and only an admin or a security responder approves a blocking finding.</p>
     </>
   );
 }
@@ -255,7 +268,7 @@ export function OrganisationSettings({ record, adopt }: { record: Preferences; a
   const edit: PreferencesEdit = admin && !pinnedIn(record, "org_name") && draft.orgName !== record.org_name ? { org_name: draft.orgName } : {};
   return (
     <>
-      {!admin && <p className={SUB}>An admin changes these settings.</p>}
+      {!admin && <AdminOnly line="An admin changes these settings." record={record} />}
       <section aria-label="Organization">
         <OrganisationFields record={record} draft={draft} admin={admin} />
         <SaveSection label="Save the organization name" changed={has(edit)} save={() => putPreferences(edit).then((answer) => { adopt(answer); draft.took.org(answer); })} />
@@ -303,7 +316,7 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
 
   return (
     <>
-      {!admin && <p className={SUB}>An admin changes these settings.</p>}
+      {!admin && <AdminOnly line="An admin changes these settings." record={record} />}
       <section aria-label="People and sign-in">
         <section aria-label="Who may sign in">
           <h2 className={H2}>Who may sign in</h2>

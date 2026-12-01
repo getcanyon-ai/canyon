@@ -12,7 +12,7 @@ import { GitHubSettings } from "./GitHub";
 import { IntegrationsSettings } from "./Integrations";
 import { HandOff } from "./HandOff";
 import { ConnectAgents } from "./ConnectAgents";
-import { isAdmin, OrganisationSettings, PeopleSettings, Sessions } from "./OrgSettings";
+import { AdminOnly, adminsLine, isAdmin, OrganisationSettings, PeopleSettings, Sessions } from "./OrgSettings";
 import { pendingLine } from "../ui/pending";
 import { Saved } from "../ui/Saved";
 import { useUnsaved } from "../ui/Unsaved";
@@ -165,6 +165,8 @@ export function Settings() {
             {auth !== "off" && <Sessions admin={admin} />}
           </section>
         )}
+        {/* Hosting has an admin's line in each section: who the admins are is said once, above them (wave 1). */}
+        {page === "hosting" && !admin && record !== null && adminsLine(record) !== null && <p className={NOTE}>{adminsLine(record)}</p>}
         {read !== null && record !== null && page === "hosting" && read.runtime === "kubernetes" && (
           <HandOff read={read} record={record} admin={admin} adopt={setRecord} reload={load} toFrontDoor={toFrontDoor} />
         )}
@@ -193,12 +195,12 @@ export function Settings() {
         )}
         {page === "hosting" && record !== null && <DatabasesSettings record={record} admin={admin} adopt={setRecord} />}
         {/* Patching is an admin's to read and change (design/PERMISSIONS.md, Platform patches): a member sees none of it. */}
-        {record !== null && page === "patching" && (admin ? <PatchingSettings record={record} adopt={setRecord} /> : <p className={NOTE}>{S.patchingAdmin}</p>)}
-        {page === "github" && (admin ? <GitHubSettings /> : record !== null && <p className={NOTE}>{S.githubAdmin}</p>)}
-        {page === "outbound" && record !== null && (admin ? <OutboundSettings /> : <OutboundRead />)}
-        {page === "notifications" && (admin ? <IntegrationsSettings /> : record !== null && <p className={NOTE}>{S.integrationsAdmin}</p>)}
-        {page === "telemetry" && (admin ? <TelemetrySettings /> : record !== null && <p className={NOTE}>{S.telemetryAdmin}</p>)}
-        {page === "licence" && (admin ? <LicenceSettings /> : record !== null && <p className={NOTE}>{S.licenceAdmin}</p>)}
+        {record !== null && page === "patching" && (admin ? <PatchingSettings record={record} adopt={setRecord} /> : <AdminOnly line={S.patchingAdmin} record={record} className={NOTE} />)}
+        {page === "github" && (admin ? <GitHubSettings /> : record !== null && <AdminOnly line={S.githubAdmin} record={record} className={NOTE} />)}
+        {page === "outbound" && record !== null && (admin ? <OutboundSettings /> : <OutboundRead record={record} />)}
+        {page === "notifications" && (admin ? <IntegrationsSettings /> : record !== null && <AdminOnly line={S.integrationsAdmin} record={record} className={NOTE} />)}
+        {page === "telemetry" && (admin ? <TelemetrySettings /> : record !== null && <AdminOnly line={S.telemetryAdmin} record={record} className={NOTE} />)}
+        {page === "licence" && (admin ? <LicenceSettings /> : record !== null && <AdminOnly line={S.licenceAdmin} record={record} className={NOTE} />)}
       </main>
     </div>
   );
@@ -771,7 +773,7 @@ const policyAge = (currentAt: string | null, now: number) => {
 // Settings › Outbound calls for a member (design/PERMISSIONS.md, Outbound, Host settings): the host's via and the
 // org's mode, read-only (setting_member), under who changes them. The mode only while calls go through Canyon,
 // where it applies. Fail closed: a value this build does not know is not read.
-function OutboundRead() {
+function OutboundRead({ record }: { record: Preferences }) {
   const [read, setRead] = useState<EgressSetting | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   useEffect(() => {
@@ -792,7 +794,7 @@ function OutboundRead() {
   );
   return (
     <section aria-label="Outbound calls">
-      <p className={NOTE}>{S.outboundAdmin}</p>
+      <AdminOnly line={S.outboundAdmin} record={record} className={NOTE} />
       {(failure !== null || unread) && <p role="alert" className="mt-2 text-base text-critical">{failure ?? "Outbound couldn't be read."}</p>}
       {!unread && via !== undefined && shown("egress-via-read", S.via, via)}
       {!unread && via?.[0] === "canyon" && mode !== undefined && shown("egress-mode-read", S.mode, mode)}

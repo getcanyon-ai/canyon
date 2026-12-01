@@ -84,7 +84,11 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 		org = []need{}
 	}
 	needy, refusing, unowned, top, carried, unchecked := []string{}, []string{}, []string{}, map[string]int{}, len(org), 0
+	statuses := map[string]appStatus{} // the app's one status, of every row read whole (status.go; contracts/routes.md, The app's status)
 	for _, f := range facts {
+		if f.team {
+			statuses[f.id] = statusOf(f, needs[f.id], states[f.id])
+		}
 		for env, by := range f.runs { // what the read could not tell runs: never all clear (contracts/routes.md, the fleet read's unchecked)
 			if f.team && by == "canyon" && states[f.id][env] == "unknown" {
 				unchecked++
@@ -148,7 +152,7 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 	}
 	apps := make([]any, len(rows))
 	for i, f := range rows {
-		apps[i] = f.read(role == "responder", needs[f.ID])
+		apps[i] = f.read(role == "responder", needs[f.ID], statuses[f.ID])
 	}
 	var t [14]int // the seven tiles, then the seven stats, in the order the statement counts them
 	if err := a.pool.QueryRow(r.Context(), fleetTilesSQL, append(callerArgs(r.Context()), refusing, unowned)...).Scan(&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7], &t[8], &t[9], &t[10], &t[11], &t[12], &t[13]); err != nil {
@@ -156,7 +160,8 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tiles := map[string]int{"secrets_exposed": t[0], "blocked": t[1], "approved": t[2], "never_reviewed": t[3], "unowned": t[4], "failed": t[5], "refused": t[6], "needs_you": carried}
-	stats := map[string]int{"apps": t[7], "production": t[8], "preview": t[9], "passed": t[10], "owners": t[11], "deploys_7d": t[12], "production_7d": t[13]}
+	stats := map[string]any{"apps": t[7], "production": t[8], "preview": t[9], "passed": t[10], "owners": t[11], "deploys_7d": t[12], "production_7d": t[13],
+		"status": statusCounts(facts, statuses)}
 	act := actorOf(r.Context())
 	// the GitHub accounts the reader linked, and whether this host can link one: never with sign-in off (#2228)
 	var logins []string

@@ -2003,6 +2003,7 @@ $ canyon status
   preview      v1.3   http://claims-portal.preview.localhost:7777   1d ago
   production   —      not promoted yet
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
 
   ✓ Production needs a passing review
@@ -2016,6 +2017,10 @@ $ canyon status
 
   Open in Canyon http://localhost:7777/#/apps/claims-portal
 ```
+
+**Amended 2026-12-01** (the big-moves design, A): the `status` row is the app's one status, the status read's
+(contracts/routes.md, *The app's status*), in the dashboard's words (D5): the chip people see, so an agent reads the
+same; under `--format ai`, `status: <words>` before `review:`. A host before it answers none, and no row says it.
 
 Three rows and the promote receipt, every one a governance fact: the rows are what the app runs,
 the receipt is what stands between it and production, in the server’s words and order. `status`
@@ -2236,6 +2241,7 @@ host: http://localhost:7777
 preview: v1.3 · running · http://claims-portal.preview.localhost:7777 · deployed 2026-09-01T11:26:40Z
 production: not promoted yet
 access: shared with everyone at Meridian · you are an owner
+status: Blocked
 review: blocked · 1 blocking finding, 3 warnings · run gr_8f2a (2026-09-02T09:31:12Z)
 fleet url: http://localhost:7777/#/apps/claims-portal
 
@@ -2322,6 +2328,7 @@ $ canyon status
   preview      v1.3   http://claims-portal.preview.localhost:7777   1d ago
   production   v1.3   http://claims-portal.prod.localhost:7777   1h ago
   access       shared with everyone at Meridian · you are an owner
+  status       Blocked
   review       ✗ blocked   1 blocking finding, 3 warnings   2h ago
   outbound     preview: recorded · 2 destinations in the last 7 days (beta)
                production: only allowed destinations · 1 destination refused since v1.3 went live

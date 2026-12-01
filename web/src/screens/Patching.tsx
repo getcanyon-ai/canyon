@@ -56,9 +56,16 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
   const send = (edit: Edit) => putPreferences(edit).then((row) => { adopt(row); setAsking(null); setSaved("patching" in edit ? "patching" : "rebuilds"); }, (err: unknown) => setFailure(said(err)));
   const question = (edit: Edit) => {
     const on = ("patching" in edit ? edit.patching : edit.rebuilds) === "ask";
-    const [ask, yes, means] = "patching" in edit ? (on ? [PATCHING.askOn, PATCHING.yesOn, PATCHING.onMeans] : [PATCHING.askOff, PATCHING.yesOff, PATCHING.off])
-      : on ? [PATCHING.rebuildsAskOn, PATCHING.rebuildsYesOn, PATCHING.rebuildsAsk] : [PATCHING.rebuildsAskOff, PATCHING.rebuildsYesOff, PATCHING.rebuildsOff];
-    return <AskFirst question={ask} yes={yes} danger={!on} onYes={() => void send(edit)} onNo={() => setAsking(null)}><p className="text-md">{means}</p></AskFirst>;
+    const [ask, yes, means] = "patching" in edit ? (on ? [PATCHING.askOn, PATCHING.yesOn, PATCHING.onMeans] : [PATCHING.askOff, PATCHING.yesOff, PATCHING.offMeans])
+      : on ? [PATCHING.rebuildsAskOn, PATCHING.rebuildsYesOn, PATCHING.rebuildsOnMeans] : [PATCHING.rebuildsAskOff, PATCHING.rebuildsYesOff, PATCHING.rebuildsOffMeans];
+    // Patching off turns rebuilds off with it (design/PATCHING.md §5), which its question says while they are on (#363).
+    const too = "patching" in edit && !on && record.rebuilds === "ask";
+    return (
+      <AskFirst question={ask} yes={yes} danger={!on} onYes={() => void send(edit)} onNo={() => setAsking(null)}>
+        <p className="text-md">{means}</p>
+        {too && <p className="text-md">{PATCHING.offRebuildsToo}</p>}
+      </AskFirst>
+    );
   };
   const shownAs = <K extends "patching" | "rebuilds">(key: K) => (asking !== null && key in asking ? (asking as Record<K, "off" | "ask">)[key] : record[key]);
   const identities = read === null || read === "unserved" ? null : read;

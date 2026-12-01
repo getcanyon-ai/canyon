@@ -1149,8 +1149,12 @@ export const PATCHING = {
   off: "Canyon doesn't patch apps",
   // The questions before patching or rebuilds change (D16), and their answers.
   askOn: "Let Canyon patch apps?",
-  // What turning patching on does, under its question (#363): never the choice's label again.
-  onMeans: "At its next check, Canyon starts patching the system libraries in apps' previews: one app first, then more at a time. It puts a preview back if its app restarts after the patch, and patches production only once a person approves.",
+  // What each choice does, under its question (#363): never the choice's label again.
+  onMeans: "At its next check, Canyon starts patching the system libraries of apps that have a known fix, in their previews: one app first, then a few more at a time. If an app restarts after its patch, Canyon undoes it. Production is patched only when a person approves.",
+  offMeans: "Canyon starts no new patches. Patches waiting for approval can no longer be approved; patches already in production stay.",
+  rebuildsOnMeans: "At its next check, Canyon rebuilds the previews of apps whose known vulnerabilities a newer Node.js, Python, Java or Go release fixes, from the same code and dependencies: one app first, then a few more at a time. If an app restarts after its rebuild, Canyon undoes it. Production gets a rebuild only when someone on the app's team approves it, each time.",
+  offRebuildsToo: "Rebuilds turn off with it.", // after offMeans while rebuilds is on: patching off turns them off (#363)
+  rebuildsOffMeans: "Canyon starts no new rebuilds. Rebuilds waiting for approval can no longer be approved; rebuilds already in production stay.",
   askOff: "Stop Canyon patching apps?",
   yesOn: "Turn on patching",
   yesOff: "Turn off patching",

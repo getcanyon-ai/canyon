@@ -1491,7 +1491,8 @@ describe("Settings › Patching", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Canyon doesn't patch apps" }));
     // It changes what Canyon does to apps, so it asks first, and Cancel sends nothing (D16).
     const ask = within(screen.getByRole("group", { name: PATCHING.askOff }));
-    expect(ask.getByText(PATCHING.off)).toBeDefined();
+    expect(ask.getByText(PATCHING.offMeans)).toBeDefined(); // what stops, never the choice's label again (#363)
+    expect(ask.queryByText(PATCHING.off)).toBeNull();
     fireEvent.click(ask.getByRole("button", { name: "Cancel" }));
     expect((screen.getByRole("radio", { name: "Canyon patches previews and asks before production" }) as HTMLInputElement).checked).toBe(true);
     expect(sent("/api/v1/preferences").filter((call) => call.startsWith("PUT"))).toEqual([]);
@@ -1519,8 +1520,33 @@ describe("Settings › Patching", () => {
     await screen.findByRole("group", { name: "Newest build tools" });
     expect((screen.getByRole("radio", { name: "Canyon doesn't rebuild apps" }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: "Canyon rebuilds previews on newer Node.js, Python, Java and Go releases and asks before production" }));
-    fireEvent.click(within(screen.getByRole("group", { name: PATCHING.rebuildsAskOn })).getByRole("button", { name: PATCHING.rebuildsYesOn }));
+    const on = within(screen.getByRole("group", { name: PATCHING.rebuildsAskOn }));
+    expect(on.getByText(PATCHING.rebuildsOnMeans)).toBeDefined(); // what happens, never the choice's label again (#363)
+    expect(on.queryByText(PATCHING.rebuildsAsk)).toBeNull();
+    fireEvent.click(on.getByRole("button", { name: PATCHING.rebuildsYesOn }));
     await waitFor(() => expect(sent("/api/v1/preferences").filter((call) => call.startsWith("PUT"))).toEqual(['PUT /api/v1/preferences {"rebuilds":"ask"}']));
+  });
+
+  // Turning patching off turns rebuilds off with it (design/PATCHING.md §5): its question says so while they are on (#363).
+  it("turning patching off says rebuilds go with it only while they are on", async () => {
+    for (const rebuilds of ["ask", "off"] as const) {
+      patching({ ...admin, rebuilds }, { status: 200, body: { identities: [], run_image: null } });
+      render(<Settings />);
+      fireEvent.click(await screen.findByRole("radio", { name: "Canyon doesn't patch apps" }));
+      const off = within(screen.getByRole("group", { name: PATCHING.askOff }));
+      expect(off.getByText(PATCHING.offMeans)).toBeDefined();
+      expect(off.queryByText(PATCHING.offRebuildsToo) !== null).toBe(rebuilds === "ask");
+      cleanup();
+    }
+  });
+
+  it("turning rebuilds off says what stops", async () => {
+    patching({ ...admin, rebuilds: "ask" }, { status: 200, body: { identities: [], run_image: null } });
+    render(<Settings />);
+    fireEvent.click(await screen.findByRole("radio", { name: "Canyon doesn't rebuild apps" }));
+    const off = within(screen.getByRole("group", { name: PATCHING.rebuildsAskOff }));
+    expect(off.getByText(PATCHING.rebuildsOffMeans)).toBeDefined();
+    expect(off.queryByText(PATCHING.rebuildsOff)).toBeNull();
   });
 
   it("an admin approves an identity for every app with a reason, and sees who approved it once approved", async () => {

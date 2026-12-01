@@ -13,7 +13,6 @@ export const S = {
   // Telemetry (#2807): Settings › Telemetry, on by default (the owner, 2026-11-12). The off lines say what the
   // CLI's say (design/specs/cli.md §6.12), shorter: an admin reading them is already in the dashboard.
   telemetryFields: "What each field is",
-  telemetryTurnOff: "Turn off",
   telemetryTurnOn: "Turn on",
   telemetryOn: "Telemetry is on: Canyon sends one report a day.",
   telemetryOffDone: "Telemetry is off: Canyon sends nothing.",
@@ -27,6 +26,10 @@ export const S = {
   telemetryNext: "The next report:",
   telemetryLast: "The last report, sent <when>:",
   telemetryNotSent: "Nothing has been sent yet.",
+  // The fold over the reports, and turning telemetry on, which asks first (big move C; D16).
+  telemetryShow: "Show the report",
+  telemetryOnAsk: "Turn telemetry on?",
+  telemetryOnMeans: "Canyon starts sending one report of counts a day to the Canyon team. It never names your company, your apps or your people.",
   telemetryAdmin: "Only an admin can see and change the report Canyon sends.",
   // The Enterprise licence (#2879; contracts/routes.md, Licence): Settings › Licence, an admin's, and the badge and line
   // in place of an Enterprise feature's add or change while no licence in force unlocks it.
@@ -1029,8 +1032,12 @@ export const AUTH = {
   signOutFailed: "Canyon couldn't sign you out. Try again.",
   role: { admin: "Admin", responder: "Security responder", member: "Member" },
   // The GitHub accounts the reader linked, at the rail's foot, or the link to link one (#2228).
-  githubLinked: "GitHub: <logins>",
+  // Settings › GitHub account (big move C), off the rail's foot: the accounts linked, or why to link one and the link,
+  // or that this Canyon has no GitHub to link.
+  githubLinked: "Your GitHub account: <logins>",
   githubLink: "Link GitHub account",
+  githubWhy: "When your org asks for it, approving a blocking finding in a run started by a GitHub push needs a linked GitHub account. Linking proves the account is yours.",
+  githubNone: "GitHub isn't connected to this Canyon, so there's no account to link.",
   // The rail's way to the device approval page, its code field empty (#2564): never a pending request.
   // The device approval screen (design/specs/screens.md, "The device approval screen").
   deviceTitle: "Sign in to the Canyon CLI",
@@ -1085,7 +1092,7 @@ export const CONSENT = {
   },
 } as const;
 
-// Settings › Agents, the sessions list.
+// Settings › Sign-ins, the sessions list (Settings › Agents until big move C).
 export const SESSIONS = {
   title: "Signed in now",
   line: "Where you're signed in. Admins see everyone's.",
@@ -1351,11 +1358,11 @@ export const SECRETS = {
   unread: "The app's secrets couldn't be read.",
 } as const;
 
-// Settings › Agents' Connect an agent (design/specs/screens.md, Connect an agent; design/specs/mcp.md §12;
+// Connect an agent, the rail's own page (design/specs/screens.md, Connect an agent; design/specs/mcp.md §12;
 // EXPERIENCE.md D5): every member's, its org-managed snippets an admin's alone.
 export const CONNECT = {
   title: "Connect an agent",
-  about: "Give your coding agents Canyon's tools. An agent acts as the person who connects it, and each one you connect is listed under Signed in now, where you can disconnect it.",
+  about: "Give your coding agents Canyon's tools. An agent acts as the person who connects it, and each one you connect is listed under Settings › Sign-ins, where you can disconnect it.",
   laptop: "On your laptop",
   stepInstall: "Install the CLI",
   stepLogin: "Sign in to this Canyon",

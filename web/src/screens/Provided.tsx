@@ -1,7 +1,7 @@
 import type { ProjectResource } from "../api";
 import { PROVIDED as P } from "../strings";
 
-const H2 = "text-base font-semibold";
+const H2 = "text-lg font-semibold";
 const WORD = { preview: "preview", prod: "production" } as const;
 
 // What the org's platform provided for the app (design/HAND-OFF.md §7, #2432): a team member's read

@@ -78,13 +78,13 @@ journey("read what agents are told, then how to connect one", {
       },
     },
     {
-      name: "open Settings › Agents",
-      do: async (page) => { await page.goto("/#/settings/agents"); },
+      name: "open Connect an agent, the rail's own page",
+      do: async (page) => { await page.goto("/#/connect"); },
       see: async (page) => { await expect(page.getByRole("region", { name: "Connect an agent" })).toBeVisible(); },
     },
     {
-      name: "open Settings › Licence, the last of Settings' tabs",
-      do: async (page) => { await page.goto("/#/settings/licence"); },
+      name: "open Settings › Telemetry, the last of Settings' pages",
+      do: async (page) => { await page.goto("/#/settings/telemetry"); },
       see: async (page) => { await shownInStrip(page, "Settings"); },
     },
   ],

@@ -194,6 +194,51 @@ func TestAppListsPageThroughATimestampTieAndAcrossASecondWithoutRepeatOrGap(t *t
 	}
 }
 
+// An app's runs list carries its patch runs among its reviews, newest first, each with kind patch and a failed one's
+// not_platform_only or not_same_inputs beside its reason; a review carries no kind, and a promote run stays out
+// (contracts/routes.md, the gate-runs list; #362).
+func TestAppPageListsCarryPatchRunsWithTheirKind(t *testing.T) {
+	pool, ctx := migrated(t)
+	base, _ := start(t, pool, time.Hour)
+	seedAppPage(t, ctx, pool)
+	if _, err := pool.Exec(ctx, `INSERT INTO runs (id, project_id, package_id, kind, state, failure_reason, not_platform_only, not_same_inputs, created_at, ended_at) VALUES
+ ('gr_patch', 'claims-portal', 'pkg_7a1c', 'patch', 'clean', NULL, NULL, NULL, '2026-09-03T08:46:00Z', '2026-09-03T08:56:00Z'),
+ ('gr_layers', 'claims-portal', 'pkg_7a1c', 'patch', 'failed', 'not_platform_only', 'layers_changed', NULL, '2026-09-03T09:00:00Z', '2026-09-03T09:02:00Z'),
+ ('gr_inputs', 'claims-portal', 'pkg_7a1c', 'patch', 'failed', 'not_same_inputs', NULL, 'package', '2026-09-03T09:10:00Z', '2026-09-03T09:12:00Z'),
+ ('gr_promote', 'claims-portal', 'pkg_7a1c', 'promote', 'clean', NULL, NULL, NULL, '2026-09-03T09:20:00Z', '2026-09-03T09:21:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	var got []map[string]any
+	walk(t, client(t), base+"/api/v1/projects/claims-portal/gate-runs?limit=3", func(page map[string]any) {
+		for _, row := range page["runs"].([]any) {
+			got = append(got, row.(map[string]any))
+		}
+	})
+	type want struct{ id, kind, reason, notPlatform, notSame string }
+	wants := []want{{"gr_inputs", "patch", "not_same_inputs", "", "package"}, {"gr_layers", "patch", "not_platform_only", "layers_changed", ""},
+		{"gr_patch", "patch", "", "", ""}, {"gr_8f2a", "", "", "", ""}, {"gr_6c12", "", "", "", ""}, {"gr_4d71", "", "build", "", ""}, {"gr_3e05", "", "", "", ""}}
+	field := func(row map[string]any, key string) string {
+		v, ok := row[key]
+		if !ok {
+			return ""
+		}
+		s, _ := v.(string)
+		if s == "" {
+			return fmt.Sprintf("%v (present)", v)
+		}
+		return s
+	}
+	if len(got) != len(wants) {
+		t.Fatalf("walked %d runs, want %d, the promote run left out: %s", len(got), len(wants), mustJSON(got))
+	}
+	for i, w := range wants {
+		row := got[i]
+		if g := (want{field(row, "id"), field(row, "kind"), field(row, "failure_reason"), field(row, "not_platform_only"), field(row, "not_same_inputs")}); g != w {
+			t.Errorf("run %d: %+v, want %+v (%s)", i, g, w, mustJSON(row))
+		}
+	}
+}
+
 func TestAppPageListsRefuseABadLimitOrCursorAndClampAt200(t *testing.T) {
 	pool, ctx := migrated(t)
 	base, _ := start(t, pool, time.Hour)

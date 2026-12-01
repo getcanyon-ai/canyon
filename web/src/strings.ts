@@ -21,8 +21,11 @@ export const S = {
   telemetryOffAdmin: "Telemetry is off: an admin turned it off.",
   telemetryOffUnreachable: "Telemetry is off: it couldn't reach Canyon's collector.",
   telemetryRetrying: "Telemetry is on, but no report has reached Canyon's collector yet. Canyon tries again after <when>, and gives up by <day>.",
-  telemetryNext: "The next report, exactly as it is sent:",
-  telemetryLast: "The last report sent, <when>:",
+  // What a report holds, in words, above the reports themselves, one field to a line (wave 1).
+  telemetrySummary: "Each report counts how Canyon is used: how many apps it has, how reviews and deploys went, which built-in rules fired and which features are on. It never names your company, your apps or your people.",
+  telemetryLastSent: "Last sent <when>.",
+  telemetryNext: "The next report:",
+  telemetryLast: "The last report, sent <when>:",
   telemetryNotSent: "Nothing has been sent yet.",
   telemetryAdmin: "Only an admin can see and change the report Canyon sends.",
   // The Enterprise licence (#2879; contracts/routes.md, Licence): Settings › Licence, an admin's, and the badge and line
@@ -1199,6 +1202,8 @@ export const PATCHING = {
   lastCheck: "Canyon's last check, <ago>",
   // In place of org_off once patching is saved on, until the next check says what it did (#363).
   startsNext: "Patching is on. Canyon starts at its next check.",
+  // On each card while patching is off, in place of Resume and Approve for every app: nothing plans then (#323).
+  offCard: "Patching is off, so these counts are from before it was turned off. Nothing here moves until patching is on again.",
   checkedNone: {
     server_off: "Patching is off on this Canyon server",
     org_off: "Patching is off for this organization",

@@ -127,6 +127,7 @@ func (a *app) answerAddition(w http.ResponseWriter, r *http.Request, project str
 // the stricter of the org's and the addition's — the write changes, before and after.
 type appPolicySet struct {
 	Rule       string                    `json:"rule"`
+	Name       string                    `json:"name"` // the rule's, as the snapshot names it (#367)
 	State      *change[gatepolicy.State] `json:"state,omitempty"`
 	Production *change[gatepolicy.State] `json:"production,omitempty"`
 }
@@ -149,7 +150,7 @@ func (a *app) applyAddition(ctx context.Context, project string, org gatepolicy.
 	if add == nil {
 		_, err = tx.Exec(ctx, `DELETE FROM app_policy_additions WHERE project_id = $1 AND rule = $2`, project, org.ID)
 		if err == nil {
-			err = events.AuditTx(ctx, tx, act, "app_policy.remove", project, "", map[string]string{"rule": org.ID})
+			err = events.AuditTx(ctx, tx, act, "app_policy.remove", project, "", map[string]string{"rule": org.ID, "name": org.Name}) // its name, never the id alone (#367)
 		}
 	} else {
 		_, err = tx.Exec(ctx, `INSERT INTO app_policy_additions (project_id, rule, state, production, set_by_kind, set_by_subject, set_by_display)
@@ -159,7 +160,7 @@ func (a *app) applyAddition(ctx context.Context, project string, org gatepolicy.
 			project, org.ID, string(add.State), string(add.Production), act.Kind, act.Subject, act.Display)
 		if err == nil {
 			before, after := old.applied(org), add.applied(org)
-			set := appPolicySet{Rule: org.ID}
+			set := appPolicySet{Rule: org.ID, Name: org.Name}
 			if before.State != after.State {
 				set.State = &change[gatepolicy.State]{Before: before.State, After: after.State}
 			}

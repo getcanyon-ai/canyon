@@ -22,7 +22,7 @@ import (
 // what the other tables hold in a fixed set more, whatever the fleet's size, and the executor is asked once.
 
 // needKinds is every kind in the list's order (contracts/routes.md, *What needs a person*).
-var needKinds = []string{"held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "will_refuse",
+var needKinds = []string{"held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "failed", "will_refuse",
 	"patch", "access", "unowned", "never_reviewed", "recreate", "notify_failing", "licence", "patching_unlicensed"}
 
 // noNeed is the rank of a row read whole that carries none: the risk sort puts it after every row that does.
@@ -71,7 +71,7 @@ func needRank(kind string, env *string, blocks bool) int {
 	case env != nil && *env == "preview" && (kind == "down" || kind == "refused" || kind == "refused_code"):
 		return 7
 	}
-	return map[string]int{"held": 1, "down": 2, "refused": 3, "refused_code": 3, "secret": 4, "approval": 5, "blocked": 6, "unchecked": 6, "blocked_prod": 6,
+	return map[string]int{"held": 1, "down": 2, "refused": 3, "refused_code": 3, "secret": 4, "approval": 5, "blocked": 6, "unchecked": 6, "blocked_prod": 6, "failed": 6,
 		"patch": 8, "access": 9, "unowned": 10, "never_reviewed": 10, "recreate": 11, "notify_failing": 11, "licence": 11, "patching_unlicensed": 11}[kind]
 }
 
@@ -127,6 +127,8 @@ type needFacts struct {
 	runs                      map[string]string    // env → who runs it now, canyon or org; absent while nothing is deployed there
 	deployed                  map[string]time.Time // env → when what it runs was deployed there
 	open                      []openFinding        // the package's run's blocking findings no unexpired approval covers, while it is blocked
+	failure                   *string              // why the package's run failed, while it did; nil where it recorded none
+	buildpacks                []string             // the buildpacks a failed start ran, which name the file it is missing
 }
 
 // openFinding is one of those findings: its rule and, for gate.unreadable, why it could not check.
@@ -140,7 +142,7 @@ var needFactsSQL = fleetDerivation + `SELECT id, level, team, claimable, secrets
   (hold->>'at')::timestamptz,
   CASE WHEN preview_pending <> 'null'::jsonb THEN 'org' WHEN preview_package IS NOT NULL THEN preview_run_by END,
   CASE WHEN prod_package IS NOT NULL OR prod_pending <> 'null'::jsonb THEN CASE WHEN prod_pending <> 'null'::jsonb THEN 'org' ELSE prod_run_by END END,
-  open_blocking, preview_at, prod_at
+  open_blocking, preview_at, prod_at, run_failure, run_buildpacks
 FROM fleet WHERE $5::text = '' OR id = $5 ORDER BY id`
 
 // needFactsOf reads the facts of every app the caller sees, or of id alone.
@@ -155,7 +157,7 @@ func needFactsOf(ctx context.Context, q querier, id string) ([]needFacts, error)
 	var open []byte
 	var out []needFacts
 	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.level, &f.team, &f.claimable, &f.secrets, &f.secretsOpen, &f.ownersN, &f.gateState, &f.stage, &f.version, &f.since, &f.created,
-		&f.heldAt, &preview, &prod, &open, &previewAt, &prodAt}, func() error {
+		&f.heldAt, &preview, &prod, &open, &previewAt, &prodAt, &f.failure, &f.buildpacks}, func() error {
 		g := f
 		g.runs, g.deployed, g.open = map[string]string{}, map[string]time.Time{}, nil
 		if previewAt != nil {
@@ -316,6 +318,17 @@ func (a *app) needsFrom(ctx context.Context, q querier, facts []needFacts, state
 				n.ask = admins
 				add(f.id, n)
 			}
+		}
+		if f.stage == "failed" { // never a silent stage (#367): why it failed, and the file a failed start is missing
+			since := f.since
+			fields := map[string]any{"version": f.version}
+			if f.failure != nil {
+				fields["reason"] = *f.failure
+				if fx := starterFix(*f.failure, f.buildpacks, nil); fx != nil { // no root names: a failed detect's file reads the package
+					fields["file"] = fx.File
+				}
+			}
+			add(f.id, newNeed("failed", nil, &since, true, fields))
 		}
 		if f.ownersN == 0 && owner.of(f.id) {
 			n := newNeed("unowned", nil, nil, f.claimable, nil)

@@ -42,7 +42,8 @@ pkg AS (SELECT DISTINCT ON (project_id) project_id, id, label, created_at, descr
 own_runs AS (SELECT r.* FROM runs r JOIN packages p ON p.id = r.package_id AND p.project_id = r.project_id AND p.source_kind NOT IN ('repo-pr', 'check') WHERE r.kind = 'gate' AND r.rollback_to IS NULL),
 run AS (SELECT DISTINCT ON (project_id) project_id, id, state FROM own_runs
         ORDER BY project_id, created_at DESC, id DESC),
-pkgrun AS (SELECT DISTINCT ON (r.project_id) r.project_id, r.id, r.state, r.created_at, r.ended_at, r.kind, r.started_by_kind, r.started_by_subject, r.started_by_github, r.author_kind, r.author_subject, r.author_github
+pkgrun AS (SELECT DISTINCT ON (r.project_id) r.project_id, r.id, r.state, r.created_at, r.ended_at, r.kind, r.started_by_kind, r.started_by_subject, r.started_by_github, r.author_kind, r.author_subject, r.author_github,
+        r.failure_reason, r.buildpacks
         FROM runs r JOIN pkg ON pkg.project_id = r.project_id AND r.package_id = pkg.id WHERE r.kind = 'gate' AND r.rollback_to IS NULL
         ORDER BY r.project_id, r.created_at DESC, r.id DESC),
 own AS (SELECT project_id, count(*) AS n,
@@ -81,6 +82,11 @@ base AS (
     CASE WHEN pd.promoted_by_subject IS NULL THEN 'null'::jsonb ELSE jsonb_build_object('kind', pd.promoted_by_kind, 'subject', pd.promoted_by_subject, 'display', pd.promoted_by_display) END AS prod_promoted_by,
     pd.run_by AS prod_run_by, CASE WHEN pdr.state IN ('sent', 'accepted', 'undelivered', 'refused') AND (pd.deployed_at IS NULL OR pdr.created_at > pd.deployed_at) THEN jsonb_build_object('release', pdr.id, 'event', pdr.event, 'sent_at', to_char(pdr.sent_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'state', pdr.state, 'via', pdr.via) || ` + pendingMissing("pdr") + ` || ` + pendingPull("pdr") + ` ELSE 'null'::jsonb END AS prod_pending,
     pkgrun.state AS run_state, pkgrun.created_at AS run_at, pkgrun.ended_at AS run_end, ap.at AS approved_at, ap.open AS open_blocking,
+    -- why the package's run failed, and on a failed start the buildpacks it ran, else its package's newest build's, which
+    -- name the one file it is missing (contracts/routes.md, What needs a person, failed; What a starter is missing)
+    CASE WHEN pkgrun.state = 'failed' THEN pkgrun.failure_reason END AS run_failure,
+    CASE WHEN pkgrun.state = 'failed' AND pkgrun.failure_reason = 'start' THEN ARRAY(SELECT b->>'id' FROM jsonb_array_elements(COALESCE(pkgrun.buildpacks,
+      (SELECT o.buildpacks FROM runs o WHERE o.project_id = l.id AND o.package_id = pkg.id AND o.buildpacks IS NOT NULL ORDER BY o.created_at DESC LIMIT 1), '[]')) b) END AS run_buildpacks,
     -- production's hold (contracts/routes.md, The hold), its version named as *Naming a version* says
     CASE WHEN h.project_id IS NOT NULL THEN jsonb_build_object('by', jsonb_build_object('kind', h.held_by_kind, 'subject', h.held_by_subject, 'display', h.held_by_display),
       'at', to_char(h.held_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'reason', h.reason, 'version', coalesce(hp.label, substr(h.package_id, 5))) END AS hold,

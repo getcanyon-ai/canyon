@@ -13,7 +13,6 @@ export const S = {
   // Telemetry (#2807): Settings › Telemetry, on by default (the owner, 2026-11-12). The off lines say what the
   // CLI's say (design/specs/cli.md §6.12), shorter: an admin reading them is already in the dashboard.
   telemetryFields: "What each field is",
-  telemetryTurnOff: "Turn off",
   telemetryTurnOn: "Turn on",
   telemetryOn: "Telemetry is on: Canyon sends one report a day.",
   telemetryOffDone: "Telemetry is off: Canyon sends nothing.",

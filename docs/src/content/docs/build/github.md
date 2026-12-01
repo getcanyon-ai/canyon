@@ -83,7 +83,7 @@ Link the GitHub account you push with, so Canyon knows your pushes are yours. Th
 [approvals](/org/who-can-do-what/#approving-a-blocking-finding): a push's deploy belongs to whoever
 linked the account that pushed, so nobody approves their own push.
 
-1. At the foot of the dashboard's side menu, choose **Link GitHub account**.
+1. In the dashboard, open **Settings › GitHub account** and choose **Link GitHub account**.
 2. Sign in to GitHub. GitHub tells Canyon which account you signed in with, so you can only link an
    account that is yours. A renamed account stays linked.
 

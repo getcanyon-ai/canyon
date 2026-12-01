@@ -2,12 +2,13 @@ import { useState } from "react";
 import { putPreferences, type Preferences } from "../api";
 import { DATABASES } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
-import { Button } from "../ui/Button";
+import { Switch } from "../ui/Switch";
 import { useSaveChoice } from "../ui/Saved";
+import { AdminOnly } from "./OrgSettings";
 
 const NOTE = "mt-1 text-md text-text-dim";
 
-// Settings › Hosting (design/DATABASE-SESSIONS.md §5; #2835): whether people may open database sessions at all. An
+// Settings › Database sessions (design/DATABASE-SESSIONS.md §5; #2835; its own page under Organization since big move C): whether people may open database sessions at all. An
 // admin turns them on, from this browser alone, as the server requires, or off, which ends every open one; a member
 // reads which it is. Either way asks first (D16): turning them on opens a way into apps' databases, and turning them
 // off ends every open session.
@@ -23,18 +24,16 @@ export function DatabasesSettings({ record, admin, adopt }: { record: Preference
       {admin ? (
         <>
           {!on && <p className={NOTE}>{DATABASES.turnOnMeans}</p>}
-          {asking
-            ? <AskFirst question={on ? DATABASES.turnOffAsk : DATABASES.turnOnAsk} yes={on ? DATABASES.turnOff : DATABASES.turnOn} danger={on} busy={choice.sending}
+          {/* The switch shows the answer asked while its question is open, and what is saved again on Cancel (D16). */}
+          <div className="mt-2"><Switch label={DATABASES.title} on={asking ? !on : on} disabled={asking} onChange={() => { choice.clear(); setAsking(true); }} /></div>
+          {asking && (
+            <AskFirst question={on ? DATABASES.turnOffAsk : DATABASES.turnOnAsk} yes={on ? DATABASES.turnOff : DATABASES.turnOn} danger={on} busy={choice.sending}
               onYes={() => turn(on ? "off" : "on")} onNo={() => setAsking(false)}>
               <p className="text-md">{on ? DATABASES.turnOffMeans : DATABASES.turnOnMeans}</p>
             </AskFirst>
-            : (
-              <div className="mt-2">
-                <Button variant={on ? "secondary" : "primary"} size="sm" onClick={() => { choice.clear(); setAsking(true); }}>{on ? DATABASES.turnOff : DATABASES.turnOn}</Button>
-              </div>
-            )}
+          )}
         </>
-      ) : <p className={NOTE}>{DATABASES.admin}</p>}
+      ) : <AdminOnly line={DATABASES.admin} record={record} className={NOTE} />}
       {choice.line()}
     </section>
   );

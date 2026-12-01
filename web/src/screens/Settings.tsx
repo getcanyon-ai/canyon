@@ -1,17 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { allowDestination, ApiError, disallowDestination, caOf, getAuthConfig, getEgress, getFrontDoor, getPreferences, getProject, getProjectEgress, listProjectIds, putEgress, putFrontDoor, recreateNetwork, reduced, said, type AddressForm, type EgressDestination, type EgressCaps, type EgressMode, type EgressSetting, type FrontDoor, type FrontDoorEdit, type FrontDoorRead, type Preferences } from "../api";
-import { S } from "../strings";
+import { AUTH, S } from "../strings";
 import { actorName } from "../ui/Actor";
 import { age, ago } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
-import { Button } from "../ui/Button";
+import { Button, buttonClass } from "../ui/Button";
+import { Callout } from "../ui/Callout";
 import { Chip } from "../ui/Chip";
 import { shownIntoView } from "../ui/media";
-import { Rail } from "../ui/Rail";
+import { PageHeader } from "../ui/PageHeader";
+import { Rail, RailContext } from "../ui/Rail";
 import { GitHubSettings } from "./GitHub";
 import { IntegrationsSettings } from "./Integrations";
 import { HandOff } from "./HandOff";
-import { ConnectAgents } from "./ConnectAgents";
 import { AdminOnly, adminsLine, isAdmin, OrganisationSettings, PeopleSettings, Sessions } from "./OrgSettings";
 import { pendingLine } from "../ui/pending";
 import { Saved } from "../ui/Saved";
@@ -70,23 +71,34 @@ function bodyOf(draft: Draft, defaultDomain: string): FrontDoorEdit {
 // The docs on closing an app's way to its own node, Host firewall (#118).
 const FIREWALL_DOCS = "https://www.getcanyon.ai/docs/self-host/kubernetes/#host-firewall";
 
-// The pages of Settings, each named for what a person comes to it for (#277). Each is #/settings/<page>; the bare route
-// is the first, and Shell sends an old page's address to the page that holds it now.
-const PAGES = [
-  ["general", "General"], // the org's name, and whether AI review is on
-  ["people", "People"], // who may sign in, who administers Canyon, the security responders
-  ["agents", "Agents"], // every member's: connecting an agent, and the sessions to disconnect one (#100's review)
-  ["hosting", "Hosting"], // how people reach apps, and database sessions (#2835): every member reads it, an admin changes it
-  ["patching", "Patching"], // admins' alone (design/PERMISSIONS.md, Platform patches)
-  ["github", "GitHub"], // admins' alone (#1914)
-  ["outbound", "Outbound calls"], // every member reads it, an admin changes it (design/EGRESS.md §8.3; #2422)
-  ["notifications", "Notifications"], // admins' alone (design/INTEGRATIONS.md; #2725)
-  ["telemetry", "Telemetry"], // admins' alone (#2807): a member's screen never asks its routes
-  ["licence", "Licence"], // admins' alone (#2879): a member's screen never asks its routes
+// The pages of Settings under three headings (big move C): what is the reader's own, the organization's, and this
+// Canyon server's. Each is #/settings/<page>; the bare route is General, and Shell sends an old page's address to the page
+// that holds it now. Longer keys first where one begins another, so github-account is never read as github.
+const GROUPS = [
+  ["You", [
+    ["sign-ins", "Sign-ins"], // every member's: their sessions, with Disconnect (an admin's: everyone's)
+    ["github-account", "GitHub account"], // every member's: their own GitHub link, and why it matters
+  ]],
+  ["Organization", [
+    ["general", "General"], // the org's name, and whether AI review is on
+    ["people", "People"], // who may sign in, who administers Canyon, the security responders
+    ["database-sessions", "Database sessions"], // every member reads it, an admin changes it (#2835)
+    ["notifications", "Notifications"], // admins' alone (design/INTEGRATIONS.md; #2725)
+    ["outbound", "Outbound calls"], // every member reads it, an admin changes it (design/EGRESS.md §8.3; #2422)
+    ["patching", "Patching"], // admins' alone (design/PERMISSIONS.md, Platform patches)
+  ]],
+  ["This Canyon", [
+    ["hosting", "Hosting"], // where apps run and how people reach them: every member reads it, an admin changes it
+    ["github", "GitHub"], // admins' alone (#1914)
+    ["licence", "Licence"], // admins' alone (#2879): a member's screen never asks its routes
+    ["telemetry", "Telemetry"], // admins' alone (#2807): a member's screen never asks its routes
+  ]],
 ] as const;
-const ADMINS: readonly Page[] = ["patching", "github", "notifications", "telemetry", "licence"];
-type Page = (typeof PAGES)[number][0];
-const pageOf = (hash: string): Page => PAGES.find(([key]) => hash.startsWith(`#/settings/${key}`))?.[0] ?? "general";
+type Page = (typeof GROUPS)[number][1][number][0];
+const ADMINS: readonly Page[] = ["notifications", "patching", "github", "licence", "telemetry"];
+const BETA: readonly Page[] = ["outbound", "patching"];
+const KEYS = GROUPS.flatMap(([, pages]) => pages.map(([key]) => key as Page)).sort((a, b) => b.length - a.length);
+const pageOf = (hash: string): Page => KEYS.find((key) => hash === `#/settings/${key}` || hash.startsWith(`#/settings/${key}?`) || hash.startsWith(`#/settings/${key}/`)) ?? "general";
 
 
 // toFrontDoor takes the checklist's step to the front door below it: scrolled to and focused, never a link, since
@@ -125,17 +137,25 @@ export function Settings() {
   return (
     <div className="flex min-h-screen items-start max-[860px]:block">
       <Rail current="settings" />
-      <main className="mx-auto grid max-w-[1280px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
-        <h1 className="text-title font-semibold tracking-tight">Settings</h1>
-        <nav aria-label="Settings" className="flex gap-5 overflow-x-auto border-b border-border max-[860px]:-mx-4 max-[860px]:px-4 max-[520px]:gap-4">
-          {PAGES.filter(([key]) => !ADMINS.includes(key) || admin).map(([key, label]) => (
-            <a key={key} href={`#/settings/${key}`} aria-current={page === key ? "page" : undefined} aria-describedby={key === "outbound" ? "settings-outbound-beta" : undefined}
-              className={`flex items-center gap-1.5 py-2.5 text-base font-medium whitespace-nowrap no-underline ${page === key ? "text-text shadow-[inset_0_-2px_0_var(--color-accent)]" : "text-text-faint hover:text-text"}`}>
-              {label}
-              {key === "outbound" && <>{" "}<Chip tone="beta" why="settings-outbound-beta">{S.beta}</Chip></>}
-            </a>
+      <main className="mx-auto grid max-w-[1280px] min-w-0 flex-1 grid-cols-[208px_minmax(0,1fr)] content-start gap-x-8 gap-y-4 px-8 pt-7 pb-24 max-[860px]:grid-cols-[minmax(0,1fr)] max-[860px]:px-4 max-[860px]:pt-4">
+        <div className="col-span-full"><PageHeader title="Settings" /></div>
+        {/* The pages under their headings, a column beside the page; on a phone a strip that scrolls sideways. A heading with
+            no page for the reader isn't shown. */}
+        <nav aria-label="Settings" className="grid content-start gap-4 max-[860px]:-mx-4 max-[860px]:flex max-[860px]:gap-5 max-[860px]:overflow-x-auto max-[860px]:border-b max-[860px]:border-border max-[860px]:px-4">
+          {GROUPS.map(([group, pages]) => [group, pages.filter(([key]) => !ADMINS.includes(key) || admin)] as const).filter(([, pages]) => pages.length > 0).map(([group, pages]) => (
+            <div key={group} role="group" aria-label={group} className="grid gap-0.5 max-[860px]:flex max-[860px]:items-center max-[860px]:gap-4">
+              <p aria-hidden="true" className="px-2.5 pb-1 text-sm font-semibold text-text-faint max-[860px]:px-0 max-[860px]:pb-0 max-[860px]:whitespace-nowrap">{group}</p>
+              {pages.map(([key, label]) => (
+                <a key={key} href={`#/settings/${key}`} aria-current={page === key ? "page" : undefined} aria-describedby={BETA.includes(key) ? `settings-${key}-beta` : undefined}
+                  className={`flex items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-base font-medium whitespace-nowrap no-underline max-[860px]:rounded-none max-[860px]:px-0 max-[860px]:py-2.5 ${page === key ? "bg-accent-dim text-accent max-[860px]:bg-transparent max-[860px]:text-text max-[860px]:shadow-[inset_0_-2px_0_var(--color-accent)]" : "text-text-dim hover:bg-surface-2 max-[860px]:hover:bg-transparent max-[860px]:hover:text-text"}`}>
+                  {label}
+                  {BETA.includes(key) && <>{" "}<Chip tone="beta" why={`settings-${key}-beta`}>{S.beta}</Chip></>}
+                </a>
+              ))}
+            </div>
           ))}
         </nav>
+        <div className="grid min-w-0 content-start gap-4">
         {failure !== null && (
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base text-critical">{failure}</span>
@@ -157,14 +177,10 @@ export function Settings() {
             {auth === "off" ? <p className={NOTE}>{S.signInOff}</p> : <PeopleSettings record={record} adopt={setRecord} />}
           </section>
         )}
-        {/* Connect an agent directly above Sessions, so an agent is connected and disconnected in one place, on a tab
-            every member finds by name (screens.md; #100's review). */}
-        {page === "agents" && auth !== null && (
-          <section aria-label="Agents" className="grid gap-2">
-            <ConnectAgents signIn={auth === "oidc"} />
-            {auth !== "off" && <Sessions admin={admin} />}
-          </section>
-        )}
+        {/* You › Sign-ins, every member's: their sessions, with Disconnect; connecting an agent is the rail's page (big move C).
+            With sign-in off nobody is signed in to list. */}
+        {page === "sign-ins" && auth !== null && (auth === "off" ? <p className={NOTE}>{S.signInOff}</p> : <Sessions admin={admin} />)}
+        {page === "github-account" && auth !== null && (auth === "off" ? <p className={NOTE}>{S.signInOff}</p> : <GitHubAccount />)}
         {/* Hosting has an admin's line in each section: who the admins are is said once, above them (wave 1). */}
         {page === "hosting" && !admin && record !== null && adminsLine(record) !== null && <p className={NOTE}>{adminsLine(record)}</p>}
         {read !== null && record !== null && page === "hosting" && read.runtime === "kubernetes" && (
@@ -183,17 +199,17 @@ export function Settings() {
                     ? <p className={NOTE}>{S.frontDoorNone}</p>
                     : <p className={NOTE}>{S.frontDoorSetBy.replace("<who>", () => actorName(read.front_door!.set_by)).replace("<ago>", () => ago(read.front_door!.set_at))}</p>}
                   {/* The probe's warning in plain words, the docs a link away (#118): its whole text, ports and all, is canyon status's. */}
-                  {read.warning !== "" && <p role="note" className="text-md text-amber">{S.reachesNode} <a className="text-link no-underline hover:underline" href={FIREWALL_DOCS} target="_blank" rel="noreferrer">{S.reachesNodeHow}</a></p>}
-                  {read.grants_note !== "" && <p role="note" className="text-md text-amber">{read.grants_note}</p>}
-                  {read.egress_note !== "" && <p role="note" className="text-md text-amber">{read.egress_note}</p>}
-                  {read.discovery_note !== "" && <p role="note" className="text-md text-amber">{read.discovery_note}</p>}
-                  {read.probe_note !== "" && <p role="note" className="text-md text-amber">{read.probe_note}</p>}
+                  {read.warning !== "" && <Callout>{S.reachesNode} <a className="text-link no-underline hover:underline" href={FIREWALL_DOCS} target="_blank" rel="noreferrer">{S.reachesNodeHow}</a></Callout>}
+                  {read.grants_note !== "" && <Callout>{read.grants_note}</Callout>}
+                  {read.egress_note !== "" && <Callout>{read.egress_note}</Callout>}
+                  {read.discovery_note !== "" && <Callout>{read.discovery_note}</Callout>}
+                  {read.probe_note !== "" && <Callout>{read.probe_note}</Callout>}
                   {admin ? <Form read={read} adopt={setRead} /> : read.front_door !== null && <Stored door={read.front_door} />}
                 </>
               )}
           </section>
         )}
-        {page === "hosting" && record !== null && <DatabasesSettings record={record} admin={admin} adopt={setRecord} />}
+        {page === "database-sessions" && record !== null && <DatabasesSettings record={record} admin={admin} adopt={setRecord} />}
         {/* Patching is an admin's to read and change (design/PERMISSIONS.md, Platform patches): a member sees none of it. */}
         {record !== null && page === "patching" && (admin ? <PatchingSettings record={record} adopt={setRecord} /> : <AdminOnly line={S.patchingAdmin} record={record} className={NOTE} />)}
         {page === "github" && (admin ? <GitHubSettings /> : record !== null && <AdminOnly line={S.githubAdmin} record={record} className={NOTE} />)}
@@ -201,8 +217,27 @@ export function Settings() {
         {page === "notifications" && (admin ? <IntegrationsSettings /> : record !== null && <AdminOnly line={S.integrationsAdmin} record={record} className={NOTE} />)}
         {page === "telemetry" && (admin ? <TelemetrySettings /> : record !== null && <AdminOnly line={S.telemetryAdmin} record={record} className={NOTE} />)}
         {page === "licence" && (admin ? <LicenceSettings /> : record !== null && <AdminOnly line={S.licenceAdmin} record={record} className={NOTE} />)}
+        </div>
       </main>
     </div>
+  );
+}
+
+// You › GitHub account (big move C): the reader's own GitHub link, off the rail's foot, as the fleet's viewer says it — the
+// accounts linked, else why to link one and the link where this Canyon can make one, else that it can't.
+function GitHubAccount() {
+  const { viewer } = useContext(RailContext);
+  if (viewer === null) return null;
+  return (
+    <section aria-label="GitHub account" className="grid gap-2">
+      {viewer.github_logins.length > 0 ? <p className="text-base">{AUTH.githubLinked.replace("<logins>", () => viewer.github_logins.join(", "))}</p>
+        : viewer.github_link ? (
+          <>
+            <p className={NOTE}>{AUTH.githubWhy}</p>
+            <span className="flex"><a href="/api/v1/github/link" className={buttonClass("secondary", "md")}>{AUTH.githubLink}</a></span>
+          </>
+        ) : <p className={NOTE}>{AUTH.githubNone}</p>}
+    </section>
   );
 }
 
@@ -563,7 +598,7 @@ function OutboundSettings() {
     <>
       <div aria-live="polite" className="grid gap-2">
         {impact === "reading" || impact === null ? <p className={NOTE}>Reading what apps called…</p>
-          : impact === "unread" ? <p role="note" className="text-md text-amber">{S.modeUnread}</p>
+          : impact === "unread" ? <Callout>{S.modeUnread}</Callout>
             : count === 0 ? !unseen && <p className={NOTE}>{S.modeRefusesNone}</p>
               : <p className="text-base">{count === 1 ? S.modeRefusesOne : S.modeRefuses.replace("<n>", () => String(count))}</p>}
       </div>
@@ -617,7 +652,7 @@ function OutboundSettings() {
           {viaRefuses && (
             <AskFirst question={S.viaAsk} yes={S.viaYes} wait={reading ? S.readingCalls : null} onYes={() => void saveVia()} onNo={() => chooseVia(read.via)}>
               <p className="text-base">{S.viaUnderAllowlist}</p>
-              <p role="note" className="text-md text-amber">{S.viaUnseen}</p>
+              <Callout>{S.viaUnseen}</Callout>
               {weighed(true)}
             </AskFirst>
           )}

@@ -137,20 +137,22 @@ async function consentPage(page: Page, who: string, request: string, scope: "rea
 const READ_SCOPE = "See your org's rules, and the apps you can see: their status, and logs where you're a contributor";
 const ACT_SCOPE = "Check, deploy and promote the apps you contribute to";
 
-// Settings › Agents: the Connect an agent panel, the same for everyone, then Signed in now with the person's own
-// agent listed and Disconnect, which ends it. Only an admin sees everyone's sessions, and the rail's Guardrails (#52).
+// Connect an agent, the rail's own page, the same for everyone; then Settings › Sign-ins, Signed in now with the person's
+// own agent listed and Disconnect, which ends it. Only an admin sees everyone's sessions, and the rail's Guardrails (#52).
 async function sessions(page: Page, who: string) {
-  await page.goto("/#/settings/agents");
+  await page.goto("/#/connect");
   const connect = page.getByRole("region", { name: "Connect an agent" });
   await expect(connect.getByRole("region", { name: "On your laptop" }).getByText(`canyon login ${env("E2E_CANYON_URL")}`, { exact: true })).toBeVisible();
   await expect(connect.getByRole("textbox", { name: "Canyon's address for agents", exact: true })).toHaveValue(`${env("E2E_CANYON_URL")}/mcp`);
   await expect(connect.getByText("Claude Code on the web", { exact: true })).toBeVisible();
   await expect(connect.getByText("claude mcp add", { exact: false })).toHaveCount(0);
-  // directly above Signed in now, so an agent is connected and disconnected in one place (screens.md, Connect an agent)
-  expect(await connect.evaluate((panel) => panel.nextElementSibling?.getAttribute("aria-label"))).toBe("Signed in now");
   await connect.scrollIntoViewIfNeeded();
   await walked(page, "connect", who);
   await expect(page.getByRole("navigation", { name: "Canyon" }).getByRole("link", { name: "Guardrails" })).toHaveCount(who === "admin" ? 1 : 0);
+
+  // the line under the heading links where each agent connected is listed (big move C)
+  await connect.getByRole("link", { name: "Settings › Sign-ins" }).click();
+  await expect(page).toHaveURL(/#\/settings\/sign-ins$/);
 
   const list = page.getByRole("region", { name: "Signed in now" });
   const mine = list.getByRole("row").filter({ hasText: `${env("RELEASE_AGENT")} (MCP)` });

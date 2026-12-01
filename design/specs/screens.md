@@ -39,7 +39,7 @@ Three constraints on the handoff, because they determine my first screen:
 
 ## Shared vocabulary
 
-**An app is named by its display name** wherever a list or a sentence names apps: Needs attention,
+**An app is named by its display name** wherever a list or a sentence names apps: Needs you,
 recent activity, the audit table, the CLI's fleet. Two apps in one list that share a name say their
 ids too, `claims-app (tidy-finch-euk), claims-app (funny-cloud-xij)`, and activity says `created
 claims-app (snappy-otter-0fz)` when another app has that name. An app no list holds any more (deleted)
@@ -496,7 +496,8 @@ the drafts below:
   Dismiss icon button.
 - The tiles as one row of filter chips in D4's words, a zero grey, no sub-lines.
 - The table: `App · Version · Review · Preview · Production · Owner · Updated`, plus `Access` on a
-  host with sign-in. App carries the summary under the name; Review is the newest version's review
+  host with sign-in. App carries the summary under the name, or the app's first need, in that need's colour except
+  where the Review chip is already red, when it is grey: red once a row (**amended 2026-12-01**, the UX review); Review is the newest version's review
   (`Never reviewed` when no run has ever looked at the app; once that version builds or runs, the
   app's newest run says it — a deploy is never a pass, and a block is never hidden behind where a
   version runs); Preview and Production the version each runs, linking to it, or `—`;
@@ -505,7 +506,10 @@ the drafts below:
   way below 1360px and while the details panel is open, which says it (amended 2026-11-23). A row click
   opens the details panel; so does the chevron at the row's end, for the keyboard.
 - `Recent activity` under the table, `Open audit` beside its title; empty, it reads `Nothing
-  recorded yet. Deploys, reviews and promotions appear here.` A member's is what the audit read
+  recorded yet. Deploys, reviews and promotions appear here.` Each line names who acted, `Canyon` on a run only
+  its own steps wrote, as a patch's, and says where a version went, never "shipped": `deployed <app> <version> to
+  preview`, `sent <app> <version> for review` with its verdict under it, `promoted <app> <version> to production`; a
+  rule by its name, never its id, and an approval by its reason and expiry (**amended 2026-12-01**, the UX review) A member's is what the audit read
   answers them: an org's policy or settings change is an admin's to see
   (**amended 2026-10-07**, contracts/routes.md, the audit read).
 - Under 700px each app is a two-line card: name and review, then what runs and who owns it.

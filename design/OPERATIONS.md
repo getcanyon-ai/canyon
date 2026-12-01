@@ -569,7 +569,7 @@ production and approve its blocking findings. They never deploy, promote or chan
 `DELETE /api/v1/projects/:id/envs/prod/hold?held_at=<the hold read>[&start=true]` (`held_at` amended 2026-10-14: a lift from a stale read lifts nothing, `409 hold_changed`):
 
 a responder or an admin, from a **browser session only** (any other session `403
-{error:"dashboard_required"}`, as production approvals; on a host with sign-in off any session), from the fleet's *Lift the hold* (a team row's side pane, a reduced row, Needs attention) — a
+{error:"dashboard_required"}`, as production approvals; on a host with sign-in off any session), from the fleet's *Lift the hold* (a team row's side pane, a reduced row, Needs you) — a
 responder cannot open an app not shared with them. Anyone on the app's team — an owner or
 contributor grant, directly or through a group, now or as the hold recorded it when production was
 held (design/PERMISSIONS.md) — and a responder too, is `403 {error:"responder_required", admins[]}`

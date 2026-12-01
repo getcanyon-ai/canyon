@@ -2021,6 +2021,12 @@ Three rows and the promote receipt, every one a governance fact: the rows are wh
 the receipt is what stands between it and production, in the server’s words and order. `status`
 is a read, so it exits `0` on any answer — `check` and `deploy` carry the verdicts.
 
+**Amended 2026-12-01** (#367): a review that failed says why, from the status read's `failed` need (contracts/routes.md,
+*What needs a person*), in the dashboard's words in lower case, in place of the counts a failed run never has —
+`review       ✗ failed   didn't start: it needs a Procfile   2h ago`; `didn't build`, `didn't start` or `its run
+failed` where the need names no file, and Canyon's own by its reason, its name kept (`Canyon ran out of room: deploy
+again`), as D5 says them. Under `--format ai` the same words follow `failed ·` on the review line.
+
 **Amended 2026-10-03** (#1251): the review row is the app's own newest run, the one the status
 read names (`last_run`), found by its id in the runs list a page at a time — never simply the list's
 newest row, which can be a check's or a pull request's run and is never the app's review. With no

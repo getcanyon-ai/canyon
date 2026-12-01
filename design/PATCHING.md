@@ -290,8 +290,9 @@ reads it first, before its rematches and before it queues the fleet's reads (abo
 back to back (contracts/executor.md) and kept the run image waiting past its 15 minutes (amended
 2026-11-29, #269); a fleet's rematches can run past many intervals, and a run image read at their end was lost
 with the tick (amended 2026-12-01, #353). A `GET /builder` that finds no executor — its pod replaced, say —
-is asked again every 10 seconds for 2 minutes, and a call that still fails drops nothing: the scan stored
-stands, and the tick matches no run image. Its layers'
+is asked again every 10 seconds for 2 minutes, by the tick's read and by its plan (§4.2) alike (amended
+2026-12-01, #357), and a call that still fails drops nothing: the scan stored stands, and the tick matches no
+run image, and plans nothing. Its layers'
 slices are stored by content beside the apps' and matched each tick as theirs are: a run image's `os`
 slice is the same bytes as the matching slice of each app on it. An executor that answers and names no run image
 drops every run image's scan, and one missing a layer is read again. No finding is made of it; the plan

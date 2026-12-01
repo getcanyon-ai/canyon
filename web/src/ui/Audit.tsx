@@ -53,6 +53,7 @@ function more({ action, detail, actor }: AuditEvent): string | undefined {
     case "set github org": return detail.imports_new === true ? M.githubOrgImports : M.githubOrg;
     case "set github client secret": return M.githubSecret;
     case "connect agent": return Array.isArray(detail.scopes) && detail.scopes.includes("act") ? M.connectAct : M.connectRead;
+    case "patch prod": return actor.kind === "canyon" ? M.patchProdCanyon : undefined; // a person's promotion of Canyon's patch keeps its words
     case "disconnect agent": return actor.kind === "canyon" ? M.disconnectCanyon : theirs ? M.disconnectTheirs : detail.reason === "signed out by its client" ? M.disconnectSignedOut : M.disconnect;
     case "revoke session": return detail.flow === "device" ? (theirs ? M.revokeTheirsCLI : M.revokeCLI) : theirs ? M.revokeTheirsBrowser : M.revokeBrowser;
     case "bind grants": return M.bindGrants;

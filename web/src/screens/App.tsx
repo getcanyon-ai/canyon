@@ -10,10 +10,11 @@ import { EnvCard } from "../ui/EnvCards";
 import { Logs } from "../ui/Logs";
 import { down } from "../ui/EnvLink";
 import { DependencyCard } from "../ui/DependencyCard";
-import { CopyFix, Finding, type ApproveBody } from "../ui/Finding";
+import { CanyonDid } from "../ui/CanyonDid";
+import { CopyFix, Finding, highest, type ApproveBody } from "../ui/Finding";
 import { useInWindow } from "../ui/media";
 import { Modal } from "../ui/Modal";
-import { goLive, Headline, headline, heldBand, LastLines, leads, viewerBand, type Act } from "../ui/Headline";
+import { goLive, Headline, headline, heldBand, LastLines, leads, tally, viewerBand, type Act } from "../ui/Headline";
 import { NeedsBand } from "../ui/Need";
 import { Icon } from "../ui/Icon";
 import type { Tone } from "../ui/Pill";
@@ -43,6 +44,11 @@ import { Versions, type Cell, type Version } from "./Versions";
 const POLL_MS = 2000;
 const H2 = "text-base font-semibold";
 const ended = (run: RunRead) => run.state !== "pending" && run.state !== "running";
+// The findings that don't block as the ready band counts them (#366): entries, each by its highest severity.
+const warningsOf = (entries: FindingRead[][]) => {
+  const severities = entries.map(highest);
+  return { n: entries.length, high: severities.filter((one) => one === "high" || one === "critical").length, critical: severities.includes("critical") };
+};
 const running = (env: Env | { pending: unknown } | undefined): Env | null => (env !== undefined && !waiting(env as Env) ? (env as Env) : null);
 const MARK: Record<Tone, Cell["mark"]> = { ok: "pass", critical: "stop", amber: "wait", neutral: "none" };
 const NONE: Cell = { mark: "none", text: "—" };
@@ -386,7 +392,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
     const checks = (): Cell => {
       const { set, met } = goLive(at.receipt);
       if (at.receipt.waiting !== undefined || set === 0) return NONE; // nothing checked is never "all met"
-      const sub = `${met} of ${set} checks`;
+      const sub = tally(at.receipt); // every row the checklist lists, counted (#366)
       if (at.receipt.blocked_by.length > 0) return { mark: "stop", text: "Not met", sub };
       return met === set ? { mark: "pass", text: "All met", sub } : { mark: "wait", text: "Met, with advisories", sub };
     };
@@ -506,6 +512,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
     broke: broke === null || broke instanceof Error ? undefined : broke,
     progress: progressWords(steps), refused, earlier: status.earlier,
     secret: (status.needs ?? []).some((need) => need.kind === "secret" && (need.version === undefined || need.version === newest)),
+    warnings: settled && reading.package === project.latest.package && pinned === null && fromCheck === null ? warningsOf(shown(advisory).filter((one) => !one.properties.canyon.blocks && membersOf(one).every((other) => other.approval === undefined)).map(membersOf)) : undefined,
   });
   // What an empty preview says: where the newest version stopped, else how something gets there.
   const newestRun = reading !== null && project !== null && !reduced(project) && reading.package === project.latest.package ? reading : null;
@@ -782,6 +789,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
                 {status.earlier !== undefined && status.earlier.length > 0 && <EarlierVersions id={id} name={project.name} earlier={status.earlier} prod={prod} hold={status.hold} ended={() => void tick.current()} />}
               </EnvCard>
             </div>
+            {team && <CanyonDid id={id} after={[status.envs.preview, status.envs.prod].map((env) => (env === undefined || waiting(env) ? "" : `${env.deployed_at} ${env.patch?.state ?? ""} ${env.patch?.since ?? ""}`)).join(" ")} />}
             {rows(project, status).length > 0 && <Versions rows={rows(project, status)} />}
             {/* Why the newest version stopped, beside what it takes to ship what preview runs: the
                 builder sees what to fix and the approver whether it can ship, together (spec A2). */}
@@ -795,10 +803,10 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
                   {settled && reading.state === "clean" && (() => {
                     const atProd = shown(rest).filter((one) => membersOf(one).some((other) => atProduction(other) && other.approval === undefined)).length;
                     const others = shown(rest).length - atProd;
-                    const advisories = `${others} ${others === 1 ? "advisory" : "advisories"}`;
-                    // Beside what blocks production, "no advisories" is no news: it's said only with nothing blocking.
+                    const advisories = `${others} ${others === 1 ? "warning" : "warnings"}`; // "warning" everywhere (#366)
+                    // Beside what blocks production, "no warnings" is no news: it's said only with nothing blocking.
                     const blocks = S.blocksProduction.replace("<n>", () => String(atProd));
-                    return <span className="mt-0.5 block text-md font-regular text-text-faint">{atProd > 0 ? (others === 0 ? blocks : `${blocks} · ${advisories}`) : `nothing blocking · ${others === 0 ? "no advisories" : advisories}`}</span>;
+                    return <span className="mt-0.5 block text-md font-regular text-text-faint">{atProd > 0 ? (others === 0 ? blocks : `${blocks} · ${advisories}`) : `nothing blocking · ${others === 0 ? "no warnings" : advisories}`}</span>;
                   })()}
                 </h2>
               )}
@@ -861,11 +869,13 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
               </div>
               {quiet && gate}
             </section>
-              {beside && <div className="grid content-start gap-4">
+              {/* The rail stays in view beside a long review, where the two sit side by side (#366). */}
+              {beside && <div data-rail className="grid content-start gap-4 self-start min-[1101px]:sticky min-[1101px]:top-4 min-[1101px]:max-h-[calc(100vh-2rem)] min-[1101px]:overflow-y-auto">
                 {/* The go-live checks while preview runs something: a promotion that lands keeps its lines here to the end. */}
                 {preview !== null && (
                   <aside id="promote" tabIndex={-1} aria-label="Promote" className="grid gap-2.5 rounded-[10px] border border-border bg-surface p-4">
-                    <h2 className={H2}>{`Go-live checks for ${preview.pull_request ? pullRequestName(preview.pull_request) : version(preview.package, preview.label)}`}</h2>
+                    <h2 className={H2}>{`Go-live checks for ${preview.pull_request ? pullRequestName(preview.pull_request) : version(preview.package, preview.label)}`}
+                      {preview.pull_request === undefined && status.receipt.waiting === undefined && status.receipt.rules.length > 0 && <>{" "}<span className="text-md font-regular text-text-dim">{`· ${tally(status.receipt)}`}</span></>}</h2>
                     {/* a pull request's version is never promoted (#1947): the receipt is main's, and says nothing of it */}
                     {preview.pull_request === undefined && !saidByPromote && <Receipt receipt={status.receipt} patch={preview.patch} approveBuiltApp={approveBuiltApp} refuses={refuses} />}
                     {/* What preview runs, when it isn't the newest version: the headline's promote is the newest's alone.

@@ -43,13 +43,13 @@
   --ds-size-sm: 12px;
   --ds-size-md: 13px;
   --ds-size-base: 14px;
-  --ds-size-title: 24px;
+  --ds-size-lg: 16px;
+  --ds-size-xl: 20px;
+  --ds-size-2xl: 24px;
+  --ds-size-title: 20px;
   --ds-size-2xs: 12px;
   --ds-size-xs: 12px;
-  --ds-size-lg: 14px;
-  --ds-size-xl: 14px;
-  --ds-size-2xl: 14px;
-  --ds-size-3xl: 14px;
+  --ds-size-3xl: 24px;
   --ds-size-4xl: 24px;
   --ds-weight-regular: 400;
   --ds-weight-medium: 500;

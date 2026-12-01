@@ -6,6 +6,7 @@ import type { AccessRead, App as AppRead, AuditPage, Earlier, Env, Finding, Flee
 import { AUTH, KNOWN_VULN, LIBRARIES, RENAME as RENAME_WORDS, S } from "../strings";
 import { RailContext } from "../ui/Rail";
 import { forAgent } from "../ui/Finding";
+import { tally } from "../ui/Headline";
 import { App } from "./App";
 import { CANCEL, UNLOCK_MS } from "./Promote";
 
@@ -327,7 +328,8 @@ describe("the app page", () => {
     expect([stage("v1.4", "Review"), stage("v1.4", "Preview"), stage("v1.4", "Production")]).toEqual(["Blocked1 blocking finding", "Never reached preview", "—"]);
     expect(stage("v1.3", "Preview")).toBe("Running");
     expect(region("Preview").getByRole("link", { name: "Open v1.3 in preview" }).getAttribute("rel")).toBe("noreferrer"); // where it answers is its card's
-    expect(stage("v1.3", "Go-live checks")).toMatch(/of \d+ checks$/);
+    expect(stage("v1.3", "Go-live checks")).toMatch(new RegExp(`${tally(page.status.receipt)}$`)); // every row the checklist lists (#366)
+    expect(screen.getByRole("heading", { name: `Go-live checks for v1.3 · ${tally(page.status.receipt)}` })).toBeDefined();
     expect(stage("v1.3", "Production")).toBe(page.status.receipt.blocked_by.length === 0 ? "Ready to promote" : "Waiting on the go-live checks");
   });
 
@@ -1571,7 +1573,7 @@ describe("the app page", () => {
     await vi.advanceTimersByTimeAsync(2000);
     await vi.waitFor(() => expect(region("Where it stands").getByText("v1.4 passed review")).toBeDefined());
     expect(region("Review").queryAllByRole("article")).toHaveLength(0);
-    expect(region("Review").getByText("nothing blocking · no advisories")).toBeDefined(); // an empty review says so, never reads as missing
+    expect(region("Review").getByText("nothing blocking · no warnings")).toBeDefined(); // an empty review says so, never reads as missing
     expect(screen.getByRole("region", { name: "Review" }).getAttribute("aria-busy")).toBe("false");
   });
 
@@ -1585,7 +1587,7 @@ describe("the app page", () => {
     const others = new Set(advisory.slice(1).map((one) => one.entry)).size;
     await screen.findByRole("region", { name: "Review" });
     // Beside what blocks production, "no advisories" is no news: the count follows only when there are some.
-    expect(await region("Review").findByText(others === 0 ? "nothing blocking preview · 1 blocking production" : `nothing blocking preview · 1 blocking production · ${others} ${others === 1 ? "advisory" : "advisories"}`)).toBeDefined();
+    expect(await region("Review").findByText(others === 0 ? "nothing blocking preview · 1 blocking production" : `nothing blocking preview · 1 blocking production · ${others} ${others === 1 ? "warning" : "warnings"}`)).toBeDefined();
     expect(region("Review").queryByText(/^nothing blocking · /)).toBeNull();
     cleanup();
     // Approved, the finding blocks production no more: the heading counts it with the advisories.
@@ -1595,7 +1597,7 @@ describe("the app page", () => {
     render(<App id="claims-portal" auth="oidc" />);
     await screen.findByRole("region", { name: "Review" });
     const all = new Set(advisory.map((one) => one.entry)).size;
-    expect(await region("Review").findByText(`nothing blocking · ${all} advisories`)).toBeDefined();
+    expect(await region("Review").findByText(`nothing blocking · ${all} warnings`)).toBeDefined();
     expect(region("Review").queryByText(/blocking production/)).toBeNull();
     cleanup();
     // One that blocks production alone says so, and no "no advisories" after it (#2754's review).
@@ -1823,6 +1825,27 @@ describe("the app page", () => {
     unmount();
   });
 
+  // Canyon's own work beside the environments it changed (#366): its patches, reverts and promotions of its patch, each with
+  // when, from the app's trail, which answers the app's contributors and up; refused, or with none, nothing is drawn.
+  it("says what Canyon did to the app under its environments, for a reader the trail answers", async () => {
+    const CANYON = "GET /api/v1/audit?project=claims-portal&actor=canyon&action=patch%20preview%2Cpatch%20prod%2Crevert%20patch%20preview%2Crevert%20patch%20prod&limit=3";
+    const canyon = { kind: "canyon" as const, subject: "patch", display: "Canyon" };
+    const events = [
+      { id: "ev_p2", ts: "2026-11-30T09:00:00Z", actor: canyon, action: "revert patch preview", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
+      { id: "ev_p1", ts: "2026-11-29T09:00:00Z", actor: canyon, action: "patch preview", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
+    ];
+    server({ ...reads(() => page.status), [CANYON]: { body: { events, total: 2, page: 1, next: null } } });
+    const { unmount } = render(<App id="claims-portal" auth="oidc" />);
+    const did = within(await screen.findByRole("region", { name: "What Canyon did" }));
+    expect(did.getAllByRole("listitem").map((row) => row.textContent?.replace(/ · .*$/, ""))).toEqual(["Canyon reverted its patch of v1.3 in preview", "Canyon patched v1.3 in preview"]);
+    unmount();
+    server({ ...reads(() => page.status), [CANYON]: { status: 403, body: { error: "team_required" } } });
+    render(<App id="claims-portal" auth="oidc" />);
+    await screen.findByText(BLOCKED);
+    await flush();
+    expect(screen.queryByRole("region", { name: "What Canyon did" })).toBeNull();
+  });
+
   it("opens history a tab at a time, reads nothing until one is chosen, and says none of the machine's words", async () => {
     const sent = server({
       ...reads(() => page.status),
@@ -1837,7 +1860,7 @@ describe("the app page", () => {
     const tabs = within(screen.getByRole("tablist", { name: "Versions, reviews and activity" })).getAllByRole("tab");
     expect(tabs.map((one) => [one.textContent, one.getAttribute("aria-selected")])).toEqual([["Versions", "false"], ["Reviews", "false"], ["Activity", "false"]]);
     // The run that cleared what preview runs is read for its review; nothing a tab holds is (the secrets are the Secrets section's).
-    expect(sent().filter((request) => request !== RUN && request !== TIMELINE && request !== "GET /api/v1/gate-runs/gr_6c12" && request.includes("gate-runs")).concat(sent().filter((request) => /packages|audit/.test(request)))).toEqual([]);
+    expect(sent().filter((request) => request !== RUN && request !== TIMELINE && request !== "GET /api/v1/gate-runs/gr_6c12" && request.includes("gate-runs")).concat(sent().filter((request) => /packages|audit/.test(request) && !request.includes("&actor=canyon&")))).toEqual([]); // What Canyon did reads its own rows (#366)
     const tab = (name: string) => { fireEvent.click(screen.getByRole("tab", { name })); return within(screen.getByRole("tabpanel", { name })); };
     expect((await tab("Versions").findAllByText("v1.4")).length).toBeGreaterThan(0);
     expect((await tab("Reviews").findAllByText("v1.4")).length).toBeGreaterThan(0);
@@ -2886,7 +2909,7 @@ describe("the app page's System libraries", () => {
     render(<App id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: LIBRARIES.title }));
     const preview = within(card.getByRole("region", { name: "Preview system libraries" }));
-    expect(preview.getByText(platform.why)).toBeDefined(); // no mark where it found something: never a stray "· " (#326)
+    expect(preview.getByText("3 packages Canyon adds have a known vulnerability with a published fix, all High or Critical.")).toBeDefined(); // no mark where it found something: never a stray "· " (#326)
     expect(preview.getByText(/^Packages listed .* · checked against vulnerability data from /)).toBeDefined();
     const libssl = within(preview.getByRole("article", { name: "libssl3 3.0.13-0ubuntu3.4: 1 known vulnerability" }));
     expect(libssl.getByText(LIBRARIES.inOs)).toBeDefined();
@@ -2910,7 +2933,7 @@ describe("the app page's System libraries", () => {
     server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, findings: twice } } });
     render(<App id="claims-portal" auth="oidc" />);
     const preview = within(await screen.findByRole("region", { name: "Preview system libraries" }));
-    const fold = preview.getByText("3 packages with known vulnerabilities").closest("details")!;
+    const fold = preview.getByText(LIBRARIES.list).closest("details")!;
     expect(fold.open).toBe(false);
     const stdlib = within(preview.getByRole("article", { name: "stdlib v1.22.5: 2 known vulnerabilities" }));
     expect(fold.contains(stdlib.getByText("CVE-2024-34155 · fixed in 1.22.7, 1.23.1"))).toBe(true);
@@ -2920,6 +2943,38 @@ describe("the app page's System libraries", () => {
     for (const internal of [/paketo-buildpacks/, /app launcher/]) expect(preview.queryAllByText(internal)).toEqual([]);
     // the system libraries' own fix says what Canyon does, as the server words it
     expect(within(preview.getByRole("article", { name: "libssl3 3.0.13-0ubuntu3.4: 1 known vulnerability" })).getByText(/^Canyon fixes this: it updates libssl3/)).toBeDefined();
+  });
+
+  // One count, one sentence (#366): every package Canyon adds with a published fix, and how many of them are High or
+  // Critical, which is the go-live check's own count; Canyon's to fix, never the team's; the notes under what they are.
+  it("counts the packages once, with their High part, and says they're Canyon's to fix", async () => {
+    const low = { ...platform.findings[0]!, properties: { canyon: { ...platform.findings[0]!.properties.canyon, severity: "low" as const } }, dependency: { ...platform.findings[0]!.dependency, name: "zlib1g", version: "1.3", vulnerability: "CVE-2026-9" } };
+    const PREFS = "GET /api/v1/preferences";
+    server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, findings: [...platform.findings, low] } }, [PREFS]: { body: { patching: "ask" } } });
+    const { unmount } = render(<App id="claims-portal" auth="oidc" />);
+    const preview = within(await screen.findByRole("region", { name: "Preview system libraries" }));
+    expect(preview.getByText("4 packages Canyon adds have a known vulnerability with a published fix, 3 of them High or Critical.")).toBeDefined();
+    expect(await preview.findByText("Canyon patches these, not your app's code: nothing for you to do.")).toBeDefined();
+    expect(preview.getByText("List them").closest("details")!.open).toBe(false);
+    expect(preview.getByText("4 notes: no fix published, or Canyon can't tell what put it there")).toBeDefined();
+    expect(preview.queryByText(platform.why)).toBeNull(); // the server's High count is in the sentence, never a second number beside it
+    unmount();
+    // Patching off: who turns it on, linked for an admin; never "nothing for you to do" while it's off, nor while it's unread.
+    server({ ...reads(() => page.status), [IMAGE]: { body: platform }, [PREFS]: { body: { patching: "off" } } });
+    const off = render(<App id="claims-portal" auth="oidc" />);
+    const admin = within(await screen.findByRole("region", { name: "Preview system libraries" }));
+    expect((await admin.findByRole("link", { name: "Settings › Patching" })).getAttribute("href")).toBe("#/settings/patching");
+    expect(admin.getByRole("link", { name: "Settings › Patching" }).parentElement!.textContent).toBe("Canyon patches these once an admin turns on patching in Settings › Patching.");
+    off.unmount();
+    server({ ...reads(() => page.status), [IMAGE]: { body: platform }, [PREFS]: { body: { patching: "off" } } });
+    const member = render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><App id="claims-portal" auth="oidc" /></RailContext.Provider>);
+    expect(await within(await screen.findByRole("region", { name: "Preview system libraries" })).findByText("Canyon patches these once an admin turns on patching.")).toBeDefined();
+    member.unmount();
+    server({ ...reads(() => page.status), [IMAGE]: { body: platform }, [PREFS]: { status: 500, body: { error: "internal" } } });
+    render(<App id="claims-portal" auth="oidc" />);
+    const unread = within(await screen.findByRole("region", { name: "Preview system libraries" }));
+    await flush();
+    expect(unread.queryByText(/^Canyon patches these/)).toBeNull();
   });
 
   // A rebuild's fixes (#2631): one line per package, its vulnerabilities together, and where it was by its class — a

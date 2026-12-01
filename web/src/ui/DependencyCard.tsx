@@ -4,7 +4,8 @@ import { actorName } from "./Actor";
 import { Button } from "./Button";
 import { S } from "../strings";
 import { Chip } from "./Chip";
-import { AFTER, Advisory, ApproveForm, capital, fileOf, highest, plainName, upgrade, useCopy, where, type ApproveBody, type Group } from "./Finding";
+import { AFTER, Advisory, ApproveForm, capital, fileOf, Folded, highest, plainName, upgrade, useCopy, WarnsOnly, where, type ApproveBody, type Group } from "./Finding";
+import { Titled } from "./Markdown";
 import { shortDate } from "./Verdict";
 
 
@@ -53,21 +54,29 @@ export function DependencyCard({ findings, app, approve, approveAll, atProductio
   const single = one === undefined ? undefined : approve(one);
   const action = approving === "all" ? approveAll : single;
   const open = findings.some((other) => other.approval === undefined);
+  // What doesn't block, nobody approved and stops nothing: one line, its severity neutral, and why it warns (#366).
+  const quiet = !blocks && !atProduction && findings.every((other) => other.approval === undefined);
+  const files = [...new Set(findings.map(fileOf))];
+  const policy = first.ruleId.slice(0, Math.max(0, first.ruleId.indexOf(".trivy."))) || first.ruleId;
   return (
     <article aria-label={head} className="mt-2.5 min-w-0 rounded-xl border border-border bg-surface px-3.5 py-3">
-      <div className="flex flex-wrap items-baseline gap-2">
-        {!blocks ? <Chip tone={atProduction ? "blocks" : "advisory"}>{atProduction ? S.blocksLive : S.doesntBlock}</Chip>
-          : open ? <Chip tone="blocks">blocks</Chip> : <Chip tone="approved">approved</Chip>}
-        <Chip tone={severity}>{capital(severity)}</Chip>
-        <span className="text-lg font-semibold">{head}</span>
-      </div>
+      <Folded quiet={quiet} head={
+        <div className="flex flex-wrap items-baseline gap-2">
+          {!blocks ? <Chip tone={atProduction ? "blocks" : "advisory"}>{atProduction ? S.blocksLive : S.doesntBlock}</Chip>
+            : open ? <Chip tone="blocks">blocks</Chip> : <Chip tone="approved">approved</Chip>}
+          <Chip tone={quiet ? "advisory" : severity}>{capital(severity)}</Chip>
+          <span className="text-lg font-semibold">{head}</span>
+          {quiet && <span className="font-mono text-sm wrap-anywhere text-text-faint">{files.map((file) => where(findings.find((other) => fileOf(other) === file)!)).join(", ")}</span>}
+        </div>
+      }>
+      {quiet && <WarnsOnly ruleId={first.ruleId} policy={policy === "sarif" ? "sarif.trivy" : policy} severity={severity} />}
       {!blocks && atProduction && <p className="mt-1.5 text-md text-text-dim">{S.blocksAtProduction}</p>}
       {first.tool !== undefined && <p className="mt-1.5 text-base text-text-dim">{`Found by ${plainName(first.tool)}`}</p>}
-      {[...new Set(findings.map(fileOf))].map((file) => <p key={file} className="mt-1.5 font-mono text-sm wrap-anywhere text-text-faint">{where(findings.find((other) => fileOf(other) === file)!)}</p>)}
+      {!quiet && files.map((file) => <p key={file} className="mt-1.5 font-mono text-sm wrap-anywhere text-text-faint">{where(findings.find((other) => fileOf(other) === file)!)}</p>)}
       <ul className="mt-2.5 grid gap-2">
         {findings.map((other) => (
           <li key={other.partialFingerprints["canyon/v1"]} className="grid gap-0.5">
-            <span className="text-base">{other.properties.canyon.title}</span>
+            <span className="text-base"><Titled text={other.properties.canyon.title} /></span>
             <span className="flex flex-wrap items-baseline gap-x-2.5 text-md text-text-dim">
               <span><Advisory finding={other} /></span>
               {other.approval !== undefined
@@ -91,6 +100,7 @@ export function DependencyCard({ findings, app, approve, approveAll, atProductio
         <ApproveForm id={(one ?? first).partialFingerprints["canyon/v1"]} group={approving === "all" ? approveAll?.group : undefined} org={action.org}
           send={async (body) => { await action.send(body); setApproving(null); }} close={() => setApproving(null)} />
       )}
+      </Folded>
     </article>
   );
 }

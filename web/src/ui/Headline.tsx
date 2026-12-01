@@ -17,7 +17,7 @@ export type Act = "review" | "approve" | "cancel" | "promote" | "open" | "copy" 
 // together (D15; leads, below). repeats: the needs whose own lines say what this band says without its steps, so it isn't
 // drawn while they are. tail: the environment that's down, whose last log lines the app page shows under it (#2744), and
 // lined the text in place of text where they show. back: the earlier version a production that's down can be put back to (#188).
-export interface Band { running?: true; tone: "red" | "amber" | "green" | "teal" | "neutral"; title: string; text: string; said?: string; primary?: Act; secondary?: Act; going?: true; review?: true; covers?: string[]; repeats?: string[]; tail?: "preview" | "prod"; lined?: string; back?: Earlier }
+export interface Band { running?: true; tone: "red" | "amber" | "green" | "teal" | "neutral"; title: string; text: string; said?: string; primary?: Act; secondary?: Act; going?: true; review?: true; covers?: string[]; repeats?: string[]; tail?: "preview" | "prod"; lined?: string; back?: Earlier; warned?: { line: string; them: string } }
 
 export interface Facts {
   latest: Latest; // the newest version
@@ -35,6 +35,17 @@ export interface Facts {
   refused?: string[]; // production's egress requests pending, the destinations Canyon refused that wait on a person (#2723)
   secret?: boolean; // the status read needs the newest version's secret rotated: the blocked band says it, in that need's place
   earlier?: Earlier[]; // production's earlier versions, newest first, where the reader's read carries them
+  // The newest review's findings that don't block, unapproved, each entry once, and how many are High or Critical (#366):
+  // a ready band names them, so ready is never said over open High findings in silence.
+  warnings?: { n: number; high: number; critical: boolean };
+}
+
+// What a ready band says of the findings that don't block (#366), only when some are High or Critical.
+export function warned(w: Facts["warnings"]): Band["warned"] {
+  if (w === undefined || w.high === 0) return undefined;
+  const level = w.critical ? "High or Critical" : "High";
+  const line = w.n === 1 ? `1 warning doesn't block, and it's ${level}` : `${w.n} warnings don't block, ${w.high} ${w.high === 1 ? "is" : "are"} ${level}`;
+  return { line, them: w.n === 1 ? "Review it" : "Review them" };
 }
 
 // After a review that let the build go ahead, what broke: the review is said as it ended (approved is never passed).
@@ -194,16 +205,16 @@ export function headline(f: Facts): Band {
     // It stands in for the one need it says: blocked_by[0]'s, findings that block production alone, or the go-live rule
     // that couldn't check; never what production won't allow, whose Allow it doesn't offer.
     if (why !== null) return { tone: "amber", title: `${v} isn't ready for production`, text: `${why}${keeps}`, review: true, covers: READY_COVERS[f.receipt.blocked_by[0] ?? ""] ?? [] };
-    const { set, met } = goLive(f.receipt);
+    const { set, met, unset } = goLive(f.receipt);
     const open = set - met; // nothing blocks here, so a check not met is an advisory
-    const checks = open > 0 ? `${met} of ${set} go-live checks, with ${open} ${open === 1 ? "advisory" : "advisories"} open` : set === 1 ? "the go-live check" : `all ${set} go-live checks`;
+    const checks = open > 0 ? `${met} of ${set} go-live checks, with ${open} ${open === 1 ? "advisory" : "advisories"} open` : unset > 0 ? `every go-live check that's set up (${tally(f.receipt)})` : set === 1 ? "the go-live check" : `all ${set} go-live checks`;
     // What preview answered at / is said beside the checks when it is an answer to say beside readiness:
     // promoting it anyway is the person's call, and the CLI's never.
     const odd = oddAnswer(f.preview.answered);
     // A production approval asked says the same with its own step, Review and approve: Promote would ask again, so the
     // band gives way to it (repeats; the v0.11.0 role walk drew both).
     if (odd !== null) return { tone: "amber", title: `${v} meets ${checks}, but ${odd}`, text: "Check the app before promoting: the preview card shows what it said. Production runs the same image.", primary: "promote", repeats: ["approval"] };
-    return { tone: "teal", title: `${v} is ready for production`, text: `It ${run === null ? "passed review" : cleared(run)}, runs in preview, and meets ${checks}. Production runs the same image, with production's own secrets: nothing is rebuilt.`, primary: "promote", repeats: ["approval"] };
+    return { tone: "teal", title: `${v} is ready for production`, text: `It ${run === null ? "passed review" : cleared(run)}, runs in preview, and meets ${checks}. Production runs the same image, with production's own secrets: nothing is rebuilt.`, primary: "promote", repeats: ["approval"], warned: warned(f.warnings) };
   }
   // Every blocker approved and the version gone nowhere yet: where it runs, the states above say it.
   if (run !== null && run.state === "blocked" && approved(run) !== null) return { tone: "amber", title: `${v} was approved past its review`, text: `${approved(run)!.replace(/^! /, "")}. Approved is not passed: the findings stand.${keeps}`, review: true };
@@ -256,9 +267,16 @@ const TONE: Record<Band["tone"], { box: string; icon: IconName; ink: string }> =
 
 // The go-live checks a receipt sets and how many it met: counted once, for the headline and the pipeline's
 // cell, so the two never say different numbers.
-export function goLive(receipt: Receipt): { set: number; met: number } {
+export function goLive(receipt: Receipt): { set: number; met: number; unset: number } {
   const set = receipt.rules.filter((rule) => rule.unset !== true);
-  return { set: set.length, met: set.filter((rule) => rule.passed).length };
+  return { set: set.length, met: set.filter((rule) => rule.passed).length, unset: receipt.rules.length - set.length };
+}
+
+// The go-live checks as the checklist lists them, every row counted (#366): "4 met · 1 not set up", a part that counts
+// none left out, so the tally never says fewer checks than the list beside it shows.
+export function tally(receipt: Receipt): string {
+  const { set, met, unset } = goLive(receipt);
+  return [`${met} met`, set - met > 0 ? `${set - met} not met` : "", unset > 0 ? `${unset} not set up` : ""].filter((part) => part !== "").join(" · ");
 }
 
 // What a failed masked read of an environment's lines says: a log it can't mask (409), one too long to (422), else unread;
@@ -327,6 +345,12 @@ export function Headline({ band, app, children }: { band: Band; app?: string; ch
       <div role="status" className="grid gap-1">
         <h2 className="text-[17px] font-semibold tracking-tight">{band.title}</h2>
         {text !== "" && <p className="max-w-[720px] text-base text-text-dim">{text}</p>}
+        {band.warned !== undefined && (
+          <p className="max-w-[720px] text-base text-text-dim">
+            {`${band.warned.line} · `}
+            <button type="button" className="text-link hover:underline" onClick={() => document.querySelector<HTMLElement>('section[aria-label="Review"]')?.scrollIntoView?.({ block: "start" })}>{band.warned.them}</button>
+          </p>
+        )}
       </div>
       {children !== undefined && <div className="flex flex-wrap items-center justify-end gap-2 max-[620px]:col-start-2 max-[620px]:justify-start">{children}</div>}
       <Said band={band} app={app} />

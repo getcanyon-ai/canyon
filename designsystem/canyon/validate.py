@@ -6,7 +6,7 @@ directions (existence, title, description, no shadowed names) · every DTCG leaf
 has $value, every {alias} resolves, no cycles, every color leaf is a plain hex
 value, no resolved value carries CSS-breaking characters, the dashboard's light
 and dark colour sets name the same leaves and every text pair in each clears
-WCAG AA's 4.5:1 · theme items are data-only and
+WCAG AA's 4.5:1, and its six type sizes rise · theme items are data-only and
 every dark/light cssVar is a hex value that traces to a token; theme-mode values
 carry no CSS-breaking characters. Theme items trace against
 themes/<name>/tokens.json when it exists, else the root tokens.json (Canyon's
@@ -142,6 +142,14 @@ for m in ("light", "dark") if dash else ():
             errors.append(f"{DASHBOARD}: color.{m} has no {ink if ink not in color else ground} to check contrast with")
         elif HEX.match(color[ink]) and HEX.match(color[ground]) and (ratio := contrast(color[ink][:7], color[ground][:7])) < 4.5:
             errors.append(f"{DASHBOARD}: color.{m}.{ink} on {ground} is {ratio:.2f}:1, under WCAG AA's 4.5:1")
+
+# The type scale (#368): sm to 2xl are six sizes, each larger than the one before, so no name stands in for a size it
+# isn't. 2xs, xs, 3xl and 4xl alias the ends, so Tailwind's own sizes under those names never reach a screen.
+SCALE = ("sm", "md", "base", "lg", "xl", "2xl")
+px = [dash.get(f"size.{name}") for name in SCALE]
+if dash and not (all(isinstance(v, str) and re.fullmatch(r"\d+px", v) for v in px)
+                 and [int(v[:-2]) for v in px] == sorted({int(v[:-2]) for v in px})):
+    errors.append(f"{DASHBOARD}: size.{', '.join(SCALE)} are {', '.join(map(str, px))}: not six sizes, each larger than the last")
 
 for name, item in items.items():
     if not item:

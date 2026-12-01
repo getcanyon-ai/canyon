@@ -4,7 +4,7 @@ import { Button } from "../ui/Button";
 import { POLICY_STATE as WORD, RULES, SAVE, SETUP } from "../strings";
 import { setPolicy } from "./PolicyChange";
 
-const H2 = "mt-5 text-2xl font-semibold";
+const H2 = "mt-5 text-lg font-semibold";
 const SUB = "mt-1 text-md text-text-dim";
 const LABEL = "mb-1 block text-md font-semibold text-text-dim";
 const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";

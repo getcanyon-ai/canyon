@@ -14,7 +14,8 @@ import { useLicence } from "../ui/Enterprise";
 
 const OUTBOUND = {
   platform: "runs on your own platform",
-  floorKube: "may skip Canyon until its next deploy or promotion", // an env's label on Kubernetes: no network to recreate
+  // an env's label on Kubernetes: no network to recreate, so its next deploy or promotion is the step to take (#366)
+  floorKube: { preview: "may skip Canyon: deploy it again to record its calls", prod: "may skip Canyon: promote it again to record its calls" },
   deployAgain: "not yet through Canyon: deploy again",
 } as const;
 
@@ -365,11 +366,13 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
           <section key={key} aria-label={`${name} outbound`} className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             <h3 className="text-md font-medium">
               {name}
-              {org(key) ? <span className="ml-2 font-regular text-text-faint">{OUTBOUND.platform}</span>
-                : perEnv && env.via !== "canyon" ? <span className="ml-2 font-regular text-amber">{OUTBOUND.floorKube}</span>
+              {/* a space in the text, not only a margin, so the line reads as two words wherever its text is read (#366) */}
+              {!stuck && " "}
+              {org(key) ? <span className="ml-1 font-regular text-text-faint">{OUTBOUND.platform}</span>
+                : perEnv && env.via !== "canyon" ? <span className="ml-1 font-regular text-amber">{OUTBOUND.floorKube[key]}</span>
                   : stuck ? null
-                  : !open && !off && env.via !== "canyon" ? <span className="ml-2 font-regular text-text-faint">{OUTBOUND.deployAgain}</span>
-                    : <span className="ml-2 font-regular text-text-dim">{(env.app_mode === null ? S.modeOrgs : S.modeOwn).replace("<mode>", () => modeWord(env.mode))}</span>}
+                  : !open && !off && env.via !== "canyon" ? <span className="ml-1 font-regular text-text-faint">{OUTBOUND.deployAgain}</span>
+                    : <span className="ml-1 font-regular text-text-dim">{(env.app_mode === null ? S.modeOrgs : S.modeOwn).replace("<mode>", () => modeWord(env.mode))}</span>}
             </h3>
             {/* What waits on a person opens the env (D15), before its allowlist and its calls. */}
             {!org(key) && pending.length > 0 && <Requests heading={S.needsAPerson} rows={pending} allow={allow(key)} dismiss={dismiss(key)} />}

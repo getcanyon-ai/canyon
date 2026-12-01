@@ -263,6 +263,8 @@ describe("an audit row's sentence", () => {
     for (const [action, actor, detail, said] of [
       ["patch preview", canyon, patched, "Canyon patched 9e40 in preview"],
       ["patch prod", dana, { package: "pkg_9e40", image_digest: "sha256:bb", url: "https://x", replaces: "sha256:aa" }, "Dana W. promoted Canyon's patch of 9e40 to production"],
+      // Canyon's own promotion of its patch, under a fleet approval, says its patch (#366): "Canyon promoted Canyon's patch" never
+      ["patch prod", canyon, { package: "pkg_9e40", image_digest: "sha256:bb", url: "https://x", replaces: "sha256:aa" }, "Canyon promoted its patch of 9e40 to production"],
       ["revert patch preview", canyon, patched, "Canyon reverted its patch of 9e40 in preview"],
       ["revert patch prod", canyon, patched, "Canyon reverted its patch of 9e40 in production"],
       ["request patch approval", canyon, { package: "pkg_9e40", code: "K7QF-2M9X", image: "sha256:bb" }, "Canyon asked a person to approve its patch of 9e40 for production"],

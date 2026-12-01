@@ -110,7 +110,7 @@ export function SkillSection({ manifest, org, outbound }: { manifest: Manifest; 
   return (
     <section aria-label="Agent instructions" className="mt-5 grid gap-2">
       <span className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">Agent instructions</h2>
+        <h2 className="text-lg font-semibold">Agent instructions</h2>
         <span className="flex items-center gap-2">
           <span aria-live="polite" className="text-md text-ok">{copied === true ? "Copied" : ""}</span>
           <Button size="sm" onClick={copy}>Copy</Button>

@@ -1054,6 +1054,19 @@ whole, says `Canyon couldn't read what runs in <env>: <error>`, never nothing fo
 `not_scanned` there is no card: the rule is off by default and Canyon lists no image then. A read-only member and a
 responder with no grant never read it, nor see the card (the reduced page reads no image).
 
+### Get started (big move C)
+
+Each person's checklist (contracts/routes.md, *Getting started*; design/PERMISSIONS.md, *Get started*; the owner's
+approval 2026-12-01): an admin's steps that set up the host, or a member's to a first app in production, every step
+done by what the server holds, so a step done elsewhere is ticked here too. Its page is `#/start`, titled `Get started`,
+the line under it the admin's or the member's, then `Get Canyon ready · <done> of <n>` or `Start deploying · <done> of
+<n>` over the required steps, and the optional ones under `Optional`. Each step is a link to where it is done, with a
+check and `Done` once it is; `Turn on AI review` is a line, not a link, with who turns it on and the docs a link away,
+since the dashboard can't. `These are fine` beside `Check your rules` (an admin's, the org's) and `Dismiss` (the
+reader's own) are choices (D16): each saves as it is made, says `Saved.` and offers `Undo`; once dismissed the page
+offers `Show it again`. The rail offers `Get started` above Fleet while the reader's required steps are not all done
+and they haven't dismissed it. The fleet shows the same checklist as a card (`GetStartedCard`), placed by the fleet.
+
 ### Connect an agent (design/specs/mcp.md §12)
 
 The rail's own page, **Connect an agent** (`#/connect`), every role's, between Audit and Settings (amended

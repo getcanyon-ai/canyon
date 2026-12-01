@@ -175,7 +175,7 @@ func planTick(ctx context.Context, p *runs.Pipeline, said *planSaid, rebuilds ma
 		said.why = why
 		return nil
 	}
-	run, err := p.Executor.RunImage(ctx)
+	run, err := p.RunImageNamed(ctx) // an executor found away is asked again, as the tick's read asks it (#357)
 	identity := runs.RunImageDigest(run)
 	if err != nil || identity == "" {
 		return cmp.Or(err, fmt.Errorf("GET /builder names no run image by digest (%q): no rebase is planned", run))

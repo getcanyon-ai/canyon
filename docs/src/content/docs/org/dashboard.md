@@ -13,11 +13,12 @@ becomes a bar across the top with a menu button.
 
 The fleet is the list of every app in your org.
 
-<a class="dark:sl-hidden" href="/screens/fleet-light.webp"><img src="/screens/fleet-light.webp" alt="The fleet of the demo org Meridian: four counts, a line saying to start with claims-portal, a Needs attention list with a leaked secret, a blocked app, and an app never reviewed and with no owner, and claims-portal's details panel open beside the list." width="1056" loading="lazy"></a>
-<a class="light:sl-hidden" href="/screens/fleet-dark.webp"><img src="/screens/fleet-dark.webp" alt="The fleet of the demo org Meridian: four counts, a line saying to start with claims-portal, a Needs attention list with a leaked secret, a blocked app, and an app never reviewed and with no owner, and claims-portal's details panel open beside the list." width="1056" loading="lazy"></a>
+<a class="dark:sl-hidden" href="/screens/fleet-light.webp"><img src="/screens/fleet-light.webp" alt="The fleet of the demo org Meridian: four counts, a line saying to start with claims-portal, a Needs you list with a leaked secret, a blocked app, and an app never reviewed and with no owner, and claims-portal's details panel open beside the list." width="1056" loading="lazy"></a>
+<a class="light:sl-hidden" href="/screens/fleet-dark.webp"><img src="/screens/fleet-dark.webp" alt="The fleet of the demo org Meridian: four counts, a line saying to start with claims-portal, a Needs you list with a leaked secret, a blocked app, and an app never reviewed and with no owner, and claims-portal's details panel open beside the list." width="1056" loading="lazy"></a>
 
-An admin's counts and lists cover the whole org; a member's cover their own apps, and their list is
-called "Needs you" rather than "Needs attention". The list can say:
+An admin's counts and lists cover the whole org; a member's cover their own apps. A member's fleet opens
+on "Your apps", the apps they own or work on, and "All apps" shows the rest of the org. Above the list,
+"Needs you" says what needs a person. It can say:
 
 - apps with a secret in their code: rotate the key, then upload a fix;
 - apps blocked at review: fix the blocking finding, or

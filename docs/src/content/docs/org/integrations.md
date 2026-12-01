@@ -9,7 +9,7 @@ so nobody has to keep Canyon open to notice. An admin connects each channel in
 
 ## What Canyon posts, and when
 
-Canyon posts the same things the dashboard's *Needs attention* lists for production:
+Canyon posts the same things the dashboard's *Needs you* lists for production:
 
 - production was stopped by a responder or an admin;
 - production isn't running, or keeps restarting;
@@ -99,7 +99,7 @@ If Slack or Teams answers that the webhook URL no longer exists (404 or 410), us
 removed the webhook or the workflow, Canyon stops posting to that channel. Then:
 
 - its row in **Settings › Notifications** says when Canyon stopped posting there and what the URL answered;
-- every admin sees it in *Needs attention* on the dashboard;
+- every admin sees it in *Needs you* on the dashboard;
 - Canyon posts it to your other channels, if you have any, so a broken channel doesn't go unnoticed.
 
 To fix it, make a new webhook in Slack or Teams, click **Change** on the channel, paste the new URL and

@@ -44,7 +44,7 @@ For 30 days after it ends, the licence still unlocks its features, so you have t
 that, adding or turning on an Enterprise feature says it needs Canyon Enterprise, until an admin adds a
 new licence.
 
-Admins see a line under **Needs attention** on the fleet once a licence has ended, and while Canyon
+Admins see a line under **Needs you** on the fleet once a licence has ended, and while Canyon
 can't read the licence it has.
 
 ## Upgrading, and new installs
@@ -54,4 +54,4 @@ access and patching all carry on, licence or not.
 
 A new install without a licence starts with patching off. If the server is set to patch apps
 (`CANYON_PATCHING=on`) but no licence unlocks patching, Canyon patches nothing, says so once in the
-server's log, and admins see a line under **Needs attention**.
+server's log, and admins see a line under **Needs you**.

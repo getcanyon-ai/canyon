@@ -35,7 +35,7 @@ const stop = async (page: Page, app: string, reason: string) => {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   if (!wide(page)) await fleetRow(page, app);
 };
-// Lift the hold on the fleet: in the pane on a desktop, which offers it once, in Needs attention on a phone.
+// Lift the hold on the fleet: in the pane on a desktop, which offers it once, in Needs you on a phone.
 const lift = (page: Page, app: string) => (wide(page) ? rows(page) : page.getByRole("main")).getByRole("button", { name: `Lift the hold on ${app}` });
 
 // A journey that failed part way leaves its app held, and the outbound journeys after it on the shard are then refused 409 held.

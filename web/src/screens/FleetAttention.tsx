@@ -13,6 +13,9 @@ const LISTED = 50; // the rows one read lists: past them, the fleet's own needs_
 
 type App = FleetRow | Reduced;
 const count = (n: number) => n.toLocaleString("en-US");
+// Every app counted passed: one is one, and a member's counts are their own apps (the fleet read's stats), so said as theirs.
+const allPassed = (n: number, admin: boolean) =>
+  (n === 1 ? (admin ? S.needsNoneOne : S.needsNoneOneYours) : (admin ? S.needsNoneAll : S.needsNoneAllYours)).replace("<n>", count(n));
 
 export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPage; query: string; signedIn: boolean; lift: (app: App) => void }) {
   const total = page.tiles.needs_you ?? 0;
@@ -40,7 +43,7 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
     .sort((a, b) => a.need.rank - b.need.rank || (a.need.since === null ? 1 : 0) - (b.need.since === null ? 1 : 0) || (a.need.since ?? "").localeCompare(b.need.since ?? ""));
   const shown = all ? lines : lines.slice(0, SHOWN);
   const more = Math.max(total, lines.length) - shown.length;
-  const title = page.viewer.role === "admin" ? "Needs attention" : "Needs you";
+  const title = "Needs you"; // everyone's, an admin's too (the UX review, 2026-12-01)
   const did = (what: Done) => { setDone((was) => [what, ...was]); setAsked((n) => n + 1); };
   return (
     <section aria-label={title} className="rounded-[10px] border border-border bg-surface">
@@ -56,7 +59,7 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
       {total === 0 && done.length === 0 ? (
         unchecked === 0 && (
           <p className="px-4 py-3 text-base text-text-dim">
-            Nothing needs you.{page.stats.apps > 0 && page.stats.passed === page.stats.apps && ` All ${count(page.stats.apps)} ${page.stats.apps === 1 ? "app" : "apps"} passed their latest review.`}
+            {S.needsNone}{page.stats.apps > 0 && page.stats.passed === page.stats.apps && ` ${allPassed(page.stats.apps, page.viewer.role === "admin")}`}
           </p>
         )
       ) : (

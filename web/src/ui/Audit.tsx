@@ -26,6 +26,10 @@ const grantee = (detail: Record<string, unknown>) => (detail.kind === "group" ? 
 export function sentence(event: AuditEvent): string {
   const { action, detail } = event;
   if (action === "policy.set") return policySet(detail);
+  // An app's guardrail by the rule's name; a row with none says which app, never the rule's id (the UX review, 2026-12-01).
+  if ((action === "app_policy.set" || action === "app_policy.remove") && !(typeof detail.name === "string" && detail.name !== "")) {
+    return action === "app_policy.set" ? AUDIT_MORE.appGuardrailSet : AUDIT_MORE.appGuardrailRemoved;
+  }
   const words = more(event);
   if (words === undefined && AUDIT_ACTIONS[action] === undefined) { // the Audit table's own words for it, so Activity reads it as the table does
     const own = tableWords(event);

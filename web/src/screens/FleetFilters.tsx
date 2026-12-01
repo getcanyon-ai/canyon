@@ -32,10 +32,11 @@ const SORTS = [
   ["name", "Name"],
 ] as const;
 
-// "Your apps" is the apps the reader owns or works on, by their own grants (scope=team); all apps is the key left out.
+// "Your apps" is the apps the reader owns or works on, by their own grants (scope=team); All apps, chosen, is scope=all,
+// which the screen never sends: to the server, all is the key left out. A member with no scope is shown Your apps.
 const SCOPES = [
   ["team", "Your apps"],
-  [null, "All apps"],
+  ["all", "All apps"],
 ] as const;
 
 const FIELD = "h-[34px] min-w-0 rounded-[7px] border border-border-strong bg-surface px-2.5 text-base";
@@ -109,12 +110,15 @@ export function FleetFilters({ query, signedIn, scoped }: { query: string; signe
     <div className="flex flex-wrap items-center gap-2">
       {scoped && (
         <div role="group" aria-label="Which apps" className="inline-flex h-[34px] rounded-[7px] border border-border-strong bg-surface p-0.5">
-          {SCOPES.map(([value, word]) => (
-            <button key={word} type="button" aria-pressed={params.get("scope") === value} onClick={() => go({ scope: value })}
-              className={`rounded-[5px] px-2.5 text-base ${params.get("scope") === value ? "bg-surface-2 font-semibold text-text shadow-sm" : "font-medium text-text-dim hover:text-text"}`}>
-              {word}
-            </button>
-          ))}
+          {SCOPES.map(([value, word]) => {
+            const on = (params.get("scope") ?? "all") === value;
+            return (
+              <button key={word} type="button" aria-pressed={on} onClick={() => go({ scope: value })}
+                className={`rounded-[5px] px-2.5 text-base ${on ? "bg-surface-2 font-semibold text-text shadow-sm" : "font-medium text-text-dim hover:text-text"}`}>
+                {word}
+              </button>
+            );
+          })}
         </div>
       )}
       <label className="relative flex min-w-0 grow items-center sm:w-[260px] sm:grow-0">

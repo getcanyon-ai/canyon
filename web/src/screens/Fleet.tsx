@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { askForAccess, getFleet, reduced, said, version, waiting, type FleetPage, type FleetRow, type FleetStats, type Reduced, type TeamAccess } from "../api";
+import { askForAccess, getFleet, reduced, said, version, waiting, type FleetPage, type FleetRow, type FleetStats, type Need, type Reduced, type TeamAccess } from "../api";
 import { FLEET, S } from "../strings";
 import { Button } from "../ui/Button";
 import { actorName, anonymous } from "../ui/Actor";
@@ -8,11 +8,11 @@ import { AppName, labels } from "../ui/AppName";
 import { Avatar } from "../ui/Avatar";
 import { checkIn, EnvOpen, EnvVersion, notRunning, shortPending } from "../ui/EnvLink";
 import { Icon } from "../ui/Icon";
-import { needInk, needShort } from "../ui/Need";
+import { failedStep, needInk, needShort } from "../ui/Need";
 import { useMedia } from "../ui/media";
 import { PAGE_SIZE, Pager } from "../ui/Pager";
 import { Rail } from "../ui/Rail";
-import { Review } from "../ui/Stage";
+import { Review, reviewOf } from "../ui/Stage";
 import { CELL, Table, TableWrap, WRAP_CELL } from "../ui/Table";
 import { Patched } from "../ui/Patched";
 import { Assign, Claim } from "./Claim";
@@ -65,15 +65,21 @@ function shared(access: TeamAccess): string { // the table's Access cell, and a 
   return `${you} · ${access.everyone ? FLEET.sharedEveryone : n === 0 ? FLEET.private : FLEET.sharedWith.replace("<n>", String(n))}`;
 }
 
+// A failed version's chip says why where its need does, Didn't build or Didn't start (#367); else Failed stands.
+const failedChip = (needs: Need[]) => { const failed = needs.find((need) => need.kind === "failed"); return failed === undefined ? undefined : failedStep(failed); };
+
 // A row the reader can't open whole says so once, in its Access cell, with the way to ask (the UX review: a dash in
-// every column said nothing): read-only to a viewer, no access to anyone else, and Ask to join, the app's access request.
+// every column said nothing): read-only to a viewer, with Ask to join its team, and no access to anyone else, with Ask
+// for access, the app page's words (the UX review, 2026-12-01). Both send the app's access request, which the server
+// files at the asker's level (contracts/routes.md, the access read's requests[]).
 function Asking({ app }: { app: Reduced }) {
   const [asked, setAsked] = useState<boolean | string>(false);
+  const ask = app.access.level === "viewer" ? S.askToJoin : S.askForAccess;
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="whitespace-nowrap">{app.access.level === "viewer" ? FLEET.readOnly : FLEET.noAccess}</span>
       {asked === true ? <span className="text-text-faint">{FLEET.asked}</span>
-        : <Button variant="secondary" size="sm" label={`${FLEET.askToJoin} ${app.name}`} onClick={() => void askForAccess(app.id).then(() => setAsked(true), (err: unknown) => setAsked(said(err)))}>{FLEET.askToJoin}</Button>}
+        : <Button variant="secondary" size="sm" label={`${ask} ${app.name}`} onClick={() => void askForAccess(app.id).then(() => setAsked(true), (err: unknown) => setAsked(said(err)))}>{ask}</Button>}
       {typeof asked === "string" && <span role="alert" className="w-full text-critical">{asked}</span>}
     </span>
   );
@@ -111,7 +117,7 @@ const remembered = () => { try { return localStorage.getItem(DISMISSED) === "1";
 // The demo strip (design/specs/screens.md, "How the guided task surfaces"): one line pointing a first
 // visitor at the first blocked app in the server's order that is deployed somewhere — a version of an app
 // that runs, held back by its review, which the visitor opens and their agent fixes. A blocked app nothing
-// was ever deployed from is a seeded row on the demo, which no agent can pull (#2696): Needs attention
+// was ever deployed from is a seeded row on the demo, which no agent can pull (#2696): Needs you
 // lists it, and it is never where to start. Only on a host with no auth — on a company's own host it
 // would be telling the people who run it where to look.
 function DemoStrip({ page }: { page: FleetPage }) {
@@ -291,7 +297,16 @@ export function Fleet({ org }: { org: string | null }) {
         // A cursor from an older link is never sent: the screen pages by number (contracts/routes.md, the fleet read).
         const sent = new URLSearchParams(query);
         sent.delete("cursor");
+        if (sent.get("scope") === "all") sent.delete("scope"); // All apps, chosen: to the server, all is the key left out
         const answer = await getFleet(sent.toString());
+        // A member opens on their own apps (the UX review, 2026-12-01: hundreds of rows they can't open), so a view
+        // with no scope of theirs is read again as Your apps, where they have one (stats counts them); All apps stays
+        // theirs to choose, as scope=all.
+        if (live && !sent.has("scope") && !sent.has("owner") && !new URLSearchParams(query).has("scope") && answer.banner === "none" && answer.viewer.role === "member" && answer.stats.apps > 0) {
+          window.history.replaceState(null, "", fleetHref(query, { scope: "team" }));
+          setQuery(hashQuery());
+          return;
+        }
         if (live) { setPage(answer); setBanner(answer.banner); setTop(answer); setFailure(null); }
       } catch (err) {
         if (live) { setPage(null); setFailure((err as Error).message); }
@@ -408,13 +423,15 @@ export function Fleet({ org }: { org: string | null }) {
                       rows={page.apps}
                       empty={unfiltered ? "No apps yet" : "No apps match"}
                       renderRow={(app) => {
-                        // Under the name, the app's first need where it has one, in place of its summary (D15).
+                        // Under the name, the app's first need where it has one, in place of its summary (D15); red once a
+                        // row (the UX review, 2026-12-01): where its Review chip is red, the line under its name is not.
                         const needs = app.needs ?? [];
+                        const chipRed = !reduced(app) && reviewOf(app.latest.stage, app.gate_state).tone === "critical";
                         const name = (
                           <span className="grid leading-snug">
                             <a className="font-semibold whitespace-nowrap text-text no-underline hover:underline" href={"#/apps/" + app.id}><AppName app={app} /></a>
                             {needs.length > 0 ? (
-                              <span className={`text-md font-medium ${needInk(needs[0]!)}`}>{needShort(needs[0]!)}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
+                              <span className={`text-md font-medium ${chipRed ? "text-text-dim" : needInk(needs[0]!)}`}>{needShort(needs[0]!)}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
                             ) : <span className="text-md text-text-faint">{app.summary || S.noDescription}</span>}
                           </span>
                         );
@@ -442,7 +459,7 @@ export function Fleet({ org }: { org: string | null }) {
                             {cells({
                               app: name,
                               version: app.latest.package === null ? DASH : version(app.latest.package, app.latest.label),
-                              review: <Review stage={app.latest.stage} gate={app.gate_state} warnings={app.warnings} />,
+                              review: <Review stage={app.latest.stage} gate={app.gate_state} warnings={app.warnings} failed={failedChip(needs)} />,
                               preview: <><EnvVersion env={app.envs.preview} name="preview" /><Patched env={app.envs.preview} />{refused("preview")}</>,
                               // Held, the mark alone: stopping and lifting are the row's side pane's, never every row's (the UX review)
                               prod: app.hold !== undefined ? <span className="inline-flex items-center gap-1 font-medium text-critical"><Icon name="blocked" size={14} />{S.heldMark}</span>

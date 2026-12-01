@@ -996,7 +996,6 @@ export const FLEET = {
   updated: "Updated <age>",
   readOnly: "Read-only",
   noAccess: "No access",
-  askToJoin: "Ask to join",
   asked: "Asked",
   allScopeMember: "Every app in the org. Counts are for your apps.",
 } as const;

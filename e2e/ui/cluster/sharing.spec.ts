@@ -69,7 +69,7 @@ test("S1 share with bob as viewer; bob opens the app within two minutes", async 
     await page.goto("/#/audit");
     await expect(page.getByRole("listitem").filter({ hasText: `shared the app with ${email("bob")} as read-only` })).toHaveCount(1);
     // Bob's dashboard: the reduced row -- name, owner, summary -- and the app page without the team's controls.
-    await bobPage.goto("/#/fleet");
+    await bobPage.goto("/#/fleet?scope=all"); // All apps: a member's fleet opens on the apps they work on, where they have any
     const row = bobPage.getByRole("row").filter({ has: bobPage.getByRole("link", { name: app, exact: true }) });
     await expect(row).toContainText(owner); // the owner cell names its owner in full (web/src/screens/Fleet.tsx, Owner)
     await expect(row.getByRole("button")).toHaveCount(0);

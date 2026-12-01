@@ -42,7 +42,7 @@ const short = (digest: string) => digest.replace(/^(sha256:.{6}).*$/, "$1…");
 
 // One run, told by the furthest step it reached. `id` keys it: a version can be reviewed or deployed
 // more than once, and each run is its own line.
-interface Run { id: string; app: string; version: string; review: string; outcome: string; at: string; failed: boolean; github: boolean; who: ActorRef | null; deployed: boolean }
+interface Run { id: string; app: string; version: string; review: string; outcome: string; at: string; failed: boolean; github: boolean; who: ActorRef; deployed: boolean }
 export interface Line { key: string; who: ActorRef | null; text: string; note?: string; at: string; red?: true; versions?: Run[] }
 
 // appIn is the app a line names: "" for `here`, the pane's own, else its name in `names`, else its id.
@@ -61,8 +61,9 @@ function runOf(id: string, rows: AuditEvent[], here: string | undefined, names: 
     : verdict?.detail.state === "clean" ? `Passed${warnings > 0 ? ` · ${warnings} ${warnings === 1 ? "warning" : "warnings"}` : ""}` : "";
   // A deploy's review may sit on an older page of the trail: then the line says where it went and no more.
   const outcome = failed !== undefined ? FAILED[failed.action]! : deployed ? (review === "" ? "In preview" : `${review} · in preview`) : review || (rows.some((row) => START.includes(row.action)) ? "Started" : "Uploaded");
-  // Who ran it: the person or agent behind its start, else its upload, never Canyon's own steps.
-  const who = (rows.find((row) => START.includes(row.action)) ?? rows.find((row) => UPLOAD.includes(row.action)) ?? rows.find((row) => row.actor.kind !== "canyon"))?.actor ?? null;
+  // Who ran it: the person or agent behind its start, else its upload, else Canyon where only its own steps wrote the run,
+  // as a patch's: every line names who acted (the UX review, 2026-12-01).
+  const who = (rows.find((row) => START.includes(row.action)) ?? rows.find((row) => UPLOAD.includes(row.action)) ?? rows.find((row) => row.actor.kind !== "canyon") ?? newest).actor;
   return { id, app, version: v, review, outcome, at: newest.ts, failed: failed !== undefined, github: rows.some((row) => row.action.includes("github")), who, deployed };
 }
 
@@ -73,14 +74,15 @@ const sameWho = (a: ActorRef | null, b: ActorRef | null) => a !== null && b !== 
 function runLine(runs: Run[]): Line {
   const top = runs[0]!;
   const from = top.github ? " from GitHub" : "";
-  if (top.failed) return { key: top.id, who: top.who, text: `${of(top.app, top.version)} ${top.outcome}.`, note: top.who === null ? undefined : `Run by ${actorName(top.who)}${from}`, at: top.at, red: true };
+  if (top.failed) return { key: top.id, who: top.who, text: `${of(top.app, top.version)} ${top.outcome}.`, note: `Run by ${actorName(top.who)}${from}`, at: top.at, red: true };
   if (runs.length > 1) {
     const live = runs.find((run) => run.deployed);
     return { key: `burst ${top.id}`, who: top.who, at: top.at, versions: runs,
       text: `ran ${runs.length} versions${top.app === "" ? "" : ` of ${top.app}`}${from}.${live === undefined ? "" : ` ${live.version} went to preview.`}` };
   }
-  // Only a version that passed shipped anywhere: a blocked one was sent for review and stopped there.
-  const verb = top.deployed ? "deployed" : top.review.startsWith("Passed") ? "shipped" : top.review.startsWith("Blocked") ? "sent for review" : top.outcome === "Started" ? "started a review of" : "uploaded";
+  // Where it went, never "shipped" (the UX review, 2026-12-01): deployed to preview, else sent for review, its verdict
+  // under it; promoting is its own line.
+  const verb = top.deployed ? "deployed" : top.review !== "" ? "sent for review" : top.outcome === "Started" ? "started a review of" : "uploaded";
   const said = verb === "sent for review" ? `sent ${of(top.app, top.version)} for review` : `${verb} ${of(top.app, top.version)}${top.deployed ? " to preview" : ""}`;
   return { key: top.id, who: top.who, text: `${said}${from}.`, note: top.review || undefined, at: top.at };
 }
@@ -108,7 +110,8 @@ function oneLine(event: AuditEvent, org: string, here: string | undefined, names
     case APPROVE: {
       const until = text(event.detail.expires_at);
       const reason = text(event.detail.reason);
-      return { ...base, text: `approved a blocking problem${app === "" ? "" : ` in ${app}`}.`, note: [text(event.detail.rule), reason === "" ? "" : `"${reason}"`, until === "" ? "" : `until ${new Date(until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`].filter(Boolean).join(" · ") };
+      // its reason and expiry, never the rule's id, which is all the row names of it (the UX review, 2026-12-01)
+      return { ...base, text: `approved a blocking problem${app === "" ? "" : ` in ${app}`}.`, note: [reason === "" ? "" : `"${reason}"`, until === "" ? "" : `until ${new Date(until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`].filter(Boolean).join(" · ") };
     }
     case "PUT /api/v1/preferences": {
       const admins = event.detail.admin_emails as { before?: string[] | null; after?: string[] | null } | undefined;

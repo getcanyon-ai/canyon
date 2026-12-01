@@ -94,7 +94,7 @@ for (const [width, height] of WINDOWS) {
         await expect(page.getByText(unbroken(48)).first()).toBeAttached();
         if (at === "fleet") {
           await expect(page.getByRole("region", { name: "Recent activity" }).getByText(unbroken(48)).first()).toBeVisible();
-          const needs = page.getByRole("region", { name: role === "admin" ? "Needs attention" : "Needs you" });
+          const needs = page.getByRole("region", { name: "Needs you" }); // everyone's title (the UX review, 2026-12-01)
           await needs.getByRole("button", { name: /^Show \d+ more/ }).click();
           await expect(needs.getByText(unbroken(48)).first()).toBeVisible();
           await expect(page.getByRole("link", { name: `Open ${unbroken(48)} →` })).toHaveCount(banner === "none" ? 0 : 1);

@@ -30,7 +30,7 @@ const TONE: Record<string, { icon: IconName; ink: string; edge: string }> = {
   neutral: { icon: "person", ink: "text-text-dim", edge: "border-l-border-strong" },
 };
 const tone = (need: Need) => {
-  if (need.kind === "held" || need.kind === "secret" || need.kind === "blocked" || need.kind === "unchecked" || need.kind === "blocked_prod") return TONE.red!;
+  if (need.kind === "held" || need.kind === "secret" || need.kind === "blocked" || need.kind === "unchecked" || need.kind === "blocked_prod" || need.kind === "failed") return TONE.red!;
   if ((need.kind === "down" || need.kind === "refused" || need.kind === "refused_code") && need.env === "prod") return TONE.red!;
   if (need.kind === "will_refuse" && need.blocks === true) return TONE.red!;
   if (need.kind === "unowned" || need.kind === "access") return TONE.neutral!;
@@ -44,8 +44,27 @@ export const needInk = (need: Need) => tone(need).ink;
 export const codeOnly = (denied: NonNullable<Need["denied"]>) =>
   denied.filter((one) => !one.allowable).map((one) => (one.destination === "invalid" ? S.invalidAddress : one.port === 443 ? one.destination : `${one.destination}:${one.port}`));
 
+// A failed need's words by its run's reason (#367; the big-moves draft, A1): its line's title and what to do, the row's
+// short line under the app's name, and its Review chip's, which says build or start alone and else keeps Failed.
+type Failed = { title: string; short: string; fix: string };
+const FAILED: Record<string, Failed> = {
+  build: { title: S.needFailedBuild, short: S.needRowFailedBuild, fix: S.needFailedFix },
+  start: { title: S.needFailedStart, short: S.needRowFailedStart, fix: S.needFailedFix },
+  detect: { title: S.needFailedDetect, short: S.needRowFailedDetect, fix: S.needFailedFix },
+  no_room: { title: S.needFailedRoom, short: S.needRowFailedRoom, fix: S.needFailedAgain },
+  scan_no_room: { title: S.needFailedRoom, short: S.needRowFailedRoom, fix: S.needFailedAgain },
+  interrupted: { title: S.needFailedStopped, short: S.needRowFailedStopped, fix: S.needFailedAgain },
+  error: { title: S.needFailedStopped, short: S.needRowFailedStopped, fix: S.needFailedAgain },
+  model: { title: S.needFailedStopped, short: S.needRowFailedStopped, fix: S.needFailedAgain },
+  image_gone: { title: S.needFailedGone, short: S.needRowFailedGone, fix: S.needFailedAgain },
+};
+const failedOf = (need: Need): Failed => FAILED[need.reason ?? ""] ?? { title: S.needFailedRun, short: S.needRowFailedRun, fix: S.needFailedFix };
+export const failedShort = (need: Need) => (need.file === undefined ? failedOf(need).short : S.needRowFailedStartFile.replace("<file>", () => need.file!));
+export const failedStep = (need: Need) => (need.reason === "build" ? S.needRowFailedBuild : need.reason === "start" ? S.needRowFailedStart : undefined);
+
 // The row's own short line, under the app's name in the fleet.
 export function needShort(need: Need): string {
+  if (need.kind === "failed") return failedShort(need);
   const values = { env: env(need), destination: need.destination ?? "", version: version(need), who: who(need), findings: findings(need.count ?? 1), n: String(need.count ?? 1) };
   const short: Record<string, string> = {
     held: S.needRowHeld, down: need.state === "restarting" ? S.needRowRestarting : S.needRowDown, refused: S.needRowRefused, refused_code: S.needRowRefused,
@@ -83,6 +102,10 @@ export function needWords(app: App, need: Need): { title: string; text: string[]
       return { title: t(S.needApproval), text: [fill(S.needApprovalWhy, { age: ago(need.since) })] };
     case "blocked":
       return { title: fill(S.needBlocked, { ...values, findings: n(need.count ?? 1, "1 finding", "<n> findings") }), text: [(need.count ?? 1) === 1 ? S.needBlockedFixOne : S.needBlockedFixMany] };
+    case "failed": {
+      const words = failedOf(need);
+      return { title: t(words.title), text: [need.file === undefined ? words.fix : S.needFailedFile.replace("<file>", () => need.file!)] };
+    }
     case "unchecked": {
       const host = (need.checks ?? []).find((check) => check.fix === "host");
       const fix = host === undefined ? S.needUncheckedAgain : hostWords(host.tool, host.reason) ?? host.reason;
@@ -236,6 +259,7 @@ export function NeedLine({ app, need, viewer, signedIn, lift, done, here = false
     if (need.kind === "recreate") return <a className={LINK} href="#/settings/outbound" aria-label={`${S.openSettingsOutbound}: ${app.name}`}>{S.openSettingsOutbound}</a>;
     if (here) return null; // the review and the app are this page
     if (need.kind === "secret" || need.kind === "blocked" || need.kind === "unchecked" || need.kind === "blocked_prod") return <a className={LINK} href={reviewHref(app)} aria-label={`Open review: ${app.name}`}>Open review</a>;
+    if (need.kind === "failed") return <a className={LINK} href={reviewHref(app)} aria-label={`${S.openLogs}: ${app.name}`}>{S.openLogs}</a>; // the run, its logs on its page
     return <a className={LINK} href={appHref(app)} aria-label={`Open the app: ${app.name}`}>Open the app</a>;
   })();
   return (

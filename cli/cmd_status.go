@@ -49,6 +49,16 @@ type statusRead struct {
 	// Platform is the platform row (design/PATCHING.md §8): the most pressing environment's patch state in words,
 	// nil where neither carries one, below contributor among them; json carries the states themselves.
 	Platform *platformLine `json:"-"`
+	// Needs is what needs a person (contracts/routes.md, *What needs a person*): the review row reads the failed need's
+	// why (#367); nil from a host before it.
+	Needs []statusNeed `json:"needs"`
+}
+
+// statusNeed is one need as the review row reads it: a failed run's reason and the file a failed start is missing.
+type statusNeed struct {
+	Kind   string `json:"kind"`
+	Reason string `json:"reason,omitempty"`
+	File   string `json:"file,omitempty"`
 }
 
 // resource is one row of the project read's resources[] (contracts/routes.md): endpoint on provided alone.

@@ -47,7 +47,7 @@ export const S = {
   licenceSave: "Save licence",
   licenceFromEnv: "Canyon's server configuration sets the licence, as CANYON_LICENSE, so it can't be changed here.",
   licenceAdmin: "Only an admin can see and change the licence.",
-  // The fleet's Needs attention, an admin's, for the licence in grace, lapsed or invalid (org_needs, licence), and for
+  // The fleet's Needs you, an admin's, for the licence in grace, lapsed or invalid (org_needs, licence), and for
   // patching the server is set to do that no licence unlocks (patching_unlicensed; #2881).
   licenceNeedGrace: "Canyon's Enterprise licence ended on <date>. Its features stay unlocked until <grace>.",
   licenceNeedLapsed: "Canyon's Enterprise licence has lapsed. What's set keeps working, but Enterprise features can't be changed.",
@@ -775,6 +775,13 @@ export const S = {
   needsUnread: "Canyon couldn't read what needs you: <error>.",
   needsUncheckedOne: "Canyon couldn't check whether 1 deployment is running, so something here may need you.",
   needsUnchecked: "Canyon couldn't check whether <n> deployments are running, so something here may need you.",
+  // Nothing needs the reader, and every app counted passed: an admin's counts are the org's, a member's their own apps
+  // (the fleet read's stats), and one app is one (the UX review, 2026-12-01).
+  needsNone: "Nothing needs you.",
+  needsNoneOne: "The one app passed its latest review.",
+  needsNoneAll: "All <n> apps passed their latest review.",
+  needsNoneOneYours: "Your one app passed its latest review.",
+  needsNoneAllYours: "All <n> of your apps passed their latest review.",
   needUnknown: "Something here needs a person.",
   needAdmins: "Admins: <admins>.",
   needHeld: "<app>'s production is held.",
@@ -827,6 +834,19 @@ export const S = {
   needApprovalWhy: "Asked <age>. A person approves production here, in the dashboard.",
   reviewAndApprove: "Review and approve",
   needBlocked: "<app> <version> is blocked by <findings>.",
+  // A failed version (#367), by the run's failure_reason (its reason): the app's to fix, with where to read why or the
+  // file a failed start is missing; or Canyon's, deployed again.
+  needFailedBuild: "<app> <version> didn't build.",
+  needFailedStart: "<app> <version> didn't start.",
+  needFailedDetect: "Canyon couldn't tell how to build <app> <version>.",
+  needFailedRoom: "Canyon ran out of room for <app> <version>.",
+  needFailedStopped: "Canyon's review of <app> <version> stopped.",
+  needFailedGone: "<app> <version>'s image is gone.",
+  needFailedRun: "<app> <version>'s run failed.",
+  needFailedFix: "Its logs, on its page, say why. Fix the cause, then deploy again.",
+  needFailedFile: "It needs a <file> at its root. Add it, then deploy again.",
+  needFailedAgain: "Deploy it again.",
+  openLogs: "Open logs",
   needBlockedFixOne: "Fix it in the code and deploy again, or ask an admin or a security responder to approve it with a reason.",
   needBlockedFixMany: "Fix them in the code and deploy again, or ask an admin or a security responder to approve each with a reason.",
   needUnchecked: "<app> <version> is blocked: <checks> couldn't finish.",
@@ -879,7 +899,7 @@ export const S = {
   allowInProduction: "Allow in production",
   needRecreateUnknownStopped: "If one didn't finish, the app stays stopped until an admin restarts it again.",
   openSettingsOutbound: "Open Settings › Outbound calls",
-  // The org's own need on the fleet's Needs attention, an admin's (the fleet read's org_needs; #2725).
+  // The org's own need on the fleet's Needs you, an admin's (the fleet read's org_needs; #2725).
   needNotifyFailing: "Canyon can't post to <channel>.",
   needNotifyFailingWhy: "Its webhook stopped working <age>, so the channel gets nothing from Canyon until an admin sets a new webhook URL.",
   openSettingsNotifications: "Open Settings › Notifications",
@@ -892,6 +912,14 @@ export const S = {
   needRowSecret: "A secret is in its code",
   needRowApproval: "<who> asked to put <version> in production",
   needRowBlocked: "<version> can't deploy: <findings>",
+  needRowFailedBuild: "Didn't build",
+  needRowFailedStart: "Didn't start",
+  needRowFailedStartFile: "Didn't start: it needs a <file>",
+  needRowFailedDetect: "Canyon couldn't tell how to build it",
+  needRowFailedRoom: "Canyon ran out of room: deploy again",
+  needRowFailedStopped: "Canyon's review stopped: deploy again",
+  needRowFailedGone: "Its image is gone: deploy again",
+  needRowFailedRun: "Its run failed",
   needRowUnchecked: "<version> can't deploy: a check couldn't finish",
   needRowUncheckedMany: "<version> can't deploy: <n> checks couldn't finish",
   needRowPatch: "Canyon's fix waits for approval",
@@ -1537,6 +1565,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 export const AUDIT_LIFT_STARTED = "lifted the hold and started <version>";
 // The rows the trail had no words for until #152, and the forms of them a row's detail picks (ui/Audit.tsx, more).
 export const AUDIT_MORE = {
+  // An app's guardrail row that names no rule, written before rows carried its name: never its id (the UX review, 2026-12-01).
+  appGuardrailSet: "changed one of the app's guardrails",
+  appGuardrailRemoved: "removed one of the app's guardrails",
   linkRepo: "linked the GitHub repository <repo>",
   unlinkRepo: "unlinked the GitHub repository <repo>",
   importRepo: "made the app from the GitHub repository <repo>",

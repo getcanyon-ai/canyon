@@ -66,7 +66,7 @@
       "additionalProperties": false,
       "required": ["kind", "env", "rank", "since", "you", "ask"],
       "properties": {
-        "kind": { "enum": ["held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "will_refuse", "patch", "access", "unowned", "never_reviewed", "recreate", "notify_failing", "licence", "patching_unlicensed"] },
+        "kind": { "enum": ["held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "failed", "will_refuse", "patch", "access", "unowned", "never_reviewed", "recreate", "notify_failing", "licence", "patching_unlicensed"] },
         "env": { "enum": ["preview", "prod", null] },
         "rank": { "description": "The kind's rank in routes.md's table: what a screen orders needs by across apps, then since.", "type": "integer", "minimum": 1, "maximum": 11 },
         "since": { "oneOf": [{ "$ref": "#/definitions/ts" }, { "type": "null" }] },
@@ -97,7 +97,9 @@
         "channel": { "type": "string", "minLength": 1, "maxLength": 80 },
         "channel_id": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,39}$" },
         "licence": { "description": "Added 2026-11-14 (#2879): the licence's state, as GET /api/v1/licence answers it.", "enum": ["grace", "lapsed", "invalid"] },
-        "grace_until": { "description": "Added 2026-11-14 (#2879): when a licence in grace lapses, its expires plus 30 days.", "$ref": "#/definitions/ts" }
+        "grace_until": { "description": "Added 2026-11-14 (#2879): when a licence in grace lapses, its expires plus 30 days.", "$ref": "#/definitions/ts" },
+        "reason": { "description": "Added 2026-12-01 (#367): a failed need's, the run's failure_reason as the run read says it (routes.md, The package's stage), absent where the run recorded none.", "enum": ["interrupted", "error", "model", "build", "detect", "start", "no_room", "scan_no_room", "image_gone", "not_platform_only", "not_same_inputs", "patch_regressed", "patch_ineffective", "reverted"] },
+        "file": { "description": "Added 2026-12-01 (#367): the one file a failed start's facts name it missing, as the run read's fix names it (routes.md, What a starter is missing).", "enum": ["Procfile", "project.toml"] }
       },
       "allOf": [
         { "if": { "properties": { "kind": { "const": "held" } } }, "then": { "required": [], "properties": { "env": {"const": "prod"} } } },
@@ -109,6 +111,9 @@
         { "if": { "properties": { "kind": { "const": "blocked" } } }, "then": { "required": ["version", "count"], "properties": { "env": {"const": null} } } },
         { "if": { "properties": { "kind": { "const": "unchecked" } } }, "then": { "required": ["version", "count", "checks"], "properties": { "env": {"enum": [null, "prod"]} } } },
         { "if": { "properties": { "kind": { "const": "blocked_prod" } } }, "then": { "required": ["version", "count"], "properties": { "env": {"const": "prod"} } } },
+        { "if": { "properties": { "kind": { "const": "failed" } } }, "then": { "required": ["version"], "properties": { "env": {"const": null} } } },
+        { "description": "A reason is a failed need's alone (routes.md, What needs a person).", "if": { "required": ["reason"] }, "then": { "properties": { "kind": { "const": "failed" } } } },
+        { "description": "A file is a failed run's, and only a failed start's or detect's names one (routes.md, What a starter is missing).", "if": { "required": ["file"] }, "then": { "required": ["reason"], "properties": { "kind": { "const": "failed" }, "reason": { "pattern": "^(start|detect)$" } } } },
         { "if": { "properties": { "kind": { "const": "will_refuse" } } }, "then": { "required": ["version", "blocks", "denied"], "properties": { "env": {"const": "prod"} } } },
         { "if": { "properties": { "kind": { "const": "patch" } } }, "then": { "required": ["version", "code", "expires_at"], "properties": { "env": {"const": "prod"} } } },
         { "if": { "properties": { "kind": { "const": "access" } } }, "then": { "required": ["asked_by", "email", "level"], "properties": { "env": {"const": null} } } },

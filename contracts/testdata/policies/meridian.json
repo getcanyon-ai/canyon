@@ -103,7 +103,7 @@
           "set_at": "2026-10-02T09:10:00Z" } ] },
       "would_block": [ { "project": "claims-portal", "findings": 2 } ]
     },
-    "audit": { "action": "app_policy.set", "project": "claims-portal", "detail": { "rule": "auth.unauthenticated-route", "production": { "before": "off", "after": "blocking" } } }
+    "audit": { "action": "app_policy.set", "project": "claims-portal", "detail": { "rule": "auth.unauthenticated-route", "name": "Every route needs sign-in", "production": { "before": "off", "after": "blocking" } } }
   },
   "not_stricter": {
     "project": "claims-portal",

@@ -838,9 +838,9 @@ DEPLOYED_STAGE = {"preview": "preview", "production": "prod"}
 
 
 # routes.md, *What needs a person*: each kind's rank, by its environment where the two differ, and the kinds' order.
-NEED_KINDS = ["held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "will_refuse",
+NEED_KINDS = ["held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "failed", "will_refuse",
               "patch", "access", "unowned", "never_reviewed", "recreate", "notify_failing", "licence", "patching_unlicensed"]
-NEED_RANK = {"held": 1, "down": 2, "refused": 3, "refused_code": 3, "secret": 4, "approval": 5, "blocked": 6, "unchecked": 6, "blocked_prod": 6,
+NEED_RANK = {"held": 1, "down": 2, "refused": 3, "refused_code": 3, "secret": 4, "approval": 5, "blocked": 6, "unchecked": 6, "blocked_prod": 6, "failed": 6,
              "patch": 8, "access": 9, "unowned": 10, "never_reviewed": 10, "recreate": 11, "notify_failing": 11, "licence": 11, "patching_unlicensed": 11}
 NO_NEED = 12  # a row read whole carrying none, after every row carrying one
 
@@ -997,6 +997,10 @@ def needs_problems(label, needs, row):
         blocked, listed = latest["stage"] == "blocked", bool(kinds & {("blocked", None), ("unchecked", None)})
         if (blocked and not (listed or ("secret", None) in kinds)) or (listed and not blocked):
             out.append(f"{label}: stage {latest['stage']} but its blocked need is {'missing' if blocked else 'listed'}")
+        # a version that failed is a need, never a silent stage (#367)
+        failed = latest["stage"] == "failed"
+        if failed != (("failed", None) in kinds):
+            out.append(f"{label}: stage {latest['stage']} but its failed need is {'missing' if failed else 'listed'}")
     if "gate_state" in row:
         if (row["gate_state"] == "never_reviewed") != (("never_reviewed", None) in kinds):
             out.append(f"{label}: gate_state {row['gate_state']} and the never_reviewed need disagree")
@@ -1020,6 +1024,9 @@ def seam3_needs():
     if declared != NEED_KINDS:
         errors.append(f"needs: the schema's kinds {declared} are not routes.md's, in its order: {NEED_KINDS}")
         return
+    # a failed need's reason is a run's failure_reason, exactly as events.md lists them (#367)
+    if (reasons := load(fleet_schema)["definitions"]["need"]["properties"]["reason"]["enum"]) != failure_reasons():
+        errors.append(f"needs: a failed need's reason is {reasons}; events.md lists {failure_reasons()}")
     for name in ("page", "member", "responder"):
         doc = load(CONTRACTS / "testdata" / "fleet" / f"{name}.json")
         if doc is None or not accepts(fleet_schema, doc):
@@ -1039,9 +1046,11 @@ def seam3_needs():
                     errors.append(f"fleet: page.json: tiles.{tile} is {doc['tiles'][tile]}, but {n} rows carry a {kind} need")
     for name, key in (("claims-portal.json", "status"), ("claims-portal.json", "status_approved"), ("claims-portal-held-status.json", None),
                       ("claims-portal-prod-stopped-status.json", None), ("claims-portal-rollback-status.json", None),
-                      ("broker-portal-status.json", None), ("claims-archive-handoff-status.json", None)):
+                      ("broker-portal-status.json", None), ("claims-archive-handoff-status.json", None), ("starter-site-failed-status.json", None)):
         doc = load(CONTRACTS / "testdata" / "app-page" / name)
         st = doc[key] if key else doc
+        if key is None and not definition_check(f"app-page: {name}", ap_path, "status", st):
+            continue
         errors.extend(needs_problems(f"app-page: {name}{' ' + key if key else ''}", st["needs"], st))
     page = load(CONTRACTS / "testdata" / "fleet" / "page.json")
     member = load(CONTRACTS / "testdata" / "fleet" / "member.json")
@@ -1056,6 +1065,7 @@ def seam3_needs():
     failing = {"kind": "notify_failing", "env": None, "rank": 11, "since": "2026-11-09T15:00:00Z", "you": True, "ask": [], "channel": "Risk team", "channel_id": "risk-team"}
     lapsed = {"kind": "licence", "env": None, "rank": 11, "since": "2027-11-14T00:00:00Z", "you": True, "ask": [], "licence": "lapsed"}
     grace = {**lapsed, "licence": "grace", "grace_until": "2027-12-14T00:00:00Z"}
+    failed_need = {"kind": "failed", "env": None, "rank": 6, "since": "2026-09-02T12:04:10Z", "you": True, "ask": [], "version": "v0.1", "reason": "start", "file": "Procfile"}
     for name, probe, ok in (("the fixture's refused need", with_need(refused), True),
                             ("a kind routes.md does not name", with_need({**refused, "kind": "stuck"}), False),
                             ("a refused need naming no destination", with_need({k: v for k, v in refused.items() if k != "destination"}), False),
@@ -1107,7 +1117,20 @@ def seam3_needs():
                             ("a go-live rule that couldn't check, unchecked in production", with_need({"rank": 6, "kind": "unchecked", "env": "prod", "since": None, "you": True, "ask": [], "version": "v5.0", "count": 1,
                                                                                                          "checks": [{"tool": "prod.egress-allowed", "reason": "Canyon can't read preview's connections right now.", "fix": "review"}]}), True),
                             ("unchecked in preview", with_need({"rank": 6, "kind": "unchecked", "env": "preview", "since": None, "you": True, "ask": [], "version": "v5.0", "count": 1,
-                                                                "checks": [{"tool": "trivy", "reason": "x", "fix": "review"}]}), False)):
+                                                                "checks": [{"tool": "trivy", "reason": "x", "fix": "review"}]}), False),
+                            # failed (#367): why the run failed, and the file a failed start is missing where its facts name one
+                            ("a failed start naming its file", with_need(failed_need), True),
+                            ("a failed build", with_need({k: v for k, v in {**failed_need, "reason": "build"}.items() if k != "file"}), True),
+                            ("a failed run that recorded no reason", with_need({k: v for k, v in failed_need.items() if k not in ("reason", "file")}), True),
+                            ("a failed need with a null reason", with_need({k: v for k, v in {**failed_need, "reason": None}.items() if k != "file"}), False),
+                            ("a failed need saying no version", with_need({k: v for k, v in failed_need.items() if k != "version"}), False),
+                            ("a reason on a need that isn't failed", with_need({**refused, "reason": "start"}), False),
+                            ("a file with no reason", with_need({k: v for k, v in failed_need.items() if k != "reason"}), False),
+                            ("a failed need of a reason no run has", with_need({**failed_need, "reason": "tired"}), False),
+                            ("a failed need of an environment", with_need({**failed_need, "env": "preview"}), False),
+                            ("a failed build naming a file", with_need({**failed_need, "reason": "build"}), False),
+                            ("a file on a need that isn't failed", with_need({**refused, "file": "Procfile"}), False),
+                            ("a failed need naming admins", with_need({**failed_need, "ask": [{"display": "Elena Vasquez", "as": "admin"}]}), False)):
         if accepts(fleet_schema, probe) != ok:
             errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'}")
     ap = load(CONTRACTS / "testdata" / "app-page" / "claims-portal.json")
@@ -1121,6 +1144,9 @@ def seam3_needs():
                                   {"hold": {}, "envs": {"prod": {"state": "stopped"}}}, False),
                                  ("needs out of rank", [{"kind": "blocked", "env": None, "since": None}, {"kind": "secret", "env": None, "since": None}], {}, False),
                                  ("needs in rank", [{"kind": "secret", "env": None, "since": None}], {}, True),
+                                 ("a failed version with no failed need", [], {"latest": {"stage": "failed"}}, False),
+                                 ("a failed version with its failed need", [{"kind": "failed", "env": None, "since": None}], {"latest": {"stage": "failed"}}, True),
+                                 ("a failed need of a version that passed", [{"kind": "failed", "env": None, "since": None}], {"latest": {"stage": "passed"}}, False),
                                  ("a refused need of production ranked as preview's", [{"kind": "refused", "env": "prod", "rank": 7, "since": None}], {}, False)):
         if (not needs_problems("selftest", needs, row)) != ok:
             errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'} by the needs check")
@@ -2395,8 +2421,8 @@ def pipeline_problems(doc, snap):
         out.append("the addition answers a policy row that is not the org's rule")
     if {"project": ap["project"], **ap["request"]} not in [{k: v for k, v in a.items() if k not in ("set_by", "set_at")} for a in row.get("additions", [])]:
         out.append("the addition answers a policy row whose additions do not carry it")
-    if ap["audit"]["project"] != ap["project"] or ap["audit"]["detail"] != {"rule": ap["rule"], **{k: {"before": gates[k], "after": v} for k, v in ap["request"].items()}}:
-        out.append("the app_policy.set row does not name the app and each gate it changed, before and after")
+    if ap["audit"]["project"] != ap["project"] or ap["audit"]["detail"] != {"rule": ap["rule"], "name": org["name"], **{k: {"before": gates[k], "after": v} for k, v in ap["request"].items()}}:
+        out.append("the app_policy.set row does not name the app, the rule by its id and its name (#367), and each gate it changed, before and after")
     if any(w["project"] != ap["project"] for w in ap["response"]["would_block"]):
         out.append("an addition's would_block names another app")
     ns = doc["not_stricter"]
@@ -2440,6 +2466,7 @@ def seam3_pipeline(snap):
                          ("an addition equal to the org's", lambda d: d["app_policy_put"]["request"].update(production="advisory")),
                          ("an addition missing from the row it answers", lambda d: d["app_policy_put"]["response"]["policy"]["additions"][0].update(project="quote-engine")),
                          ("an app_policy.set row naming the org's state after", lambda d: d["app_policy_put"]["audit"]["detail"]["production"].update(after="advisory")),
+                         ("an app_policy.set row naming its rule by the id alone", lambda d: d["app_policy_put"]["audit"]["detail"].pop("name")),
                          ("a not_stricter on a stricter addition", lambda d: d["not_stricter"]["request"].update(state="blocking", production="blocking") or d["not_stricter"].update(rule="deps.known-vuln"))):
         probe = copy.deepcopy(doc)
         mutate(probe)

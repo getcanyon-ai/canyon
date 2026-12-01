@@ -46,8 +46,8 @@
         "response": { "$ref": "#/definitions/apply/properties/response" },
         "audit": { "type": "object", "additionalProperties": false, "required": ["action", "project", "detail"],
                    "properties": { "action": { "const": "app_policy.set" }, "project": { "$ref": "#/definitions/project" },
-                                   "detail": { "type": "object", "additionalProperties": false, "required": ["rule"], "minProperties": 2,
-                                               "properties": { "rule": { "$ref": "#/definitions/ruleId" }, "state": { "$ref": "#/definitions/beforeAfterState" }, "production": { "$ref": "#/definitions/beforeAfterState" } } } } }
+                                   "detail": { "type": "object", "additionalProperties": false, "required": ["rule", "name"], "minProperties": 3,
+                                               "properties": { "rule": { "$ref": "#/definitions/ruleId" }, "name": { "description": "Added 2026-12-01 (#367): the rule's name as the snapshot names it, so the trail never says a rule by its id.", "type": "string", "minLength": 1 }, "state": { "$ref": "#/definitions/beforeAfterState" }, "production": { "$ref": "#/definitions/beforeAfterState" } } } } }
       }
     },
     "not_stricter": {

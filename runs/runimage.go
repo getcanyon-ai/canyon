@@ -59,10 +59,7 @@ func (p *Pipeline) rescanRunImage(ctx context.Context, matched map[string]bool) 
 		return nil, errors.New("runs: no executor configured")
 	}
 	run, err := p.runImageNamed(ctx)
-	if err != nil { // planted fault: a call that fails drops the scan stored, as before #353
-		if _, derr := p.Pool.Exec(ctx, "DELETE FROM run_image_scans"); derr != nil {
-			return nil, errors.Join(err, derr)
-		}
+	if err != nil { // a call that fails is no executor naming no run image: the scan stored stands (#353)
 		return nil, err
 	}
 	digest := RunImageDigest(run)

@@ -98,13 +98,13 @@ type rescanPlan struct {
 
 // rescan is the patch.rescan workflow, one per tick (design/PATCHING.md §3.2). A tick an interval late or
 // more does nothing: the next one is due. Otherwise it drops the scans no image that runs or is kept for
-// a rollback names, and the slices no scan names, and matches each finished scan's covered layers offline on
-// the executor's newest database, each distinct slice once. A scan's new matches are stored together or not
-// at all, and one that did not match them all reads could not check until a later one does. Then it reads
-// and matches the run image GET /builder names (rescanRunImage) while an image runs in a project whose rule
-// is on; asks image.sbom, behind any deploy's, of each such image, of a project whose rule is on, that has no
-// finished scan; and plans patches against the run image's match (planPatches). It answers the slices it
-// matched.
+// a rollback names, and the slices no scan names. Then it reads and matches the run image GET /builder names
+// (rescanRunImage) while an image runs in a project whose rule is on, first, so the fleet's rematches never hold it
+// back (#353); matches each finished scan's covered layers offline on the executor's newest database, each distinct
+// slice once. A scan's new matches are stored together or not at all, and one that did not match them all reads
+// could not check until a later one does. Then it asks image.sbom, behind any deploy's, of each such image, of a
+// project whose rule is on, that has no finished scan; and plans patches against the run image's match
+// (planPatches). It answers the slices it matched.
 func (p *Pipeline) rescan(ctx dbos.Context, tick dbos.ScheduledWorkflowInput) (int, error) {
 	now, err := dbos.RunAsStep(ctx, func(context.Context) (time.Time, error) { return time.Now(), nil }, dbos.WithStepName("now"))
 	if err != nil || now.Sub(tick.ScheduledTime) > cmp.Or(p.RescanEvery, DefaultRescan) {
@@ -154,6 +154,20 @@ func (p *Pipeline) rescan(ctx dbos.Context, tick dbos.ScheduledWorkflowInput) (i
 		return nil
 	}
 	matched, failed := map[string]bool{}, 0
+	// the run image first: a fleet's rematches can run past many intervals, and a run image read at their end was lost
+	// with the tick (#353); the slices it matches the apps' rematches then skip, as they share them
+	if plan.RuleOn {
+		parts, err := dbos.RunAsStep(ctx, func(c context.Context) ([]string, error) { return p.rescanRunImage(c, matched) }, dbos.WithStepName("run image"))
+		switch {
+		case err != nil && (ctx.Err() != nil || errors.Is(err, dbos.ErrWorkflowCancelled)):
+			return 0, err
+		case err != nil:
+			log.Printf("runs: the rescan could not read or match the run image: %v", err)
+		}
+		for _, part := range parts {
+			matched[part] = true
+		}
+	}
 	var first error
 	for _, img := range plan.Match {
 		parts, err := dbos.RunAsStep(ctx, func(c context.Context) ([]string, error) { return p.matchImage(c, img, matched) }, dbos.WithStepName("rematch"))
@@ -171,25 +185,12 @@ func (p *Pipeline) rescan(ctx dbos.Context, tick dbos.ScheduledWorkflowInput) (i
 	if failed > 0 {
 		log.Printf("runs: the rescan could not match %d of %d images: %v", failed, len(plan.Match), first)
 	}
-	if !plan.RuleOn {
-		if err := readFleet(); err != nil {
-			return 0, err
-		}
-		keep(false)
-		return len(matched), nil
-	}
-	parts, err := dbos.RunAsStep(ctx, func(c context.Context) ([]string, error) { return p.rescanRunImage(c, matched) }, dbos.WithStepName("run image"))
-	switch {
-	case err != nil && (ctx.Err() != nil || errors.Is(err, dbos.ErrWorkflowCancelled)):
-		return 0, err
-	case err != nil:
-		log.Printf("runs: the rescan could not read or match the run image: %v", err)
-	}
 	if err := readFleet(); err != nil {
 		return 0, err
 	}
-	for _, part := range parts {
-		matched[part] = true
+	if !plan.RuleOn {
+		keep(false)
+		return len(matched), nil
 	}
 	// its line is planPatches': what it started, and why each other app it read started none (#2575)
 	_, err = dbos.RunAsStep(ctx, func(c context.Context) (int, error) {

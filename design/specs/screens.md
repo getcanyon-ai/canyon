@@ -1021,18 +1021,21 @@ adds under the app's own code: system libraries such as OpenSSL, and the build t
 and start the app.` Under `Preview` and `Production`, each its own region:
 
 - the read's `why`, the server's words, after `✓` when it checked and counts nothing, `✗` in red when it `could not
-  check`, else with no mark (#326); then, when it checked, `Packages listed <ago> · checked against vulnerability data from <ago>`
-  (`scanned_at`, `db_built_at`);
+  check`, else with no mark (#326); but where it counted packages, one sentence in its place: every package it lists,
+  each with a published fix, and how many of them are High or Critical, the go-live check's own count, then what patches them,
+  by the org's `patching`, in D5's words: never that there's nothing to do while it's off (amended 2026-12-01, #366: the `why`'s High count beside the list's
+  every-severity count read as two numbers for one thing); then, when it checked, `Packages listed <ago> · checked
+  against vulnerability data from <ago>` (`scanned_at`, `db_built_at`);
 - each package `patched[]` names, once, `Fixed by Canyon · <name> <from> → <to> · <vulnerability> · <place>`, its
   vulnerabilities joined by `, ` and `<place>` where it was, as below (amended 2026-11-03, #2631);
-- each counted package one card, folded under `<n> packages with known vulnerabilities` (`1 package with known
-  vulnerabilities`), closed until opened (#326), its findings together: its severity, `<name> <version>: <n> known
+- each counted package one card, folded under `List them` (amended 2026-12-01, #366: the count is the sentence's),
+  closed until opened (#326), its findings together: its severity, `<name> <version>: <n> known
   vulnerabilities`, where it is — `system libraries` for the `os` class, `build tools` for `runtime` and `lifecycle`,
   never the class's own name — each `<vulnerability> · fixed in <fixed>` once, however many layers hold the package
   (Go's standard library in two binaries is one card and each vulnerability once, `<n>` counting them), and what fixes
   it: an `os` finding's own fix, and for the build tools `Waits for Canyon's next build tools update` (D5), never the
   buildpack or launcher that brings it. No `Copy for your agent` and no approval: nothing in it is the app's to change;
-- the notes folded under `<n> notes`, each `<name> <version> · <why>` — `no fix published`, `Canyon can't tell what
+- the notes folded under `<n> notes: no fix published, or Canyon can't tell what put it there`, each `<name> <version> · <why>` — `no fix published`, `Canyon can't tell what
   put it there`, `not checked` — and where it is, when Canyon can tell.
 
 An environment the read answers `404` (nothing deployed) or `403` has no region; a read that fails, or does not read

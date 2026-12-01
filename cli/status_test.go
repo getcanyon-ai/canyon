@@ -1513,3 +1513,34 @@ func TestStatusWarnsOfScannerDataAboutToTurnStale(t *testing.T) {
 	(&app{out: &out, render: Render{Format: FormatAI}}).renderStatus("claims-portal", "http://localhost:7777", s, latest, at)
 	wants(t, "status-ai-scanners.txt", out.String())
 }
+
+// A review that failed says why (cli.md §6.1, amended for #367): the status read's failed need in the dashboard's words,
+// lower-cased, in place of the counts a failed run never has; under --format ai after `failed ·`. The status read is
+// the contract's own fixture of a failed start whose buildpacks name the Procfile it lacks.
+func TestStatusSaysWhyAReviewFailed(t *testing.T) {
+	body, err := os.ReadFile(filepath.Join(pkgDir, "..", "contracts", "testdata", "app-page", "starter-site-failed-status.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s statusRead
+	if err := json.Unmarshal(body, &s); err != nil {
+		t.Fatalf("the fixture is not the shape the CLI decodes: %v", err)
+	}
+	s.Access = &teamAccess{Level: "owner"}
+	latest := &runRow{ID: "gr_51a7", Package: "pkg_51a7", State: "failed", StartedAt: "2026-09-02T09:58:02Z", EndedAt: "2026-09-02T10:04:10Z"}
+	var out strings.Builder
+	(&app{out: &out}).renderStatus("starter-site", "http://localhost:7777", s, latest, at)
+	wants(t, "status-failed.txt", out.String())
+	out.Reset()
+	(&app{out: &out, render: Render{Format: FormatAI}}).renderStatus("starter-site", "http://localhost:7777", s, latest, at)
+	wants(t, "status-ai-failed.txt", out.String())
+	for _, c := range []struct{ reason, said string }{{"build", "didn't build"}, {"start", "didn't start"}, {"detect", "Canyon couldn't tell how to build it"},
+		{"no_room", "Canyon ran out of room: deploy again"}, {"error", "Canyon's review stopped: deploy again"}, {"image_gone", "its image is gone: deploy again"}, {"", "its run failed"}} {
+		s.Needs = []statusNeed{{Kind: "failed", Reason: c.reason}}
+		out.Reset()
+		(&app{out: &out}).renderStatus("starter-site", "http://localhost:7777", s, latest, at)
+		if !strings.Contains(out.String(), "✗ failed   "+c.said+"   1h ago\n") {
+			t.Errorf("a %q failure rendered\n%s", c.reason, out.String())
+		}
+	}
+}

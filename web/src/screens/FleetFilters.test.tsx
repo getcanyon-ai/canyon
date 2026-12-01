@@ -184,6 +184,37 @@ describe("the fleet's search and Filter menu", () => {
     await waitFor(() => expect(latest(sent())).toBe("/api/v1/fleet"));
   });
 
+  // A member lands on their own apps (the UX review, 2026-12-01: ~400 rows of apps they can't open), and All apps is
+  // their choice, kept in the address as scope=all, which the server is never sent: all is the key left out.
+  it("opens a member on Your apps, and All apps is theirs to choose", async () => {
+    const member = { banner: "none", viewer: { display: "Tomas Berg", role: "member", github_logins: [], github_link: false } };
+    const sent = server(() => ({ ...golden, ...member }));
+    at("#/fleet");
+    render(<Fleet org="Meridian Insurance" />);
+    expect(await screen.findByText("The apps you own or work on")).toBeDefined();
+    const table = () => sent().filter((url) => url.startsWith("/api/v1/fleet") && !url.includes("needs_you"));
+    await waitFor(() => expect(table().at(-1)).toBe("/api/v1/fleet?scope=team"));
+    expect(window.location.hash).toBe("#/fleet?scope=team");
+    const group = within(screen.getByRole("group", { name: "Which apps" }));
+    expect(group.getByRole("button", { name: "Your apps" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(group.getByRole("button", { name: "All apps" }));
+    await waitFor(() => expect(table().at(-1)).toBe("/api/v1/fleet"));
+    expect(window.location.hash).toBe("#/fleet?scope=all");
+    expect(await screen.findByText("Every app in the org. Counts are for your apps.")).toBeDefined();
+    expect(within(screen.getByRole("group", { name: "Which apps" })).getByRole("button", { name: "All apps" }).getAttribute("aria-pressed")).toBe("true");
+    expect(sent().filter((url) => url.startsWith("/api/v1/fleet") && url.includes("scope=all"))).toEqual([]);
+  });
+
+  // A member with no app of their own has nothing to see under Your apps: they open on All apps, as before.
+  it("opens a member with no app of their own on All apps", async () => {
+    const member = { banner: "none", viewer: { display: "Tomas Berg", role: "member", github_logins: [], github_link: false } };
+    const sent = server(() => ({ ...golden, ...member, stats: { ...golden.stats, apps: 0, passed: 0 } }));
+    at("#/fleet");
+    render(<Fleet org="Meridian Insurance" />);
+    expect(await screen.findByText("Every app in the org. Counts are for your apps.")).toBeDefined();
+    expect(sent().filter((url) => url.includes("scope="))).toEqual([]);
+  });
+
   it("offers your apps only where people sign in", async () => {
     server(() => golden); // the golden is a loopback host: nobody signs in, so nobody holds a grant
     render(<Fleet org="Meridian Insurance" />);

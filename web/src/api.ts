@@ -42,7 +42,7 @@ export const reduced = (row: App | Reduced): row is Reduced => !("latest" in row
 export type TileKey = "secrets_exposed" | "blocked" | "approved" | "never_reviewed" | "unowned" | "failed" | "refused";
 // What needs a person (contracts/routes.md; fleet.schema.json's need): an app's, in the server's order. A kind this
 // dashboard doesn't know is drawn as something that needs a person, never left out.
-export type NeedKind = "held" | "down" | "refused" | "refused_code" | "secret" | "approval" | "blocked" | "unchecked" | "blocked_prod" | "will_refuse"
+export type NeedKind = "held" | "down" | "refused" | "refused_code" | "secret" | "approval" | "blocked" | "unchecked" | "blocked_prod" | "failed" | "will_refuse"
   | "patch" | "access" | "unowned" | "never_reviewed" | "recreate" | "notify_failing" | "licence" | "patching_unlicensed";
 export interface Need {
   kind: string; env: "preview" | "prod" | null; rank: number; since: string | null; you: boolean; ask: { display: string; as: "admin" }[];
@@ -51,6 +51,7 @@ export interface Need {
   asked_by?: Actor; email?: string; level?: "none" | "viewer" | null; code?: string; expires_at?: string; blocks?: boolean; denied?: { destination: string; port: number; allowable: boolean }[];
   network?: "internal" | "open" | "unknown"; via?: "canyon" | "off"; channel?: string; channel_id?: string;
   licence?: "grace" | "lapsed" | "invalid"; grace_until?: string;
+  reason?: string; file?: string; // a failed need's (#367): the run's failure_reason, and the file a failed start is missing
 }
 // A fleet row is the project read plus the newest gate run's id — `null` when no run has looked at it.
 export interface FleetRow extends App { last_run: string | null; warnings?: number; needs?: Need[] }

@@ -121,13 +121,13 @@ describe("the fleet's held rows, by who reads them", () => {
     await waitFor(() => expect(sent()).toEqual([LIFT]));
   });
 
-  // The refused side: a member reading the same apps reduced is offered none of the three, and may ask to join.
+  // The refused side: a member reading the same apps reduced is offered none of the three, and may ask for access.
   it("a member's cards offer no Stop, Hold or Lift", async () => {
     narrow();
     server({ ...responder, viewer: { ...responder.viewer, role: "member" }, apps: responder.apps.map((one) => ({ ...one, hold: undefined, needs: undefined })) });
     await show();
     expect(screen.queryByRole("button", { name: /^(Stop|Hold) production of|^Lift the hold/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Ask to join claims-archive" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Ask for access claims-archive" })).toBeDefined();
   });
 
   // A viewer grant puts nobody on the team: the responder's row is reduced, and the lift is offered.

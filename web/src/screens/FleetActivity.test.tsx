@@ -39,7 +39,7 @@ describe("the fleet's recent activity", () => {
     ];
     expect(said(activity(events, "Meridian", NOW, "claims-portal").lines)).toEqual([
       "Alice Moreau|deployed v1.4 to preview.|Passed · 2 warnings",
-      "Bob Lindqvist|approved a blocking problem.|secrets.client-bundle",
+      "Bob Lindqvist|approved a blocking problem.|", // never the rule's id
     ]);
   });
 
@@ -81,7 +81,7 @@ describe("the fleet's recent activity", () => {
     const { lines } = activity(events, "Meridian", NOW);
     expect(said(lines)).toEqual([
       "Alice Moreau|ran 3 versions of claims-portal. v1.4.2 went to preview.|",
-      "Alice Moreau|shipped claims-portal v1.3.9.|Passed · 2 warnings",
+      "Alice Moreau|sent claims-portal v1.3.9 for review.|Passed · 2 warnings", // never "shipped": it went nowhere (the UX review, 2026-12-01)
     ]);
     expect(lines[0]!.versions!.map((one) => `${one.version} ${one.outcome}`)).toEqual(["v1.4.2 Passed · 2 warnings · in preview", "v1.4.1 Passed · 2 warnings", "v1.4.0 Passed · 2 warnings"]);
   });
@@ -124,7 +124,7 @@ describe("the fleet's recent activity", () => {
     expect(said(activity(events, "Meridian", NOW).lines)).toEqual([
       "Bob Lindqvist|promoted premium-ledger v5.1 to production.|",
       "Bob Lindqvist|promoted premium-ledger v5.1 to production.|",
-      'Bob Lindqvist|approved a blocking problem in premium-ledger.|secrets.client-bundle · "Test key, rotated on 3 Oct" · until 3 Nov',
+      'Bob Lindqvist|approved a blocking problem in premium-ledger.|"Test key, rotated on 3 Oct" · until 3 Nov', // never the rule's id
     ]);
   });
 
@@ -149,6 +149,32 @@ describe("the fleet's recent activity", () => {
       "Alice Moreau|created claims-app (snappy-otter-0fz).|",
       "Alice Moreau|created Expense tracker.|",
       "Alice Moreau|created gone-app-7xq.|", // an app the fleet no longer lists keeps its id
+    ]);
+  });
+
+  // Every line names who acted (the UX review, 2026-12-01): a run Canyon alone wrote, as a patch's, is Canyon's.
+  it("names Canyon on a run only Canyon's steps wrote", () => {
+    const events = [
+      row("09:03", canyon, "deploy preview", { package: "pkg_p", label: "631c59" }, "claims-portal", "gr_p"),
+      row("09:02", canyon, "verdict", { package: "pkg_p", label: "631c59", state: "clean", blocking: 0, warnings: 3 }, "claims-portal", "gr_p"),
+    ];
+    const { lines } = activity(events, "Meridian", NOW);
+    expect(said(lines)).toEqual(["Canyon|deployed claims-portal 631c59 to preview.|Passed · 3 warnings"]);
+    const { container } = render(<ul><Row line={lines[0]!} /></ul>);
+    expect(container.querySelector("p")!.textContent).toBe("Canyon deployed claims-portal 631c59 to preview.");
+  });
+
+  // A rule by its name, never its id (the UX review, 2026-12-01): an app's guardrail row that names none says which app.
+  it("names an app's guardrail by its name, and never by its id", () => {
+    const events = [
+      row("14:01", alice, "app_policy.remove", { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools" }),
+      row("14:00", alice, "app_policy.remove", { rule: "platform.known-vuln" }),
+      row("13:59", alice, "app_policy.set", { rule: "platform.known-vuln", state: { before: "advisory", after: "blocking" } }),
+    ];
+    expect(said(activity(events, "Meridian", NOW).lines)).toEqual([
+      "Alice Moreau|removed claims-portal's guardrail No known-vulnerable system libraries or build tools.|",
+      "Alice Moreau|removed one of claims-portal's guardrails.|",
+      "Alice Moreau|changed one of claims-portal's guardrails.|",
     ]);
   });
 

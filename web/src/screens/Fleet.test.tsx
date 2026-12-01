@@ -116,7 +116,7 @@ describe("the fleet screen", () => {
     expect(names()).toEqual([...golden.apps.map((app) => app.name), "pricing-lab"]);
     const row = rows().find((one) => named(one) === "pricing-lab") as HTMLTableRowElement;
     // what the reader may do about it, said once in its Access cell, never a dash in every column (the UX review)
-    expect([...row.cells].map((one) => one.textContent)).toEqual(["pricing-labTries new premium curves", "", "", "—", "—", "NLNora Lind", "", FLEET.noAccess + FLEET.askToJoin, ""]);
+    expect([...row.cells].map((one) => one.textContent)).toEqual(["pricing-labTries new premium curves", "", "", "—", "—", "NLNora Lind", "", FLEET.noAccess + S.askForAccess, ""]);
     expect(cell("commission-calc", 2)).toBe("Blocked");
     expect(screen.queryByRole("button", { name: "Details for pricing-lab" })).toBeNull();
   });
@@ -130,19 +130,25 @@ describe("the fleet screen", () => {
     await screen.findByText("claims-archive");
     // one line each: the member's place, then how far it is shared (the UX review: it wrapped to four lines)
     expect(["claims-archive", "fnol-intake", "claims-portal", "quote-engine"].map((name) => cell(name, 7)))
-      .toEqual(["Owner · shared with 2", "Contributor · shared with 2", FLEET.readOnly + FLEET.askToJoin, FLEET.noAccess + FLEET.askToJoin]);
+      .toEqual(["Owner · shared with 2", "Contributor · shared with 2", FLEET.readOnly + S.askToJoin, FLEET.noAccess + S.askForAccess]);
   });
 
-  // A row the reader can't open whole asks from where it says so: Ask to join sends the app's access request, and says Asked.
-  it("asks to join an app from its row, once", async () => {
+  // A row the reader can't open whole asks from where it says so, in the words the app page uses (the UX review,
+  // 2026-12-01): Ask for access with no access, Ask to join its team read-only. Both send the app's access request, which
+  // the server files at the asker's level, and say Asked.
+  it("asks for access, or to join its team, from its row, once", async () => {
     const sent = server(() => memberPage);
     render(<Fleet org="Meridian" />);
     await screen.findByText("claims-archive");
     const row = rows().find((one) => named(one) === "quote-engine")!;
-    fireEvent.click(within(row).getByRole("button", { name: `${FLEET.askToJoin} quote-engine` }));
+    fireEvent.click(within(row).getByRole("button", { name: `${S.askForAccess} quote-engine` }));
     expect(await within(row).findByText(FLEET.asked)).toBeDefined();
     expect(sent()).toContain("/api/v1/projects/quote-engine/access-requests");
-    expect(within(row).queryByRole("button", { name: `${FLEET.askToJoin} quote-engine` })).toBeNull();
+    expect(within(row).queryByRole("button", { name: `${S.askForAccess} quote-engine` })).toBeNull();
+    const viewer = rows().find((one) => named(one) === "claims-portal")!;
+    fireEvent.click(within(viewer).getByRole("button", { name: `${S.askToJoin} claims-portal` }));
+    expect(await within(viewer).findByText(FLEET.asked)).toBeDefined();
+    expect(sent()).toContain("/api/v1/projects/claims-portal/access-requests");
   });
 
   // A member's counts are their own apps while the table lists the whole org: the line under the title says both.
@@ -164,6 +170,7 @@ describe("the fleet screen", () => {
 
   it("says a member's counts are their apps' while the table is every app in the org", async () => {
     server(() => memberPage);
+    window.location.hash = "#/fleet?scope=all"; // their choice: they open on their own apps
     render(<Fleet org="Meridian" />);
     expect(await screen.findByText(FLEET.allScopeMember)).toBeDefined();
   });
@@ -483,7 +490,7 @@ describe("the fleet screen", () => {
     expect((await card("fnol-intake")).textContent).toContain("Marcus Bell · Contributor · shared with 2");
     expect((await card("broker-portal")).textContent).toContain(`Preview: sent ${clock("2026-09-02T10:00:00Z")} · not running yet`);
     expect(within(await card("claims-portal")).getByText(FLEET.readOnly)).toBeDefined();
-    expect(within(await card("claims-portal")).getByRole("button", { name: `${FLEET.askToJoin} claims-portal` })).toBeDefined();
+    expect(within(await card("claims-portal")).getByRole("button", { name: `${S.askToJoin} claims-portal` })).toBeDefined();
     expect(within(await card("quote-engine")).getByText(FLEET.noAccess)).toBeDefined();
   });
 
@@ -506,7 +513,7 @@ describe("the fleet screen", () => {
     server(() => ({ ...golden, ...member, apps: [reduced] }));
     render(<Fleet org="Meridian Insurance" />);
     const card = (await screen.findByRole("link", { name: "pricing-lab" })).closest("li") as HTMLElement;
-    expect(card.textContent).toBe(`pricing-labTries new premium curves · Nora Lind${FLEET.noAccess}${FLEET.askToJoin}`); // the reader's level, as the table's Access column
+    expect(card.textContent).toBe(`pricing-labTries new premium curves · Nora Lind${FLEET.noAccess}${S.askForAccess}`); // the reader's level, as the table's Access column
   });
 
   it("offers an admin Assign on an ownerless row off their teams, and a member only Claim", async () => {
@@ -551,7 +558,7 @@ describe("the fleet screen", () => {
   });
 
   // Once the tour's fix passed, the only blocked app is one nothing was deployed from: no strip, and
-  // Needs attention still lists it.
+  // Needs you still lists it.
   it("shows no strip when no blocked app is deployed", async () => {
     const passed = golden.apps.map((app) => (app.id === "claims-portal" && "latest" in app ? { ...app, latest: { ...app.latest, stage: "passed" as const } } : app));
     server(() => ({ ...golden, banner: "loopback", apps: passed }));
@@ -609,7 +616,7 @@ describe("the fleet screen", () => {
     expect(empty.getByRole("link", { name: FLEET.emptyGitHubLink }).getAttribute("href")).toBe("#/settings/github");
     expect(empty.getByRole("link", { name: FLEET.emptyRulesLink }).getAttribute("href")).toBe("#/guardrails");
     unmount();
-    server(() => ({ ...golden, ...member, apps: [], total: 0 }));
+    server(() => ({ ...golden, ...member, apps: [], total: 0, stats: { ...golden.stats, apps: 0, passed: 0 } })); // no apps: none of them theirs
     render(<Fleet org="Meridian Insurance" />);
     const theirs = within(await screen.findByRole("region", { name: FLEET.emptyTitle }));
     expect(theirs.getByText(FLEET.emptyGitHubMember)).toBeDefined();
@@ -695,7 +702,7 @@ describe("the fleet screen", () => {
 // rows needs_you selects, in the server's order, each its fix where the reader may act and who acts where they can't.
 describe("what needs a person, on the fleet", () => {
   const none = { secrets_exposed: 0, blocked: 0, approved: 0, never_reviewed: 0, unowned: 0, failed: 0, refused: 0, needs_you: 0 };
-  const box = () => within(screen.getByRole("region", { name: /^Needs (attention|you)$/ }));
+  const box = () => within(screen.getByRole("region", { name: "Needs you" }));
   const items = () => box().queryAllByRole("listitem").map((one) => one.textContent);
   const app = (id: string, needs: Need[], extra: Partial<FleetRow> = {}) => ({ ...(golden.apps[0] as FleetRow), id, name: id, last_run: `gr_${id}`, needs, ...extra });
   const refused = (over: Partial<Need> = {}): Need => ({ kind: "refused", env: "prod", rank: 3, since: "2026-11-08T09:00:00Z", you: true, ask: [], destination: "api.stripe.com", refusals: 14,
@@ -721,7 +728,7 @@ describe("what needs a person, on the fleet", () => {
   it("lists each need of the rows that need someone, most urgent first", async () => {
     const calls = host(() => golden);
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     await waitFor(() => expect(items()).toEqual([
       "claims-archive is down in production. Its last log lines, on its page, say why. Fix the cause, deploy to preview, then promote.Open the app",
       "claims-portal has a secret in its code. Rotate the key, then upload a fix.Open review",
@@ -742,7 +749,7 @@ describe("what needs a person, on the fleet", () => {
       app("delta", [{ kind: "down", env: "prod", rank: 2, since: null, you: true, ask: [], state: "stopped" }]),
     ] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     const line = (title: string) => box().getByText(title).closest("li")!.textContent;
     expect((await box().findByText("alpha keeps restarting in preview.")).closest("li")!.textContent).toContain("Its last log lines, on its page, say why. Fix the cause, then deploy again.");
     expect(line("beta keeps restarting in production.")).toContain("Its last log lines, on its page, say why. Fix the cause, deploy to preview, then promote.");
@@ -761,12 +768,43 @@ describe("what needs a person, on the fleet", () => {
       app("epsilon", [{ kind: "recreate", env: null, rank: 11, since: null, you: true, ask: [], network: "internal", via: "off" }]),
     ] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect((await box().findByText("alpha is down in preview.")).closest("li")!.textContent).toContain(S.needDownFixPreview);
     expect(box().getByText("beta can't reach db.internal:5432 in production, and nobody can allow it.")).toBeDefined();
     expect(box().getByText(/how gamma calls out/).closest("li")!.textContent).toContain(S.needRecreateUnknownStopped);
     expect(box().getByRole("link", { name: `${S.openSettingsOutbound}: gamma` }).getAttribute("href")).toBe("#/settings/outbound");
     for (const line of ["How it calls out is unknown", "Still goes through Canyon", "v2 can't deploy: 2 checks couldn't finish"]) expect(screen.getByText(line)).toBeDefined();
+  });
+
+  // A failed version is a need, never a silent stage (#367): why it failed by the run's reason, the file a failed start is
+  // missing where the need names one, and Open logs, the run on its page; its row says it short, its chip too.
+  it("says why a version failed, from its line, its row and its chip", async () => {
+    const failed = (version: string, reason?: string, file?: string): Need => ({ kind: "failed", env: null, rank: 6, since: "2026-11-08T09:00:00Z", you: true, ask: [], version,
+      ...(reason === undefined ? {} : { reason }), ...(file === undefined ? {} : { file }) });
+    const stuck = { latest: { package: "pkg_51a7", label: "v0.1", stage: "failed" as const, since: "2026-11-08T09:00:00Z" }, gate_state: "failed" as const, envs: {} };
+    const apps = [["alpha", "start", "Procfile"], ["beta", "build"], ["gamma", "start"], ["delta", "detect"], ["epsilon", "no_room"], ["zeta", "error"], ["eta", "image_gone"], ["theta"]] as const;
+    host(() => ({ ...golden, tiles: { ...none, failed: apps.length, needs_you: apps.length }, apps: apps.map(([id, reason, file], at) => app(id, [failed(`v0.${at + 1}`, reason, file)], stuck)) }));
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByRole("region", { name: "Needs you" });
+    fireEvent.click(await box().findByRole("button", { name: S.needsMore.replace("<n>", "3") }));
+    await waitFor(() => expect(items()).toEqual([
+      "alpha v0.1 didn't start. It needs a Procfile at its root. Add it, then deploy again.Open logs",
+      "beta v0.2 didn't build. Its logs, on its page, say why. Fix the cause, then deploy again.Open logs",
+      "gamma v0.3 didn't start. Its logs, on its page, say why. Fix the cause, then deploy again.Open logs",
+      "Canyon couldn't tell how to build delta v0.4. Its logs, on its page, say why. Fix the cause, then deploy again.Open logs",
+      "Canyon ran out of room for epsilon v0.5. Deploy it again.Open logs",
+      "Canyon's review of zeta v0.6 stopped. Deploy it again.Open logs",
+      "eta v0.7's image is gone. Deploy it again.Open logs",
+      "theta v0.8's run failed. Its logs, on its page, say why. Fix the cause, then deploy again.Open logs",
+    ]));
+    expect(box().getByRole("link", { name: "Open logs: alpha" }).getAttribute("href")).toBe("#/apps/alpha?run=gr_alpha");
+    for (const [name, line, chip] of [["alpha", "Didn't start: it needs a Procfile", "Didn't start"], ["beta", "Didn't build", "Didn't build"], ["gamma", "Didn't start", "Didn't start"],
+      ["delta", "Canyon couldn't tell how to build it", "Failed"], ["epsilon", "Canyon ran out of room: deploy again", "Failed"], ["zeta", "Canyon's review stopped: deploy again", "Failed"],
+      ["eta", "Its image is gone: deploy again", "Failed"], ["theta", "Its run failed", "Failed"]] as const) {
+      const row = rows().find((one) => named(one) === name)!;
+      expect(row.cells[0]!.querySelector("a")!.nextElementSibling!.textContent).toBe(line);
+      expect(row.cells[2]!.textContent).toBe(chip);
+    }
   });
 
   it("orders every line by its rank across apps, then the oldest first", async () => {
@@ -776,7 +814,7 @@ describe("what needs a person, on the fleet", () => {
       app("gamma", [refused({ destination: "hooks.slack.com", since: "2026-11-08T08:00:00Z" })]), // the same rank as alpha's, an hour older
     ] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     await waitFor(() => expect(items().map((line) => line?.split(".")[0])).toEqual(["beta's production is held", "gamma can't reach hooks", "alpha can't reach api", "alpha has no owner"]));
   });
 
@@ -787,7 +825,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, viewer: { ...golden.viewer, role: "admin" }, tiles: { ...none, needs_you: 3 }, apps: [app("alpha", [refused()])],
       org_needs: [failing, { kind: "stuck", env: null, rank: 11, since: null, you: true, ask: [] }] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: "Needs attention" });
+    await screen.findByRole("region", { name: "Needs you" });
     await waitFor(() => expect(items()).toEqual([
       expect.stringMatching(/^alpha can't reach api\.stripe\.com/),
       `Canyon can't post to Risk team. Its webhook stopped working 2 hours ago, so the channel gets nothing from Canyon until an admin sets a new webhook URL.${S.openSettingsNotifications}`,
@@ -803,7 +841,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, viewer: { ...golden.viewer, role: "admin" }, tiles: { ...none, needs_you: 3 }, apps: [],
       org_needs: [licence("grace", { grace_until: "2027-12-14T00:00:00Z" }), licence("lapsed"), licence("invalid")] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: "Needs attention" });
+    await screen.findByRole("region", { name: "Needs you" });
     await waitFor(() => expect(items()).toEqual([
       `Canyon's Enterprise licence ended on 14 Nov 2027. Its features stay unlocked until 14 Dec 2027.${S.licenceNeedOpen}`,
       `${S.licenceNeedLapsed}${S.licenceNeedOpen}`,
@@ -817,7 +855,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, viewer: { ...golden.viewer, role: "admin" }, tiles: { ...none, needs_you: 1 }, apps: [],
       org_needs: [{ kind: "patching_unlicensed", env: null, rank: 11, since: null, you: true, ask: [] }] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: "Needs attention" });
+    await screen.findByRole("region", { name: "Needs you" });
     await waitFor(() => expect(items()).toEqual([`${S.licenceNeedPatching}${S.licenceNeedOpen}`]));
     expect(box().getByRole("link", { name: S.licenceNeedOpen }).getAttribute("href")).toBe("#/settings/licence");
   });
@@ -825,7 +863,7 @@ describe("what needs a person, on the fleet", () => {
   it("says the first need under a row's name, and an environment's refused calls beside what it runs", async () => {
     host(() => ({ ...golden, apps: [app("ux-outbound", [refused(), refused({ destination: "hooks.slack.com" })], { envs: (golden.apps.find((one) => one.id === "premium-ledger") as FleetRow).envs })] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect(await screen.findByText("Can't reach api.stripe.com in production · and 1 more")).toBeDefined();
     expect(cell("ux-outbound", 4)).toContain("2 refused");
   });
@@ -838,7 +876,7 @@ describe("what needs a person, on the fleet", () => {
       app("gamma", [refused()]),
     ] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect((await screen.findByText("No owner")).className).not.toContain("text-critical");
     expect(screen.getByText("Can't reach api.stripe.com in preview").className).toContain("text-amber");
     expect(screen.getByText("Can't reach api.stripe.com in production").className).toContain("text-critical");
@@ -847,16 +885,48 @@ describe("what needs a person, on the fleet", () => {
   it("says one line when nothing needs you, and nothing of a zero", async () => {
     host(() => ({ ...golden, tiles: none, stats: { ...golden.stats, apps: 24, passed: 24 } }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect((await box().findByText(/^Nothing needs you/)).textContent).toBe("Nothing needs you. All 24 apps passed their latest review.");
     expect(box().queryAllByRole("listitem")).toEqual([]);
+  });
+
+  // One app is said as one (the UX review, 2026-12-01: "All 1 app passed their latest review"), and a member's counts are
+  // their own apps, so the line says so.
+  it("says one app passed as one, and a member's as theirs", async () => {
+    const one = { ...golden.stats, apps: 1, passed: 1 };
+    for (const [role, said] of [["admin", "Nothing needs you. The one app passed its latest review."], ["member", "Nothing needs you. Your one app passed its latest review."]] as const) {
+      host(() => ({ ...golden, banner: "none", viewer: { display: "Tomas Berg", role, github_logins: [], github_link: false }, tiles: none, stats: one }));
+      const { unmount: gone } = render(<Fleet org="Meridian Insurance" />);
+      await screen.findByRole("region", { name: "Needs you" });
+      expect((await box().findByText(/^Nothing needs you/)).textContent).toBe(said);
+      gone();
+    }
+    host(() => ({ ...golden, banner: "none", viewer: { display: "Tomas Berg", role: "member", github_logins: [], github_link: false }, tiles: none, stats: { ...golden.stats, apps: 3, passed: 3 } }));
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByRole("region", { name: "Needs you" });
+    expect((await box().findByText(/^Nothing needs you/)).textContent).toBe("Nothing needs you. All 3 of your apps passed their latest review.");
+  });
+
+  // Red once a row (the UX review, 2026-12-01): a blocked row's chip is red, so the line under its name is not.
+  it("draws a blocked row's red once, on its Review chip", async () => {
+    server(() => golden);
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByText("commission-calc");
+    const row = rows().find((one) => named(one) === "commission-calc")!;
+    const line = row.cells[0]!.querySelector("a")!.nextElementSibling!;
+    expect(line.textContent).toMatch(/secret/i);
+    expect(line.className).not.toContain("text-critical");
+    expect(line.className).toContain("text-text-dim");
+    expect(row.cells[2]!.innerHTML).toContain("critical"); // the chip keeps it
+    const down = rows().find((one) => named(one) === "claims-archive")!; // a row whose chip isn't red keeps its line's tone
+    expect(down.cells[0]!.querySelector("a")!.nextElementSibling!.className).toContain("text-critical");
   });
 
   // The fleet read couldn't tell whether some deployments run: a down need may hide among them, so never all clear.
   it("never says nothing needs you while Canyon couldn't check whether deployments run", async () => {
     host(() => ({ ...golden, tiles: none, unchecked: 3 }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect(await box().findByText(S.needsUnchecked.replace("<n>", "3"))).toBeDefined();
     expect(box().queryByText(/Nothing needs you/)).toBeNull();
   });
@@ -866,7 +936,7 @@ describe("what needs a person, on the fleet", () => {
   it("allows a refused call from the list, says so, and undoes it", async () => {
     const calls = host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [refused()])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     const line = await box().findByText("ux-outbound can't reach api.stripe.com in production.");
     expect(line.closest("li")?.textContent).toContain("Nobody has allowed it for production yet, so Canyon refused 14 calls, the last 2 minutes ago. Preview tried to reach it 212 times in the last 30 days.");
     expect(line.closest("li")?.textContent).toContain(S.needAllowWho);
@@ -884,7 +954,7 @@ describe("what needs a person, on the fleet", () => {
     const replica = "canyon-egress-7d9f6c5b8-k2x4q";
     const calls = host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [refused()])] }), { [`PUT ${at}`]: replica, [`DELETE ${at}`]: replica });
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(await box().findByRole("button", { name: "Allow api.stripe.com in production for ux-outbound" }));
     const line = S.gatewayPending.replace("<replica>", replica);
     expect(await box().findByText(line)).toBeDefined();
@@ -904,7 +974,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [refused()])] }), {},
       { [`PUT ${at}`]: new Promise<void>((resolve) => { allowed = resolve; }), [`DELETE ${at}`]: new Promise<void>((resolve) => { undone = resolve; }) });
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(await box().findByRole("button", { name: "Allow api.stripe.com in production for ux-outbound" }));
     expect(await box().findByText("Saving…")).toBeDefined();
     expect(box().queryByRole("button", { name: "Allow api.stripe.com in production for ux-outbound" })).toBeNull();
@@ -918,7 +988,7 @@ describe("what needs a person, on the fleet", () => {
   it("dismisses a refused call from the list, and offers to allow it instead", async () => {
     const calls = host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [refused()])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(await box().findByRole("button", { name: "Dismiss api.stripe.com for ux-outbound" }));
     expect(await box().findByText("Dismissed api.stripe.com in production for ux-outbound. Canyon keeps refusing it there and won't ask about it again.")).toBeDefined();
     expect(calls).toContain("POST /api/v1/projects/ux-outbound/egress/prod/requests/api.stripe.com/dismiss");
@@ -930,7 +1000,7 @@ describe("what needs a person, on the fleet", () => {
   it("keeps Allow on a held production disabled with its reason, and Dismiss working", async () => {
     host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [refused({ held: true })])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect(await box().findByText(S.needAllowHeld)).toBeDefined();
     expect((box().getByRole("button", { name: "Allow" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(box().getByRole("button", { name: "Dismiss api.stripe.com for ux-outbound" }));
@@ -943,7 +1013,7 @@ describe("what needs a person, on the fleet", () => {
     let reads = 0;
     host((query) => (query.get("needs_you") === "true" && ++reads > 1 ? new Promise(() => {}) : { ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [refused()])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(await box().findByRole("button", { name: "Allow api.stripe.com in production for ux-outbound" }));
     expect(await box().findByText(/^Allowed api\.stripe\.com/)).toBeDefined();
     expect(box().queryByText("ux-outbound can't reach api.stripe.com in production.")).toBeNull();
@@ -955,7 +1025,7 @@ describe("what needs a person, on the fleet", () => {
       ? { ok: false, status: 503, json: async () => ({ error: "unavailable", message: "the database didn't answer" }) }
       : { ...golden, tiles: { ...none, needs_you: 3 } }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect(await box().findByText("Canyon couldn't read what needs you: the database didn't answer.")).toBeDefined();
     expect(items()).toEqual(["Canyon couldn't read what needs you: the database didn't answer.Show 3 more"]);
   });
@@ -969,7 +1039,7 @@ describe("what needs a person, on the fleet", () => {
       { kind: "unchecked", env: null, rank: 6, since: hold.at, you: false, ask: [{ display: "Elena Vasquez", as: "admin" }], version: "v1.5", count: 1, checks: [] },
     ], { hold })] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     const held = (await box().findByText("ux-outbound's production is held.")).closest("li")!;
     expect(held.textContent).toContain(`${S.needHeldWho} Admins: Elena Vasquez.`);
     // A blocked version's fix says who approves; a check that couldn't finish names them to whoever can't.
@@ -983,7 +1053,7 @@ describe("what needs a person, on the fleet", () => {
     const hold = { by: { kind: "person" as const, subject: "rhea", display: "Rhea Okafor" }, at: "2026-11-08T09:40:00Z", reason: "Exports claimant SSNs", version: "v1.4" };
     host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [{ kind: "held", env: "prod", rank: 1, since: hold.at, you: true, ask: [] }], { hold })] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(await box().findByRole("button", { name: "Lift the hold on ux-outbound" }));
     expect(screen.getByRole("dialog", { name: S.liftAsk.replace("<app>", "ux-outbound") })).toBeDefined();
   });
@@ -993,7 +1063,7 @@ describe("what needs a person, on the fleet", () => {
     const access = (email: string, display: string): Need => ({ kind: "access", env: null, rank: 9, since: "2026-11-08T09:00:00Z", you: true, ask: [], asked_by: { kind: "person", subject: `sub-${display}`, display }, email });
     const calls = host(() => ({ ...golden, tiles: { ...none, needs_you: 2 }, apps: [app("premium-ledger", [access("tomas@meridian.example", "Tomas Neri"), access("gus@meridian.example", "Gus")])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(await box().findByRole("button", { name: "Add as read-only: Tomas Neri on premium-ledger" }));
     expect(await box().findByText("Added Tomas Neri as read-only. They can open it within about a minute.")).toBeDefined();
     expect(calls).toContain("PUT /api/v1/projects/premium-ledger/access/email/tomas%40meridian.example");
@@ -1009,7 +1079,7 @@ describe("what needs a person, on the fleet", () => {
     const access = (email: string, display: string, level: Need["level"]): Need => ({ kind: "access", env: null, rank: 9, since: "2026-11-08T09:00:00Z", you: true, ask: [], asked_by: { kind: "person", subject: `sub-${display}`, display }, email, level });
     const calls = host(() => ({ ...golden, tiles: { ...none, needs_you: 2 }, apps: [app("premium-ledger", [access("frank@meridian.example", "Frank", "viewer"), access("gus@meridian.example", "Gus", null)])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect((await box().findByText("Frank asked to join premium-ledger's team.")).closest("li")!.textContent).toContain("When they asked, they could open it read-only. Asked ");
     expect(box().getByText("Gus asked for access to premium-ledger.").closest("li")!.textContent).not.toContain("can't open it");
     fireEvent.click(box().getByRole("button", { name: "Add to its team: Frank on premium-ledger" }));
@@ -1025,7 +1095,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("premium-ledger", [{ kind: "access", env: null, rank: 9, since: "2026-11-08T09:00:00Z", you: false, ask: [],
       asked_by: { kind: "person", subject: "sub-gus", display: "Gus" }, email: "gus@meridian.example" }])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect(await box().findByText("Gus asked for access to premium-ledger.")).toBeDefined();
     expect(box().queryByRole("button", { name: /^Add as read-only/ })).toBeNull();
     expect(box().queryByRole("button", { name: /^Dismiss/ })).toBeNull();
@@ -1033,7 +1103,7 @@ describe("what needs a person, on the fleet", () => {
 
   it("offers the one ownerless app its Assign and Claim, under a member's own heading", async () => {
     const orphan = { ...(golden.apps.find((one) => one.id === "quote-engine") as FleetRow), name: "quote-engine" };
-    for (const [role, title, assign, line] of [["member", "Needs you", false, S.needUnownedClaim], ["admin", "Needs attention", true, S.needUnownedClaimAdmin]] as const) {
+    for (const [role, title, assign, line] of [["member", "Needs you", false, S.needUnownedClaim], ["admin", "Needs you", true, S.needUnownedClaimAdmin]] as const) {
       host(() => ({ ...golden, banner: "none", viewer: { display: "Tomas Berg", role, github_logins: [], github_link: false }, tiles: { ...none, needs_you: 1 },
         apps: [{ ...orphan, needs: [{ kind: "unowned", env: null, rank: 10, since: null, you: true, ask: [] }] }] }));
       const { unmount } = render(<Fleet org="Meridian Insurance" />);
@@ -1050,7 +1120,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, banner: "none", viewer: { display: "Elena Vasquez", role: "admin", github_logins: [], github_link: false }, tiles: { ...none, needs_you: 1 },
       apps: [{ ...held, needs: [{ kind: "unowned", env: null, rank: 10, since: null, you: false, ask: [] }] }] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect((await box().findByText("quote-engine has no owner.")).closest("li")!.textContent).toContain(S.needUnownedAssign);
   });
 
@@ -1059,7 +1129,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, banner: "none", viewer: { display: "Tomas Berg", role: "member", github_logins: [], github_link: false }, tiles: { ...none, needs_you: 1 },
       apps: [{ ...held, needs: [{ kind: "unowned", env: null, rank: 10, since: null, you: false, ask: [{ display: "Elena Vasquez", as: "admin" }] }] }] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     const line = (await box().findByText("quote-engine has no owner.")).closest("li")!;
     expect(line.textContent).toContain("Ask an admin to assign an owner. Admins: Elena Vasquez.");
     expect(within(line).queryByRole("button", { name: "Claim quote-engine" })).toBeNull();
@@ -1069,7 +1139,7 @@ describe("what needs a person, on the fleet", () => {
   it("says a kind it doesn't know needs a person, never nothing", async () => {
     host(() => ({ ...golden, tiles: { ...none, needs_you: 1 }, apps: [app("ux-outbound", [{ kind: "quota", env: null, rank: 6, since: null, you: true, ask: [] }])] }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     expect((await box().findByText(S.needUnknown)).closest("li")?.textContent).toBe(`${S.needUnknown}Open the app`);
     expect(screen.getByText("Needs a person")).toBeDefined();
   });
@@ -1079,7 +1149,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, tiles: { ...golden.tiles, needs_you: 99 }, apps: [...golden.apps, app("zeta", [refused(), refused({ destination: "hooks.slack.com" })])] }));
     window.location.hash = "#/fleet?limit=100&stage=passed&page=3";
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByRole("region", { name: /^Needs (attention|you)$/ });
+    await screen.findByRole("region", { name: "Needs you" });
     fireEvent.click(await screen.findByRole("button", { name: "Show 94 more" }));
     expect(screen.getByRole("link", { name: "Show 92 more" }).getAttribute("href")).toBe("#/fleet?limit=100&needs_you=true");
   });

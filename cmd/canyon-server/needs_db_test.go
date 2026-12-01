@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -459,4 +460,65 @@ func fleetIDs(t *testing.T, c *http.Client, url string) []string {
 		ids = append(ids, row.(map[string]any)["id"].(string))
 	}
 	return ids
+}
+
+// A version whose newest run failed is a need, never a silent stage (contracts/routes.md, *What needs a person*, failed;
+// #367): its version and why the run failed, and the file a failed start is missing where the buildpacks it ran name
+// it, as the run read's fix does; on the fleet read and the status read alike, and no extra statement for it.
+func TestAFailedVersionIsANeed(t *testing.T) {
+	pool, ctx, base, dana, _ := needyHost(t)
+	seedNeedy(t, ctx, pool, 1, 4)
+	for _, q := range []string{
+		`DELETE FROM deploys WHERE project_id IN ('app-0001', 'app-0002', 'app-0003', 'app-0004')`, // nothing it runs: its newest run is where it stands
+		`UPDATE runs SET state = 'failed', failure_reason = 'build' WHERE project_id = 'app-0001'`,
+		`UPDATE runs SET state = 'failed', failure_reason = 'start', buildpacks = '[{"id": "paketo-buildpacks/cpython"}, {"id": "paketo-buildpacks/python-start"}]' WHERE project_id = 'app-0002'`,
+		`UPDATE runs SET state = 'failed', failure_reason = 'start', buildpacks = '[{"id": "paketo-buildpacks/python-start"}, {"id": "paketo-buildpacks/procfile"}]' WHERE project_id = 'app-0003'`,
+		`UPDATE runs SET state = 'failed', failure_reason = NULL WHERE project_id = 'app-0004'`, // a run from before reasons were recorded
+	} {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			t.Fatalf("%v\n%s", err, q)
+		}
+	}
+	fleetSchema, statusSchema := contractSchema(t, "fleet.schema.json"), contractSchema(t, "app-page.schema.json#/definitions/status")
+	code, body, _ := do(t, dana, http.MethodGet, base+"/api/v1/fleet?limit=200", "")
+	if code != 200 {
+		t.Fatalf("the fleet read: %d %s", code, lastBody)
+	}
+	validJSON(t, fleetSchema, lastBody)
+	failed := func(needs any) map[string]any {
+		list, _ := needs.([]any)
+		for _, n := range list {
+			if n.(map[string]any)["kind"] == "failed" {
+				return n.(map[string]any)
+			}
+		}
+		return nil
+	}
+	want := map[string]map[string]any{
+		"app-0001": {"kind": "failed", "env": nil, "rank": 6.0, "you": true, "ask": []any{}, "version": "v1.1", "reason": "build"},
+		"app-0002": {"kind": "failed", "env": nil, "rank": 6.0, "you": true, "ask": []any{}, "version": "v1.2", "reason": "start", "file": "Procfile"},
+		"app-0003": {"kind": "failed", "env": nil, "rank": 6.0, "you": true, "ask": []any{}, "version": "v1.3", "reason": "start"}, // a Procfile ran: no file to name
+		"app-0004": {"kind": "failed", "env": nil, "rank": 6.0, "you": true, "ask": []any{}, "version": "v1.4"},
+	}
+	for _, row := range body["apps"].([]any) {
+		app := row.(map[string]any)
+		got := failed(app["needs"])
+		if got != nil {
+			if since, _ := got["since"].(string); since == "" || app["latest"].(map[string]any)["since"] != since {
+				t.Errorf("%s's failed need is since %v, its row's latest since %v", app["id"], got["since"], app["latest"].(map[string]any)["since"])
+			}
+			delete(got, "since")
+		}
+		if w, ok := want[app["id"].(string)]; !ok || app["latest"].(map[string]any)["stage"] != "failed" || !reflect.DeepEqual(got, w) {
+			t.Errorf("%s (stage %v): its failed need %v, want %v", app["id"], app["latest"].(map[string]any)["stage"], got, w)
+		}
+	}
+	code, status, _ := do(t, dana, http.MethodGet, base+"/api/v1/projects/app-0002/status", "")
+	if code != 200 {
+		t.Fatalf("the status read: %d %s", code, lastBody)
+	}
+	validJSON(t, statusSchema, lastBody)
+	if got := failed(status["needs"]); got == nil || got["file"] != "Procfile" || got["reason"] != "start" {
+		t.Errorf("the status read's failed need: %v", status["needs"])
+	}
 }

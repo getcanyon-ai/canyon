@@ -102,6 +102,9 @@ func TestEveryNeedIsTheContracts(t *testing.T) {
 		withAsk(newNeed("blocked", nil, &at, true, map[string]any{"version": "v1.4", "count": 2})),
 		withAsk(newNeed("unchecked", nil, &at, true, map[string]any{"version": "v2.2", "count": 1, "checks": []map[string]any{{"tool": "trivy", "reason": hostReasons[0], "fix": "host"}}})),
 		withAsk(newNeed("blocked_prod", prodNeedEnv, nil, true, map[string]any{"version": "v1.4", "count": nil})),
+		newNeed("failed", nil, &at, true, map[string]any{"version": "v0.1", "reason": "start", "file": "Procfile"}), // #367
+		newNeed("failed", nil, &at, true, map[string]any{"version": "v0.2", "reason": "build"}),
+		newNeed("failed", nil, &at, true, map[string]any{"version": "v0.3"}), // a run that recorded no reason
 		newNeed("will_refuse", prodNeedEnv, nil, true, map[string]any{"version": "v3.3", "blocks": false, "denied": []map[string]any{{"destination": "rates.meridian-partners.com", "port": 8443, "allowable": false}}}),
 		newNeed("patch", prodNeedEnv, &at, true, map[string]any{"version": "v1.3", "code": shown("ABCD2345"), "expires_at": stamp(at)}),
 		newNeed("access", nil, &at, true, map[string]any{"asked_by": actor{Kind: "person", Subject: "sub-priya", Display: "Priya Raman"}, "email": "priya@meridian.example", "level": &viewer}),
@@ -130,6 +133,7 @@ func TestNeedsRunInTheListsOrder(t *testing.T) {
 		newNeed("unowned", nil, nil, true, nil),
 		refused(previewNeedEnv, "hooks.slack.com", early),
 		newNeed("never_reviewed", nil, &early, true, nil),
+		newNeed("failed", nil, &early, true, nil),
 		refused(prodNeedEnv, "b.example", late),
 		newNeed("will_refuse", prodNeedEnv, nil, true, map[string]any{"blocks": true}),
 		refused(prodNeedEnv, "a.example", late),
@@ -142,7 +146,7 @@ func TestNeedsRunInTheListsOrder(t *testing.T) {
 	for _, n := range needs {
 		got = append(got, strings.TrimSpace(n.kind+" "+n.subject+" "+map[bool]string{true: "blocks"}[n.fields["blocks"] == true]))
 	}
-	want := []string{"held", "refused c.example", "refused a.example", "refused b.example", "will_refuse  blocks", "refused hooks.slack.com", "will_refuse",
+	want := []string{"held", "refused c.example", "refused a.example", "refused b.example", "failed", "will_refuse  blocks", "refused hooks.slack.com", "will_refuse",
 		"never_reviewed", "unowned"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the order:\n got %q\nwant %q", got, want)

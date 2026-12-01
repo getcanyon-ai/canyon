@@ -112,7 +112,7 @@ func TestPolicyAppAdditionsAnswerTheGolden(t *testing.T) {
 		t.Fatalf("the delete: %d %s", code, lastBody)
 	}
 	var detail string
-	if err := pool.QueryRow(ctx, "SELECT detail::text FROM audit_events WHERE action = 'app_policy.remove' AND project_id = 'claims-portal'").Scan(&detail); err != nil || detail != `{"rule": "auth.unauthenticated-route"}` {
+	if err := pool.QueryRow(ctx, "SELECT detail::text FROM audit_events WHERE action = 'app_policy.remove' AND project_id = 'claims-portal'").Scan(&detail); err != nil || detail != `{"name": "Every route needs sign-in", "rule": "auth.unauthenticated-route"}` { // its name, never the id alone (#367)
 		t.Fatalf("the app_policy.remove row: %s %v", detail, err)
 	}
 	if code, _, _ := do(t, olive, http.MethodDelete, path, ""); code != 404 || policyOf(t, getPolicies(t, dana, base), "auth.unauthenticated-route")["additions"] != nil {

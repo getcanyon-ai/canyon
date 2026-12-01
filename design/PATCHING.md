@@ -286,11 +286,14 @@ next deploy or tick reads it, and it never passes; and the scans matched longest
 that carries a fix from one that does not (§0.4). Each tick asks `GET /builder` for `run_image`, has the
 executor read that image (contracts/executor.md, *The run image*) while no finished scan of its digest
 is stored, keeps the scan under that digest — no project's — and drops any other run image's. The tick
-reads it before it queues the fleet's reads (above), which take the executor's one image scan at a time
+reads it first, before its rematches and before it queues the fleet's reads (above), which take the executor's one image scan at a time
 back to back (contracts/executor.md) and kept the run image waiting past its 15 minutes (amended
-2026-11-29, #269). Its layers'
+2026-11-29, #269); a fleet's rematches can run past many intervals, and a run image read at their end was lost
+with the tick (amended 2026-12-01, #353). A `GET /builder` that finds no executor — its pod replaced, say —
+is asked again every 10 seconds for 2 minutes, and a call that still fails drops nothing: the scan stored
+stands, and the tick matches no run image. Its layers'
 slices are stored by content beside the apps' and matched each tick as theirs are: a run image's `os`
-slice is the same bytes as the matching slice of each app on it. An executor that names no run image
+slice is the same bytes as the matching slice of each app on it. An executor that answers and names no run image
 drops every run image's scan, and one missing a layer is read again. No finding is made of it; the plan
 alone reads it, only for the digest `GET /builder` answers now, and plans no `rebase` while it is
 missing, did not finish, or its newest match failed or is past the 5 days.

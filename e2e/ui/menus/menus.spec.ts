@@ -129,7 +129,7 @@ for (const [width, height] of WINDOWS) {
 
     // What acts on a grant or an organization is on screen where its row is: never past the edge of a table that scrolls.
     test("who can open an app: its selects and Remove are on screen", async ({ page }) => {
-      await page.goto("/#/apps/claims-portal");
+      await page.goto("/#/apps/claims-portal/access"); // the Access tab (big move B)
       const card = page.getByRole("region", { name: "Access" });
       await card.locator("summary").click();
       await expect(card.getByRole("button", { name: /^Remove / }).first()).toBeVisible();

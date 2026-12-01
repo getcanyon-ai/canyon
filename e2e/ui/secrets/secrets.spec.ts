@@ -16,7 +16,7 @@ test.beforeEach(async ({ context }) => {
   await context.addCookies([{ name, value: env("SECRETS_COOKIE_VALUE"), url: env("E2E_CANYON_URL"), secure: name.startsWith("__"), httpOnly: true, sameSite: "Lax" }]);
 });
 
-const open = async (page: Page) => { await page.goto(`/#/apps/${env("SECRETS_APP")}`); };
+const open = async (page: Page) => { await page.goto(`/#/apps/${env("SECRETS_APP")}/secrets`); }; // the Secrets tab (big move B)
 const section = (page: Page) => page.getByRole("region", { name: "Secrets" });
 const form = (page: Page) => page.getByRole("form", { name: "Set a secret" });
 // The form opens from its button (#102).

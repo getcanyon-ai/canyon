@@ -108,16 +108,16 @@ describe("the go-live checklist", () => {
 
   it("names every package platform.known-vuln counts, each advisory with what fixes it, folded under the row", () => {
     const { container } = render(<Receipt receipt={knownVuln} />);
-    const details = row(container).querySelector("details") as HTMLDetailsElement;
-    expect(details.querySelector("summary")?.textContent).toBe("See the 2 packages");
+    const details = row(container).querySelector("[data-disclosure]") as HTMLElement;
+    expect(details.querySelector("button")?.textContent).toBe("See the 2 packages");
     expect([...details.querySelectorAll("ul ul li")].map((one) => one.textContent)).toEqual([
       "CVE-2026-102276 fixed in 5.0.10, 3.0.7, 2.1.5, 1.1.19", "CVE-2026-102278 fixed in 5.0.11, 3.0.8, 2.1.6, 1.1.20", "CVE-2026-84782 fixed in 3.0.13-0ubuntu3.16"]);
     expect(details.textContent).toContain("brace-expansion 5.0.9");
     expect(details.textContent).toContain("openssl 3.0.13-0ubuntu3.15");
     const [rule] = knownVuln.rules as [ReceiptRead["rules"][number]];
     const one: ReceiptRead = { ...knownVuln, rules: [{ ...rule, packages: rule.packages?.slice(1) ?? [] }] };
-    expect(row(render(<Receipt receipt={one} />).container).querySelector("summary")?.textContent).toBe("See the package");
-    expect(row(render(<Receipt receipt={receipt(false)} />).container).querySelector("details")).toBeNull();
+    expect(row(render(<Receipt receipt={one} />).container).querySelector("[data-disclosure] > button")?.textContent).toBe("See the package");
+    expect(row(render(<Receipt receipt={receipt(false)} />).container).querySelector("[data-disclosure]")).toBeNull();
   });
 
   // The test cluster's patch approval of patch-probe, trimmed (#2579): the row's old name said nowhere where, stdlib nowhere that it
@@ -139,9 +139,9 @@ describe("the go-live checklist", () => {
     const { container } = render(<Receipt receipt={where} />);
     const body = row(container);
     expect(body.textContent).toContain(KNOWN_VULN.where);
-    const details = body.querySelector("details") as HTMLDetailsElement;
-    expect(details.querySelector("summary")?.textContent).toBe("See the 4 packages");
-    const sections = [...details.querySelectorAll("details > div")].map((one) => [one.querySelector("p")?.textContent, ...[...one.querySelectorAll(":scope > ul > li")].map((li) => li.firstChild?.textContent + (li.children[1]?.tagName === "SPAN" ? li.children[1].textContent : ""))]);
+    const details = body.querySelector("[data-disclosure]") as HTMLElement;
+    expect(details.querySelector("button")?.textContent).toBe("See the 4 packages");
+    const sections = [...details.querySelectorAll("[data-disclosure] > div > div")].map((one) => [one.querySelector("p")?.textContent, ...[...one.querySelectorAll(":scope > ul > li")].map((li) => li.firstChild?.textContent + (li.children[1]?.tagName === "SPAN" ? li.children[1].textContent : ""))]);
     expect(sections).toEqual([
       ["No fix from Canyon yet", "libbrotli1 1.1.0-2build2 · in the system libraries"],
       ["Waits for Canyon's next build tools update",
@@ -161,8 +161,8 @@ describe("the go-live checklist", () => {
       { name: "github.com/containerd/containerd/v2", version: "v2.3.3", advisories: [{ id: "CVE-2026-31337", fixed: "2.3.4" }], layers: [{ owner: "lifecycle", class: "lifecycle" }] },
       { name: "libbrotli1", version: "1.1.0-2build2", advisories: [{ id: "CVE-2025-6176", fixed: "1.1.0-2ubuntu0.1" }], layers: [{ owner: "run-image", class: "os" }] },
     ] }] };
-    const details = row(render(<Receipt receipt={node} />).container).querySelector("details") as HTMLDetailsElement;
-    const under = (heading: string) => [...details.querySelectorAll("details > div")].find((one) => one.querySelector("p")?.textContent === heading);
+    const details = row(render(<Receipt receipt={node} />).container).querySelector("[data-disclosure]") as HTMLElement;
+    const under = (heading: string) => [...details.querySelectorAll("[data-disclosure] > div > div")].find((one) => one.querySelector("p")?.textContent === heading);
     const names = (section: Element | undefined) => [...(section?.querySelectorAll(":scope > ul > li") ?? [])].map((li) => li.firstChild?.textContent);
     expect(names(under(KNOWN_VULN.osFix))).toEqual(["libbrotli1 1.1.0-2build2"]);
     expect(names(under(KNOWN_VULN.toolsFix))).toEqual(["tar 7.5.11", "brace-expansion 2.0.2", "github.com/containerd/containerd/v2 v2.3.3"]);
@@ -179,8 +179,8 @@ describe("the go-live checklist", () => {
     [undefined, KNOWN_VULN.osFix],
   ] as const)("heads a system libraries package by preview's patch state: %s", (state, heading) => {
     const patch = state === undefined ? undefined : { state, since: "2026-10-30T09:00:00Z" };
-    const details = row(render(<Receipt receipt={where} patch={patch} />).container).querySelector("details") as HTMLDetailsElement;
-    expect([...details.querySelectorAll("details > div")].map((one) => one.querySelector("p")?.textContent)).toEqual([heading, KNOWN_VULN.toolsFix]);
+    const details = row(render(<Receipt receipt={where} patch={patch} />).container).querySelector("[data-disclosure]") as HTMLElement;
+    expect([...details.querySelectorAll("[data-disclosure] > div > div")].map((one) => one.querySelector("p")?.textContent)).toEqual([heading, KNOWN_VULN.toolsFix]);
   });
 
   // A responder with no grant reads each package as #2300 had it (design/PERMISSIONS.md): no layers, so nothing says what fixes
@@ -188,9 +188,9 @@ describe("the go-live checklist", () => {
   it("groups a receipt with no layers by name alone, under no heading", () => {
     const [rule] = where.rules as [ReceiptRead["rules"][number]];
     const bare: ReceiptRead = { ...where, rules: [{ ...rule, packages: rule.packages?.map(({ name, version, advisories }) => ({ name, version, advisories })) ?? [] }] };
-    const details = row(render(<Receipt receipt={bare} />).container).querySelector("details") as HTMLDetailsElement;
+    const details = row(render(<Receipt receipt={bare} />).container).querySelector("[data-disclosure]") as HTMLElement;
     expect(details.querySelector("p")).toBeNull();
-    expect([...details.querySelectorAll(":scope > div > ul > li")].map((li) => li.firstChild?.textContent)).toEqual(["libbrotli1 1.1.0-2build2", "stdlib v1.26.5, v1.26.8, v1.27.1"]);
+    expect([...details.querySelectorAll(":scope > div > div > ul > li")].map((li) => li.firstChild?.textContent)).toEqual(["libbrotli1 1.1.0-2build2", "stdlib v1.26.5, v1.26.8, v1.27.1"]);
     expect(details.textContent).not.toContain(" · in ");
   });
 
@@ -200,7 +200,7 @@ describe("the go-live checklist", () => {
     const [icon, body] = [...row(container).children] as [Element, Element];
     expect(icon.querySelector("svg")).not.toBeNull();
     expect(body.textContent).toContain("No known-vulnerable system libraries or build tools");
-    expect(body.querySelector("svg")).toBeNull();
+    expect([...body.querySelectorAll("svg")].every((svg) => svg.closest("[data-disclosure]") !== null)).toBe(true); // a fold's chevron is its own (big move B)
   });
 
   // design/EXPERIENCE.md D5 (#2384): platform.known-vuln is beta in v0.2.0, its row marked beside its name; no other row is.
@@ -256,6 +256,7 @@ describe("the go-live checklist", () => {
     for (const role of ["admin", "responder"] as const) {
       const sent: unknown[] = [];
       as(role, async (fingerprints, body) => { sent.push({ fingerprints, ...(body as object) }); });
+      for (const fold of screen.getAllByRole("button", { expanded: false })) fireEvent.click(fold); // its list opens on a click (big move B)
       expect(screen.getAllByRole("button", { name: "Approve with a reason" })).toHaveLength(2); // lodash and left-pad; urllib3 is approved
       fireEvent.click(within(screen.getByText("lodash 4.17.20").closest("li")!).getByRole("button", { name: "Approve with a reason" }));
       fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "  the SDK's own fixture  " } });

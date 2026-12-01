@@ -16,7 +16,7 @@ test.beforeEach(async ({ context }) => {
 });
 
 const fits = async (page: Page, who: string) => {
-  await page.goto(`/#/apps/${env("NARROW_APP")}`);
+  await page.goto(`/#/apps/${env("NARROW_APP")}/review`); // the findings are the Review tab's (big move B); a responder's page has no tabs
   await expect(page.getByRole("heading", { name: /^What blocks/ })).toBeVisible();
   await page.screenshot({ path: `.work/walk/narrow-${who}.png`, fullPage: true });
   for (const width of [390, 360]) { // the two common phone widths: the finding's path alone made the page 362px wide (#107)

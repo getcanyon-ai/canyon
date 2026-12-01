@@ -216,7 +216,7 @@ describe("the Secrets section, at each level", () => {
       "GET /api/v1/projects/claims-portal/status": { body: status },
       [LIST]: { body: listed },
     });
-    render(<RailContext.Provider value={{ org: null, viewer: null, admin }}><App id="claims-portal" auth="oidc" /></RailContext.Provider>);
+    render(<RailContext.Provider value={{ org: null, viewer: null, admin }}><App tab="secrets" id="claims-portal" auth="oidc" /></RailContext.Provider>);
     return sent;
   };
   for (const [who, level, admin] of [["an owner", "owner", false], ["a contributor", "contributor", false], ["an admin", "none", true]] as const) {

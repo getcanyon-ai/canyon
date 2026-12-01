@@ -14,7 +14,7 @@ journey("approve a blocking finding with a reason", {
   steps: [
     {
       name: "open the blocked app",
-      do: async (page, { app }) => { await page.goto(`/#/apps/${app}`); },
+      do: async (page, { app }) => { await page.goto(`/#/apps/${app}/review`); }, // the findings are the Review tab's (big move B)
       see: async (page) => {
         await expect(page.getByRole("main")).toContainText("Blocked");
         await expect(page.getByRole("button", { name: "Approve with a reason", exact: true })).toBeVisible(); // on the finding's own card (#581)

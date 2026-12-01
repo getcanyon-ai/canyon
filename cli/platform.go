@@ -95,7 +95,7 @@ func (a *app) packageLines(r receiptRule) {
 		first := p.Advisories[0]
 		line := fmt.Sprintf("%s %s %s %s fixed in %s", p.label(), p.Version, a.dot(), first.ID, first.Fixed)
 		if more := len(p.Advisories) - 1; more > 0 {
-			line += fmt.Sprintf(" %s and %d more %s", a.dot(), more, map[bool]string{true: "advisory", false: "advisories"}[more == 1])
+			line += fmt.Sprintf(" %s and %d more %s", a.dot(), more, map[bool]string{true: "vulnerability", false: "vulnerabilities"}[more == 1])
 		}
 		for j, l := range wrap(cell(line), proseWidth-8) { // a package's own lines hang under its name
 			a.printf("  %s\n", a.faint(map[bool]string{true: "    ", false: "      "}[j == 0]+l))

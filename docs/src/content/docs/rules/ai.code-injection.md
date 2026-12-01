@@ -4,7 +4,7 @@ title: "No user input reaching commands, files, pages or URLs (AI review)"
 description: "User input reaching commands, files, pages, URLs or code, in the files no scanner rule reads, found by Canyon's AI review."
 ---
 
-`ai.code-injection` · Advisory by default · found by the AI review, when an AI model is set up
+`ai.code-injection` · Warn by default · found by the AI review, when an AI model is set up
 
 ## What it finds
 
@@ -46,9 +46,9 @@ until the code changes or someone approves it.
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Rules.
+An admin can set the rule to Off or Block under Guardrails → Rules.
 
 With this rule Off, or on a Canyon with no AI model, the files no scanner reads are listed as not
-checked under `code.injection`. An admin can't set this rule to Blocking without a model. If the
-model is removed while the rule is Blocking, every deploy carries one blocking finding: "Canyon
+checked under `code.injection`. An admin can't set this rule to Block without a model. If the
+model is removed while the rule is set to Block, every deploy carries one blocking finding: "Canyon
 could not check this package with the AI review".

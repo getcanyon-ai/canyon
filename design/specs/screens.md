@@ -351,12 +351,12 @@ wider, headed `Production approval`.
   waits — each package once by name with its versions joined
   by `, ` and `· in <places>`: `the system libraries` (`run-image`), `the app launcher` (`lifecycle`), `the Go
   version Canyon built the app with` (`app`), else the buildpack's id; Go's standard library (`go_stdlib`) reads `Go's
-  standard library`; each advisory once. A receipt without `layers` (a responder's) groups by name alone, under no
+  standard library`; each vulnerability once. A receipt without `layers` (a responder's) groups by name alone, under no
   heading and with no place. Grouped by package, not by vulnerability: the decision is what to update, and one
   package's vulnerabilities share its fix, where a list by vulnerability repeated each package once per CVE.
 - **The checklist's `deps.known-vuln` row**, here and on the app page (#2610): while it carries `built_app`, folded under
   `See the <n> packages` (`See the package` for one), each package only the built app holds by `<name> <version>`, then each
-  advisory against it, `<id> fixed in <fixed>`, or `<id> · no fix published` where none is, in the receipt's order; an
+  vulnerability against it, `<id> fixed in <fixed>`, or `<id> · no fix published` where none is, in the receipt's order; an
   approved one carries the `approved` chip. To an admin or a responder alone, on the app page, each not yet approved has
   `Approve with a reason`, which opens the finding's approval form (*The approval*: a reason, an expiry 30 days out) and
   files every fingerprint of the package together on the receipt's `promote_run`; nobody else sees it, as the route
@@ -671,7 +671,7 @@ Two columns. Left 62% is the gate. Right 38% is state and the promote decision. 
 │  │ │ MEDIUM  unbounded-refetch      │ │  │    findings open — 2 open  │  │
 │  │ │ ClaimsTable refetches all      │ │  │  ✓ Preview healthy — 14m   │  │
 │  │ │ claims on every keystroke      │ │  │  ✓ App has an owner —      │  │
-│  │ │ Advisory — doesn't block       │ │  │    Dana Whitfield          │  │
+│  │ │ Warning                        │ │  │    Dana Whitfield          │  │
 │  │ └────────────────────────────────┘ │  │  ✓ Stack approved —        │  │
 │  └────────────────────────────────────┘  │    Next.js 15              │  │
 │                                          │                            │  │
@@ -764,7 +764,7 @@ finding and no other, and opens an inline field under the card, not a modal (ame
 `canyonv2-5r11.10`; the checklist's `Approve these 2 problems with a reason →` link is gone, so
 there is one way to approve). A blocking finding is one that blocks before preview, or before
 production — the run read's `blocks_production`, the server's answer, never worked out from the rules
-on the page (#2206) — and that one reads `Doesn't block preview. Blocks going live until it's fixed or approved.` (**amended 2026-11-23**, #102, #145) and
+on the page (#2206) — and that one reads `A warning in preview. Blocks going live until it's fixed or approved.` (**amended 2026-11-23**, #102, #145; **amended 2026-12-01**, #376: it began `Doesn't block preview.`) and
 carries the button too. The button shows only where the run read is `approvable` for the reader: an
 admin, or a responder, who did not start the run (amended 2026-10-12, #2204; design/PERMISSIONS.md) —
 the run shown, the newest or one pinned by `?run=` alike, an older run's or a rollback review's, and
@@ -853,7 +853,7 @@ stood, among what blocks while any of them is not approved and among the rest on
   rule (`deps.known-vuln`), `found by: trivy`, `file:`, `line:`, `findings: <n>, one per CVE:` and a line each, `  - <vulnerability>
   (<severity>): <title> · fixed in <fixed>` — then `suggested fix:` the card's fix line, and the
   steps after the fix every finding's copy ends with.
-- A dependency's advisory finding keeps its own card, with the same location line and its row in
+- A dependency's warning keeps its own card, with the same location line and its row in
   place of its snippet and its why, and, when it carries `fixed`, the fix line for one: `Upgrade
   <name> to <fixed_in> and commit <file>.` A finding whose tool names no dependency is never grouped.
 
@@ -861,12 +861,12 @@ stood, among what blocks while any of them is not approved and among the rest on
 one hand-built query read "2 blocking findings" here and "1 blocking finding" in the CLI). The run
 read numbers each finding's entry (contracts/finding.md, *One problem, one entry*), and the screen
 joins by that number alone: the findings of one entry are one card where the first stood. A
-package's CVEs are the dependency card above, blocking or advisory; one Canyon rule on one line found
+package's CVEs are the dependency card above, a blocking finding or a warning; one Canyon rule on one line found
 by several tools' rules is one finding card, the first finding's title, place and excerpt, its
 `Found by` line naming each tool and how many of their rules agreed (`Found by Opengrep (2 rules)`),
 and its approval acts on every finding of it together. Every count — the headline's `<n> blocking
-findings`, the verdict, the Review cell, `What blocks <version> <n>`, each advisory group's,
-`Doesn't block <n> findings` and the fleet's details panel's headline — counts entries, open while
+findings`, the verdict, the Review cell, `What blocks <version> <n>`, each warning group's,
+`Warnings <n> findings` and the fleet's details panel's headline — counts entries, open while
 any finding of the entry has no approval, so the screen, the CLI and the check run say one number.
 
 Three deliberate frictions: a required free-text reason, an expiry, and naming who will see it. The bypass is legitimate; it is never silent. The name is the signed-in person's, and this form exists only here: `POST /findings/:fingerprint/approve` refuses a CLI session, so a waiver is an act a person performs in Canyon rather than one an agent performs with a person's session (`design/AUTH.md` §4.4). Including this *strengthens* the demo — a gate with no escape hatch reads as a toy that a real org would rip out in week two.
@@ -930,7 +930,7 @@ Three details in that card are load-bearing:
 >
 > **The fix.** Either add `/api/admin/:path*` to the middleware matcher, or call `requireSession()` at the top of the handler. The matcher is the safer of the two — it covers routes nobody's written yet.
 >
-> Violates **Every route needs sign-in** · Advisory — does not block promotion
+> Violates **Every route needs sign-in** · Warn — does not block promotion
 >
 > `[ Copy for your agent ]`  `[ Mark resolved ]`  `[ Approve with a reason ]`
 
@@ -950,7 +950,7 @@ Three details in that card are load-bearing:
 >
 > **The fix.** Debounce to ~250ms, or move the filter server-side. Neither is urgent.
 >
-> **Advisory — this does not block promotion.**
+> **A warning — this does not block promotion.**
 >
 > `[ Copy for your agent ]`  `[ Dismiss ]`
 
@@ -992,14 +992,14 @@ If canyon check still prints RESULT: BLOCKED after two full rounds of fixes,
 stop and show the user the remaining findings. Do not keep looping.
 ```
 
-`blocks`, the required end state, the do-not list and the steps after the fix are the words `canyon check --ai` prints for the same finding, so an agent gets one instruction whichever surface it was copied from. A finding that does not block copies `blocks: no`, a required end state of "Not required. This severity does not block deployment.", and no do-not list. The column and the source line stay on the command line.
+`blocks`, the required end state, the do-not list and the steps after the fix are the words `canyon check --ai` prints for the same finding, so an agent gets one instruction whichever surface it was copied from. A finding that does not block copies `blocks: no`, a required end state of "Not required: it's a warning.", and no do-not list. The column and the source line stay on the command line.
 
 A version that passed its review and then didn't build, or didn't stay up, offers the same button in its headline
 (amended 2026-11-24, #191). It copies the block `canyon deploy` prints an agent for that run (cli.md §5.3, *A failed run
 opens `CANYON REVIEW — RESULT: FAILED`*), word for word: `app:`, `env:`, `host:`, `gate run:`, the review line,
 `reason:`, `outcome:`, the page's own last lines under `LAST LINES` and D5's line that they come from the app, and the
 reason's `NEXT STEPS`. It leaves out what the run read doesn't carry, the run's start time and a path left unpacked, and
-the advisories, which the page lists beside it. After the block, the line every copy ends with: `If it still fails
+the warnings, which the page lists beside it. After the block, the line every copy ends with: `If it still fails
 after two full rounds of fixes, stop and show the user these lines. Do not keep looping.` A run Canyon itself failed
 offers none: its next step is to tell a person.
 
@@ -1161,7 +1161,7 @@ On `clean`, the cards animate out (stagger 40ms, fade + 4px rise) and the panel 
 > **Gate clean**
 > 0 findings · pkg 7d3e8f · 9.8s
 >
-> 2 findings resolved · 1 advisory dismissed
+> 2 findings resolved · 1 warning dismissed
 > `View what changed →`
 
 "2 findings resolved" — resolved, not approved. The word is doing governance work.
@@ -1374,10 +1374,10 @@ Two screens. Both are proof, not features.
 
 09:33  ● You                Promoted claims-portal to production — pkg 7d3e8f
 09:32  ⬡ Canyon             Reviewed claims-portal @ 7d3e8f: clean,
-                            0 blocking, 0 advisory                               view →
+                            0 blocking, 0 warnings                               view →
 09:31  ◆ Dana's agent       Pushed pkg 7d3e8f for claims-portal · Claude Code · 2 files
 09:12  ⬡ Canyon             Reviewed claims-portal @ 4a91c2: blocked,
-                            2 blocking, 1 advisory                               view →
+                            2 blocking, 1 warning                                view →
 09:11  ◆ Dana's agent       Pushed pkg 4a91c2 for claims-portal · Claude Code
 08:02  ● Priya Raman        Deployed adjuster-notes to production — pkg c1f440
                             no review on record                                  ▲
@@ -1417,22 +1417,22 @@ Export: `CSV` · `JSON` · `Copy link to this view`. One line, no configuration 
 Rules                                           Meridian Insurance
 
 ┌──────────────────────────────────────────────────────────────────────┐
-│ No secrets in the code                                [ Blocking ▾ ] │
+│ No secrets in the code                                [ Block ▾ ]    │
 │ API keys and tokens must not be committed anywhere in the code.      │
-│ Blocking in production · advisory in preview                          │
+│ Block in production · Warn in preview                                 │
 │ Catching 2 apps today — claims-portal, commission-calc          view →│
 ├──────────────────────────────────────────────────────────────────────┤
-│ Every route needs sign-in                             [ Advisory ▾ ] │
+│ Every route needs sign-in                             [ Warn ▾ ]     │
 │ Every route needs a session check, including API routes.             │
-│ Advisory everywhere — findings raised, nothing blocked                │
-│ Would catch 3 apps if set to Blocking                           view →│
+│ Warn everywhere — findings raised, nothing blocked                    │
+│ Would catch 3 apps if set to Block                              view →│
 ├──────────────────────────────────────────────────────────────────────┤
-│ Approved stacks only                                  [ Advisory ▾ ] │
+│ Approved stacks only                                  [ Warn ▾ ]     │
 │ New apps use Next.js, FastAPI, or SvelteKit. Meridian has 6           │
 │ frameworks in production today.                                       │
 │ 2 exceptions · 1 expires in 12 days                             view →│
 ├──────────────────────────────────────────────────────────────────────┤
-│ Production needs a passing review                      [ Blocking ▾ ] │
+│ Production needs a passing review                      [ Block ▾ ]    │
 │ An app reaches production only with zero critical or high findings,   │
 │ and only when a person clicks promote.                                │
 │ Blocked 1 promotion today                                       view →│
@@ -1445,17 +1445,17 @@ Rules                                           Meridian Insurance
 
 **Approvers of a push must link GitHub** (#2342) is a row before preview, below the rules, not a rule: it gates who approves, not what passes. One switch, `Off` · `On`, saved as it is changed, off by default; with it on, a GitHub push's blocking finding is approved only by an admin or a responder who linked their GitHub account (design/PERMISSIONS.md). The app page tells an approver who linked none why they can't approve it, and links to *Link GitHub account* while the host can link one; where it can't (the fleet's `viewer.github_link` false), it says so and names Settings › GitHub instead, never a link that ends on the route's `409` (#2351).
 
-**Three states per policy: `Off` · `Advisory` · `Blocking`.** Three states, not a boolean, because "raise it but don't stop anyone" is how every real org adopts a rule — and it's how a platform engineer gets a policy past their VP.
+**Three states per policy: `Off` · `Warn` · `Block`** (the API's `off`, `advisory` and `blocking`; **amended 2026-12-01**, #376: they read Advisory and Blocking). Three states, not a boolean, because "raise it but don't stop anyone" is how every real org adopts a rule — and it's how a platform engineer gets a policy past their VP.
 
-**The impact preview is the reason this screen exists.** Each rule is one row in each gate it is in, with one control there, a segmented `Off · Advisory · Blocking`. Choosing a state does not apply it; the row previews what it would block today, in its *Affects today* column — `3 apps could not reach preview today: adjuster-notes, quote-engine, renewal-reminder` before preview, `could not promote today` before production and `could not reach preview or production today` for both (#330), past five apps the first five then ` and <n> more` and `Show all <n>`, which names them all in place, so the question's buttons stay in view (**amended 2026-11-29**, #327), or `No app is affected today.` (before any change, the column says the same of the rule at its own state, **amended 2026-10-04**, #1450), or, where the preview can't say (**amended 2026-11-23**, #145), `Canyon checks this rule when an app is promoted, so it can't say which apps this affects.` for a rule judged only at the promotion, `Canyon can't tell yet whether this affects 2 apps: their latest review ran while this rule was Off. No other app is affected today.` where apps' latest review ran with the rule off, whether it is Off now or was saved Advisory since, and after the apps it would hold, `Canyon can't tell yet whether this affects 1 more app: its latest review ran while this rule was Off.`, the server naming those apps (contracts/routes.md, the policies row's `unchecked`; **amended 2026-11-27**, #155), `Advisory warns and blocks no app.` for one made advisory, and `Canyon doesn't check which apps this lets through.` for one made looser — and the change asks first, under its row (D16; **amended 2026-11-29**, #277, in place of one save bar for the page), one rule at a time: another rule's control puts the first back.
+**The impact preview is the reason this screen exists.** Each rule is one row in each gate it is in, with one control there, a segmented `Off · Warn · Block`. Choosing a state does not apply it; the row previews what it would block today, in its *Affects today* column — `3 apps could not reach preview today: adjuster-notes, quote-engine, renewal-reminder` before preview, `could not promote today` before production and `could not reach preview or production today` for both (#330), past five apps the first five then ` and <n> more` and `Show all <n>`, which names them all in place, so the question's buttons stay in view (**amended 2026-11-29**, #327), or `No app is affected today.` (before any change, the column says the same of the rule at its own state, **amended 2026-10-04**, #1450), or, where the preview can't say (**amended 2026-11-23**, #145), `Canyon checks this rule when an app is promoted, so it can't say which apps this affects.` for a rule judged only at the promotion, `Canyon can't tell yet whether this affects 2 apps: their latest review ran while this rule was Off. No other app is affected today.` where apps' latest review ran with the rule off, whether it is Off now or was saved at Warn since, and after the apps it would hold, `Canyon can't tell yet whether this affects 1 more app: its latest review ran while this rule was Off.`, the server naming those apps (contracts/routes.md, the policies row's `unchecked`; **amended 2026-11-27**, #155), `A rule set to Warn blocks no app.` for one set to Warn, and `Canyon doesn't check which apps this lets through.` for one made looser — and the change asks first, under its row (D16; **amended 2026-11-29**, #277, in place of one save bar for the page), one rule at a time: another rule's control puts the first back.
 
 > **Change Every route needs sign-in?**
 >
-> Every route needs sign-in, Advisory → Blocking
+> Every route needs sign-in, Warn → Block
 >
 > 3 apps could not reach preview today: adjuster-notes, quote-engine, renewal-reminder
 >
-> Apps with these findings will be able to reach preview. *(when a change stops a gate blocking — never Advisory to Off, which held no app back (#363); `production`, or `preview and production`, as the gates it stops blocking are)*
+> Apps with these findings will be able to reach preview. *(when a change stops a gate blocking — never Warn to Off, which held no app back (#363); `production`, or `preview and production`, as the gates it stops blocking are)*
 >
 > Apps already in preview keep running: rules gate deploys, never running apps. *(when a change tightens; before production `Apps already in production keep running: rules gate promotion, never running apps.`, and for both gates `Apps already running keep running: rules gate deploys and promotion, never running apps.`)*
 >
@@ -1628,7 +1628,7 @@ Blocked — 1
 Shipped — 3
   broker-dashboard  → production  06:02  clean  Priya's agent
   fnol-intake       → preview     04:41  clean  Marcus's agent
-  policy-lookup     → preview     23:55  1 medium (advisory)  Marcus's agent
+  policy-lookup     → preview     23:55  1 medium (warning)   Marcus's agent
 ```
 
 **"Needs you" is first and it is small.** Everything Canyon could decide by itself, it decided. The two things on the list genuinely require a human — an approval and an expired exception. If this section is routinely long, the policies are wrong, and that's a signal worth designing for rather than hiding.
@@ -1683,7 +1683,7 @@ Below the fold, one honest table: `What changed` — the 8 apps, with their day-
 
 **Emotional beat:** *"this is the day the tool pays for itself."* It's also the moment the fleet inventory — boring for 59 days — becomes the most valuable thing they own.
 
-**Layout:** Advisories land as a banner on the fleet and open a dedicated incident view.
+**Layout:** Vulnerabilities land as a banner on the fleet and open a dedicated incident view.
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
@@ -1728,7 +1728,7 @@ Not affected — 5 apps
 
 Timeline persists in the audit trail as a single linked incident. Six weeks later, when someone asks "how fast did we patch that," the answer is a URL.
 
-**Not on this screen:** a CVE database browser, a vulnerability feed configuration UI, severity scoring calculators, an SBOM viewer, a "risk score." One advisory, the affected apps, the fix, done.
+**Not on this screen:** a CVE database browser, a vulnerability feed configuration UI, severity scoring calculators, an SBOM viewer, a "risk score." One vulnerability, the affected apps, the fix, done.
 
 ---
 
@@ -1742,7 +1742,7 @@ Enforceable rules, not vibes:
 2. **Never the word "violation," "non-compliant," "forbidden," or "failed."** Say what's true: `Blocked by 2 findings.`
 3. **One sentence of why, always, and it names the real consequence.** "This key can charge cards and issue refunds on Meridian's live Stripe account" — not "secrets should not be exposed."
 4. **Give the fix, and where there are two, pick one and say why.**
-5. **Say when something doesn't matter.** "Neither is urgent." "Advisory — this does not block promotion." A reviewer who only ever escalates is one you learn to ignore.
+5. **Say when something doesn't matter.** "Neither is urgent." "A warning — this does not block promotion." A reviewer who only ever escalates is one you learn to ignore.
 6. **Say the thing the fix doesn't cover.** "Fixing the code doesn't un-leak the key. Rotate it."
 7. **No exclamation marks. No emoji in findings.** The severity chip carries the alarm; the prose stays level.
 8. **The org owns the rule, Canyon enforces it.** "Meridian requires a passing review" — not "Canyon blocked this."

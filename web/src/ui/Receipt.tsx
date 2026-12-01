@@ -77,7 +77,7 @@ export function Receipt({ receipt, framed = false, patch, approveBuiltApp, refus
               {BETA.includes(rule.id) && <Chip tone="beta">{S.beta}</Chip>}
               <span className="basis-full text-text-dim">{rule.id === "prod.egress-allowed" && !rule.passed && refusing(refuses, S.needWillRefuseAllowable).length > 0 ? refusing(refuses, S.needWillRefuseAllowable).join(" ") : rule.why}</span>
               {rule.id === "platform.known-vuln" && (rule.packages !== undefined || (rule.notes ?? 0) > 0) && <span className="basis-full text-text-dim">{KNOWN_VULN.where}</span>}
-              {!rule.passed && !rule.blocks && rule.unset === undefined && <Chip tone="advisory">advisory</Chip>}
+              {!rule.passed && !rule.blocks && rule.unset === undefined && <Chip tone="advisory">warning</Chip>}
               {rule.packages !== undefined && <Packages packages={rule.packages} patching={patch?.state === "planned"} />}
               {rule.built_app !== undefined && <BuiltApp packages={rule.built_app} approve={approveBuiltApp} />}
             </div>

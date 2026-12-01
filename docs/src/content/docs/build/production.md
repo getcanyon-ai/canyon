@@ -40,15 +40,15 @@ canyon status
       a person promotes, or an agent they ask, signed in as them
   · Approved stacks only
       no approved stacks set
-  ! Every app has an owner             advisory
+  ! Every app has an owner             warning
       no owner has claimed this app
 
   Open in Canyon http://localhost:7777/#/apps/amber-gecko-w4g
 ```
 
-Out of the box, two checks are Blocking: they stop the promotion until they pass.
+Out of the box, two checks are set to Block: they stop the promotion until they pass.
 [Production needs a passing review](/rules/prod.clean-gate/) and
-[A person promotes](/rules/prod.human-approval/). Two are Advisory: they show on the list and stop
+[A person promotes](/rules/prod.human-approval/). Two are set to Warn: they show on the list and stop
 nothing. [Approved stacks only](/rules/stack.blessed/) and
 [Every app has an owner](/rules/owner.required/). Your org decides which block, and can place other
 rules before production too; those show up in the same list

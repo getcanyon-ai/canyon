@@ -18,7 +18,7 @@ export const POLICY_MEANING: Record<string, string> = {
   "prod.clean-gate": "Only versions that passed review reach production.",
   "prod.human-approval": "A person promotes, or their agent from the CLI. The switch above can have a person approve each promotion in the dashboard.",
   "auth.unauthenticated-route": "App routes anyone can reach without signing in.",
-  "deps.known-vuln": "Packages with published security advisories.",
+  "deps.known-vuln": "Packages with published vulnerabilities.",
   "stack.blessed": "Apps built on a stack the org approved.",
   "owner.required": "Someone who gets asked when it breaks.",
   "perf.unbounded-refetch": "Lists that read everything again on every keystroke.",

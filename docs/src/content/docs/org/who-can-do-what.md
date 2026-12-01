@@ -198,7 +198,7 @@ Only an admin changes these. A member, at any level on any app, is refused and t
 ask. A coding agent on an admin's CLI sign-in can change them too, except where this list says
 otherwise:
 
-- Set rules and scanners to Off, Advisory or Blocking, and write custom rules. Dashboard only while
+- Set rules and scanners to Off, Warn or Block, and write custom rules. Dashboard only while
   production approval is on.
 - Change the approved buildpacks or the design system, or use **Set up with Canyon**. Dashboard only
   while production approval is on.

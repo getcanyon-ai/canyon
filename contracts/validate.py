@@ -4062,9 +4062,9 @@ def d2_rules():
     section = text.split("## D2 ")[1].split("## D3 ")[0]
     rows = {}
     for line in section.splitlines():
-        m = re.match(r"^\|\s*(?:\*\(meta\)\*\s*)?`([a-z.-]+)`\s*\|\s*([^|]+?)\s*\|\s*(Blocking|Advisory|Off)\b", line)
-        if m:
-            rows[m.group(1)] = (m.group(2), m.group(3).lower())
+        m = re.match(r"^\|\s*(?:\*\(meta\)\*\s*)?`([a-z.-]+)`\s*\|\s*([^|]+?)\s*\|\s*(Block|Warn|Off)\b", line)
+        if m:  # D2 says the words people read (#376); the snapshot holds the API's
+            rows[m.group(1)] = (m.group(2), {"Block": "blocking", "Warn": "advisory", "Off": "off"}[m.group(3)])
     return rows
 
 
@@ -4626,7 +4626,7 @@ def built_app_read(doc, approved=frozenset()):
         return False, cut(f"{len(order)} known-vulnerable packages are in {v}'s built app, but its review didn't see them: {name} {version} and {len(order) - 1} more"), listing
     advisories = counted[order[0]][1]
     if len(advisories) > 1:
-        fix = f"{len(advisories)} advisories are published against it"
+        fix = f"{len(advisories)} vulnerabilities are published against it"
     else:
         vid, fixed = next(iter(advisories.items()))
         fix = f"{fixed} {'fix' if ', ' in fixed else 'fixes'} it" if fixed else f"no fix is published for {vid}"

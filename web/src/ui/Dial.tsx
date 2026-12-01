@@ -5,8 +5,8 @@ import { POLICY_STATE as WORD } from "../strings";
 const STATES: PolicyState[] = ["off", "advisory", "blocking"];
 const ON: Record<PolicyState, string> = { off: "bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--color-border-strong)]", advisory: "bg-amber-dim text-amber", blocking: "bg-critical-dim text-critical" };
 
-// A rule's one control (the redesign: "one row per policy, one control each"): Off, Advisory or
-// Blocking as one segmented choice, a radio group under the rule's name. A reader who cannot change
+// A rule's one control (the redesign: "one row per policy, one control each"): Off, Warn or
+// Block as one segmented choice, a radio group under the rule's name. A reader who cannot change
 // it sees the same three words with the one in force marked, and nothing to press.
 export function Dial({ name, value, change }: { name: string; value: PolicyState; change?: (state: PolicyState) => void }) {
   const group = useId(); // two rules may share a name, never a radio group

@@ -4,7 +4,7 @@ title: "No secrets in the code"
 description: "A credential written into the app's source, found by gitleaks before anything is built."
 ---
 
-`secrets.client-bundle` · Blocking by default · found by gitleaks
+`secrets.client-bundle` · Block by default · found by gitleaks
 
 ## What it finds
 
@@ -67,7 +67,7 @@ Moving the value into a `.env` file, a comment, a config file or a client-side v
 A `gitleaks:allow` comment doesn't silence it: Canyon tells gitleaks to ignore those comments.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Advisory or Off under Guardrails → Rules.
+An admin can set the rule to Warn or Off under Guardrails → Rules.
 
 gitleaks runs only while [Gitleaks' findings](/rules/sarif.gitleaks/) (`sarif.gitleaks`) is
-Advisory or Blocking. Set to Off, nothing checks this rule, and the review says so.
+Warn or Block. Set to Off, nothing checks this rule, and the review says so.

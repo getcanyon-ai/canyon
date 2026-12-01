@@ -28,7 +28,7 @@ Every row is one of three kinds. The **Kind** filter names them:
 - **Access**: sign-ins, sign-outs, refused sign-ins, requests Canyon refused, and reads of an app's
   logs.
 - **Outcomes**: what came of the work:
-  - each review's result, with its blocking and advisory counts;
+  - each review's result, with its blocking and warning counts;
   - builds that failed, apps that didn't stay up, apps this Canyon can't build, and builds the
     cluster had no room for;
   - deploys to preview, and databases made ready;

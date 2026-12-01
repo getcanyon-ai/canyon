@@ -25,7 +25,7 @@ On top of plain SARIF, every result has:
 - `locations`: exactly one, with a full region (start and end line and column, in code points) and the code as a snippet of at most 400 characters. A secret in it is masked, with `••••` in place of its middle.
 - `partialFingerprints["canyon/v1"]`: the finding's identity across runs, `f_` and 64 hex characters. An approval matches on it.
 - `properties.canyon.severity`: `critical`, `high`, `medium` or `low`.
-- `properties.canyon.blocks`: whether this finding stops a deploy to preview. A rule set to Blocking stops its high and critical findings, except Checkov's Dockerfile checks. Promotion to production has rules of its own.
+- `properties.canyon.blocks`: whether this finding stops a deploy to preview. A rule set to Block stops its high and critical findings, except Checkov's Dockerfile checks. Promotion to production has rules of its own.
 - `properties.canyon.title`, `problem`, `fix`: the headline, why it matters, and how to fix it. This is what the person or the coding agent reads.
 - `properties.canyon.policy_name`: the rule's name, such as *No hand-built SQL from user input*.
 - `properties.canyon.required_end_state`, `do_not`: what the code must do afterwards, and the workarounds that only bring the finding back. Always on a finding that blocks, and on some others.
@@ -105,5 +105,5 @@ the code, not that it is complete.
   from its own copy of the upload and ignores the tool's snippets and fingerprints. A result marked
   as suppressed, or pointing outside the uploaded files, is dropped and counted; a report that
   isn't valid is refused whole, with the reason.
-- **What blocks:** the five built-in tools' rules start as Advisory. An admin decides whether each
+- **What blocks:** the five built-in tools' rules start at Warn. An admin decides whether each
   one blocks, the same as for Canyon's own rules ([Set guardrails](/org/guardrails/)).

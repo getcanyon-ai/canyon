@@ -26,10 +26,10 @@ const COMMUNITY = { repo: "https://github.com/Software-Improvement-Group/opengre
 // row). Each is set up here; what its findings do is its rule's row on Rules, as every rule's is (#277).
 type List = "skip_paths" | "frameworks" | "skip_checks";
 const TOOLS: { id: string; name: string; about: string; lists: List[] }[] = [
-  { id: "trivy", name: "Trivy", about: "Packages with known advisories, and misconfiguration", lists: ["skip_paths"] },
+  { id: "trivy", name: "Trivy", about: "Packages with known vulnerabilities, and misconfiguration", lists: ["skip_paths"] },
   { id: "opengrep", name: "Opengrep", about: "Injection, unsafe calls and other code patterns", lists: ["skip_paths"] },
   { id: "eslint", name: "ESLint", about: "Security rules for JavaScript and TypeScript", lists: ["skip_paths"] },
-  { id: "grype", name: "Grype", about: "Packages with known advisories", lists: ["skip_paths"] },
+  { id: "grype", name: "Grype", about: "Packages with known vulnerabilities", lists: ["skip_paths"] },
   { id: "checkov", name: "Checkov", about: "Dockerfiles, Kubernetes and Terraform", lists: ["frameworks", "skip_checks", "skip_paths"] },
 ];
 export const SCANNER_RULES = TOOLS.map((tool) => `sarif.${tool.id}`);

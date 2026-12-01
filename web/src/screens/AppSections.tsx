@@ -164,7 +164,7 @@ export function AppSections({ project, envs, refreshed }: { project: AppRead; en
         )}
         {tab === "Reviews" && (
           <Listed
-            columns={["Version", "Result", "Blocking", "Advisory", "Started by", "When"]}
+            columns={["Version", "Result", "Blocks", "Warnings", "Started by", "When"]}
             read={(cursor) => {
               if (cursor === null) reviewed.current.clear(); // the list read again from its start
               return listRuns(project.id, cursor).then((read) => ({

@@ -20,14 +20,14 @@ It has four pages, and opens on the first:
 - **Agent instructions:** what coding agents are told, and the stacks and design system they are told
   to use.
 
-## Off, Advisory, Blocking
+## Off, Warn, Block
 
 A **rule** is one thing Canyon checks, such as "No secrets in the code". Each problem a rule finds
 is a **finding**, rated critical, high, medium or low. Every rule has one of three states:
 
 - **Off**: the rule isn't checked.
-- **Advisory**: its findings are shown, and stop nothing.
-- **Blocking**: its high and critical findings stop the version, at the place in the pipeline where
+- **Warn**: its findings are shown, and stop nothing.
+- **Block**: its high and critical findings stop the version, at the place in the pipeline where
   the rule sits. The go-live rules, which check the version rather than its code, stop it whenever
   they don't pass.
 
@@ -66,9 +66,9 @@ Production ("people promote"). A rule is checked in one of two places, or both:
 ```diagram kind=flow title="Where a rule is checked: before preview, before production, or both, and who may let a blocked version through"
 steps:
   - {who: Upload, icon: agent, what: "`canyon deploy`, or a GitHub push"}
-  - {who: Canyon, icon: canyon, tone: canyon, step: 1, what: Before preview, more: "Runs on every check and deploy. A Blocking check keeps the version out of preview."}
+  - {who: Canyon, icon: canyon, tone: canyon, step: 1, what: Before preview, more: "Runs on every check and deploy. A rule set to Block keeps the version out of preview."}
   - paths:
-      - label: A Blocking check finds something
+      - label: A rule set to Block finds something
         tone: blocked
         steps:
           - {who: Canyon, tone: blocked, what: Nothing is built, more: "The version that was running keeps running."}
@@ -78,15 +78,15 @@ steps:
         tone: passed
         steps:
           - {who: Preview, icon: passed, tone: passed, step: 2, what: Running in preview, more: Agents deploy here.}
-          - {who: Canyon, icon: canyon, tone: canyon, step: 3, what: Before production, more: "Checked when a person clicks Promote. A Blocking check keeps the button disabled."}
+          - {who: Canyon, icon: canyon, tone: canyon, step: 3, what: Before production, more: "Checked when a person clicks Promote. A rule set to Block keeps the button disabled."}
           - {who: A person, icon: person, tone: person, step: 4, what: Promotes it, more: "Where the org turns on production approval, a promotion an agent asks for waits for a person to approve it in the dashboard."}
           - {who: Production, icon: canyon, tone: canyon, step: 5, what: "The same image, production's secrets", more: "Rules never stop an app that is already in production."}
 ```
 
 
-- **Before preview**: "Runs on every check and deploy. A Blocking check keeps the version out of
+- **Before preview**: "Runs on every check and deploy. A rule set to Block keeps the version out of
   preview."
-- **Before production**: "Checked when a person clicks Promote. A Blocking check keeps the button
+- **Before production**: "Checked when a person clicks Promote. A rule set to Block keeps the button
   disabled."
 
 To also check a rule before production, tick "Also before production" under its control before
@@ -108,8 +108,8 @@ Six rules only ever run before production, because they are about going live. Th
 
 ### The rules Canyon ships
 
-<a class="dark:sl-hidden" href="/screens/guardrails-policies-light.webp"><img src="/screens/guardrails-policies-light.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Advisory or Blocking control and an Also before production box, and what it would stop today, such as “9 apps could not reach preview today”, naming five and how many more." width="1056" loading="lazy"></a>
-<a class="light:sl-hidden" href="/screens/guardrails-policies-dark.webp"><img src="/screens/guardrails-policies-dark.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Advisory or Blocking control and an Also before production box, and what it would stop today, such as “9 apps could not reach preview today”, naming five and how many more." width="1056" loading="lazy"></a>
+<a class="dark:sl-hidden" href="/screens/guardrails-policies-light.webp"><img src="/screens/guardrails-policies-light.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Warn or Block control and an Also before production box, and what it would stop today, such as “9 apps could not reach preview today”, naming five and how many more." width="1056" loading="lazy"></a>
+<a class="light:sl-hidden" href="/screens/guardrails-policies-dark.webp"><img src="/screens/guardrails-policies-dark.webp" alt="Guardrails → Rules: the Before preview gate, each rule with an Off, Warn or Block control and an Also before production box, and what it would stop today, such as “9 apps could not reach preview today”, naming five and how many more." width="1056" loading="lazy"></a>
 
 Rules lists every rule Canyon ships, each with its page under [Rules](/rules/):
 
@@ -126,8 +126,8 @@ Rules lists every rule Canyon ships, each with its page under [Rules](/rules/):
   [`auth.unauthenticated-route`](/rules/auth.unauthenticated-route/) and
   [`perf.unbounded-refetch`](/rules/perf.unbounded-refetch/).
 - **The org's design system:** [`design.org-system`](/rules/design.org-system/).
-- **Runtimes past their support date:** [`stack.runtime-supported`](/rules/stack.runtime-supported/), advisory
-  out of the box.
+- **Runtimes past their support date:** [`stack.runtime-supported`](/rules/stack.runtime-supported/), set to
+  Warn out of the box.
 - **The scanners' findings:** one rule for each tool on [Scanners](#scanners), such as "Trivy's
   findings".
 - **The go-live checks** (above).
@@ -135,7 +135,7 @@ Rules lists every rule Canyon ships, each with its page under [Rules](/rules/):
 One row has no control: "Files Canyon can't read". When a scanner can't open a file, or can't
 finish, the version gets a blocking finding, until it is [approved](/build/fix-or-approve/#approve-it-instead).
 
-On a Canyon with no AI model, a rule the AI review checks can't be set to Blocking, or placed before
+On a Canyon with no AI model, a rule the AI review checks can't be set to Block, or placed before
 production. Canyon says why when you try.
 
 ## Custom rules
@@ -148,7 +148,7 @@ Canyon reads of an app decides the rule, and by Canyon's AI otherwise."
    letters and hyphens.
 3. Say in plain words what Canyon should check. Describe one problem, and what counts and what
    doesn't.
-4. Save it. It starts Off, with a row before preview like every rule. Set it to Advisory first, to see
+4. Save it. It starts Off, with a row before preview like every rule. Set it to Warn first, to see
    what it finds before it blocks anything.
 
 A Canyon takes up to 20 custom rules.
@@ -236,7 +236,7 @@ them under each gate, folded under "Added by apps", each a dashed row: the rule,
 ## Scanners
 
 "Canyon runs these tools itself on every review, on this host." Scanners sets each tool up; what its
-findings do is its rule's row on Rules, which each tool links to, such as "Its findings: Advisory, set
+findings do is its rule's row on Rules, which each tool links to, such as "Its findings: Warn, set
 on Rules". Each has a "Configure" button:
 
 - **Trivy**: known-vulnerable dependencies and infrastructure config. Its rule is
@@ -244,7 +244,7 @@ on Rules". Each has a "Configure" button:
 - **Opengrep**: code patterns such as SQL injection. Its rule is
   [`sarif.opengrep`](/rules/sarif.opengrep/).
 - **ESLint**: JavaScript and TypeScript patterns. Its rule is [`sarif.eslint`](/rules/sarif.eslint/).
-- **Grype**: packages with known advisories. It isn't on out of the box: an admin adds it here,
+- **Grype**: packages with known vulnerabilities. It isn't on out of the box: an admin adds it here,
   choosing what its findings do, and it starts Off. Its findings stay under its own rule, [`sarif.grype`](/rules/sarif.grype/).
 - **Checkov**: infrastructure config. Its rule is [`sarif.checkov`](/rules/sarif.checkov/).
 
@@ -252,7 +252,7 @@ When a scanner's vulnerability data is about to go stale, or has, a line above t
 reviews can't check with that tool until Canyon refreshes it.
 
 Under Configure, the "Canyon runs" box turns the tool on or off. Canyon runs it only while its
-rule is Advisory or Blocking. Every tool takes paths to skip. A skipped path is never scanned, so a
+rule is set to Warn or Block. Every tool takes paths to skip. A skipped path is never scanned, so a
 pattern like `**` makes the tool find nothing. Checkov also takes frameworks and checks to skip,
 and Trivy which of its scans to run.
 

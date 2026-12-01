@@ -131,7 +131,7 @@ export function forAgent(finding: FindingRead, app: string, also: FindingRead[] 
     fix,
   ];
   if (carried_from !== undefined) parts.push(`earlier review:\n  ${CARRIED_FOR_AGENT.split("\n").join("\n  ")}`);
-  const end = blocks ? required_end_state : "Not required. This severity does not block deployment.";
+  const end = blocks ? required_end_state : "Not required: it's a warning.";
   if (end !== undefined) parts.push(`required end state:\n  ${end.split("\n").join("\n  ")}`);
   if (playbook !== undefined) parts.push(`then:\n  ${playbookStep(playbook)}`);
   if (blocks && do_not !== undefined) parts.push(`do not:\n${do_not.map((move) => `  - ${move}\n`).join("")}  Each of these produces the same finding on the next run.`);
@@ -229,7 +229,7 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
       {approval !== undefined
         ? <Chip tone="approved">{`approved by ${actorName(approval.approved_by)} until ${shortDate(approval.expires_at)}`}</Chip>
         : unread ? <Chip tone="blocks">couldn't finish</Chip>
-        : blocks ? <Chip tone="blocks">blocks</Chip> : atProduction ? <Chip tone="blocks">{S.blocksLive}</Chip> : <Chip tone="advisory">{S.doesntBlock}</Chip>}
+        : blocks ? <Chip tone="blocks">blocks</Chip> : atProduction ? <Chip tone="blocks">{S.blocksLive}</Chip> : <Chip tone="advisory">{S.warning}</Chip>}
       {!unread && <Chip tone={quiet ? "advisory" : severity}>{capital(severity)}</Chip>}
       {carried_from !== undefined && <Chip tone="advisory">{CARRIED}</Chip>}
       <span className="text-lg font-semibold wrap-anywhere">{secret ? heading : <Titled text={heading} />}</span>

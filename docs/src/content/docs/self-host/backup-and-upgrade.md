@@ -410,7 +410,7 @@ The upgrade doesn't carry the old approvals across:
 
 - **Every approval of a blocking finding made before the upgrade stops counting.** Those findings
   read unapproved again on the app's page, in the go-live checks, on the GitHub check and on the
-  next deploy. Approvals of findings that don't block are kept while they stay advisory. A deploy
+  next deploy. Approvals of findings that don't block are kept while they stay warnings. A deploy
   that was under way when the server stopped reads its approvals again before it deploys, and stops
   if they no longer count.
 - **Each one is approved again**, in the dashboard, by someone that rule allows.

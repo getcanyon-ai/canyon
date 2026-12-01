@@ -54,7 +54,7 @@ The "⋯" button ("More actions") holds "Take preview offline", "Take production
 the app's owners and admins, "Rename…" and "Delete app…". For security responders and admins it also
 holds "Stop production". Further down the page:
 
-- **Review**: what blocks comes first. What doesn't block waits behind "Doesn't block". See
+- **Review**: what blocks comes first. Warnings wait, folded, under "Warnings". See
   [Fix or approve a finding](/build/fix-or-approve/).
 - **Go-live checks** for the version in preview: the rules checked before production, with
   **Promote**. Promote stays disabled while a check blocks. See [Get to production](/build/production/).

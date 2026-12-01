@@ -206,7 +206,7 @@ func parseBlocks(text string) []*block {
 		case strings.HasPrefix(line, "blocking: "): // a recap read alone: the output's head was cut by a tail
 			rule, at, _ := strings.Cut(strings.TrimPrefix(line, "blocking: "), " · ")
 			b.Blocking = append(b.Blocking, rule+" ("+at+")")
-		case strings.HasPrefix(line, "advisory "):
+		case strings.HasPrefix(line, "warning "), strings.HasPrefix(line, "advisory "): // a CLI before #376 said advisory
 			if _, rest, ok := strings.Cut(line, ": "); ok {
 				rule, at, _ := strings.Cut(rest, " at ")
 				b.Advisory = append(b.Advisory, rule+" ("+at+")")

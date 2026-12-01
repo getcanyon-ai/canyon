@@ -8,18 +8,18 @@ code is right as it is, [have the finding approved](#approve-it-instead).
 
 Every `canyon deploy` runs a **review** before anything is built: Canyon's scanners, and its AI
 review when an AI model is set up, read the code. Each problem they report is a **finding**, and
-each finding names the **rule** it breaks. Your org sets each rule to Off, Advisory or Blocking
+each finding names the **rule** it breaks. Your org sets each rule to Off, Warn or Block
 ([Set guardrails](/org/guardrails/)), and can do so separately for the two places a rule is
-checked: before preview and before production. When a rule that is Blocking before preview finds a
+checked: before preview and before production. When a rule that is set to Block before preview finds a
 high or critical problem, that finding is a **blocking finding**: nothing is built and nothing is
-deployed. A rule that is Blocking only before production lets the version reach preview and stops
+deployed. A rule that is set to Block only before production lets the version reach preview and stops
 its promotion instead ([below](#approve-it-instead)). The output says what to change, where, and
 which rule asked for it.
 
 ```diagram kind=flow title="A blocked deploy: fix the code, or have someone approve the finding"
 steps:
   - {who: Your coding agent, icon: agent, what: "`canyon deploy`", more: The review runs before anything is built.}
-  - {who: Canyon, icon: blocked, tone: blocked, what: "Blocked: nothing is built", more: "A rule that is Blocking before preview found a high or critical problem."}
+  - {who: Canyon, icon: blocked, tone: blocked, what: "Blocked: nothing is built", more: "A rule that is set to Block before preview found a high or critical problem."}
   - paths:
       - label: The code is wrong
         steps:
@@ -172,7 +172,7 @@ marks the lines left out. The demo runs without sign-in, so the approver reads `
   finding doesn't end the approval: if the same finding comes back before that date, it's still
   covered. After that date the finding blocks again.
 - **Some findings block only production.** A rule can be placed to block before production instead
-  of before preview. Its finding reads **advisory before preview · blocks before production**: the
+  of before preview. Its finding reads **Blocks going live**: the
   version reaches preview, and the finding must be fixed or approved the same way before the app
   can be promoted ([Get to production](/build/production/)).
 - **Fixed needs no approval.** A new version is reviewed from scratch; if its review finds nothing

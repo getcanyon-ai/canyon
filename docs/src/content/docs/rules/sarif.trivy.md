@@ -4,7 +4,7 @@ title: "Trivy's findings"
 description: "Trivy's results that no Canyon rule maps, and the switch that decides whether Trivy runs."
 ---
 
-`sarif.trivy` · Advisory by default · found by Trivy
+`sarif.trivy` · Warn by default · found by Trivy
 
 ## What it finds
 
@@ -21,7 +21,7 @@ Trivy runs its vulnerability and misconfiguration scans by default. An admin cho
 Vulnerabilities, Misconfiguration and Secrets, under Guardrails → Scanners → Trivy → Configure.
 
 This rule's state also decides whether Trivy runs at all: Canyon runs it only while this rule is
-Advisory or Blocking, and while **Canyon runs Trivy** is ticked under Configure.
+Warn or Block, and while **Canyon runs Trivy** is ticked under Configure.
 
 ## Why it matters
 
@@ -42,7 +42,7 @@ Canyon gives Trivy no ignore file, so a `.trivyignore` doesn't silence a finding
 paths to skip under Configure.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Blocking, or to Off under Guardrails → Scanners, which also stops Trivy: then nothing checks
+An admin can set the rule to Block, or to Off under Guardrails → Scanners, which also stops Trivy: then nothing checks
 `deps.known-vuln`, and the review says so.
 
 If Trivy can't finish, for example because its vulnerability database is over 5 days old or couldn't

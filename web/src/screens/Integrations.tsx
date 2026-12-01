@@ -5,6 +5,7 @@ import { getChannels, putChannel, removeChannel, said, testChannel, type Channel
 import { S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { Age, ago } from "../ui/Age";
+import { EmptyState } from "../ui/EmptyState";
 import { Button, buttonClass } from "../ui/Button";
 
 const LABEL = "mt-3 mb-1 block text-md font-semibold text-text-dim";
@@ -37,7 +38,7 @@ export function IntegrationsSettings() {
       <p className={NOTE}>{S.integrationsNote}</p>
       {failure !== null && <p role="alert" className="text-base text-critical">{failure}</p>}
       {status !== null && <p role="status" className="text-base text-text">{status}</p>}
-      {channels.length === 0 ? <p className="text-base text-text-dim">{S.integrationsNone}</p> : (
+      {channels.length === 0 ? <EmptyState>{S.integrationsNone}</EmptyState> : (
         <ul className="max-w-[880px] rounded-[10px] border border-border bg-surface">
           {channels.map((one) => editing !== "new" && editing?.id === one.id
             ? <li key={one.id} className="border-b border-border px-4 py-3 last:border-b-0"><ChannelForm channel={one} taken={[]} done={done} cancel={() => setEditing(null)} /></li>

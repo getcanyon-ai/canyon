@@ -375,7 +375,13 @@ are deliberately not what authentication waits for.
 What stays true here: on a host that has been onboarded, A0 is the first screen. The organisation's
 settings live under **Settings** (amended 2026-10-02, redesign #1401, #1348; they were under
 Guardrails), as pages, each its own address, named for what a person comes to it for (renamed 2026-11-29, #277),
-and each section of typed values its own Save (D16): **General** (`#/settings/general`, the name, and whether a
+under three headings in a column beside the page, a strip that scrolls sideways on a phone (amended 2026-12-01, big move
+C): **You** — **Sign-ins** (`#/settings/sign-ins`: *Signed in now*, the reader's sessions with Disconnect, everyone's
+to an admin) and **GitHub account** (`#/settings/github-account`: the accounts the reader linked, or why to link one and
+`Link GitHub account`, or that this Canyon has no GitHub to link; the rail's foot names none) —; **Organization** —
+General, People, **Database sessions** (`#/settings/database-sessions`, out of Hosting), Notifications, Outbound calls
+and Patching —; and **This Canyon** — Hosting, GitHub, Licence and Telemetry. A heading with no page for the reader
+isn't shown; bare `#/settings` opens General. Each section of typed values has its own Save (D16): **General** (`#/settings/general`, the name, and whether a
 model is set up for AI review), **People** (`#/settings/people`: who may sign in,
 who administers Canyon, the security responders — to an admin alone, since the read answers their
 keys to nobody else: `Security responders can stop any app's production and approve its blocking
@@ -386,16 +392,16 @@ deploy and promote it, its read-only members can only open it, and only an admin
 blocking finding.` (amended 2026-12-01, wave 1), and an address list's
 *Add* puts the cursor in the row it adds, a field wide enough for a whole address (amended 2026-10-15,
 #2258) — and the groups claim; on a host with sign-in off, one line saying so and no
-form), **Agents** (`#/settings/agents`: *Connect an agent*, then *Signed in now*, the sessions list),
-**Hosting** (`#/settings/hosting`, *How people reach apps*: the front door, whose Save asks first on a door already
-saved when who signs people in or the address shape changes for every app (#324), then whether people may open
-database sessions), **Patching** (`#/settings/patching`, below), **GitHub**, **Outbound calls**
+form), **Hosting** (`#/settings/hosting`, where apps run, then *How people reach apps*: the front door, whose Save
+asks first on a door already saved when who signs people in or the address shape changes for every app (#324)),
+**Patching** (`#/settings/patching`, below), **GitHub**, **Outbound calls**
 (`#/settings/outbound`), **Notifications** (`#/settings/notifications`, the chat channels), **Telemetry** and
 **Licence**. Patching, GitHub, Notifications, Telemetry and Licence are an admin's alone: a member sees no tab
 for them, and one who follows a link reads whose it is. The tabs were Organization (`#/settings/organisation`),
 People & sign-in, Agents, App hosting, AI review (`#/settings/ai`), GitHub, Outbound, Integrations
 (`#/settings/integrations`), Telemetry, Licence and Databases (`#/settings/databases`): each old address is
-replaced by its tab's now, its query kept, so Back has no step that moves on. A key the environment pins is
+replaced by its page's now, its query kept, so Back has no step that moves on — Agents (`#/settings/agents`) by
+*Connect an agent* (`#/connect`), the rail's own page since big move C, and Databases by Database sessions. A key the environment pins is
 shown with its variable and never sent, and each section's Save sends only what changed. Every control saves as
 design/EXPERIENCE.md D16 says (amended 2026-11-28): a choice as it is made, or after its question when it
 changes what apps can do, typed values with their section's Save, and leaving with typing not saved asks
@@ -1050,11 +1056,12 @@ responder with no grant never read it, nor see the card (the reduced page reads 
 
 ### Connect an agent (design/specs/mcp.md §12)
 
-On Settings › Agents (`#/settings/agents`), directly above the sessions list, so an agent is connected and
-disconnected in one place, on a tab every member finds by name; People keeps the forms that set who signs
-in (amended 2026-11-23, getcanyon-ai/canyon#99 and its review). The laptop part and the cloud part are each a card, the laptop's first, and
+The rail's own page, **Connect an agent** (`#/connect`), every role's, between Audit and Settings (amended
+2026-12-01, big move C: it was Settings › Agents' (`#/settings/agents`, which now lands here), above the sessions list,
+which is Settings › Sign-ins now and is linked from the line under the heading; amended 2026-11-23,
+getcanyon-ai/canyon#99 and its review). The laptop part and the cloud part are each a card, the laptop's first, and
 every line to run has its own `Copy` (`Copied`). Titled `Connect an agent`, then `Give your coding agents Canyon's tools. An agent acts as the person who
-connects it, and each one you connect is listed under Signed in now, where you can disconnect it.`
+connects it, and each one you connect is listed under Settings › Sign-ins, where you can disconnect it.`
 
 Two parts, the same for every member (amended 2026-11-21: the laptop is the CLI, the cloud the address, and the address
 is never offered for a laptop):

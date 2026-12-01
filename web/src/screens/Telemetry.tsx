@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { getTelemetry, putTelemetry, said, type TelemetryState } from "../api";
 import { S } from "../strings";
 import { ago } from "../ui/Age";
-import { Button } from "../ui/Button";
+import { AskFirst } from "../ui/AskFirst";
+import { Switch } from "../ui/Switch";
 import { useSaveChoice } from "../ui/Saved";
 
 // Telemetry (#2807; contracts/routes.md, Telemetry): Settings › Telemetry, an admin's alone: a member's screen never asks
@@ -42,10 +43,11 @@ export function TelemetrySettings() {
   const [state, setState] = useState<TelemetryState | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const turn = useSaveChoice(); // a choice: it saves as it is made, and says so (D16)
+  const [asking, setAsking] = useState(false);
   const load = () => getTelemetry().then(setState, (err: unknown) => setFailure(said(err)));
   useEffect(() => { void load(); }, []);
   if (state === null) return failure === null ? null : <p className="text-base text-critical">{failure}</p>;
-  const set = (enabled: boolean) => void turn.save(() => putTelemetry(enabled).then(setState));
+  const set = (enabled: boolean) => void turn.save(() => putTelemetry(enabled).then(setState)).then(() => setAsking(false));
   const canTurnOn = !state.enabled && (state.off_because === "admin" || state.off_because === "unreachable");
   return (
     <section aria-label="Telemetry" className="grid gap-3">
@@ -54,22 +56,31 @@ export function TelemetrySettings() {
         <p className="text-md text-text-dim">{S.telemetrySummary}</p>
         <p className="text-md text-text-dim">{state.last_sent_at === null ? S.telemetryNotSent : S.telemetryLastSent.replace("<when>", () => ago(state.last_sent_at))}</p>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {/* A choice, drawn as a button, never a ghost that reads as text (#332). */}
-        {state.enabled && <Button variant="secondary" size="sm" onClick={() => set(false)}>{S.telemetryTurnOff}</Button>}
-        {canTurnOn && <Button variant="secondary" size="sm" onClick={() => set(true)}>{S.telemetryTurnOn}</Button>}
-      </div>
-      {turn.line()}
-      <div className={CARD}>
-        <p className="text-md text-text-dim">{S.telemetryNext}</p>
-        <Report sent={state.report} />
-      </div>
-      {state.last_sent_at !== null && state.last_report !== null && (
-        <div className={CARD}>
-          <p className="text-md text-text-dim">{S.telemetryLast.replace("<when>", () => ago(state.last_sent_at))}</p>
-          <Report sent={state.last_report} />
-        </div>
+      {/* A switch, drawn as a control, never as text (#332; big move C): off saves as it is turned, on asks first. It can't be
+          turned on where the server's configuration turns telemetry off. The answer asked shows while its question is open. */}
+      <div><Switch label="Telemetry" on={asking || state.enabled} disabled={asking || turn.sending || (!state.enabled && !canTurnOn)}
+        onChange={(to) => { turn.clear(); if (to) setAsking(true); else set(false); }} /></div>
+      {/* Turning it on sends counts out of this host, so it asks first, saying what starts; turning it off saves on click (D16). */}
+      {asking && (
+        <AskFirst question={S.telemetryOnAsk} yes={S.telemetryTurnOn} busy={turn.sending} onYes={() => set(true)} onNo={() => setAsking(false)}>
+          <p className="text-md">{S.telemetryOnMeans}</p>
+        </AskFirst>
       )}
+      {turn.line()}
+      {/* The reports themselves, folded under the summary that says what they hold (big move C). */}
+      <details className="grid gap-3">
+        <summary className="cursor-pointer text-md text-link">{S.telemetryShow}</summary>
+        <div className={`${CARD} mt-3`}>
+          <p className="text-md text-text-dim">{S.telemetryNext}</p>
+          <Report sent={state.report} />
+        </div>
+        {state.last_sent_at !== null && state.last_report !== null && (
+          <div className={`${CARD} mt-3`}>
+            <p className="text-md text-text-dim">{S.telemetryLast.replace("<when>", () => ago(state.last_sent_at))}</p>
+            <Report sent={state.last_report} />
+          </div>
+        )}
+      </details>
       <p className="text-md text-text-dim"><a className="text-link" href={FIELDS}>{S.telemetryFields}</a></p>
     </section>
   );

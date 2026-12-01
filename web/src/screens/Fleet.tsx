@@ -156,7 +156,7 @@ function Stats({ stats, admin }: { stats: FleetStats; admin: boolean }) {
       {cells.map((cell) => (
         <div key={cell.label} className="grid content-start gap-0.5 border-l border-border px-4 py-3 first:border-l-0 max-[860px]:nth-[3]:border-l-0 max-[860px]:nth-[n+3]:border-t">
           <dt className="text-md font-medium text-text-dim">{cell.label}</dt>
-          <dd className="tnum text-title font-semibold tracking-tight">{cell.value}{cell.of !== undefined && <small className="text-base font-medium text-text-dim"> of {cell.of}</small>}</dd>
+          <dd className="tnum font-display text-2xl font-semibold tracking-tight">{cell.value}{cell.of !== undefined && <small className="font-sans text-base font-medium text-text-dim"> of {cell.of}</small>}</dd>
           <dd className="text-md text-text-dim">{cell.more}</dd>
         </div>
       ))}

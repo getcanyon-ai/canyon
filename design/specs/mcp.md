@@ -151,7 +151,7 @@ Canyon follows the MCP authorization specification: `/mcp` is an OAuth 2.1 prote
   - expiring as a CLI session does.
   - It is a person's session, so a tool acts as that person: `kind: person`, recorded under their name (AUTH.md §4.4).
   - `dashboard_required` refuses it, as it refuses a CLI session.
-- **Revoking.** A client's sign-out ends its session through `POST /oauth/revoke` (RFC 7009; design/AUTH.md §4.7; amended 2026-11-29, getcanyon-ai/canyon#263: an OAuth token reaches no cookie route, so `DELETE /api/v1/sessions` never ended one). A person ends any of theirs, and an admin anyone's, in Settings › Agents, which lists them with their client's name, through a new sessions list (§5; moved 2026-11-23 from People & sign-in).
+- **Revoking.** A client's sign-out ends its session through `POST /oauth/revoke` (RFC 7009; design/AUTH.md §4.7; amended 2026-11-29, getcanyon-ai/canyon#263: an OAuth token reaches no cookie route, so `DELETE /api/v1/sessions` never ended one). A person ends any of theirs, and an admin anyone's, in Settings › Sign-ins (Settings › Agents until 2026-12-01, big move C), which lists them with their client's name, through a new sessions list (§5; moved 2026-11-23 from People & sign-in).
 - **With sign-in off, it fails closed.** On a host with `CANYON_AUTH` off, Canyon serves neither `/mcp` nor the metadata or OAuth routes. `/mcp` answers `404 {error:"mcp_needs_sign_in", message}`, D5's line naming `canyon mcp` as the way on this machine. A host where every caller is the anonymous admin must not hand that power to anything that can reach a port. The laptop demo is such a host, with no exception: its `/mcp` answers `mcp_needs_sign_in` too.
 
 ### 2.3 Tools
@@ -380,7 +380,7 @@ Each runs its acceptance in CI, and shows its new checks red first.
 13. **Secrets in the dashboard.**
     - What: §10.1's Secrets section on the app page.
     - Acceptance: `cd web && npx vitest run src/screens/Secrets.test.tsx` · `make e2e-ui` (a journey per level: a contributor sets a value, a viewer sees no form).
-14. **Settings › Agents › Connect an agent, and what agents receive.**
+14. **Connect an agent (`#/connect`), and what agents receive.**
     - What: §12.
     - Acceptance: `cd web && npx vitest run src/screens/ConnectAgents.test.tsx` · `make e2e-ui` (a member's and an admin's view).
 15. **Connect your agent.**
@@ -480,7 +480,7 @@ What it took, each built for v0.11.0:
 
 ## 12. The dashboard
 
-- **Settings › Agents › Connect an agent**, a panel directly above the sessions list (§2.2), so connecting an agent and disconnecting one are in one place (**moved 2026-11-21** from Guardrails, which a member can't open; **moved 2026-11-23**, getcanyon-ai/canyon#99's review, with the sessions list from People & sign-in to their own tab, which every member finds by name):
+- **Connect an agent**, the rail's own page (`#/connect`, every role's; **moved 2026-12-01**, big move C, from Settings › Agents, where it was a panel directly above the sessions list (§2.2), now Settings › Sign-ins, which its line under the heading links; **moved 2026-11-21** from Guardrails, which a member can't open; **moved 2026-11-23**, getcanyon-ai/canyon#99's review, with the sessions list from People & sign-in to their own tab, which every member finds by name):
   - **On a laptop, the CLI** (amended 2026-11-21): three numbered steps with this host filled in, install the CLI, `canyon login <host>`, `canyon skill install`. Every host shows them.
   - **In the cloud, the URL**, for cloud agents alone: the protected-resource metadata's `resource`, exactly, with a copy button, then §2.4's way for each cloud agent: Claude Code on the web by a claude.ai connector, with a link to Anthropic's connector docs; Cursor's cloud agents by a team MCP server; and Codex, whose cloud tasks have no MCP, sent to the laptop steps. Nothing here offers the URL for a laptop: no agent's command, no install link, no managed settings. The MCP Registry listing (§8) is the one place a laptop's agent meets it, and only with the host the person types (amended 2026-11-27). Where the metadata read answers `404` (a public URL that isn't `https`), no URL, and one line saying why; on a host with sign-in off, no URL and a line saying why.
   - **Who sees it.** Every member, the same panel: each cloud agent's line says who adds the address.

@@ -20,6 +20,7 @@ describe("the rail", () => {
     expect(guardrails.getAttribute("href")).toBe("#/guardrails");
     expect(screen.getByRole("link", { name: "Audit" }).getAttribute("href")).toBe("#/audit");
     expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("#/settings");
+    expect(screen.getByRole("link", { name: "Connect an agent" }).getAttribute("href")).toBe("#/connect"); // every role's (big move C)
   });
 
   // "Who am I acting as?" belongs on every page (the redesign): the foot is the rail's, so every screen with
@@ -52,10 +53,10 @@ describe("the rail", () => {
   // Guardrails is an admin's screen (design/specs/screens.md, A4b): a member's rail never offers it.
   it("offers a member no Guardrails, and an admin all four views", () => {
     const { unmount } = render(<RailContext value={{ org: null, viewer: { display: "Sam Reyes", role: "member", github_logins: [], github_link: false }, admin: false }}><Rail current="fleet" /></RailContext>);
-    expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual(["Fleet", "Audit", "Settings", S.sourceCode]);
+    expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual(["Fleet", "Audit", "Connect an agent", "Settings", S.sourceCode]);
     unmount();
     signedIn("fleet");
-    expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual(["Fleet", "Guardrails", "Audit", "Settings", S.sourceCode]);
+    expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual(["Fleet", "Guardrails", "Audit", "Connect an agent", "Settings", S.sourceCode]);
   });
 
   // The CLI's approval page is reached from the link the CLI prints and from Settings, never from every page's rail
@@ -73,21 +74,12 @@ describe("the rail", () => {
     expect(initials("")).toBe("");
   });
 
-  // A push is the person's who linked the GitHub account that made it (#2228): the foot offers the link where
-  // the host can make one and the reader has none, and names the accounts they linked.
-  it("offers to link a GitHub account, and names the ones linked", () => {
-    const foot = (github_logins: string[], github_link: boolean) =>
-      render(<RailContext value={{ org: null, viewer: { display: "Dana Whitfield", role: "admin", github_logins, github_link }, admin: true }}><Rail current="fleet" /></RailContext>);
-    let { unmount } = foot([], true);
-    expect(screen.getByRole("link", { name: AUTH.githubLink }).getAttribute("href")).toBe("/api/v1/github/link");
-    unmount();
-    ({ unmount } = foot(["dana-gh", "dana-work"], true));
-    expect(screen.getByText("GitHub: dana-gh, dana-work")).toBeDefined();
+  // Linking a GitHub account lives on Settings › GitHub account now (big move C): the foot offers it no more, nor names
+  // the accounts linked.
+  it("offers no GitHub link at its foot, and names no account", () => {
+    render(<RailContext value={{ org: null, viewer: { display: "Dana Whitfield", role: "admin", github_logins: ["dana-gh"], github_link: true }, admin: true }}><Rail current="fleet" /></RailContext>);
     expect(screen.queryByRole("link", { name: AUTH.githubLink })).toBeNull();
-    unmount();
-    foot([], false);
-    expect(screen.queryByRole("link", { name: AUTH.githubLink })).toBeNull();
-    expect(screen.queryByText(/GitHub:/)).toBeNull();
+    expect(screen.queryByText(/dana-gh/)).toBeNull();
   });
 
   // A host with sign-in off has nobody signed in and nothing to sign out of: no foot, not a guess.

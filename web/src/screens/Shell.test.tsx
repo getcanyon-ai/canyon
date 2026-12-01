@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNAUTHENTICATED, type FleetPage, type Preferences } from "../api";
-import { AUTH, S } from "../strings";
+import { AUTH, CONNECT, S } from "../strings";
 import { Shell } from "./Shell";
 
 const golden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/fleet/page.json"), "utf8")) as FleetPage;
@@ -191,6 +191,16 @@ describe("the shell", () => {
     expect(sent().some((request) => request.includes("/api/v1/projects/"))).toBe(false);
   });
 
+  // Connect an agent is a rail item of its own, every role's (big move C): #/connect is its page, the rail marking it.
+  it("opens #/connect on Connect an agent, marked in the rail", async () => {
+    window.location.hash = "#/connect";
+    server(prefs);
+    render(<Shell />);
+    expect(await screen.findByRole("heading", { name: CONNECT.title, level: 1 })).toBeDefined();
+    expect(screen.getByRole("link", { name: CONNECT.title, current: "page" }).getAttribute("href")).toBe("#/connect");
+    expect(screen.queryByRole("region", { name: "Signed in now" })).toBeNull(); // the sessions are Settings › Sign-ins'
+  });
+
   it("opens #/settings on the host's front door", async () => {
     window.location.hash = "#/settings";
     const sent = server(prefs);
@@ -203,7 +213,8 @@ describe("the shell", () => {
   it("sends each renamed page's old address to the page that holds it now", async () => {
     const MOVES = [
       ["#/settings/organisation", "#/settings/general"], ["#/settings/ai", "#/settings/general"],
-      ["#/settings/databases", "#/settings/hosting"], ["#/settings/integrations", "#/settings/notifications"],
+      ["#/settings/databases", "#/settings/database-sessions"], ["#/settings/integrations", "#/settings/notifications"],
+      ["#/settings/agents", "#/connect"], // Connect an agent is the rail's own page (big move C)
       ["#/guardrails/policies", "#/guardrails/rules"], ["#/guardrails/pipeline", "#/guardrails/rules"], ["#/guardrails/agents", "#/guardrails/instructions"],
     ];
     server(prefs, () => answer(404, { error: "not_found" })); // what each page reads is its own test's: this one is the address

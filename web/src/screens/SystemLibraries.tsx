@@ -5,7 +5,7 @@ import { ago } from "../ui/Age";
 import { Chip } from "../ui/Chip";
 import { RailContext } from "../ui/Rail";
 
-const H2 = "text-base font-semibold";
+const H2 = "text-lg font-semibold";
 const ENVS = [["preview", "Preview"], ["prod", "Production"]] as const;
 type EnvKey = (typeof ENVS)[number][0];
 // What an environment's read answered: the read, nothing to show (nothing deployed there, or not the reader's), or why it failed.

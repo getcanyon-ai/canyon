@@ -247,7 +247,7 @@ export function RecentActivity({ org, names }: { org: string; names?: Map<string
   }
   return (
     <section aria-label="Recent activity">
-      <h2 className="flex items-baseline justify-between text-base font-semibold">
+      <h2 className="flex items-baseline justify-between text-lg font-semibold">
         Recent activity
         <a className="text-md font-medium text-link no-underline hover:underline" href="#/audit">Open audit</a>
       </h2>

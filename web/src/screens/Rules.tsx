@@ -42,7 +42,7 @@ const LINKED = "bg-accent-dim shadow-[inset_3px_0_0_var(--color-accent)]";
 function Card({ title, line, children, place }: { title: keyof typeof GATE; line: string; children: ReactNode; place: string }) {
   return (
     <section id={GATE[title]} aria-label={title} tabIndex={-1} className={`${CARD} ${place}`}>
-      <h2 className="flex items-center gap-2 text-base font-semibold"><Icon name="guardrails" />{title}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><Icon name="guardrails" />{title}</h2>
       <p className="mb-1 text-md text-text-dim">{line}</p>
       {children}
     </section>

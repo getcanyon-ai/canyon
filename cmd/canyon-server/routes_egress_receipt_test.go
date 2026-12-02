@@ -720,7 +720,7 @@ func TestTheEgressRulePreviewNamesOnlyTheAppsItsRowWouldHold(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if code, _, _ := do(t, c, http.MethodPut, base+egressPolicyPath, `{"state":"blocking"}`); code != 200 || lastBody != `{"would_block":[{"project":"refused","findings":2},{"project":"unread","findings":0}]}` {
+	if code, _, _ := do(t, c, http.MethodPut, base+egressPolicyPath, `{"state":"blocking"}`); code != 200 || lastBody != `{"would_block":[{"project":"refused","name":"refused","findings":2},{"project":"unread","name":"unread","findings":0}]}` {
 		t.Errorf("at blocking: %d %s", code, lastBody)
 	}
 }

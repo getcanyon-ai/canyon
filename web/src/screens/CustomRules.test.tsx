@@ -32,6 +32,12 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 // card names it, the editor picks it from the playbooks that stand or none, and every save sends it whole, so editing
 // a rule never unlinks its playbook unasked.
 describe("A custom rule's playbook", () => {
+  it("says how a custom rule is checked and where a new one starts (#418)", async () => {
+    server(routes);
+    render(<Rules record={record} adopt={() => undefined} />);
+    expect(await screen.findByText("Your org's own rules, checked on every review. Canyon checks a rule with code when it can, and with its AI review otherwise. New rules start Off; set one to Warn first to see what it finds.")).toBeDefined();
+  });
+
   it("names the playbook a rule points at on its card, and none on a rule with none", async () => {
     server(routes);
     render(<Rules record={record} adopt={() => undefined} />);

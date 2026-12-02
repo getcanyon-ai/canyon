@@ -36,6 +36,9 @@ func TestPolicyAppAdditionsAnswerTheGolden(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE sessions SET actor_subject = 'dana@meridian.example', actor_display = 'Dana Whitfield' WHERE actor_subject = 'sub-dana'`); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE projects SET name = 'Claims portal' WHERE id = 'claims-portal'`); err != nil { // the golden's name
+		t.Fatal(err)
+	}
 	seedVerdict(t, ctx, pool, "claims-portal", "gr_a1", "auth.unauthenticated-route@high", "auth.unauthenticated-route@critical", "auth.unauthenticated-route@medium")
 	put := want["app_policy_put"]
 	path := base + additionAt + fmt.Sprint(put["rule"])

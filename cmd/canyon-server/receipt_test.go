@@ -53,7 +53,7 @@ func TestTheReceiptFoldsTheFourRulesInTheSnapshotsOrder(t *testing.T) {
 	// the whole shape once: order, names, blocks, and the three lines the other cases leave alone
 	in := base
 	in.run = run("clean", "")
-	if got, want := evaluate(in), `{"org":"Meridian","blocked_by":[],"rules":[{"id":"prod.clean-gate","name":"Production needs a passing review","blocks":true,"passed":true,"why":"v1.4 passed review: no blocking finding"},{"id":"prod.human-approval","name":"A person promotes","blocks":true,"passed":true,"why":"a person promotes, or an agent they ask, signed in as them"},{"id":"stack.blessed","name":"Approved stacks only","blocks":false,"passed":false,"why":"no approved stacks set","unset":true},{"id":"owner.required","name":"Every app has an owner","blocks":false,"passed":true,"why":"owned by Dana Whitfield"}]}`; string(mustJSON(got)) != want {
+	if got, want := evaluate(in), `{"org":"Meridian","blocked_by":[],"rules":[{"id":"prod.clean-gate","name":"Production needs a passing review","blocks":true,"passed":true,"why":"v1.4 passed review: no blocking finding"},{"id":"prod.human-approval","name":"A person promotes","blocks":true,"passed":true,"why":"Only a person, or an agent signed in as them, can promote."},{"id":"stack.blessed","name":"Approved stacks only","blocks":false,"passed":false,"why":"no approved stacks set","unset":true},{"id":"owner.required","name":"Every app has an owner","blocks":false,"passed":true,"why":"owned by Dana Whitfield"}]}`; string(mustJSON(got)) != want {
 		t.Fatalf("clean and owned:\n got %s\nwant %s", mustJSON(got), want)
 	}
 	for _, c := range []struct {
@@ -88,7 +88,7 @@ func TestTheReceiptFoldsTheFourRulesInTheSnapshotsOrder(t *testing.T) {
 		t.Errorf("blocked, approved: %s", mustJSON(r))
 	}
 	in.actor = agent // an agent fails the human rule, which states itself whoever is reading
-	if r := evaluate(in); r.Rules[1].Passed || r.Rules[1].Why != "a person promotes, or an agent they ask, signed in as them" || fmt.Sprint(r.BlockedBy) != "[prod.human-approval]" {
+	if r := evaluate(in); r.Rules[1].Passed || r.Rules[1].Why != "Only a person, or an agent signed in as them, can promote." || fmt.Sprint(r.BlockedBy) != "[prod.human-approval]" {
 		t.Errorf("an agent: %s", mustJSON(r))
 	}
 	for owners, why := range map[int]string{0: "no owner has claimed this app", 2: "owned by Dana Whitfield and 1 other", 3: "owned by Dana Whitfield and 2 others"} {

@@ -1531,6 +1531,11 @@ export const RULES = {
   languages: "Languages this rule accepts. Canyon lists the ones it has seen apps build with.",
   someApproved: "Some of its buildpacks are approved. See Advanced.",
   advanced: "Advanced: buildpacks",
+  // Approved stacks only's stacks to a member, as words (#418): `<list>` each language whole, a partly approved one as
+  // `partly`, a buildpack with no language by its name.
+  approvedList: "Approved: <list>.",
+  partly: "<language> (some buildpacks)",
+  noneApproved: "No stack approved yet.",
   // design.org-system's line to a member while no default design system is picked (wave 2): the admin's carries the link.
   designMember: "Checks nothing until an admin picks a default design system.",
   ask: "Change \"<rule>\"?",

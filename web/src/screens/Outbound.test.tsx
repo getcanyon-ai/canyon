@@ -57,13 +57,13 @@ describe("the Outbound card", () => {
     expect(screen.queryByText(AGAIN)).toBeNull();
   });
 
-  // design/EXPERIENCE.md D5 (#2384): outbound is beta in v0.2.0, the card marked beside its heading.
-  it("marks the card Beta beside its heading, with what beta means", async () => {
+  // design/EXPERIENCE.md D5 (#2384): outbound is beta, marked once, on the app page's Outbound tab (the visual review),
+  // never again on the card's heading.
+  it("carries no Beta beside its heading: its tab does", async () => {
     server(egress);
     render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    const heading = screen.getByRole("heading", { level: 2 });
-    expect(within(heading).getByText(S.beta).textContent).toBe(`${S.beta}: ${S.betaWhy}`);
+    expect(within(screen.getByRole("heading", { level: 2 })).queryByText(S.beta)).toBeNull();
   });
 
   // A refused call reads refused; a plain request's flags are no tunnel's, so its class shows; a call that

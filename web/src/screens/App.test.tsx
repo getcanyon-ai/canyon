@@ -2964,6 +2964,13 @@ describe("the app page's Outbound", () => {
     });
   }
 
+  // Outbound is beta, marked once, on its tab (the visual review), the sentence the tab's description.
+  it("marks the Outbound tab Beta, with what beta means", async () => {
+    server({ ...reads(() => page.status), ...outbound, ...reader("owner") });
+    render(<App tab="outbound" id="claims-portal" auth="oidc" />);
+    expect(await screen.findByRole("tab", { name: `Outbound ${S.beta}`, description: S.betaWhy })).toBeDefined();
+  });
+
   it("is neither read nor drawn for a read-only member", async () => {
     const sent = server({ ...outbound, "GET /api/v1/projects/claims-portal": { body: { project: { id: "claims-portal", name: "claims-portal", owners: [], owner_groups: [], summary: "x", claimable: false, access: { level: "viewer" } } } } });
     render(<App tab="outbound" id="claims-portal" auth="oidc" />);

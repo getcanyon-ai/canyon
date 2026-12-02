@@ -209,8 +209,8 @@ describe("the audit screen", () => {
       at("ev_rd", "GET /api/v1/projects/{id}/status", "team_required", "claims-portal")] });
     render(<AuditTrail query="question=refused" />);
     await screen.findByText("Sign-in refused");
-    expect(rows()[0]).toMatch(/Bob L.+ \| Tried to change the org's settings — admins only \| Org \| Denied$/); // Bob tried; Canyon refused
-    expect(rows()[1]).toMatch(/Sign-in refused mallory@gmail.example: not on the allowed domains or emails \| Org \| Refused$/);
+    expect(rows()[0]).toMatch(/Bob L.+ \| Tried to change the org's settings — admins only \| — \| Denied$/); // Bob tried; Canyon refused
+    expect(rows()[1]).toMatch(/Sign-in refused mallory@gmail.example: not on the allowed domains or emails \| — \| Refused$/);
     expect(rows().slice(2).map((row) => row.split(" | ")[2])).toEqual([
       "Tried to promote a version to production — the app's team only",
       "Tried to cancel a run — people only, not agents",
@@ -310,7 +310,7 @@ describe("the audit screen", () => {
     server({ ...pages[0]!, events: [admins] });
     render(<AuditTrail query="" />);
     await screen.findByText("Changed who is an admin");
-    expect(rows()[0]).toMatch(/Changed who is an admin added bob@meridian.example \| Org \| Admin change$/);
+    expect(rows()[0]).toMatch(/Changed who is an admin added bob@meridian.example \| — \| Admin change$/);
     fireEvent.click(screen.getByText("Changed who is an admin").closest("button")!);
     expect(within(screen.getByRole("region", { name: "What changed" })).getAllByRole("row").map((row) => row.textContent)).toEqual([
       "SettingBeforeAfter", "admin_emailsdana@meridian.exampledana@meridian.example, bob@meridian.example",

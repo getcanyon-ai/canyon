@@ -697,13 +697,16 @@ describe("Settings › Outbound calls", () => {
     expect(await within(await open()).findByText("Apps deployed while this was Through Canyon still go through it until their next deploy.")).toBeDefined();
   });
 
-  // design/EXPERIENCE.md D5 (#2384): outbound is beta in v0.2.0, its tab and its choice marked.
-  it("marks Outbound calls Beta, on its tab and beside how apps call out, with what beta means", async () => {
+  // design/EXPERIENCE.md D5 (#2384): outbound is beta, marked once, on its page's item in Settings' pages (the visual
+  // review), never again on the page's choices.
+  it("marks Outbound calls Beta once, on its item, with what beta means", async () => {
     host([{ body: admin }]);
     const page = within(await open());
-    // the sentence is the tab's and the choice's description, so neither name grows by it
+    // the sentence is the item's description, so its name doesn't grow by it
     expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: `Outbound calls ${S.beta}`, description: S.betaWhy })).toBeDefined();
-    expect(await page.findByRole("group", { name: `${S.via} ${S.beta}`, description: S.betaWhy })).toBeDefined();
+    expect(await page.findByRole("group", { name: S.via })).toBeDefined();
+    expect(await page.findByRole("group", { name: S.mode })).toBeDefined();
+    expect(page.queryByText(S.beta)).toBeNull();
   });
 
   // Recreate asks first, naming the app and only the environments Canyon runs of it, which the recreation starts
@@ -1377,13 +1380,6 @@ describe("Settings › Outbound calls' mode", () => {
     for (const name of ["Observe", "Allowlist"]) expect(page.getByRole("radio", { name }).closest("fieldset[disabled]")).not.toBeNull();
   });
 
-  // design/EXPERIENCE.md D5 (#2384): outbound is beta, its mode marked as its via is.
-  it("marks what apps may call Beta, with what beta means", async () => {
-    host([{ body: admin }]);
-    const page = await open();
-    expect(await page.findByRole("group", { name: `${S.mode} ${S.beta}`, description: S.betaWhy })).toBeDefined();
-  });
-
   // Fail closed: a mode this build does not know is no choice.
   it("shows no mode it does not know", async () => {
     host([{ body: { ...admin, mode: "open" } }]);
@@ -1529,13 +1525,15 @@ describe("Settings › Patching", () => {
     const sent = patching(admin, { status: 200, body: { identities: [paused], run_image: { image: RUN, behind: 3, projects: ["claims-portal", "ledger", "quote-engine"] } } });
     render(<Settings />);
     const section = within(await screen.findByRole("region", { name: /Patching/ }));
-    expect(section.getByText("Beta")).toBeDefined();
+    expect(section.queryByText("Beta")).toBeNull(); // Patching's item in Settings' pages carries it (the visual review)
     expect((section.getByRole("radio", { name: "Canyon patches previews and asks before production" }) as HTMLInputElement).checked).toBe(true);
     expect(section.getByRole("radio", { name: "Canyon doesn't patch apps" })).toBeDefined();
     const behind = (await section.findByText(/3 apps wait for newer system libraries/)).closest("p")!;
     expect(behind.textContent).toBe("3 apps wait for newer system libraries: claims-portal, ledger, quote-engine");
     expect(within(behind).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#/apps/claims-portal", "#/apps/ledger", "#/apps/quote-engine"]);
-    expect(section.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`)).toBeDefined();
+    const pausedNote = section.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`).closest('[role="note"]')!;
+    expect(pausedNote.className).toContain("bg-amber-dim"); // one Callout for an amber warning (the visual review)
+    expect(pausedNote.querySelector("svg")).not.toBeNull();
     expect(section.queryByText(/System libraries image/)).toBeNull(); // no hash in the summary
     expect(section.getByRole("group", { name: NEWEST })).toBeDefined();
     fireEvent.click(section.getByRole("button", { name: `Resume: ${NEWEST}` }));

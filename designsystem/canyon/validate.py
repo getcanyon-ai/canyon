@@ -132,9 +132,9 @@ def contrast(a, b):
 # WCAG AA for body text, 4.5:1, in each set: every colour words are drawn in on the three grounds, each
 # status and the accent on its own -dim fill, and the label on an accent fill. The accent is also the
 # focus ring, which the same 4.5:1 on the grounds clears for UI's 3:1.
-INKS = ("text", "text-dim", "text-faint", "accent", "link", "critical", "amber", "ok", "neutral", "beta")
+INKS = ("text", "text-dim", "text-faint", "accent", "link", "critical", "amber", "ok", "info", "neutral", "beta")
 PAIRS = [(ink, ground) for ink in INKS for ground in ("bg", "surface", "surface-2")] + \
-        [(ink, f"{ink}-dim") for ink in ("accent", "critical", "amber", "ok", "neutral", "beta")] + [("accent-ink", "accent")]
+        [(ink, f"{ink}-dim") for ink in ("accent", "critical", "amber", "ok", "info", "neutral", "beta")] + [("accent-ink", "accent")]
 for m in ("light", "dark") if dash else ():
     color = {leaf: dash[f"color.{m}.{leaf}"] for leaf in sides[m]}
     for ink, ground in PAIRS:

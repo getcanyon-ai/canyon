@@ -528,11 +528,15 @@ func TestAFailedVersionIsANeed(t *testing.T) {
 // state named, and the status read says the row's; still no statement more for a fleet of two hundred.
 func TestTheAppsStatusIsOneOnEveryRead(t *testing.T) {
 	pool, ctx, base, dana, _ := needyHost(t)
-	seedNeedy(t, ctx, pool, 1, 3)
+	seedNeedy(t, ctx, pool, 1, 1)
+	seedNeedy(t, ctx, pool, 3, 3)
 	for _, q := range []string{
-		`DELETE FROM deploys WHERE project_id = 'app-0002'`,
-		`UPDATE runs SET state = 'failed', failure_reason = 'build' WHERE project_id = 'app-0002'`,
-		`DELETE FROM timeline_rows WHERE project_id = 'app-0002'`, // a failed run has no verdict: no secret need ranks above its failed one
+		// app-0002 written fresh, its one run failed building: no verdict, so no secret need ranks above its failed one
+		`INSERT INTO projects (id, name, stack, created_at) VALUES ('app-0002', 'app-0002', 'Go', now() - interval '2 days')`,
+		`INSERT INTO project_access (project_id, kind, grantee, level, subject, display, granted_by_kind, granted_by_subject, granted_by_display)
+			VALUES ('app-0002', 'email', 'olive@meridian.example', 'owner', 'sub-olive', 'Olive', 'person', 'sub-olive', 'Olive')`,
+		`INSERT INTO packages (id, project_id, tree_hash, commit, size_bytes, source_kind, label, created_at) VALUES ('pkg_000002', 'app-0002', 't', 'c', 1, 'upload', 'v1.2', now() - interval '2 hours')`,
+		`INSERT INTO runs (id, project_id, package_id, state, failure_reason, created_at, ended_at) VALUES ('gr_000002', 'app-0002', 'pkg_000002', 'failed', 'build', now() - interval '90 minutes', now() - interval '80 minutes')`,
 		`DELETE FROM egress_requests WHERE project_id = 'app-0003'`, `DELETE FROM egress_destinations WHERE app = 'app-0003'`,
 		`DELETE FROM promotion_approvals WHERE project_id = 'app-0003'`,
 	} {

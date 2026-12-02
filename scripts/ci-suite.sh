@@ -22,6 +22,9 @@
 #                     containerd: the laptop demo runs on both, and the tour prints what it takes on each
 #   backup            backup.yml: one k3s host backed up and restored, on kind
 #   build-arch        build-arch.yml's arm64 job: a real build and /run through the executor, on kind
+# and, by hand alone (private-ci.yml's measure, never a pull request's run):
+#   docs-screens      make docs-screens on the laptop demo built from this tree, its sample apps deployed: the docs'
+#                     dashboard screenshots, left in docs/public/screens for the run to hand back (#392)
 # and the rest of a pull request's checks, the jobs GitHub runs on its own runners, for when it can't (the owner,
 # 2026-11-25: Actions turned off on the repository). Each runs its job's own make targets and scripts:
 #   test-rest         ci.yml's test-rest: every package but the sharded ones, the installer, govulncheck
@@ -426,6 +429,21 @@ helm_chart() {
   .github/helm/chart-check.sh
 }
 
+# docs_screens is make docs-screens on the laptop demo as `make demo` starts it, from this tree, sending no usage report
+# as Canyon's other runs of it send none (e2e/compose.telemetry-off.yml): the stack built, its one-shot demo-apps waited
+# for until it has deployed the sample apps and blocked claims-portal's next version, then the screenshots taken
+docs_screens() {
+  local rc=0
+  export COMPOSE_FILE=docker-compose.yml:e2e/compose.telemetry-off.yml
+  docker compose --profile demo-apps build ${GOPROXY:+--build-arg "GOPROXY=$GOPROXY"} server executor demo-apps || return
+  docker compose --profile demo-apps up -d || return
+  docker compose --profile demo-apps wait demo-apps || rc=$? # its exit status: 0 once every sample app is where it should be
+  if [ "$rc" = 0 ]; then chromium && make docs-screens || rc=$?; fi
+  [ "$rc" = 0 ] || docker compose --profile demo-apps logs --no-color --tail=200 server executor demo-apps || true
+  make demo-down || true
+  return "$rc"
+}
+
 mkdir -p "$HOME/.local/bin"
 case $suite in
   journeys-[1-8]) chromium && stack journeys "${suite#journeys-}" ;;
@@ -443,6 +461,7 @@ case $suite in
   tour-classic) classic_store && pack_cli && make tour-check ;;
   backup) kind kind_backup ;;
   build-arch) kind kind_build_arch ;;
+  docs-screens) docs_screens ;;
   test-rest) test_rest ;;
   server-[1-4]) shard ./cmd/canyon-server "${suite#server-}" 4 ;;
   noee-rest) noee && pg && make web && go build ./... && go vet ./... && make test-rest ;;

@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "./Age";
 import type { Env } from "../api";
 import { EnvCard } from "./EnvCards";
 
@@ -114,12 +115,12 @@ describe("an environment the org runs", () => {
 
   it("says in amber that no pod has checked in since a time, the day too before today", () => {
     render(<EnvCard name="Production" env={org({ seen_at: "2026-10-23T11:50:00Z" })} empty="" />);
-    const clock = new Date("2026-10-23T11:50:00Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp("2026-10-23T11:50:00Z");
     expect(card().getByText(`Your platform hasn't reported v1.3 running since ${clock}`).closest("p")?.className).toMatch(/text-amber/);
     expect(dot()).toMatch(/bg-amber/);
     cleanup();
     render(<EnvCard name="Production" env={org({ seen_at: "2026-10-21T09:00:00Z" })} empty="" />);
-    const day = new Date("2026-10-21T09:00:00Z").toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const day = stamp("2026-10-21T09:00:00Z");
     expect(card().getByText(`Your platform hasn't reported v1.3 running since ${day}`)).toBeDefined();
   });
 

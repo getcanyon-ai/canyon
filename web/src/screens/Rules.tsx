@@ -7,6 +7,7 @@ import { Dial } from "../ui/Dial";
 import { Disclosure } from "../ui/Disclosure";
 import { Icon } from "../ui/Icon";
 import { useSaveChoice } from "../ui/Saved";
+import { languageOf } from "../ui/Verdict";
 import { CustomRules } from "./CustomRules";
 import { Impact, RuleQuestion, Scheduled, usePolicyChanges, type Flow, type Gate } from "./PolicyChange";
 import { isAdmin } from "./OrgSettings";
@@ -319,25 +320,41 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
   );
 }
 
-// The buildpacks Approved stacks only accepts (#99): every one an app's build ran, and any accepted that none runs now,
-// each by its builder's name where it has one, else its id, ticked when accepted. Saved as it is ticked (D16), sorted by
-// id; a refused save says the server's words and keeps the record as it was.
+// The buildpacks Approved stacks only accepts (#99): every one an app's build ran, and any accepted that none runs now, by
+// language as Canyon's table names it (#402) — a language ticked when all its buildpacks are, mixed when some are, a tick
+// approving or removing them all — and each one by its builder's name, else its id, in a closed Advanced fold. Saved as
+// it is ticked (D16), sorted by id; a refused save says the server's words and keeps the record as it was.
 function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (next: Preferences) => void; admin: boolean }) {
   const choice = useSaveChoice();
   const approved = record.approved_buildpacks ?? [];
   const named = new Map((record.buildpacks_seen ?? []).map((bp) => [bp.id, bp.name ?? bp.id]));
   const offered = [...new Set([...(record.buildpacks_seen ?? []).map((bp) => bp.id), ...approved])].sort();
-  const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: next }).then(adopt));
+  const languages = [...new Set(offered.flatMap((id) => languageOf(id) ?? []))].sort();
+  const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: [...new Set(next)].sort() }).then(adopt));
+  const box = (label: string, ids: string[]) => {
+    const on = ids.filter((id) => approved.includes(id)).length;
+    const mixed = on > 0 && on < ids.length;
+    return (
+      <span key={label} className="grid gap-0.5">
+        <label className="flex items-center gap-2 text-md">
+          <input type="checkbox" checked={on === ids.length} ref={(el) => { if (el) el.indeterminate = mixed; }} disabled={!admin || choice.sending}
+            onChange={(event) => choose(event.target.checked ? [...approved, ...ids] : approved.filter((one) => !ids.includes(one)))} />
+          {label}
+        </label>
+        {mixed && <span className="pl-6 text-sm text-text-dim">{RULES.someApproved}</span>}
+      </span>
+    );
+  };
   return (
     <span className="mt-2 grid gap-1">
-      <span className="text-md text-text-dim">Buildpacks this rule accepts. Canyon lists the ones it has seen apps build with.</span>
+      <span className="text-md text-text-dim">{RULES.languages}</span>
       {offered.length === 0 && <span className="text-md text-text-faint">No app has been built yet.</span>}
-      {offered.map((id) => (
-        <label key={id} className="flex items-center gap-2 text-md">
-          <input type="checkbox" checked={approved.includes(id)} disabled={!admin || choice.sending} onChange={(event) => choose(event.target.checked ? [...approved, id].sort() : approved.filter((one) => one !== id))} />
-          {named.get(id) ?? id}
-        </label>
-      ))}
+      {languages.map((language) => box(language, offered.filter((id) => languageOf(id) === language)))}
+      {offered.length > 0 && (
+        <Disclosure summary={RULES.advanced} label={RULES.advanced} summaryClass="py-1 text-md font-medium text-text-dim">
+          <span className="grid gap-1 pl-5">{offered.map((id) => box(named.get(id) ?? id, [id]))}</span>
+        </Disclosure>
+      )}
       {choice.line()}
     </span>
   );

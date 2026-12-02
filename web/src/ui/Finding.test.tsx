@@ -302,7 +302,7 @@ stop and show the user the remaining findings. Do not keep looping.
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "a test key" } });
     for (const date of ["2026-09-25", "2026-12-24", "2030-01-01"]) {
       fireEvent.change(screen.getByLabelText("Approval expires"), { target: { value: date } });
-      expect(screen.getByText("Pick a date from 26 Sept 2026 to 23 Dec 2026."), date).toBeDefined();
+      expect(screen.getByText("Pick a date from 26 Sept to 23 Dec."), date).toBeDefined();
       fireEvent.click(screen.getByRole("button", { name: "Approve" }));
     }
     expect(send).not.toHaveBeenCalled();
@@ -316,9 +316,9 @@ stop and show the user the remaining findings. Do not keep looping.
     vi.setSystemTime(new Date("2026-09-25T12:00:00Z"));
     render(<Finding finding={blocking} app="claims-portal" approve={{ org: "Meridian", send: async () => {} }} />);
     fireEvent.click(screen.getByRole("button", { name: "Approve with a reason" }));
-    expect(screen.getByText("Covers this problem in every version of the app until the end of 25 Oct 2026 (UTC), production included, even if it's fixed and comes back.")).toBeDefined();
+    expect(screen.getByText("Covers this problem in every version of the app until the end of 25 Oct (UTC), production included, even if it's fixed and comes back.")).toBeDefined();
     fireEvent.change(screen.getByLabelText("Approval expires"), { target: { value: "2026-11-01" } });
-    expect(screen.getByText(/until the end of 1 Nov 2026 \(UTC\)/)).toBeDefined();
+    expect(screen.getByText(/until the end of 1 Nov \(UTC\)/)).toBeDefined();
     vi.useRealTimers();
   });
 

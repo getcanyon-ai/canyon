@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import { AUTH } from "../strings";
 import { Shell } from "./Shell";
 
@@ -42,7 +43,7 @@ const requestedLine = async () => {
   const request = await screen.findByRole("region", { name: "The request" });
   expect(within(request).getByText(CODE)).toBeDefined();
   expect(within(request).getByText(pending.requested_by)).toBeDefined();
-  expect(within(request).getByText(`${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} today`)).toBeDefined();
+  expect(within(request).getByText(stamp(at.toISOString()))).toBeDefined();
   return request;
 };
 
@@ -71,12 +72,12 @@ describe("the device approval screen", () => {
     expect(sent().filter((line) => line.startsWith("POST"))).toEqual([]);
   });
 
-  it("names the day a code asked for before midnight was asked on, not today", async () => {
+  it("names the day and time a code asked for before midnight was asked", async () => {
     vi.setSystemTime(new Date(2026, 10, 8, 0, 0, 30));
     const asked = new Date(2026, 10, 7, 23, 59, 30);
     open(() => answer(200, { ...pending, requested_at: asked.toISOString(), expires_at: new Date(asked.getTime() + 600_000).toISOString() }));
     const request = await screen.findByRole("region", { name: "The request" });
-    expect(within(request).getByText(`${asked.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} on ${asked.toLocaleDateString()}`)).toBeDefined();
+    expect(within(request).getByText(stamp(asked.toISOString()))).toBeDefined();
   });
 
   it("asks for the code in the terminal's words, and shows its shape", async () => {

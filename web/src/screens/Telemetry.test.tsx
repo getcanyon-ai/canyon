@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, getDefaultNormalizer, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import type { FleetPage, Preferences, TelemetryState } from "../api";
 import { S } from "../strings";
 import { Fleet } from "./Fleet";
@@ -96,7 +97,7 @@ describe("Settings › Telemetry", () => {
   it("says while no report has reached the collector that it still tries, when next and until when", async () => {
     host({ ...golden.state_retrying, report: asSent, next_try_at: "2026-11-24T21:04:00", gives_up_at: "2027-02-21T14:04:00" }); // local times, whatever the machine's zone
     render(<TelemetrySettings />);
-    await screen.findByText("Telemetry is on, but no report has reached Canyon's collector yet. Canyon tries again after 24 Nov, 21:04, and gives up by 21 Feb.");
+    await screen.findByText(`Telemetry is on, but no report has reached Canyon's collector yet. Canyon tries again after ${stamp("2026-11-24T21:04:00")}, and gives up by ${stamp("2027-02-21T14:04:00")}.`);
     expect(screen.getByRole("switch", { name: "Telemetry", checked: true })).toBeTruthy();
     expect(screen.queryByText(S.telemetryOn)).toBeNull();
   });

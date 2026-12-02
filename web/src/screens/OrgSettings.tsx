@@ -4,7 +4,7 @@ import { AUTH, PEOPLE, S, SESSIONS } from "../strings";
 import { Button } from "../ui/Button";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 import { AskFirst } from "../ui/AskFirst";
-import { ago } from "../ui/Age";
+import { ago, stamp } from "../ui/Age";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { useSaveChoice } from "../ui/Saved";
@@ -367,7 +367,6 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
   );
 }
 
-const when = (at: string) => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 // The reader's live sessions, and everyone's to an admin (contracts/routes.md, Sessions): how each signed in, an MCP
 // client by its name, and Disconnect on every one but the reader's own browser session, which keeps Sign out.
@@ -417,7 +416,7 @@ export function Sessions({ admin }: { admin: boolean }) {
             {sessions.map((s) => {
               const how = named(s);
               const own = s.current && s.flow === "browser";
-              const dates = [`${SESSIONS.since} ${when(s.created_at)}`, ...(s.last_seen_at === null ? [] : [`${SESSIONS.lastUsed.toLowerCase()} ${when(s.last_seen_at)}`]), `${SESSIONS.expires.toLowerCase()} ${when(s.expires_at)}`];
+              const dates = [`${SESSIONS.since} ${stamp(s.created_at)}`, ...(s.last_seen_at === null ? [] : [`${SESSIONS.lastUsed.toLowerCase()} ${stamp(s.last_seen_at)}`]), `${SESSIONS.expires.toLowerCase()} ${stamp(s.expires_at)}`];
               return (
                 <Fragment key={s.id}>
                 <tr className="border-t border-border max-[600px]:grid max-[600px]:grid-cols-[minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:py-2">
@@ -426,9 +425,9 @@ export function Sessions({ admin }: { admin: boolean }) {
                     <span className="max-[600px]:block">{how}{own && <span className="hidden max-[600px]:inline">{` · ${SESSIONS.current.toLowerCase()}`}</span>}</span>
                     <span className="hidden text-sm text-text-dim max-[600px]:block">{dates.join(" · ")}</span>
                   </td>
-                  <td className="py-2 max-[600px]:hidden">{when(s.created_at)}</td>
-                  <td className="py-2 max-[600px]:hidden">{s.last_seen_at === null ? "" : when(s.last_seen_at)}</td>
-                  <td className="py-2 max-[600px]:hidden">{when(s.expires_at)}</td>
+                  <td className="py-2 max-[600px]:hidden">{stamp(s.created_at)}</td>
+                  <td className="py-2 max-[600px]:hidden">{s.last_seen_at === null ? "" : stamp(s.last_seen_at)}</td>
+                  <td className="py-2 max-[600px]:hidden">{stamp(s.expires_at)}</td>
                   <td className={`py-2 text-right max-[600px]:col-start-2 max-[600px]:row-start-1 max-[600px]:row-span-3 max-[600px]:py-0 ${own ? "max-[600px]:hidden" : ""}`}>
                     {own
                       ? <span className="text-text-dim">{SESSIONS.current}</span>

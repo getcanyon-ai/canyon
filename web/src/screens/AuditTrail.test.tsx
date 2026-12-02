@@ -323,7 +323,7 @@ describe("the audit screen", () => {
     server({ ...pages[0]!, events: [approval] });
     render(<AuditTrail query="" />);
     await screen.findByText("Approved a blocking problem");
-    expect(rows()[0]).toMatch(/Approved a blocking problem secrets.client-bundle, "Test key, rotated on 3 Oct", until 3 Nov 2026 \| Claims portal \| Risk accepted$/);
+    expect(rows()[0]).toMatch(/Approved a blocking problem secrets.client-bundle, "Test key, rotated on 3 Oct", until 3 Nov \| Claims portal \| Risk accepted$/);
   });
 
   it("keeps the filters in the address, each link changing one of them", () => {

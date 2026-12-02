@@ -2,14 +2,13 @@ import { entries, type RunRead } from "../api";
 import { S } from "../strings";
 import buildpacks from "../../../executor/buildpacks.json?raw";
 import { actorName } from "./Actor";
+import { day } from "./Age";
 
 // The run's own verdict, in its own words. A state a screen cannot read is not a pass: every one
 // of the five says what it is, and only "clean" reads clean. One copy for the whole dashboard —
 // the app page prints it under Findings and the fleet's panel prints it for the same run.
 export const TONE: Record<RunRead["state"], string> = { pending: "text-text-dim", running: "text-text-dim", clean: "text-ok", blocked: "text-critical", failed: "text-critical" };
 
-// shortDate is an approval's expiry the way the verdict and the card say it: `7 Oct`.
-export const shortDate = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 // blockingEntries is how many problems block the run: its blocking findings' entries, as the CLI counts them
 // (contracts/finding.md, One problem, one entry); the run read's own count is its results'.
@@ -23,7 +22,7 @@ export function approved(run: RunRead): string | null {
   const [one] = blocking;
   if (entries(blocking) > 1 || one?.approval === undefined) return S.verdictApprovedEach.replace("<n>", String(entries(blocking)));
   const by = one.approval.approved_by;
-  return S.verdictApproved.replace("<who>", () => actorName(by)).replace("<date>", shortDate(one.approval.expires_at)); // the demo's anonymous session has no display
+  return S.verdictApproved.replace("<who>", () => actorName(by)).replace("<date>", day(one.approval.expires_at)); // the demo's anonymous session has no display
 }
 
 // A failed run's reason in words (contracts/routes.md, *A failure reason in words*); one this list does
@@ -103,6 +102,8 @@ const named = (keep: (b: Known) => string | undefined): Record<string, string> =
     return said === undefined ? [] : [[b.id, said], ...(b.name ? [[b.name, said]] : [])];
   }));
 const LANGUAGE = named((b) => b.language);
+// The language Canyon's table names for a buildpack, by its id or name; undefined for one it names none for.
+export const languageOf = (buildpack: string): string | undefined => LANGUAGE[buildpack];
 const OTHER = named((b) => (b.static ? S.buildsStatic : b.procfile ? S.buildsProcfile : undefined));
 const and = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 export function buildKinds(builds: string[]): string {

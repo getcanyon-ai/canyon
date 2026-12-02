@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import type { AccessRead, App as AppRead, AuditPage, Earlier, Env, Finding, FleetPage, ImageRead, Need, Package, Preferences, ProjectEgress, Receipt, RunRead, Secret, Status, TimelineRow } from "../api";
 import { AUTH, KNOWN_VULN, LIBRARIES, RENAME as RENAME_WORDS, S } from "../strings";
 import { RailContext } from "../ui/Rail";
@@ -192,7 +193,7 @@ describe("the app page", () => {
       "GET /api/v1/gate-runs/gr_9c04/timeline?after=0": { body: { rows: [], next: null } },
     });
     render(<App id="broker-portal" auth="oidc" />);
-    const clock = new Date("2026-09-02T10:00:00Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp("2026-09-02T10:00:00Z");
     expect(within(await screen.findByRole("region", { name: "Preview" })).getByText(`Sent to your platform at ${clock}, not running yet`)).toBeDefined();
     expect(region("Preview").queryByRole("link")).toBeNull();
     expect(screen.queryByRole("link", { name: "Open v1.3 in production" })).toBeNull();
@@ -751,7 +752,7 @@ describe("the app page", () => {
     } };
     server(reads(() => patchedStatus));
     render(<App id="claims-portal" auth="oidc" />);
-    expect(await within(await screen.findByRole("region", { name: "Preview" })).findByText("patched by Canyon · 10 Oct")).toBeDefined();
+    expect(await within(await screen.findByRole("region", { name: "Preview" })).findByText(`patched by Canyon · ${stamp("2026-10-10T09:00:00Z")}`)).toBeDefined();
     const waiting = within(screen.getByRole("region", { name: "Production" })).getByRole("link", { name: "fix ready for production" });
     expect(waiting.getAttribute("href")).toBe("#/approve?code=K7QF-2M9X");
     expect(waiting.className).toContain("text-amber");
@@ -798,7 +799,7 @@ describe("the app page", () => {
     const line = await within(await screen.findByRole("region", { name: "Production" }))
       .findByText("Your team turned down Canyon's fix for production. Production still has libssl3 3.0.13-0ubuntu3.4, openssl 3.0.13-0ubuntu3.4. Canyon will ask again when a newer fix is out.");
     expect(line.className).toContain("text-amber");
-    expect(region("Preview").getByText("patched by Canyon · 10 Oct")).toBeDefined();
+    expect(region("Preview").getByText(`patched by Canyon · ${stamp("2026-10-10T09:00:00Z")}`)).toBeDefined();
     cleanup();
     server(reads(() => denied));
     render(<App id="claims-portal" auth="oidc" />);

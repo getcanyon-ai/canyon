@@ -6,7 +6,7 @@ import { S } from "../strings";
 import { Chip } from "./Chip";
 import { AFTER, Advisory, ApproveForm, capital, fileOf, Folded, highest, plainName, upgrade, useCopy, WarnsOnly, where, type ApproveBody, type Group } from "./Finding";
 import { Titled } from "./Markdown";
-import { shortDate } from "./Verdict";
+import { day } from "./Age";
 
 
 // The card as `canyon check --ai` prints a package's CVEs (cli.md §5.2), for a person to paste into their
@@ -80,7 +80,7 @@ export function DependencyCard({ findings, app, approve, approveAll, atProductio
             <span className="flex flex-wrap items-baseline gap-x-2.5 text-md text-text-dim">
               <span><Advisory finding={other} /></span>
               {other.approval !== undefined
-                ? <span className="text-amber">{`approved by ${actorName(other.approval.approved_by)} until ${shortDate(other.approval.expires_at)} · ${other.approval.reason}`}</span>
+                ? <span className="text-amber">{`approved by ${actorName(other.approval.approved_by)} until ${day(other.approval.expires_at)} · ${other.approval.reason}`}</span>
                 : approve(other) !== undefined && action === undefined && <Button variant="ghost" size="sm" onClick={() => setApproving(other.partialFingerprints["canyon/v1"])}>Approve with a reason</Button>}
             </span>
           </li>

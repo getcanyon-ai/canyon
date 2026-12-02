@@ -140,8 +140,9 @@ production. Canyon says why when you try.
 
 ## Custom rules
 
-Below the gates, **Custom rules** are "Your org's own rules, checked on every review: by code where what
-Canyon reads of an app decides the rule, and by Canyon's AI otherwise."
+Below the gates, **Custom rules** are "Your org's own rules, checked on every review." Canyon checks a rule
+with code when it can, and with its AI review otherwise. New rules start Off; set one to Warn first to see what
+it finds.
 
 1. Click "New rule".
 2. Give it a name. The name becomes the rule's id: `custom.` followed by the name in lower-case

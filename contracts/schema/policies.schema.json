@@ -258,8 +258,8 @@
     "wouldBlock": {
       "type": "array",
       "items": {
-        "type": "object", "additionalProperties": false, "required": ["project", "findings"],
-        "properties": { "project": { "type": "string", "minLength": 1 }, "findings": { "type": "integer", "minimum": 0, "description": "0 only before production: a project whose promote_run did not have the rule on" } }
+        "type": "object", "additionalProperties": false, "required": ["project", "name", "findings"],
+        "properties": { "project": { "type": "string", "minLength": 1 }, "name": { "type": "string", "minLength": 1 }, "findings": { "type": "integer", "minimum": 0, "description": "0 only before production: a project whose promote_run did not have the rule on" } }
       }
     }
   }

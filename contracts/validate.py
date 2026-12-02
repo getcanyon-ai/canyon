@@ -1653,7 +1653,7 @@ def receipt_check(label, receipt, snap):
             errors.append(f"app-page: {label} rule {r['id']} is named {r['name']!r}; the snapshot says {s['name']!r}")
         if r["blocks"] != (production(s) == "blocking"):
             errors.append(f"app-page: {label} rule {r['id']} has blocks={r['blocks']} but its state before production is {production(s)}")
-        if r["id"] == "prod.human-approval" and r["why"] != "a person promotes, or an agent they ask, signed in as them":
+        if r["id"] == "prod.human-approval" and r["why"] != "Only a person, or an agent signed in as them, can promote.":
             errors.append(f"app-page: {label}'s prod.human-approval says {r['why']!r}; it states the rule in force — the fixtures' org leaves production approval off — never who is reading")
     for r in receipt["rules"]:  # only a rule with nothing set to check against is neutral, on its one line; anything else unset hides a blocker
         if r.get("unset") and NEUTRAL.get(r["id"]) != r["why"]:
@@ -2701,7 +2701,7 @@ def seam3_pipeline(snap):
         if accepts(schema, probe):
             errors.append(f"selftest: the policies samples with {name} were accepted")
     held = copy.deepcopy(doc)  # a project whose promote_run did not have the rule on is held with nothing read (routes.md)
-    held["production_apply"]["response"]["would_block"].append({"project": "renewal-reminder", "findings": 0})
+    held["production_apply"]["response"]["would_block"].append({"project": "renewal-reminder", "name": "Renewal reminder", "findings": 0})
     if not accepts(schema, held):
         errors.append("selftest: a would_block row of 0 findings, a project held for a rule its promote_run did not have on, was refused")
 

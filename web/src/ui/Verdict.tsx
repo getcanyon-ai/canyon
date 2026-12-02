@@ -103,6 +103,8 @@ const named = (keep: (b: Known) => string | undefined): Record<string, string> =
     return said === undefined ? [] : [[b.id, said], ...(b.name ? [[b.name, said]] : [])];
   }));
 const LANGUAGE = named((b) => b.language);
+// The language Canyon's table names for a buildpack, by its id or name; undefined for one it names none for.
+export const languageOf = (buildpack: string): string | undefined => LANGUAGE[buildpack];
 const OTHER = named((b) => (b.static ? S.buildsStatic : b.procfile ? S.buildsProcfile : undefined));
 const and = (parts: string[]) => (parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`);
 export function buildKinds(builds: string[]): string {

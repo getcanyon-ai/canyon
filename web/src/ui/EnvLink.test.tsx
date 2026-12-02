@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "./Age";
 import type { Pending } from "../api";
 import { EnvCell, EnvLink, EnvOpen, EnvVersion, notRunning, restarts, shortPending } from "./EnvLink";
 
@@ -18,7 +19,7 @@ describe("EnvLink", () => {
   // the release it waits on, never as a link to an address it does not have yet.
   it("draws an environment waiting on its first release by its release", () => {
     const sentAt = "2026-09-27T10:00:00Z";
-    const clock = new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp(sentAt);
     const lines: [Pending, string][] = [
       [{ via: "webhook" as const, release: "rel_8f2a", event: "deploy", sent_at: sentAt, state: "sent" }, `Sent to your platform at ${clock}, not running yet`],
       [{ via: "webhook" as const, release: "rel_8f2a", event: "deploy", sent_at: sentAt, state: "accepted" }, `Sent to your platform at ${clock}, not running yet`],
@@ -37,7 +38,7 @@ describe("EnvLink", () => {
   // The fleet's short form of each pending line (the UX review): what has none is said whole.
   it("says a pending release short, and whole where there is no short form", () => {
     const sentAt = "2026-09-27T10:00:00Z";
-    const clock = new Date(sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp(sentAt);
     const of = (via: "webhook" | "repo", event: "deploy" | "remove", rest: Partial<Pending> = {}) => shortPending({ via, release: "rel_1", event, sent_at: sentAt, state: "accepted", ...rest } as Pending);
     const pull_request = { number: 7, url: "https://github.com/meridian/deploy/pull/7" };
     expect([of("webhook", "deploy"), of("webhook", "remove"), of("repo", "deploy"), of("repo", "remove"), of("repo", "remove", { pull_request })])
@@ -89,7 +90,7 @@ describe("EnvLink", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 28, 12, 0));
     const minutes = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
-    const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp;
     const org = { url: "https://ledger.prod.meridian.example", package: "pkg_1a", label: "v2", image_digest: "sha256:1a", deployed_at: minutes(120), gate_run: "gr_1", deployed_by: null, run_by: "org" as const };
     const stale = minutes(20);
     const cases: [string, Parameters<typeof EnvVersion>[0]["env"], string | null][] = [

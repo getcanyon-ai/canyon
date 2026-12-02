@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { dryRunCustomRule, getCustomRules, getPlaybooks, putCustomRule, said, type CustomRule, type DryRunApp, type PlaybookEntry } from "../api";
 import { S } from "../strings";
-import { shortDate } from "../ui/Verdict";
+import { stamp } from "../ui/Age";
 import { actorName } from "../ui/Actor";
 import { Button } from "../ui/Button";
 
@@ -63,7 +63,7 @@ export function CustomRules({ saved, admin = true }: { saved: () => void; admin?
             {rule.playbook !== null && <p className="mt-1 text-md">{S.rulePlaybookLine.replace("<slug>", rule.playbook)}</p>}
             {why?.rule === rule.rule && <p role="status" className="mt-1 text-sm text-text-dim">{why.text}</p>}
             {tried?.rule === rule.rule && <DryRun apps={tried.apps} refusal={tried.refusal} name={rule.name} />}
-            <p className="mt-1 text-sm text-text-dim">{`Written by ${actorName(rule.set_by)} · version ${rule.version} · changed ${shortDate(rule.set_at)}`}</p>
+            <p className="mt-1 text-sm text-text-dim">{`Written by ${actorName(rule.set_by)} · version ${rule.version} · changed ${stamp(rule.set_at)}`}</p>
             {admin && <span className="mt-1 flex flex-wrap gap-3">
               <button type="button" className="text-link" onClick={() => setEditing(rule)}>Edit</button>
               <Switch rule={rule} done={done} refused={setRefusal} />

@@ -5,9 +5,8 @@ import { approveIdentity, getIdentities, putPreferences, resumeIdentity, said, t
 import { PATCHING, S } from "../strings";
 import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
-import { ago } from "../ui/Age";
+import { ago, stamp } from "../ui/Age";
 import { hex12 } from "../ui/Patched";
-import { shortDate } from "../ui/Verdict";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 
 const NOTE = "mt-1 text-md text-text-dim";
@@ -181,7 +180,7 @@ function LastCheck({ plan, on = false }: { plan: PlanSaid; on?: boolean }) {
 }
 
 // When a card's fix was planned, by the reader's clock: two can be planned on one date.
-const plannedAt = (at: string) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const plannedAt = stamp;
 
 // One platform identity: its system libraries image by 12 hex, its wave while it has work left, and its apps by patch state; Resume
 // while its breaker paused or stalled it; Approve for every app while it has work left and no admin has, with a reason;
@@ -221,7 +220,7 @@ function IdentityCard({ identity, newest, plan, off, reload }: { identity: Ident
         <p role="note" className="mt-1 text-md text-amber">{PATCHING.stalled.replace("<image>", () => image).replace("<app>", () => identity.stalled!.projects.join(", "))}</p>
       )}
       {identity.approved !== undefined && (
-        <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => shortDate(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>
+        <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => stamp(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>
       )}
       {plan !== null && <LastCheck plan={plan} />}
       {off && <p className={NOTE}>{PATCHING.offCard}</p>}

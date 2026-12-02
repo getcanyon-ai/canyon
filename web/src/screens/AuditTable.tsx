@@ -4,8 +4,9 @@ import { ACCESS_WORD } from "../strings";
 import { Actor, actorName, anonymous } from "../ui/Actor";
 import { dependency, sentence } from "../ui/Audit";
 import { Avatar } from "../ui/Avatar";
-import { Icon } from "../ui/Icon";
+import { Icon, Mark } from "../ui/Icon";
 import { Pill, type Tone } from "../ui/Pill";
+import { day } from "../ui/Age";
 
 // The audit page as the approved redesign draws it ("Audit: who did what, when, how, and what it
 // changed"): fixed columns an auditor reads down — Time, Who, What, App, Result — the verb first and
@@ -17,7 +18,6 @@ const list = (value: unknown) => (Array.isArray(value) ? value.filter((one): one
 const named = (event: AuditEvent) => (text(event.detail.package) === "" ? "" : version(text(event.detail.package), typeof event.detail.label === "string" ? event.detail.label : undefined));
 const env = (event: AuditEvent) => ENV[text(event.detail.env)] ?? text(event.detail.env);
 const access = (value: unknown) => (value === null || value === undefined ? "no access" : ACCESS_WORD[text(value) as keyof typeof ACCESS_WORD] ?? text(value));
-const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); // the date stored, wherever it is read
 const short = (digest: string) => digest.replace(/^(sha256:.{8}).*(.{4})$/, "$1…$2");
 // Who a share names: an address, the word everyone, or a group as the Access card writes it.
 const grantee = (d: Record<string, unknown>) => (d.kind === "group" ? `group:${text(d.grantee)}` : text(d.grantee));
@@ -357,7 +357,7 @@ export function AuditTable({ events, now, admin, names }: { events: AuditEvent[]
                 <Fragment key={event.id}>
                   <tr className={`max-[700px]:block max-[700px]:border-b max-[700px]:border-border max-[700px]:py-2 ${opened ? "bg-surface-2" : "hover:bg-surface-2"}`}>
                     <td className={`${CELL} tnum text-text-dim`}><time dateTime={event.ts} title={event.ts.replace("T", " ").replace("Z", " UTC")}>{clock(event.ts)}</time></td>
-                    <td className={CELL}><span className="flex items-center gap-2">{event.actor.kind === "canyon" || anonymous(event.actor) ? <span className="size-6 flex-none" /> : <Avatar name={name} size="sm" />}<span className="grid leading-snug"><Actor actor={event.actor} />{event.via !== undefined && event.via !== "canyon" && <span className="text-sm text-text-faint"><span className="sr-only">, via </span>{VIA_WORD[event.via]}</span>}</span></span></td>
+                    <td className={CELL}><span className="flex items-center gap-2">{anonymous(event.actor) ? <span className="size-6 flex-none" /> : event.actor.kind === "canyon" ? <span className="text-text"><Mark /></span> : <Avatar name={name} size="sm" />}<span className="grid leading-snug"><Actor actor={event.actor} />{event.via !== undefined && event.via !== "canyon" && <span className="text-sm text-text-faint"><span className="sr-only">, via </span>{VIA_WORD[event.via]}</span>}</span></span></td>
                     <td className={CELL}>
                       <button type="button" aria-expanded={opened} aria-controls={opened ? `detail-${event.id}` : undefined} onClick={() => setOpen(opened ? null : event.id)} className="flex w-full items-start gap-1.5 text-left">
                         <span className={`mt-0.5 text-text-faint transition-transform ${opened ? "rotate-90" : ""}`}><Icon name="chevron" size={14} /></span>

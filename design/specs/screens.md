@@ -255,7 +255,7 @@ wider, headed `Production approval`.
 │ ──────────────────────────────────────────────────────── │
 │ Production approval                                      │
 │ Promote claims-portal v1.4 to production?                │
-│ (CD) Carol Diaz asked from the CLI, 14:22 today.         │
+│ (CD) Carol Diaz asked from the CLI, 1 Dec, 14:22.        │
 │ ┌──────────────────────────────────────────────────────┐ │
 │ │ In production now          →         Goes live       │ │
 │ │ v1.3                                 v1.4            │ │

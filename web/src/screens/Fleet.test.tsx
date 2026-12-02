@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import type { AuditPage, FleetPage, FleetRow, Need } from "../api";
 import { FLEET, S } from "../strings";
 import { Fleet } from "./Fleet";
@@ -261,7 +262,7 @@ describe("the fleet screen", () => {
     server(() => memberPage);
     render(<Fleet org="Meridian" />);
     await screen.findByText("broker-portal");
-    const clock = new Date("2026-09-02T10:00:00Z").toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp("2026-09-02T10:00:00Z");
     expect([cell("broker-portal", 4), cell("broker-portal", 3)]).toEqual(["—", `Sent ${clock} · not running yet`]);
   });
 
@@ -320,7 +321,9 @@ describe("the fleet screen", () => {
       "Dana's agent sent claims-portal v1.4 for review. — Blocked · 1 blocking",
       "Dana's agent deployed claims-portal v1.3 to preview.",
     ]);
-    expect(strip.getAllByRole("listitem")[0]!.textContent).toMatch(/\d\d:\d\d$/); // a clock time on the right
+    const first = strip.getAllByRole("listitem")[0]!.lastElementChild!; // how long ago on the right, the moment on hover (#404)
+    expect(first.textContent).toMatch(/ ago$/);
+    expect(first.getAttribute("title")).toMatch(/^\d{1,2} \w{3,4}( \d{4})?, \d\d:\d\d$/);
     expect(strip.getByText(/^Sign-ins, log reads and resource steps are on the audit page/)).toBeDefined();
     const asked = new URL(sent().find((url) => url.startsWith("/api/v1/audit"))!, "http://canyon").searchParams;
     expect(asked.get("action")?.split(",")).toContain("verdict");
@@ -511,7 +514,7 @@ describe("the fleet screen", () => {
     window.location.hash = "#/fleet?scope=all";
     render(<Fleet org="Meridian" />);
     const card = async (name: string) => (await screen.findAllByRole("link", { name }))[0]!.closest("li") as HTMLElement;
-    const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp;
     const archive = (await card("claims-archive")).textContent!;
     expect(archive).toContain(`Production v3.1: being removed, not reported since ${clock("2026-09-02T11:29:12Z")}`);
     expect(archive).not.toContain("Production runs");
@@ -782,7 +785,7 @@ describe("the fleet screen", () => {
   it("says where the org's pods stopped checking in to whoever reads the environment, and to nobody else", async () => {
     vi.setSystemTime(new Date("2026-09-02T12:00:00Z"));
     const seen = "2026-09-02T11:29:12Z";
-    const clock = new Date(seen).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const clock = stamp(seen);
     const line = `not reported since ${clock}`; // the table's short form; the pane and the app page say it whole
     const page = { ...memberPage, apps: memberPage.apps.map((app) => (app.id === "claims-portal" ? { ...app, envs: { preview: { url: "http://claims-portal.preview.localhost:7777", seen_at: seen } } } : app)) } as FleetPage;
     server(() => page);
@@ -815,7 +818,7 @@ describe("the fleet screen", () => {
     window.location.hash = "#/fleet?sort=name"; // one flat list, the reduced row in it
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
-    expect(cell("claims-portal", 3)).toBe("v1.3patched by Canyon · 10 Oct");
+    expect(cell("claims-portal", 3)).toBe(`v1.3patched by Canyon · ${stamp("2026-10-10T09:00:00Z")}`);
     expect(cell("claims-archive", 4)).toContain("patched by Canyon · 10 Oct");
     const waiting = within(rows().find((row) => named(row) === "premium-ledger")!).getByRole("link", { name: "fix ready for production" });
     expect(waiting.getAttribute("href")).toBe("#/approve?code=K7QF-2M9X");

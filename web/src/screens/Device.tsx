@@ -4,6 +4,7 @@ import { AUTH } from "../strings";
 import { ApprovingAs } from "../ui/ApprovingAs";
 import { AuthCard, AuthHead, AuthNote, CliStep } from "../ui/AuthCard";
 import { Button } from "../ui/Button";
+import { stamp } from "../ui/Age";
 
 // The device approval screen (design/specs/screens.md): the page `canyon login` sends a person to.
 // A code in ?code= fills the field and is looked up, which is a read; only the click approves
@@ -16,12 +17,8 @@ import { Button } from "../ui/Button";
 const FIELD = "h-[52px] w-full rounded-lg border border-border-strong bg-surface text-center font-mono text-title tracking-[.18em] placeholder:text-text-faint focus:border-accent aria-invalid:border-critical";
 export const ROW = "border-t border-border px-3.5 py-2 first-of-type:border-t-0";
 
-// "14:22 today" as the mockup has it; a code lives ten minutes, so another day is only midnight.
-export function requestedAt(at: string): string {
-  const when = new Date(at);
-  const clock = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return when.toDateString() === new Date().toDateString() ? `${clock} today` : `${clock} on ${when.toLocaleDateString()}`;
-}
+// When a code was asked for, as every moment is said (#404).
+export const requestedAt = (at: string) => stamp(at);
 
 export function Device({ code: prefilled, org }: { code: string; org: string | null }) {
   const [code, setCode] = useState(prefilled);

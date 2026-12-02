@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import { SESSIONS } from "../strings";
 import { Sessions } from "./OrgSettings";
 
@@ -48,7 +49,7 @@ describe("the sessions list", () => {
     server([row("ses_0000000000000003", "browser", { current: true, last_seen_at: "2026-11-20T10:00:00Z" })]);
     render(<Sessions admin={false} />);
     const list = await screen.findByRole("region", { name: SESSIONS.title });
-    const when = (at: string) => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    const when = stamp;
     const said = (text: string) => [...list.querySelectorAll("span")].some((one) => one.textContent === text);
     expect(said(`${SESSIONS.flow.browser} · ${SESSIONS.current.toLowerCase()}`)).toBe(true);
     expect(within(list).getByText(`${SESSIONS.since} ${when("2026-11-20T09:00:00Z")} · ${SESSIONS.lastUsed.toLowerCase()} ${when("2026-11-20T10:00:00Z")} · ${SESSIONS.expires.toLowerCase()} ${when("2026-11-20T21:00:00Z")}`)).toBeDefined();

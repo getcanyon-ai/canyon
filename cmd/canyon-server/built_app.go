@@ -214,7 +214,7 @@ func (b builtApp) row(version, passed string) (bool, string) {
 			len(b.packages), version, b.packages[0].name, b.packages[0].version, len(b.packages)-1)
 	case len(b.packages) == 1:
 		p := b.packages[0]
-		fix := fmt.Sprintf("%d advisories are published against it", len(p.advisories))
+		fix := fmt.Sprintf("%d vulnerabilities are published against it", len(p.advisories))
 		switch a := p.advisories[0]; {
 		case len(p.advisories) > 1:
 		case a.Fixed == "":

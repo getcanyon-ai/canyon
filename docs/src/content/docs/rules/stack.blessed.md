@@ -4,7 +4,7 @@ title: "Approved stacks only"
 description: "Every buildpack that built the version in preview is one the org approved."
 ---
 
-`stack.blessed` · Advisory by default · found by Canyon, when you promote
+`stack.blessed` · Warn by default · found by Canyon, when you promote
 
 ## What it finds
 
@@ -45,5 +45,5 @@ the same list when it refuses.
 ## If you think it's wrong
 
 This rule has no findings to approve. An admin can approve the buildpack, or set the rule to Off or
-Blocking under Guardrails → Rules. As Advisory, a line that doesn't pass shows in the go-live
+Block under Guardrails → Rules. At Warn, a line that doesn't pass shows in the go-live
 checks and the promotion goes ahead.

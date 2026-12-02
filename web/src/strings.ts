@@ -190,9 +190,9 @@ export const S = {
   reviewReading: "Reading the review…",
   // Guardrails → Scanners: the tools Canyon runs itself (contracts/finding.md, Canyon-run tools).
   scanners: "Canyon runs these tools itself on every review, on this host.",
-  // An added tool's findings, set on Guardrails › Rules (#277), a link to its row there; <state> is Off, Advisory or Blocking.
+  // An added tool's findings, set on Guardrails › Rules (#277), a link to its row there; <state> is Off, Warn or Block.
   scannerOnRules: "Its findings: <state>, set on Rules",
-  runsWhile: "Canyon runs it only while its findings are advisory or blocking.",
+  runsWhile: "Canyon runs it only while its rule is set to Warn or Block.",
   trivyDefault: "Leave all unticked for vulnerabilities and misconfiguration.",
   skipBlinds: "A skipped path is never scanned: a pattern like ** skips everything, and the tool finds nothing.",
   bundledRules: "Canyon's open-source security rules (GitLab's sast-rules) and its own SQL rule always run, beside any rules repo named here.",
@@ -773,8 +773,8 @@ export const S = {
   repoUndelivered: "Canyon couldn't commit the release",
   repoRefused: "Your deploy repo refused the release",
   // The two gates' lines on Guardrails › Rules (D14).
-  beforePreview: "Runs on every check and deploy. A Blocking check keeps the version out of preview.",
-  beforeProduction: "Checked when a person clicks Promote. A Blocking check keeps the button disabled.",
+  beforePreview: "Runs on every check and deploy. A rule set to Block keeps the version out of preview.",
+  beforeProduction: "Checked when a person clicks Promote. A rule set to Block keeps the button disabled.",
   // What needs a person, as the fleet's Needs you lists it, one line a need in the server's order (D15; #2724).
   // <env> is preview or production; <age> as a row's Last seen reads it.
   needsMore: "Show <n> more",
@@ -819,10 +819,11 @@ export const S = {
   whatBlocksNewest: "What blocks the newest version",
   // A finding's chip where it lets preview go ahead and blocks production (the run read's blocks_production; #102): never
   // Stops production, which beside the button of that name reads as one (#145).
-  blocksAtProduction: "Doesn't block preview. Blocks going live until it's fixed or approved.",
-  // The review's two lists after what blocks (#102): what blocks production alone, and what doesn't block, its chip too.
+  blocksAtProduction: "A warning in preview. Blocks going live until it's fixed or approved.",
+  // The review's two lists after what blocks (#102): what blocks production alone, and the warnings: their heading, and each one's chip.
   blocksLive: "Blocks going live",
-  doesntBlock: "Doesn't block",
+  warnings: "Warnings",
+  warning: "Warning",
   canyonDid: "What Canyon did", // its patches, reverts and promotions of its patch, under the environments (#366)
   // Why a finding doesn't block, under its head (#366): its severity, a Dockerfile check, or its rule, set on Rules.
   warnsLow: "Warns only: only High and Critical findings block",
@@ -1459,11 +1460,11 @@ export const LIBRARIES = {
 export const ACCESS_WORD = { owner: "owner", contributor: "contributor", viewer: "read-only" } as const;
 
 // A rule's state in the screens' words (the policies and the scanners on Guardrails).
-export const POLICY_STATE = { off: "Off", advisory: "Advisory", blocking: "Blocking" } as const;
+export const POLICY_STATE = { off: "Off", advisory: "Warn", blocking: "Block" } as const; // the API keeps off, advisory and blocking (#376)
 
 // The setup chat on Guardrails › Agent instructions (#299): what a turn wrote, in words, and a proposed rule change named
-// as Rules names it, its button in the Rules question's words. `<rule>` is the rule's name, `<state>` Off, Advisory or
-// Blocking, `<n>` the days of grace.
+// as Rules names it, its button in the Rules question's words. `<rule>` is the rule's name, `<state>` Off, Warn or
+// Block, `<n>` the days of grace.
 export const SETUP = {
   stacksSet: "Changed the stacks to build with: <stacks>",
   stacksCleared: "Cleared the stacks to build with",
@@ -1479,7 +1480,7 @@ export const SETUP = {
 // Guardrails › Rules (#277): a rule's change asks first under the rule, saying what it would keep from production today
 // (D16), in place of the save bars Policies and Pipeline had. `<rule>` is the rule's name.
 export const RULES = {
-  ask: "Change <rule>?",
+  ask: "Change \"<rule>\"?",
   now: "Change now",
   later: "Change in 14 days",
   // A held line past its first five apps (#327): how many more, and the button that names them all in place.
@@ -1551,13 +1552,13 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "request promotion": "asked a person to approve <version> for production",
   "approve promotion": "approved <version> for production",
   "deny promotion": "denied <version> for production",
-  "verdict": "reviewed <version>: <verdict>, <blocking> blocking, <warnings> advisory",
+  "verdict": "reviewed <version>: <verdict>, <blocking> blocking, <warnings>",
   "build failed": "the build of <version> failed",
   "start failed": "<version> didn't stay up after it started",
   "detect failed": "this host can't build <version>'s kind of app",
   "build had no room": "the cluster had no room to build <version>",
-  "policy.set": "set the policy <rule> to <state>",
-  "custom_rule.set": "saved version <number> of the custom rule <rule>",
+  "policy.set": "set the rule \"<rule>\" to <state>",
+  "custom_rule.set": "saved version <number> of the custom rule \"<rule>\"",
   "set playbook": "saved version <number> of the playbook <slug>",
   "restore playbook": "restored version <from> of the playbook <slug> as version <number>",
   "remove playbook": "removed the playbook <slug>",
@@ -1615,8 +1616,8 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "stop app": "held production: <reason>",
   "lift hold": "lifted the hold without starting production",
   // An app's own guardrail (contracts/routes.md, the app policies row), as the Audit page's verb says it (#2603).
-  "app_policy.set": "changed the app's guardrail <rule>",
-  "app_policy.remove": "removed the app's guardrail <rule>",
+  "app_policy.set": "changed the app's rule \"<rule>\"",
+  "app_policy.remove": "removed the app's rule \"<rule>\"",
   // Canyon's patches (design/PATCHING.md §0.1; #2603): its own rows, Canyon the actor, but patch prod, whose actor is
   // the person who approved it. <image> is how Settings › Patching names the identity: system libraries image <12 hex>.
   "patch preview": "patched <version> in preview",
@@ -1634,9 +1635,9 @@ export const AUDIT_ACTIONS: Record<string, string> = {
 export const AUDIT_LIFT_STARTED = "lifted the hold and started <version>";
 // The rows the trail had no words for until #152, and the forms of them a row's detail picks (ui/Audit.tsx, more).
 export const AUDIT_MORE = {
-  // An app's guardrail row that names no rule, written before rows carried its name: never its id (the UX review, 2026-12-01).
-  appGuardrailSet: "changed one of the app's guardrails",
-  appGuardrailRemoved: "removed one of the app's guardrails",
+  // An app's rule row that names no rule, written before rows carried its name: never its id (the UX review, 2026-12-01).
+  appGuardrailSet: "changed one of the app's rules",
+  appGuardrailRemoved: "removed one of the app's rules",
   linkRepo: "linked the GitHub repository <repo>",
   unlinkRepo: "unlinked the GitHub repository <repo>",
   importRepo: "made the app from the GitHub repository <repo>",
@@ -1727,7 +1728,7 @@ export const AUDIT_CHECK = "checked <version>";
 // policy.set with a grace (detail.grace_days): the change was made now and is in force after the days.
 export const AUDIT_GRACE = { one: ", in force in 1 day", many: ", in force in <days> days" };
 export const AUDIT_PRODUCTION = {
-  placed: "put <it> before production, <state>",
+  placed: "put <it> before production at <state>",
   removed: "took <it> out of before production",
   set: "set <it> before production to <state>",
 };

@@ -4,7 +4,7 @@ title: "A person promotes"
 description: "A promotion to production comes from a person's sign-in, or from a person in the dashboard."
 ---
 
-`prod.human-approval` · Blocking by default · found by Canyon, when you promote
+`prod.human-approval` · Block by default · found by Canyon, when you promote
 
 ## What it finds
 
@@ -49,8 +49,8 @@ the same list when it refuses.
 
 ## If you think it's wrong
 
-This rule has no findings to approve. An admin can set it to Advisory or Off under Guardrails →
+This rule has no findings to approve. An admin can set it to Warn or Off under Guardrails →
 Rules. While **A person approves each promotion to production, here in Canyon** is on, the rule blocks whatever its
 state.
 
-While the rule is Blocking, only a person can also take production offline or cancel a promotion.
+While the rule is set to Block, only a person can also take production offline or cancel a promotion.

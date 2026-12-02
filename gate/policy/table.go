@@ -31,7 +31,7 @@ var Table = []Mapping{
 	{Policy: "sql.string-concat", Tool: "opengrep", Tags: []string{"CWE-89"},
 		Fix: "Pass the user's input to the query as a bound parameter instead of building the SQL text from it."},
 	{Policy: "deps.known-vuln", Tool: "trivy", Tags: []string{"vulnerability"},
-		Fix: "Upgrade the package to a version the advisory lists as fixed, then update the lockfile."},
+		Fix: "Upgrade the package to a version that fixes the vulnerability, then update the lockfile."},
 	{Policy: "code.injection", Tool: "opengrep", Tags: injection, Fix: injectionFix},
 	{Policy: "code.injection", Tool: "eslint", Fix: injectionFix},
 	{Policy: "iac.misconfig", Tool: "checkov"}, // the tool's fix: its rule's help, the check and the resource it names

@@ -46,13 +46,13 @@ line is short, so this table says what can be behind it:
 
 **When your own platform runs the app, Canyon doesn't check it.** Canyon doesn't control the outbound connections of an
 app your platform runs. While your platform runs preview and promotions go to your platform too, the line reads "not
-checked: preview runs on your own platform", and it stops nothing, whether the rule is Advisory or Blocking.
+checked: preview runs on your own platform", and it stops nothing, whether the rule is set to Warn or Block.
 
 A **rollback** is never held by this rule: it puts back what production ran, so there is no preview to compare. Its
 line lists any destination a person dismissed that production refuses today, because the version you put back may
 try to connect to it. If your own platform runs production it lists none, as there is nothing to allow in Canyon.
 
-Set to Advisory the rule shows its line and stops nothing. Set to Blocking it stops the promotion until the line
+Set to Warn the rule shows its line and stops nothing. Set to Block it stops the promotion until the line
 passes.
 
 ## Why it matters

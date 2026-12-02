@@ -46,7 +46,7 @@ describe("Guardrails → Scanners", () => {
   it("adds a tool with what its findings do, whether Canyon runs it and its settings, sent once", async () => {
     const { sent } = await show([], { [`PUT ${apply("trivy")}`]: { body: golden.scanner_apply.response } });
     fireEvent.click(card("Trivy").getByRole("checkbox", { name: "Canyon runs Trivy" }));
-    findings("Trivy", "Blocking");
+    findings("Trivy", "Block");
     fireEvent.click(card("Trivy").getByRole("checkbox", { name: "Vulnerabilities" }));
     fireEvent.click(card("Trivy").getByRole("checkbox", { name: "Secrets" }));
     fireEvent.click(screen.getByRole("button", { name: "Save Trivy" }));
@@ -81,7 +81,7 @@ describe("Guardrails → Scanners", () => {
     const rule: Policy = { id: "sarif.grype", name: "Grype's findings", state: "advisory", run: true, settings: { skip_paths: ["vendor"] } };
     const { sent } = await show([rule], { [`PUT ${apply("grype")}`]: { body: { policy: { ...rule, run: undefined, settings: undefined }, would_block: [] } } });
     expect(card("Grype").queryByRole("radiogroup")).toBeNull();
-    expect(card("Grype").getByRole("link", { name: "Its findings: Advisory, set on Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=sarif.grype");
+    expect(card("Grype").getByRole("link", { name: "Its findings: Warn, set on Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=sarif.grype");
     configure("Grype");
     fireEvent.click(card("Grype").getByRole("checkbox", { name: "Canyon runs Grype" }));
     fireEvent.change(card("Grype").getByLabelText("Paths to skip, one per line"), { target: { value: "" } });
@@ -157,7 +157,7 @@ describe("Guardrails → Scanners", () => {
   it("a refusal is the server's own sentence, and Saved. does not show", async () => {
     const message = 'settings "scanners": a non-empty set of vuln, misconfig and secret';
     await show([], { [`PUT ${apply("grype")}`]: { status: 400, body: { error: "invalid_settings", message } } });
-    findings("Grype", "Advisory");
+    findings("Grype", "Warn");
     fireEvent.click(screen.getByRole("button", { name: "Save Grype" }));
     expect(await card("Grype").findByText(message)).toBeDefined();
     expect(card("Grype").queryByText("Saved.")).toBeNull();

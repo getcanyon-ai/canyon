@@ -20,7 +20,7 @@ Every app gets an owner, a review history and an audit trail.
 steps:
   - {who: Agent and CLI, icon: agent, step: 1, what: Uploads the source, more: "Without `.env` files, `node_modules` or `.git`."}
   - {who: "`canyon-server` and the executor", icon: server, tone: canyon, step: 2, what: Run the scanners, more: "gitleaks on the server; Trivy, Opengrep, ESLint and Checkov, and Grype where an admin turns it on, through the executor."}
-  - {who: "`canyon-server`", icon: canyon, tone: canyon, step: 3, what: "The AI review and your rules decide", more: "Every finding names a rule, set to Off, Advisory or Blocking."}
+  - {who: "`canyon-server`", icon: canyon, tone: canyon, step: 3, what: "The AI review and your rules decide", more: "Every finding names a rule, set to Off, Warn or Block."}
   - paths:
       - label: A finding blocks
         tone: blocked
@@ -44,7 +44,7 @@ steps:
    review reads the code as well; without one, the review says the AI review was skipped. It never
    passes silently.
 3. **Every finding names a rule.** Canyon ships 21, and an admin can add their own. An admin sets
-   each rule to Off, Advisory or Blocking. A blocking finding stops the deploy: nothing is built,
+   each rule to Off, Warn or Block. A blocking finding stops the deploy: nothing is built,
    and the version that was running keeps running.
 4. **A version that passes is built and runs in preview**, at its own address.
 5. **Production is a person's decision.** `canyon deploy --env prod` promotes the same image that

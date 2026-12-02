@@ -46,7 +46,7 @@ journey("read the audit trail by actor and time range", {
         await api(null, "PUT", "/api/v1/policies/sql.string-concat?apply=true", { state: "advisory" });
         await page.getByRole("button", { name: /new events? · Show$/ }).click({ timeout: 10_000 });
       },
-      see: async (page) => { await expect(page.getByRole("main").locator("tbody tr:has(button[aria-expanded])").first()).toContainText("Set the policy No hand-built SQL from user input to advisory", { timeout: 10_000 }); },
+      see: async (page) => { await expect(page.getByRole("main").locator("tbody tr:has(button[aria-expanded])").first()).toContainText('Set the rule "No hand-built SQL from user input" to Warn', { timeout: 10_000 }); },
       changes: { policy_edits: { added: 1 }, audit_events: { added: 1, actions: ["policy.set"] } },
     },
     {
@@ -55,7 +55,7 @@ journey("read the audit trail by actor and time range", {
         await api(null, "PUT", "/api/v1/policies/sql.string-concat?apply=true", { state: "blocking" });
         await page.getByRole("button", { name: /new events? · Show$/ }).click({ timeout: 10_000 });
       },
-      see: async (page) => { await expect(page.getByRole("main").locator("tbody tr:has(button[aria-expanded])").first()).toContainText("Set the policy No hand-built SQL from user input to blocking", { timeout: 10_000 }); },
+      see: async (page) => { await expect(page.getByRole("main").locator("tbody tr:has(button[aria-expanded])").first()).toContainText('Set the rule "No hand-built SQL from user input" to Block', { timeout: 10_000 }); },
       changes: { policy_edits: { added: 1 }, audit_events: { added: 1, actions: ["policy.set"] } },
     },
   ],

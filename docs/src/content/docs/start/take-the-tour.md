@@ -112,7 +112,7 @@ own where this run's is `fluffy-raven-dq7`.
 **You set a rule.** Chapter 1 starts in the dashboard, because only a person changes a policy. The
 agent can't, and the tour tells it so. The demo already has **Canyon** as its design system; the
 agent gives you one link, `http://localhost:7777/#/guardrails/rules?rule=design.org-system`,
-which opens *Rules* at the marked row. Set **Apps use the org's design system** to **Blocking**,
+which opens *Rules* at the marked row. Set **Apps use the org's design system** to **Block**,
 and under it press **Change now** (not *Change in 14 days*, which blocks nothing today). From that moment Canyon hands both to every agent that asks:
 
 ```text wrap
@@ -241,8 +241,8 @@ serves no address for cloud agents.
 
 ## Run it again
 
-The tour leaves one thing changed on your Canyon: **Apps use the org's design system** is still
-Blocking. *Guardrails*, then *Rules*, sets it back to Advisory.
+The tour leaves one thing changed on your Canyon: **Apps use the org's design system** is still at
+Block. *Guardrails*, then *Rules*, sets it back to Warn.
 
 To take the tour again, forget your place and remove the folder. The next tour gets an app of its
 own:

@@ -436,8 +436,8 @@ func (a *app) tourUnruled(s tourState) int {
 	if client, err := a.client(); err == nil {
 		page = client.page()
 	}
-	return a.tourUndone(s, "Canyon passed the planted app, so the design-system rule isn't Blocking yet. "+
-		"Set it at "+page+"/#/guardrails/rules?rule=design.org-system: \"Apps use the org's design system\" to Blocking, then Change now. "+
+	return a.tourUndone(s, "Canyon passed the planted app, so the design-system rule isn't set to Block yet. "+
+		"Set it at "+page+"/#/guardrails/rules?rule=design.org-system: \"Apps use the org's design system\" to Block, then Change now. "+
 		"Then run canyon demo tour reset, delete ./"+tourDir+", and start the chapter again")
 }
 

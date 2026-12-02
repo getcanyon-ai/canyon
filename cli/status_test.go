@@ -211,13 +211,13 @@ func TestTheReceiptIsTheServersWordsInTheServersOrder(t *testing.T) {
 			seen = next
 		}
 	}
-	if n := strings.Count(out, advisoryChip); n != 1 { // one rule failed and blocks nothing
+	if n := strings.Count(out, "  "+advisoryChip+"\n"); n != 1 { // one rule failed and blocks nothing
 		t.Errorf("the advisory chip is on %d rows in\n%s", n, out)
 	}
 	for i := range s.Receipt.Rules { // and with nothing advisory the chip's column is not there at all
 		s.Receipt.Rules[i].Passed = true
 	}
-	if out := rendered(t, s, latest); strings.Contains(out, advisoryChip) ||
+	if out := rendered(t, s, latest); strings.Contains(out, "  "+advisoryChip+"\n") ||
 		!strings.Contains(out, "✓ Every app has an owner\n") {
 		t.Errorf("a chip column with no advisory in it:\n%s", out)
 	}
@@ -482,7 +482,7 @@ func TestAnUnsetRuleReadsNeutral(t *testing.T) {
 		}
 	}
 	out := rendered(t, s, latest)
-	if !strings.Contains(out, "  · Approved stacks only") || !strings.Contains(out, "      not set by your admin\n") || strings.Contains(out, advisoryChip) {
+	if !strings.Contains(out, "  · Approved stacks only") || !strings.Contains(out, "      not set by your admin\n") || strings.Contains(out, "  "+advisoryChip+"\n") {
 		t.Errorf("the unset rule rendered\n%s", out)
 	}
 }

@@ -59,14 +59,14 @@ describe("the headline", () => {
     ["a 401 at / is an answer", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4", { answered: { status: 401, said: "" } }), previewName: "v1.4" }, "v1.4 is ready for production", /nothing is rebuilt\.$/, "promote", undefined],
     ["a 404 at / is an answer", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4", { answered: { status: 404, said: "" } }), previewName: "v1.4" }, "v1.4 is ready for production", /nothing is rebuilt\.$/, "promote", undefined],
     // One count with the pipeline: an unmet advisory is never "all met" (the test cluster: "meets all 3" beside "2 of 3").
-    ["ready, with an advisory open", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4", receipt: advisory }, "v1.4 is ready for production", /meets 1 of 2 go-live checks, with 1 advisory open\./, "promote", undefined],
+    ["ready, with an advisory open", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4", receipt: advisory }, "v1.4 is ready for production", /meets 1 of 2 go-live checks, with 1 warning open\./, "promote", undefined],
     ["ready, with advisories open", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4", receipt: { ...advisory, rules: [...advisory.rules, { id: "app.described", name: "Every app is described", blocks: false, passed: false, why: "no description" }] } },
-      "v1.4 is ready for production", /meets 1 of 3 go-live checks, with 2 advisories open\./, "promote", undefined],
+      "v1.4 is ready for production", /meets 1 of 3 go-live checks, with 2 warnings open\./, "promote", undefined],
     // Every row the checklist lists is counted (#366): a check not set up is named, never left out of "all".
     ["ready, with a check not set up", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4"), previewName: "v1.4", receipt: { ...advisory, rules: [{ ...advisory.rules[0]!, passed: true }, { id: "stacks.approved", name: "Approved stacks only", blocks: false, passed: false, unset: true, why: "no approved stacks set" }] } },
       "v1.4 is ready for production", /meets every go-live check that's set up \(1 met · 1 not set up\)\./, "promote", undefined],
     ["answered 400, with an advisory open", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4", { answered: { status: 400, said: "" } }), previewName: "v1.4", receipt: advisory },
-      "v1.4 meets 1 of 2 go-live checks, with 1 advisory open, but answered 400 at /", /^Check the app/, "promote", undefined],
+      "v1.4 meets 1 of 2 go-live checks, with 1 warning open, but answered 400 at /", /^Check the app/, "promote", undefined],
     ["a redirect at / is an answer", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4", { answered: { status: 302, said: "" } }), previewName: "v1.4" }, "v1.4 is ready for production", /nothing is rebuilt\.$/, "promote", undefined],
     // case-dies-later in one of its up-windows: started again since its deploy, so never ready (#1722)
     ["restarting in preview", { ...at("preview"), run: run({}), preview: env("pkg_14", "v1.4", { state: "restarting", restarting: { restarts: 7 } }), previewName: "v1.4" },

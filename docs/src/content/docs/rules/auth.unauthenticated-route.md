@@ -4,7 +4,7 @@ title: "Every route needs sign-in"
 description: "A route of the app that anyone can reach without signing in, found by Canyon's AI review."
 ---
 
-`auth.unauthenticated-route` · Advisory by default · found by the AI review, when an AI model is set up
+`auth.unauthenticated-route` · Warn by default · found by the AI review, when an AI model is set up
 
 ## What it finds
 
@@ -64,9 +64,9 @@ until the code changes or someone approves it.
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Rules.
+An admin can set the rule to Off or Block under Guardrails → Rules.
 
 On a Canyon with no AI model, the review says the AI review read nothing, and an admin can't set this
-rule to Blocking. If the model is removed while the rule is Blocking, every deploy carries one
+rule to Block. If the model is removed while the rule is set to Block, every deploy carries one
 blocking finding: "Canyon could not check this package with the AI review". A review that didn't
 happen never passes a blocking rule.

@@ -1443,9 +1443,9 @@ describe("the app page", () => {
     const card = within(await screen.findByRole("article", { name: "lodash 4.17.4: 2 known vulnerabilities" }));
     expect(card.getByText("Upgrade lodash to 4.18.0 (fixes 1 of 2; 1 with no fixed version yet) and commit package-lock.json.")).toBeDefined();
     expect(card.getAllByRole("listitem")[1]!.textContent).toContain("· no fixed version yet");
-    fireEvent.click(screen.getByRole("heading", { name: /^Doesn't block/ }));
+    fireEvent.click(screen.getByRole("heading", { name: /^Warnings/ }));
     const own = within(screen.getByRole("article", { name: "lodash 4.17.4: 1 known vulnerability" })); // its entry: advisory CVEs never join blocking ones
-    expect(own.getByText("Doesn't block")).toBeDefined();
+    expect(own.getByText("Warning")).toBeDefined();
     expect(own.getByText("package-lock.json:17 · lodash 4.17.4")).toBeDefined();
     expect(own.getByText(`· ${advisory.properties.canyon.severity[0]!.toUpperCase()}${advisory.properties.canyon.severity.slice(1)} · fixed in ${advisory.dependency!.fixed}`, { exact: false })).toBeDefined();
     expect(own.queryByText(/Installed Version/)).toBeNull();
@@ -1643,8 +1643,8 @@ describe("the app page", () => {
     expect(region("Review").getByText("apps/web/src/lib/payments.ts:14")).toBeDefined();
     // What blocks first, under its own heading, then the rest: the run's order within each (the test cluster audit's sqli-blocked case).
     expect(region("Review").getAllByRole("article").map((card) => card.getAttribute("aria-label"))).toEqual(shown.map(cardName));
-    expect([/^What blocks v1\.4/, /^Doesn't block/].map((name) => region("Review").getByRole("heading", { name }).tagName)).toEqual(["H3", "H3"]);
-    expect(region("Review").getByRole("heading", { name: /^Doesn't block/ }).closest("details")?.hasAttribute("open")).toBe(false); // beside what blocks, behind a click
+    expect([/^What blocks v1\.4/, /^Warnings/].map((name) => region("Review").getByRole("heading", { name }).tagName)).toEqual(["H3", "H3"]);
+    expect(region("Review").getByRole("heading", { name: /^Warnings/ }).closest("details")?.hasAttribute("open")).toBe(false); // beside what blocks, behind a click
     // What doesn't block, by policy with its count, so many advisories of one kind read as one group.
     expect(region("Review").getAllByRole("heading", { level: 4 }).map((one) => one.textContent)).toEqual(["Every route needs sign-in · 2", "No unbounded refetch on user input · 1"]);
     for (const one of findings) {
@@ -1867,7 +1867,7 @@ describe("the app page", () => {
     // The trail's rows are sentences in the plain words strings.ts gives each action, never the route.
     const trail = tab("Activity");
     await trail.findByText("started a deploy of v1.4");
-    expect(trail.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(expect.arrayContaining(["reviewed v1.4: blocked, 1 blocking, 3 advisory", "uploaded v1.4", "deployed v1.3 to preview"]));
+    expect(trail.getAllByRole("cell").map((cell) => cell.textContent)).toEqual(expect.arrayContaining(["reviewed v1.4: blocked, 1 blocking, 3 warnings", "uploaded v1.4", "deployed v1.3 to preview"]));
     expect(container.textContent).not.toMatch(/pkg_|package|receipt|stage|fingerprint/i);
   });
 
@@ -2128,7 +2128,7 @@ describe("the app page", () => {
     expect(one.getByText(`approved by ${approval.approved_by.display} until ${new Date(approval.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`)).toBeTruthy();
     expect(one.getByText(approval.reason)).toBeTruthy();
     expect(one.queryByText("blocks")).toBeNull();
-    expect((await card(other.properties.canyon.title)).getByText("Doesn't block")).toBeTruthy();
+    expect((await card(other.properties.canyon.title)).getByText("Warning")).toBeTruthy();
   });
 
   // A finding advisory before preview that the run read says blocks before production: its card says both, never
@@ -2137,8 +2137,8 @@ describe("the app page", () => {
     server({ ...reads(() => approved.status_approved), [RUN]: { body: approved.run_placed } });
     render(<App id="claims-portal" auth="oidc" />);
     const one = await card(other.properties.canyon.title);
-    expect(one.getByText("Doesn't block preview. Blocks going live until it's fixed or approved.")).toBeTruthy();
-    expect(one.queryByText("Doesn't block")).toBeNull();
+    expect(one.getByText("A warning in preview. Blocks going live until it's fixed or approved.")).toBeTruthy();
+    expect(one.queryByText("Warning")).toBeNull();
     expect(one.getByRole("button", { name: "Approve with a reason" })).toBeTruthy();
   });
 
@@ -2150,13 +2150,13 @@ describe("the app page", () => {
     expect(await within(headed).findByRole("button", { name: "Stop production of claims-portal" })).toBeDefined();
   });
 
-  // What stops production alone is never listed under "Doesn't block": it has a heading of its own (#102).
-  it("lists what stops production alone under its own heading, never under Doesn't block", async () => {
+  // What stops production alone is never listed under "Warnings": it has a heading of its own (#102).
+  it("lists what stops production alone under its own heading, never under Warnings", async () => {
     server({ ...reads(() => approved.status_approved), [RUN]: { body: approved.run_placed } });
     render(<App id="claims-portal" auth="oidc" />);
     const stops = within(await screen.findByRole("region", { name: "Blocks going live" }));
     expect(stops.getByRole("article", { name: other.properties.canyon.title })).toBeDefined();
-    const doesnt = screen.queryByRole("heading", { name: /^Doesn't block/ })?.closest("details");
+    const doesnt = screen.queryByRole("heading", { name: /^Warnings/ })?.closest("details");
     expect(doesnt === null || doesnt === undefined || !doesnt.textContent?.includes(other.properties.canyon.title)).toBe(true);
   });
 
@@ -2169,7 +2169,7 @@ describe("the app page", () => {
     server({ ...reads(() => status), [RUN]: { body: { run: at } } });
     render(<App id="claims-portal" auth="oidc" />);
     const one = await card(other.properties.canyon.title);
-    expect(one.getByText("Doesn't block")).toBeTruthy();
+    expect(one.getByText("Warning")).toBeTruthy();
     expect(one.queryByRole("button", { name: "Approve with a reason" })).toBeNull();
   });
 

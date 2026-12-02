@@ -34,7 +34,7 @@ func (p promoted) again() string {
 
 const (
 	aiMissingStep  = "The names on the not set for production line are set for preview only. If the app needs one, %s. Never ask for the value in the chat."
-	aiAdvisoryStep = "Tell the user each advisory line in its own words: it did not stop production."
+	aiAdvisoryStep = "Tell the user each warning line in its own words: it did not stop production."
 	aiRefusedSteps = "NEXT STEPS:\n" +
 		"1. Tell the user the outcome line, in its own words.\n" +
 		"2. Stop. Never look for a way around this refusal: do not run this command again for this version, call Canyon's API, or open the dashboard. " +
@@ -101,7 +101,7 @@ func (a *app) aiLacks(p promoted) []string {
 		steps = append(steps, a.missingStep())
 	}
 	for _, rule := range p.advisory {
-		a.printf("advisory: %s (%s): %s\n", cell(rule.Name), cell(rule.ID), cell(rule.Why))
+		a.printf("warning: %s (%s): %s\n", cell(rule.Name), cell(rule.ID), cell(rule.Why))
 		a.aiPackages(rule)
 	}
 	if len(p.advisory) > 0 {
@@ -170,7 +170,7 @@ func (a *app) aiChecklist(r receipt) {
 		case rule.Unset:
 			state = "not set"
 		case !rule.Blocks:
-			state = "advisory"
+			state = "warning"
 		}
 		a.printf("  %s: %s (%s): %s\n", state, cell(rule.Name), cell(rule.ID), cell(rule.Why))
 		a.aiPackages(rule)

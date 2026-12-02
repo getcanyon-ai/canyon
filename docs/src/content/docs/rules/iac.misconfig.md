@@ -4,7 +4,7 @@ title: "Infrastructure config passes its benchmark checks"
 description: "Terraform, CloudFormation, Kubernetes, Helm and Dockerfile settings a benchmark check flags, found by Checkov and Trivy."
 ---
 
-`iac.misconfig` · Advisory by default · found by Checkov and Trivy
+`iac.misconfig` · Warn by default · found by Checkov and Trivy
 
 ## What it finds
 
@@ -58,9 +58,9 @@ metadata, so none of them silences it. To skip a check for every app, an admin l
 Guardrails → Scanners → Checkov → Configure.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
+An admin can set the rule to Off or Block under Guardrails → Rules. Set to Block, it stops a deploy for its high
 and critical findings, except Checkov's Dockerfile checks.
 
 Each tool runs only while its own rule, [Checkov's findings](/rules/sarif.checkov/)
-(`sarif.checkov`) or [Trivy's findings](/rules/sarif.trivy/) (`sarif.trivy`), is Advisory or
-Blocking, and Canyon runs it on your Canyon.
+(`sarif.checkov`) or [Trivy's findings](/rules/sarif.trivy/) (`sarif.trivy`), is set to Warn or
+Block, and Canyon runs it on your Canyon.

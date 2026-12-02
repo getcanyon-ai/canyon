@@ -129,7 +129,7 @@ func TestManifestValuesCannotForgeALine(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	want := "What your agents are handed\n\nCanyon host\nhttp://h\n\nPolicies\n" +
-		`No secrets\nApproved stacks\n  Ruby\t\x1b[31m  blocking  x` + "\n\nStacks to build with\nGo\n  Chi\n\nProduction\npromoted from the CLI or the dashboard\n"
+		`No secrets\nApproved stacks\n  Ruby\t\x1b[31m  block  x` + "\n\nStacks to build with\nGo\n  Chi\n\nProduction\npromoted from the CLI or the dashboard\n"
 	if out != want {
 		t.Errorf("rendered\n%q\nwant\n%q", out, want)
 	}

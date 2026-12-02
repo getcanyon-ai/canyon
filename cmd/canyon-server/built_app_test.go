@@ -168,7 +168,7 @@ func TestDepsKnownVulnBuiltAppRowSaysWhat(t *testing.T) {
 		{one(platformAdvisory{ID: "CVE-2021-23337", Fixed: "4.17.21"}), false, "lodash 4.17.20 is in v1.4's built app, but its review didn't see it: 4.17.21 fixes it"},
 		{one(platformAdvisory{ID: "CVE-2021-23337", Fixed: "4.17.21, 5.0.0"}), false, "lodash 4.17.20 is in v1.4's built app, but its review didn't see it: 4.17.21, 5.0.0 fix it"},
 		{one(platformAdvisory{ID: "CVE-2021-23337"}), false, "lodash 4.17.20 is in v1.4's built app, but its review didn't see it: no fix is published for CVE-2021-23337"},
-		{one(platformAdvisory{ID: "CVE-1", Fixed: "1"}, platformAdvisory{ID: "CVE-2"}), false, "lodash 4.17.20 is in v1.4's built app, but its review didn't see it: 2 advisories are published against it"},
+		{one(platformAdvisory{ID: "CVE-1", Fixed: "1"}, platformAdvisory{ID: "CVE-2"}), false, "lodash 4.17.20 is in v1.4's built app, but its review didn't see it: 2 vulnerabilities are published against it"},
 		{builtApp{}, true, "v1.4 passed review: no blocking finding; its built app holds no known-vulnerable package its review didn't see"},
 		{builtApp{unchecked: 2}, true, "v1.4 passed review: no blocking finding; its built app holds no known-vulnerable package its review didn't see; Canyon couldn't check 2 packages in it"},
 	} {

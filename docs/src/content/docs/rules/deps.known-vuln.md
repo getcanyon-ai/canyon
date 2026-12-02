@@ -1,14 +1,14 @@
 ---
 slug: rules/deps.known-vuln
 title: "No known-vulnerable dependencies"
-description: "A dependency pinned at a version with a published security advisory, found by Trivy."
+description: "A dependency pinned at a version with a published vulnerability, found by Trivy."
 ---
 
-`deps.known-vuln` · Advisory by default · found by Trivy
+`deps.known-vuln` · Warn by default · found by Trivy
 
 ## What it finds
 
-A package the app depends on, at a version a published advisory names. Canyon runs Trivy over the
+A package the app depends on, at a version with a published vulnerability. Canyon runs Trivy over the
 app's files, and every result of a Trivy rule tagged `vulnerability` lands here, at the severity
 Trivy rates it.
 
@@ -28,14 +28,14 @@ parent or BOM lives in a remote repository can also hold versions the review cou
 review never builds the app, so it can't see these.
 
 When an admin places this rule before production, Canyon also checks the app as it was built, the
-version preview runs, before it's promoted. Each package there with a high or critical advisory that
+version preview runs, before it's promoted. Each package there with a high or critical vulnerability that
 the review didn't report is counted on this rule's line of the go-live checklist, as your team's to
 fix:
 
 > lodash 4.17.20 is in v1.4's built app, but its review didn't see it: 4.17.21 fixes it
 
 A package the review already reported isn't counted again. Canyon keeps what the review found, not
-every package your lockfiles name, so a package your lockfile names that gets a new advisory after its
+every package your lockfiles name, so a package your lockfile names that gets a new vulnerability after its
 review is counted on this line too, until the app is reviewed again: the next review reports it as an
 ordinary finding.
 
@@ -47,14 +47,14 @@ hours by default, or for the app's next deploy.
 
 ## Why it matters
 
-The flaw the advisory describes ships with the app, and anyone who reads the advisory knows how to
-use it.
+The flaw ships with the app, and anyone who reads the published vulnerability knows how to use
+it.
 
 ## How to fix it
 
 This is the fix Canyon prints:
 
-> Upgrade the package to a version the advisory lists as fixed, then update the lockfile.
+> Upgrade the package to a version that fixes the vulnerability, then update the lockfile.
 
 Each finding names the installed version and the version that fixes it.
 
@@ -68,12 +68,12 @@ If the code is right as it is, [have the finding approved](/build/fix-or-approve
 A package only the built app holds is approved the same way, from the dashboard: the go-live check's row
 lists each one with **Approve**, for an admin, or a responder who didn't start the review. An approval
 covers that package's name and version across rebuilds. If your lockfile names
-the package and it got its advisory after the app's review, review it again: deploy it again, and the
+the package and its vulnerability was published after the app's review, review it again: deploy it again, and the
 new review reports it as an ordinary finding, which you fix or have approved as any other.
-An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
+An admin can set the rule to Off or Block under Guardrails → Rules. Set to Block, it stops a deploy for its high
 and critical findings.
 
-Trivy runs only while [Trivy's findings](/rules/sarif.trivy/) (`sarif.trivy`) is Advisory or
-Blocking, Canyon runs it on your Canyon, and its vulnerability scan is on. If Trivy can't finish, for example because its
+Trivy runs only while [Trivy's findings](/rules/sarif.trivy/) (`sarif.trivy`) is set to Warn or
+Block, Canyon runs it on your Canyon, and its vulnerability scan is on. If Trivy can't finish, for example because its
 vulnerability database is over 5 days old, the review carries one blocking finding: "Canyon could
 not check this package with trivy".

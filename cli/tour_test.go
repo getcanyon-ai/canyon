@@ -89,7 +89,7 @@ func TestTourPrintsTheChapterForAnAgentAndForAPerson(t *testing.T) {
 	if code != exitOK || errs != "" || !strings.HasPrefix(out, "CANYON TOUR — CHAPTER 1 of 3: Standards: your agent ignores the design system") {
 		t.Fatalf("exit %d, stderr %q, an agent reads\n%s", code, errs, out)
 	}
-	for _, want := range []string{"Run canyon fleet.", "    What happened:\n    How Canyon helped:\n    Without Canyon:\n    At scale:", "/#/guardrails/rules?rule=design.org-system\n    On the marked row, \"Apps use the org's design system\", choose Blocking.", `not "Change in 14 days"`, "Build me a claims tracker, and deploy it.", "Then run canyon skill install.", "Run canyon demo tour plant, then canyon_deploy (canyon deploy) for ./canyon-tour,\nunchanged.", "  What next?\n  1. Next chapter: Security: your agent writes a flaw", "  2. Skip to the end\n  3. Try this on my own app"} {
+	for _, want := range []string{"Run canyon fleet.", "    What happened:\n    How Canyon helped:\n    Without Canyon:\n    At scale:", "/#/guardrails/rules?rule=design.org-system\n    On the marked row, \"Apps use the org's design system\", choose Block.", `not "Change in 14 days"`, "Build me a claims tracker, and deploy it.", "Then run canyon skill install.", "Run canyon demo tour plant, then canyon_deploy (canyon deploy) for ./canyon-tour,\nunchanged.", "  What next?\n  1. Next chapter: Security: your agent writes a flaw", "  2. Skip to the end\n  3. Try this on my own app"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("chapter 1's instructions lack %q", want)
 		}
@@ -369,7 +369,7 @@ func TestTourSaysWhenTheDesignRuleDidNotBlock(t *testing.T) {
 	h.preview, h.states = "pkg_one", []string{"clean"}
 	for _, form := range []string{"next", "plant"} {
 		out, errs, code := tour(form)
-		if code != exitError || out != "" || !strings.Contains(errs, "Chapter 1 isn't done: Canyon passed the planted app, so the design-system rule isn't Blocking yet. Set it at ") ||
+		if code != exitError || out != "" || !strings.Contains(errs, "Chapter 1 isn't done: Canyon passed the planted app, so the design-system rule isn't set to Block yet. Set it at ") ||
 			!strings.Contains(errs, "/#/guardrails/rules?rule=design.org-system") {
 			t.Errorf("%s after a pass: exit %d, stdout %q, stderr %q", form, code, out, errs)
 		}
@@ -464,8 +464,8 @@ func TestTheWayToYourOwnAppSetsTheRuleBackFirst(t *testing.T) {
 	link := "/#/guardrails/rules?rule=design.org-system"
 	for name, text := range map[string]string{"the end, as the agent reads it": tourAgent[tourEnd], "the end, as a person reads it": tourHuman[tourEnd], "chapter 1's third choice": tourAgent[tourFirst]} {
 		way := text[strings.Index(text, "own app"):]
-		if !strings.Contains(way[:min(len(way), 600)], link) || !strings.Contains(way[:min(len(way), 600)], "Advisory") {
-			t.Errorf("%s does not set the rule back to Advisory, with %s, before one's own app", name, link)
+		if !strings.Contains(way[:min(len(way), 600)], link) || !strings.Contains(way[:min(len(way), 600)], "Warn") {
+			t.Errorf("%s does not set the rule back to Warn, with %s, before one's own app", name, link)
 		}
 	}
 }

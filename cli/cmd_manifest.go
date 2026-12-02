@@ -312,7 +312,7 @@ func renderManifest(m manifest) string {
 	host.add(cell(m.Host))
 	policies := section{label: "Policies"}
 	for _, p := range m.Policies { // the dashboard's row: name, state, id
-		policies.add(cell(p.Name) + "  " + cell(p.State) + "  " + cell(p.ID))
+		policies.add(cell(p.Name) + "  " + cell(cmp.Or(map[string]string{"off": "off", "advisory": "warn", "blocking": "block"}[p.State], p.State)) + "  " + cell(p.ID)) // the Dial's word (#376); a state this build does not know, as sent
 	}
 	types := section{label: "Component types"}
 	for _, t := range m.ComponentTypes {

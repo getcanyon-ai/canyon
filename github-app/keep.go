@@ -392,8 +392,8 @@ func (c *Courier) keptMessage(ctx context.Context, q querier, k Keep, run, versi
 	if deployed {
 		how = "Deployed with canyon deploy by " + who + "."
 	}
-	msg := fmt.Sprintf("%s · %s\n\n%s\nCanyon's review passed: %d blocking, %d advisory.\n\nCanyon-Version: %s\nCanyon-Review: %s/#/apps/%s",
-		version, k.Project, how, blocking, warnings, k.Package, c.Public, k.Project)
+	msg := fmt.Sprintf("%s · %s\n\n%s\nCanyon's review passed: %d blocking, %d %s.\n\nCanyon-Version: %s\nCanyon-Review: %s/#/apps/%s",
+		version, k.Project, how, blocking, warnings, map[bool]string{true: "warning", false: "warnings"}[warnings == 1], k.Package, c.Public, k.Project)
 	if k.Email != "" {
 		msg += fmt.Sprintf("\nCo-authored-by: %s <%s>", who, k.Email)
 	}

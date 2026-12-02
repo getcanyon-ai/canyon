@@ -4,26 +4,26 @@ Canyon host
 http://localhost:7777
 
 Policies
-No secrets in the code  blocking  secrets.client-bundle
-No hand-built SQL from user input  blocking  sql.string-concat
-Production needs a passing review  blocking  prod.clean-gate
-A person promotes  blocking  prod.human-approval
-Every route needs sign-in  advisory  auth.unauthenticated-route
-No known-vulnerable dependencies  advisory  deps.known-vuln
-Approved stacks only  advisory  stack.blessed
-Every app has an owner  advisory  owner.required
-No unbounded refetch on user input  advisory  perf.unbounded-refetch
-Apps use the org's design system  advisory  design.org-system
-No user input reaching commands, files, pages or URLs  advisory  code.injection
-Infrastructure config passes its benchmark checks  advisory  iac.misconfig
-No hand-built SQL from user input (AI review)  advisory  ai.sql-string-concat
-No user input reaching commands, files, pages or URLs (AI review)  advisory  ai.code-injection
-Checkov's findings  advisory  sarif.checkov
-ESLint's findings  advisory  sarif.eslint
-Gitleaks' findings  advisory  sarif.gitleaks
-Opengrep's findings  advisory  sarif.opengrep
-Trivy's findings  advisory  sarif.trivy
-No runtime past its support date  advisory  stack.runtime-supported
+No secrets in the code  block  secrets.client-bundle
+No hand-built SQL from user input  block  sql.string-concat
+Production needs a passing review  block  prod.clean-gate
+A person promotes  block  prod.human-approval
+Every route needs sign-in  warn  auth.unauthenticated-route
+No known-vulnerable dependencies  warn  deps.known-vuln
+Approved stacks only  warn  stack.blessed
+Every app has an owner  warn  owner.required
+No unbounded refetch on user input  warn  perf.unbounded-refetch
+Apps use the org's design system  warn  design.org-system
+No user input reaching commands, files, pages or URLs  warn  code.injection
+Infrastructure config passes its benchmark checks  warn  iac.misconfig
+No hand-built SQL from user input (AI review)  warn  ai.sql-string-concat
+No user input reaching commands, files, pages or URLs (AI review)  warn  ai.code-injection
+Checkov's findings  warn  sarif.checkov
+ESLint's findings  warn  sarif.eslint
+Gitleaks' findings  warn  sarif.gitleaks
+Opengrep's findings  warn  sarif.opengrep
+Trivy's findings  warn  sarif.trivy
+No runtime past its support date  warn  stack.runtime-supported
 
 Playbooks
 What our incidents taught us  note  incident-notes  version 1

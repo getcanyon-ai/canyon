@@ -4,7 +4,7 @@ title: "No user input reaching commands, files, pages or URLs"
 description: "User input that reaches a shell command, a file path, a page, a URL or code, found by Opengrep and ESLint."
 ---
 
-`code.injection` · Advisory by default · found by Opengrep and ESLint
+`code.injection` · Warn by default · found by Opengrep and ESLint
 
 ## What it finds
 
@@ -66,9 +66,9 @@ Canyon doesn't read `nosemgrep` comments, a `.semgrepignore` file, or `eslint-di
 none of them silences it.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, it stops a deploy for its high
+An admin can set the rule to Off or Block under Guardrails → Rules. Set to Block, it stops a deploy for its high
 and critical findings.
 
 Each tool runs only while its own rule, [Opengrep's findings](/rules/sarif.opengrep/)
-(`sarif.opengrep`) or [ESLint's findings](/rules/sarif.eslint/) (`sarif.eslint`), is Advisory or
-Blocking, and Canyon runs it on your Canyon.
+(`sarif.opengrep`) or [ESLint's findings](/rules/sarif.eslint/) (`sarif.eslint`), is set to Warn or
+Block, and Canyon runs it on your Canyon.

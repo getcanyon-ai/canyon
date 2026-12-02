@@ -27,7 +27,7 @@ const record = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../cont
 const POLICIES = "/api/v1/policies";
 const CUSTOM = "/api/v1/custom-rules";
 const PREFS = "/api/v1/preferences";
-const WORD = { off: "Off", advisory: "Advisory", blocking: "Blocking" } as const;
+const WORD = { off: "Off", advisory: "Warn", blocking: "Block" } as const;
 // Every route needs sign-in: Advisory before preview, the rule the samples preview and apply at Blocking.
 const rule = golden.policies.policies.find((one) => one.id === golden.preview.rule)!;
 const RULE = `${POLICIES}/${rule.id}`;
@@ -340,7 +340,7 @@ describe("Guardrails › Rules", () => {
     choose("Before production", there(deps.name), golden.production_apply.request.production!);
     const ask = await asking("Before production", there(deps.name), deps.name);
     await ask.findByText(DEPS_IMPACT);
-    expect(ask.getByText(`${deps.name} also blocks before production. It stays ${WORD[deps.state]} before preview.`)).toBeDefined();
+    expect(ask.getByText(`"${deps.name}" also blocks before production. It stays ${WORD[deps.state]} before preview.`)).toBeDefined();
     expect(row("Before preview", deps.name).queryByRole("group")).toBeNull();
     expect(shown("Before preview", deps.name)).toBe(deps.state);
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));
@@ -376,7 +376,7 @@ describe("Guardrails › Rules", () => {
     choose("Before preview", deps.name, "off");
     const ask = await asking("Before preview", deps.name, deps.name);
     await ask.findByText(DEPS_IMPACT.replace("could not promote today", "could not reach preview or production today")); // a change of both gates names both (#330)
-    expect(ask.getByText(`${deps.name} blocks before production. It is Off before preview.`)).toBeDefined();
+    expect(ask.getByText(`"${deps.name}" blocks before production. It is Off before preview.`)).toBeDefined();
     expect(ask.queryByRole("button", { name: RULES.later })).toBeNull();
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));
     await waitFor(() => expect(applied(sent)).toEqual([`PUT ${DEPS}?apply=true ${JSON.stringify({ state: "off", production: "blocking" })}`]));
@@ -412,7 +412,7 @@ describe("Guardrails › Rules", () => {
     const ask = await asking("Before production", there(deps.name), deps.name);
     expect(await ask.findByText(`${deps.name}: ${message}`)).toBeDefined();
     expect(shown("Before production", there(deps.name))).toBe(deps.state);
-    expect(ask.getByText(`${deps.name} also warns before production. It stays ${WORD[deps.state]} before preview.`)).toBeDefined();
+    expect(ask.getByText(`"${deps.name}" also warns before production. It stays ${WORD[deps.state]} before preview.`)).toBeDefined();
   });
 
   // A rule already saved before production: taking it out and putting it back is no change at all.
@@ -422,7 +422,7 @@ describe("Guardrails › Rules", () => {
     await drawn();
     expect(shown("Before production", there(placed.name))).toBe(placed.production);
     fireEvent.click(place(placed.name));
-    expect(await (await asking("Before production", there(placed.name), placed.name)).findByText(`${placed.name} comes out of before production. It stays ${WORD[placed.state]} before preview.`)).toBeDefined();
+    expect(await (await asking("Before production", there(placed.name), placed.name)).findByText(`"${placed.name}" comes out of before production. It stays ${WORD[placed.state]} before preview.`)).toBeDefined();
     expect(shown("Before production", there(placed.name))).toBe("off");
     fireEvent.click(place(placed.name));
     expect(screen.queryByRole("group")).toBeNull();
@@ -438,7 +438,7 @@ describe("Guardrails › Rules", () => {
     expect(place(ahead.name).checked).toBe(true);
     fireEvent.click(place(ahead.name));
     const ask = await asking("Before production", there(ahead.name), ahead.name);
-    expect(ask.getByText(`${ahead.name}, keep Off before production. It stays ${WORD[ahead.state]} before preview.`)).toBeDefined();
+    expect(ask.getByText(`"${ahead.name}", keep Off before production. It stays ${WORD[ahead.state]} before preview.`)).toBeDefined();
     fireEvent.click(await ask.findByRole("button", { name: RULES.now }));
     await waitFor(() => expect(gate("Before production").queryByRole("region", { name: there(ahead.name) })).toBeNull());
     expect(applied(sent)).toEqual([`PUT ${DEPS}?apply=true ${JSON.stringify({ production: "off" })}`]);
@@ -586,7 +586,7 @@ describe("Custom rules", () => {
     expect(card(email.name).queryByRole("radiogroup")).toBeNull(); // one control a gate: the row's
     expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed 30 Sept`)).toBeDefined();
     expect(card(email.name).getByText(email.instructions, { normalizer: (text) => text })).toBeDefined();
-    expect(screen.getByText(/start in Advisory to see what it finds/)).toBeDefined();
+    expect(screen.getByText(/start at Warn to see what it finds/)).toBeDefined();
   });
 
   it("writes a new rule in the editor and lists it, Off", async () => {

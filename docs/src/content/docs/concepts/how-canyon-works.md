@@ -173,8 +173,8 @@ flowchart TD
 - **It fails closed.** A scanner that can't run, times out or has no database blocks the review as
   unchecked. It never passes in silence. With no model set, the AI review says it was skipped.
 - **Your rules decide what blocks.** Every finding names a rule, and the org sets each rule to Off,
-  Advisory or Blocking. A Blocking rule stops a deploy for its high and critical findings; Advisory
-  findings are shown and don't stop anything.
+  Warn or Block. A rule set to Block stops a deploy for its high and critical findings; a rule set to
+  Warn shows its findings as warnings and stops nothing.
 - **A blocking finding can be approved** with a reason and an expiry date, on the app's page
   ([who can, and how](/build/fix-or-approve/#approve-it-instead)). The next deploy then builds.
 

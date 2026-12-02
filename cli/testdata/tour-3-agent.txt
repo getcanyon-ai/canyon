@@ -57,7 +57,7 @@ show what it printed and stop. Then run canyon fleet.
 - Without Canyon: either version Canyon blocked could have been the one that shipped.
 - At scale: every app in the company reaches production the same way. Links: the fleet, from the
   output's last line, and the audit log, the host's address then /#/audit.
-If the promotion printed advisories, name each in one line: they did not stop production.
+If the promotion printed warnings, name each in one line: they did not stop production.
 
 End with exactly these three choices, and wait:
 

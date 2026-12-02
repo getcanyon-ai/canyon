@@ -116,6 +116,10 @@ func TestBrowserSignInWalksTheIssuerAndMintsOneSessionAndOneAuditRow(t *testing.
 	if n := count(t, ctx, pool, "SELECT count(*) FROM sessions") + count(t, ctx, pool, "SELECT count(*) FROM audit_events"); n != 2 {
 		t.Fatalf("one session row and one audit row, got %d", n)
 	}
+	// Who signed in, by address, for Settings › People (contracts/routes.md, People): the name, the claims and when.
+	if n := count(t, ctx, pool, "SELECT count(*) FROM people WHERE email = 'dana@meridian.example' AND subject = 'u1' AND display = 'Dana Whitfield' AND claimed_admin AND last_signed_in_at > now() - interval '1 minute'"); n != 1 {
+		t.Fatalf("the sign-in's people row: %d, want 1", n)
+	}
 	if code, _, _ := do(t, c, http.MethodGet, base+"/api/v1/fleet", ""); code != 200 {
 		t.Fatalf("the cookie is a live session: %d %s", code, lastBody)
 	}

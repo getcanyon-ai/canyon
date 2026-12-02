@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Preferences } from "../api";
-import { S } from "../strings";
+import type { Person, Preferences } from "../api";
+import { AUTH, PEOPLE, S } from "../strings";
 
 // A line with a link inside, matched by its whole text: the licence lines link Settings › Licence (#372).
 const whole = (line: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === line;
@@ -31,11 +31,23 @@ const LOCKED_OUT = `an admin has to stay able to sign in, and ${MINE} is on neit
 const UNLOCKED = { state: "valid", allows: ["outbound_keys", "platform_patching", "group_sync"] };
 const LAPSED = { state: "lapsed", allows: [] };
 
-// The server answers "PUT /api/v1/preferences" and records what it was sent, and the licence read with `licence`;
-// anything else 404s.
+// Who may sign in as the admin's people read answers them (contracts/routes.md, People): the two on the list, both at
+// meridian.example, which is allowed; kim, in by the domain alone; and sam, on the list at a domain that isn't.
+const peopleRead = (emails: string[]): { people: Person[] } => ({ people: [
+  ...emails.map((email): Person => ({ email, role: email === MINE ? "admin" : "member", ...(email.endsWith("@meridian.example") ? { domain: "meridian.example" } : {}), ...(email === MINE ? { display: "Dana Whitfield", last_signed_in_at: new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 19) + "Z" } : {}) })),
+  { email: "kim@meridian.example", display: "Kim Lee", role: "member" as const, domain: "meridian.example", last_signed_in_at: "2026-11-30T10:00:00Z" },
+].sort((a, b) => a.email.localeCompare(b.email)) });
+
+// The server answers "PUT /api/v1/preferences" and records what it was sent, the people read from the list it last
+// answered, and the licence read with `licence`; anything else 404s.
 function server(answer: { status?: number; body: unknown }, licence: unknown = UNLOCKED) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/v1/licence") return { ok: true, status: 200, json: async () => licence } as unknown as Response;
+    if (url === "/api/v1/people") {
+      const puts = fetch.mock.calls.filter(([, i]) => i?.method === "PUT");
+      const listed = puts.length > 0 && (answer.status ?? 200) < 300 ? (answer.body as Preferences).allowed_emails : shown?.allowed_emails ?? [];
+      return { ok: true, status: 200, json: async () => peopleRead(listed) } as unknown as Response;
+    }
     if (`${init?.method} ${url}` !== `PUT ${PREFERENCES}`) return { ok: false, status: 404, json: async () => ({ error: "not_found" }) } as unknown as Response;
     const { status = 200, body } = answer;
     return { ok: status < 300, status, json: async () => body } as unknown as Response;
@@ -50,15 +62,21 @@ function Page({ record, page }: { record: Preferences; page: "people" | "organis
   const [row, setRow] = useState(record);
   return page === "people" ? <PeopleSettings record={row} adopt={setRow} /> : <OrganisationSettings record={row} adopt={setRow} />;
 }
-const show = (record: Preferences, page: "people" | "organisation" = "people") => render(<Page record={record} page={page} />);
+let shown: Preferences | null = null; // the row a test drew, which the people read answers from until a save
+const show = (record: Preferences, page: "people" | "organisation" = "people") => { shown = record; return render(<Page record={record} page={page} />); };
+// Taking someone off the list is a row's menu, then its question (D16: ending access asks first).
+const remove = async (email: string) => {
+  fireEvent.click(await region("Who may sign in").findByRole("button", { name: PEOPLE.actions.replace("<email>", email) }));
+  fireEvent.click(screen.getByRole("menuitem", { name: PEOPLE.remove }));
+  return within(screen.getByRole("group", { name: PEOPLE.removeAsk.replace("<email>", email) }));
+};
 const region = (name: string) => within(screen.getByRole("region", { name }));
 // Each section has its own Save, named for what it saves, and shown only while the section differs from what is saved (D16).
 const save = (label: string) => fireEvent.click(screen.getByRole("button", { name: label }));
-const SIGN_IN = "Save who may sign in";
 // The admin's row with the two people on it, which is the row a removal is made from.
 const withBoth = (over: Partial<Preferences> = {}): Preferences => ({ ...ADMIN, allowed_emails: [MINE, THEIRS], ...over });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); shown = null; vi.unstubAllGlobals(); });
 
 describe("Settings › General and People", () => {
   // THE RED. Taking somebody off the allowed list has to reach the server as a list without them:
@@ -66,26 +84,69 @@ describe("Settings › General and People", () => {
   // removal and there is no revoke step (design/ONBOARDING.md §3). A screen that dropped the row
   // from its own draft and sent the list it was read would leave that person signed in for as long
   // as their session lasted, with the page reporting success.
-  it("a removed address is gone from the list the save sends", async () => {
+  it("a removed address is gone from the list the removal sends", async () => {
     const sent = server({ body: withBoth({ allowed_emails: [MINE] }) });
     show(withBoth());
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${THEIRS}` }));
-    save(SIGN_IN);
+    const ask = await remove(THEIRS);
+    expect(sent()).toEqual([]); // nothing before its yes
+    fireEvent.click(ask.getByRole("button", { name: PEOPLE.remove }));
     await waitFor(() => expect(sent()).toHaveLength(1));
-    expect(sent()[0]!.allowed_emails).toEqual([MINE]);
-    expect(sent()[0]!.allowed_emails).not.toContain(THEIRS);
+    expect(sent()[0]).toEqual({ allowed_emails: [MINE] });
+    await waitFor(() => expect(region("Who may sign in").queryByText(THEIRS)).toBeNull());
   });
 
-  // A screen reader hears which address a × removes (#332), never "Remove address 2"; a row still empty is named by its
-  // number, since it has no address to name.
-  it("names each remove button by the address it removes, and an empty row by its number", () => {
+  // Settings › People's table (big move C; contracts/routes.md, People): each person with the shared avatar, their name
+  // over their address, their role and their newest sign-in or that they never signed in; each row on the list has its
+  // menu, named by the address; one in by a domain alone says so, and has none, as it has no address to remove.
+  it("draws who may sign in as a table, each row on the list with its menu", async () => {
+    server({ body: ADMIN });
+    show(withBoth());
+    const table = within(await region("Who may sign in").findByRole("table"));
+    expect(table.getAllByRole("columnheader").map((one) => one.textContent)).toEqual([PEOPLE.person, PEOPLE.role, PEOPLE.lastSignIn, ""]);
+    const row = (email: string) => within(table.getByText(email).closest("tr")!);
+    expect(row(MINE).getByText("Dana Whitfield")).toBeTruthy();
+    expect(row(MINE).getByText(AUTH.role.admin)).toBeTruthy();
+    expect(row(MINE).getByText("3 days ago")).toBeTruthy();
+    expect(row(THEIRS).getByText(PEOPLE.never)).toBeTruthy();
+    expect(row(THEIRS).getByText(AUTH.role.member)).toBeTruthy();
+    expect(row(MINE).getByRole("button", { name: PEOPLE.actions.replace("<email>", MINE) })).toBeTruthy();
+    expect(row("kim@meridian.example").getByText(PEOPLE.viaDomain.replace("<domain>", "meridian.example"))).toBeTruthy();
+    expect(row("kim@meridian.example").queryByRole("button")).toBeNull();
+  });
+
+  // Removing an address whose domain is allowed doesn't stop the person: the question says so, from the read's domain,
+  // in place of what removing does to anyone else.
+  it("says when an allowed domain still lets a removed address in", async () => {
+    server({ body: ADMIN });
+    show(withBoth({ allowed_emails: [MINE, THEIRS, "sam@elsewhere.example"] }));
+    expect((await remove(THEIRS)).getByText(PEOPLE.removeDomain.replace("<domain>", "meridian.example"))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    const ask = await remove("sam@elsewhere.example");
+    expect(ask.getByText(PEOPLE.removeMeans)).toBeTruthy();
+    expect(ask.queryByText(/still allowed/)).toBeNull();
+  });
+
+  // Add person saves the address onto the list at once, the button naming what it saves, and Saved. once the server has it.
+  it("adds a person by address, saved as it is added", async () => {
+    const sent = server({ body: withBoth({ allowed_emails: [MINE, THEIRS, "sam@elsewhere.example"] }) });
     show(withBoth());
     const signIn = region("Who may sign in");
-    expect(signIn.getByRole("button", { name: `Remove ${MINE}` })).toBeTruthy();
-    expect(signIn.getByRole("button", { name: `Remove ${THEIRS}` })).toBeTruthy();
-    expect(signIn.queryByRole("button", { name: /^Remove address \d/ })).toBeNull();
-    fireEvent.click(signIn.getByRole("button", { name: "Add person" }));
-    expect(signIn.getByRole("button", { name: "Remove address 3" })).toBeTruthy();
+    expect(await signIn.findByRole("table")).toBeTruthy();
+    expect(signIn.getByRole("button", { name: PEOPLE.add }).hasAttribute("disabled")).toBe(true); // nothing typed
+    fireEvent.change(signIn.getByRole("textbox", { name: PEOPLE.addLabel }), { target: { value: "sam@elsewhere.example" } });
+    fireEvent.click(signIn.getByRole("button", { name: PEOPLE.add }));
+    await waitFor(() => expect(sent()).toEqual([{ allowed_emails: [MINE, THEIRS, "sam@elsewhere.example"] }]));
+    expect(await signIn.findByText("Saved.")).toBeTruthy();
+    expect(await signIn.findByText("sam@elsewhere.example")).toBeTruthy();
+  });
+
+  // A member's page never asks the people read, an admin's: it reads who may sign in from the preferences, as before.
+  it("a member's page never asks who signed in", async () => {
+    server({ body: MEMBER });
+    show({ ...MEMBER, allowed_emails: [THEIRS] });
+    expect(screen.getByText(THEIRS)).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContain("/api/v1/people");
   });
 
   // The environment's admins and the row's are two groups, never one merged list. `overridden` does
@@ -210,20 +271,17 @@ describe("Settings › General and People", () => {
   ])("a refusal about %s is the server's own sentence", async (_what, message, error) => {
     server({ status: 400, body: { error, message } });
     show(withBoth());
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${MINE}` }));
-    save(SIGN_IN);
+    fireEvent.click((await remove(MINE)).getByRole("button", { name: PEOPLE.remove }));
     expect(await screen.findByText(message)).toBeTruthy();
   });
 
-  // A refused save keeps what was typed: you need it to fix what the server refused.
-  it("a refused save keeps the edit on screen", async () => {
+  // A refused removal keeps the person on the list: the server said no.
+  it("a refused removal keeps the person listed", async () => {
     server({ status: 400, body: { error: "no_members", message: NO_MEMBERS } });
     show(withBoth());
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${THEIRS}` }));
-    save(SIGN_IN);
+    fireEvent.click((await remove(THEIRS)).getByRole("button", { name: PEOPLE.remove }));
     expect(await screen.findByText(NO_MEMBERS)).toBeTruthy();
-    expect(screen.getByRole("textbox", { name: "Address 1" })).toHaveProperty("value", MINE);
-    expect(screen.queryByRole("textbox", { name: "Address 2" })).toBeNull();
+    expect(region("Who may sign in").getByText(THEIRS)).toBeTruthy();
   });
 
   // One Save per section, and each names only its own keys: one audit row with its before and after for what that
@@ -317,8 +375,7 @@ describe("Settings › General and People", () => {
     fireEvent.click(region("Who administers Canyon").getByRole("button", { name: "Add an admin" }));
     const typed = region("Who administers Canyon").getAllByRole("textbox").at(-1)!;
     fireEvent.change(typed, { target: { value: THEIRS } });
-    fireEvent.click(region("Who may sign in").getByRole("button", { name: `Remove ${THEIRS}` }));
-    save(SIGN_IN);
+    fireEvent.click((await remove(THEIRS)).getByRole("button", { name: PEOPLE.remove }));
     await waitFor(() => expect(sent()).toHaveLength(1));
     expect(Object.keys(sent()[0]!)).toEqual(["allowed_emails"]);
     expect(await region("Who may sign in").findByText("Saved.")).toBeTruthy();

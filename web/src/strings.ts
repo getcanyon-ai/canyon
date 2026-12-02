@@ -1363,6 +1363,23 @@ export const SECRETS = {
 // EXPERIENCE.md D5): every member's, its org-managed snippets an admin's alone.
 // Get started (#/start; big move C; contracts/routes.md, Getting started): each person's checklist, its page, its rail
 // item and the fleet's card. Each step by the id the read answers it under, in its order.
+// Settings › People's table (big move C; contracts/routes.md, People): who may sign in, an admin's view.
+export const PEOPLE = {
+  person: "Person",
+  role: "Role",
+  lastSignIn: "Last sign-in",
+  never: "Never signed in",
+  viaDomain: "Signs in through <domain>",
+  addLabel: "Email address",
+  add: "Add person",
+  addFirst: "Type their email address first.",
+  actions: "Actions for <email>",
+  remove: "Remove",
+  removeAsk: "Remove <email>?",
+  removeMeans: "They can't sign in to Canyon from their next request. Their access to apps is kept, so adding them back restores it.",
+  removeDomain: "<domain> is still allowed, so they can still sign in. Remove the domain to stop that.",
+} as const;
+
 export const GET_STARTED = {
   title: "Get started",
   aboutAdmin: "A few steps to get Canyon ready for your team.",

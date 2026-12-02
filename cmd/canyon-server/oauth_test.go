@@ -164,6 +164,9 @@ func TestOAuthAClientSignsInThroughConsent(t *testing.T) {
 		OR (action = 'sign in' AND detail = '{"flow": "oauth", "client": "Claude Code"}' AND via = 'mcp')`); n != 2 {
 		t.Errorf("%d audit rows for the consent and the sign-in, want 2", n)
 	}
+	if n := countRows(t, ctx, pool, "SELECT count(*) FROM people WHERE last_signed_in_at > now() - interval '1 minute'"); n != 1 {
+		t.Errorf("the consent's people row: %d, want 1", n) // contracts/routes.md, People: a sign-in, by address
+	}
 	if status, _ := tokenCall(t, base, redeem); status != 400 || !strings.Contains(lastBody, `"invalid_grant"`) {
 		t.Errorf("the code redeemed twice: %d %s", status, lastBody)
 	}

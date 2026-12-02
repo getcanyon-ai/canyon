@@ -85,6 +85,9 @@ func TestDeviceFlowMintsAHashedGrantAndTheApprovedCodeIsASessionOnce(t *testing.
 	if n := count(t, ctx, pool, "SELECT count(*) FROM audit_events WHERE action = 'sign in' AND detail->>'flow' = 'device' AND via = 'cli' AND role = 'admin' AND session = '"+sessionDigest(session)+"' AND source = '127.0.0.1'"); n != 1 {
 		t.Fatalf("%d sign in audit rows for the device flow by the CLI session it minted, from where it asked, want 1", n)
 	}
+	if n := count(t, ctx, pool, "SELECT count(*) FROM people WHERE email = 'dana@meridian.example' AND subject = 'sub-dana' AND last_signed_in_at > now() - interval '1 minute'"); n != 1 {
+		t.Fatalf("the device sign-in's people row: %d, want 1", n) // contracts/routes.md, People
+	}
 	if n := count(t, ctx, pool, "SELECT count(*) FROM device_grants WHERE code_hash = '\\x"+hex.EncodeToString(hash[:])+"'"); n != 0 {
 		t.Fatal("the grant row outlived its redemption")
 	}

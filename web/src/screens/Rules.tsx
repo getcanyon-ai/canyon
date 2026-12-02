@@ -4,6 +4,7 @@ import { APPROVAL, RULES, S } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
 import { Chip } from "../ui/Chip";
 import { Dial } from "../ui/Dial";
+import { Disclosure } from "../ui/Disclosure";
 import { Icon } from "../ui/Icon";
 import { useSaveChoice } from "../ui/Saved";
 import { CustomRules } from "./CustomRules";
@@ -50,6 +51,44 @@ function Card({ title, line, children, place }: { title: keyof typeof GATE; line
   );
 }
 
+// Where a rule's findings come from (contracts/routes.md, the policies row's sources), each tool as Scanners names it,
+// Canyon's AI review for ai, and a tool this screen doesn't know by its id.
+const TOOL: Record<string, string> = { gitleaks: "Gitleaks", opengrep: "Opengrep", eslint: "ESLint", trivy: "Trivy", checkov: "Checkov", grype: "Grype", ai: RULES.ai };
+const joined = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`);
+const fromOf = (rule: Policy) => (rule.sources === undefined ? undefined : RULES.from.replace("<sources>", () => joined(rule.sources!.map((tool) => TOOL[tool] ?? tool))));
+
+// One row per risk (wave 2): a gate's rules in order, each risk two rules share drawn once, under its title and the
+// line saying the stricter setting wins, with each rule under it as `draw` draws it; a rule alone as itself; and the
+// leftovers of tools with mixed results (a sarif rule that shares no risk) folded after the rest, closed.
+function byRisk(list: Policy[], draw: (rule: Policy) => ReactNode): ReactNode[] {
+  const out: ReactNode[] = [];
+  const drawn = new Set<string>();
+  const left = list.filter((rule) => rule.risk === undefined && rule.id.startsWith("sarif."));
+  for (const rule of list) {
+    if (left.includes(rule)) continue;
+    if (rule.risk === undefined) { out.push(draw(rule)); continue; }
+    if (drawn.has(rule.risk)) continue;
+    drawn.add(rule.risk);
+    const shared = list.filter((one) => one.risk === rule.risk);
+    out.push(shared.length < 2 ? draw(rule) : (
+      <section key={`risk-${rule.risk}`} aria-label={RULES.risks[rule.risk]} className="grid gap-2 rounded-lg border border-border-strong px-3 py-2.5">
+        <span className="grid gap-0.5">
+          <h3 className="text-base font-semibold">{RULES.risks[rule.risk]}</h3>
+          <span className="text-md text-text-dim">{RULES.stricter}</span>
+        </span>
+        {shared.map(draw)}
+      </section>
+    ));
+  }
+  // The product's one fold (#386's Disclosure), closed until opened.
+  if (left.length > 0) out.push(
+    <Disclosure key="left" summary={`${RULES.otherScanners} (${left.length})`} label={RULES.otherScanners} summaryClass="py-1 text-md font-medium text-text-dim">
+      <div className="mt-2 grid gap-2">{left.map(draw)}</div>
+    </Disclosure>,
+  );
+  return out;
+}
+
 // The way to a gate from under the tabs (#118): the second starts far below the fold. A button, since a screen's hash is its route.
 const toGate = (title: keyof typeof GATE) => {
   const gate = document.getElementById(GATE[title]);
@@ -74,6 +113,7 @@ function Check({ rule, gate, label, flow, today, linked, here, place, more, admi
       <span className={TEXT}>
         <span className="flex flex-wrap items-center gap-x-2 text-base font-medium">{rule.name}{BETA.includes(rule.id) && <Chip tone="beta">{S.beta}</Chip>}</span>
         {POLICY_MEANING[rule.id] !== undefined && <span className="text-md text-text-dim">{POLICY_MEANING[rule.id]}</span>}
+        {fromOf(rule) !== undefined && <span className="text-sm text-text-faint">{fromOf(rule)}</span>}
         {more}
         <Scheduled rule={rule} gate={gate} flow={flow} />
         {/* What it blocks today, said once it has something to say (#118): a column of "No app is affected today." is noise. */}
@@ -223,7 +263,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
             ))}
           </ol>
           <Card title="Before preview" line={S.beforePreview} place="order-2">
-            {preview.map((rule) => (
+            {byRisk(preview, (rule) => (
               <Check key={rule.id} rule={rule} gate="state" label={rule.name} flow={flow} today={today[rule.id]} linked={rule.id === linked}
                 here={flow.at === "state" || !listed(rule)} place={{ placed: there(rule), toggle: () => toggle(rule) }} more={more(rule)} admin={admin} />
             ))}
@@ -241,7 +281,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
           </Card>
           <Card title="Before production" line={S.beforeProduction} place="order-4">
             <ProductionApproval record={record} adopt={adopt} admin={admin} />
-            {production.map((rule) => (
+            {byRisk(production, (rule) => (
               <Check key={rule.id} rule={rule} gate={goLive(rule) ? "state" : "production"} label={goLive(rule) ? rule.name : `${rule.name}, before production`} flow={flow}
                 today={today[rule.id]} linked={rule.id === linked} here={flow.at === (goLive(rule) ? "state" : "production")} more={goLive(rule) ? more(rule) : undefined} admin={admin} />
             ))}

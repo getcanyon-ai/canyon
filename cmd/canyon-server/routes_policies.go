@@ -92,6 +92,11 @@ type policyRow struct {
 	// A Canyon-run tool's, each only when set, as the snapshot carries them.
 	Run      bool                `json:"run,omitempty"`
 	Settings gatepolicy.Settings `json:"settings,omitzero"`
+
+	// Display only (contracts/routes.md, the policies row): the risk the rule shares with another, and the tools whose
+	// results it reads. Never in the snapshot.
+	Risk    string   `json:"risk,omitempty"`
+	Sources []string `json:"sources,omitempty"`
 }
 
 // appAddition is one app's addition to a rule as GET /policies answers it (contracts/routes.md).
@@ -236,7 +241,8 @@ func (a *app) policyList(ctx context.Context, q querier) (policyList, error) {
 	}
 	out := policyList{Policies: make([]policyRow, 0, len(snap.Rules))}
 	for _, rule := range snap.Rules {
-		row := policyRow{ID: rule.ID, Name: rule.Name, State: rule.State, Production: rule.Production, Run: rule.Run, Settings: rule.Settings}
+		row := policyRow{ID: rule.ID, Name: rule.Name, State: rule.State, Production: rule.Production, Run: rule.Run, Settings: rule.Settings,
+			Risk: gatepolicy.Risk(rule.ID), Sources: gatepolicy.Sources(rule.ID)}
 		if e, ok := edits[rule.ID]; ok {
 			at := e.newest.SetAt.UTC().Format(time.RFC3339)
 			row.GraceDays, row.SetBy, row.SetAt = &e.newest.GraceDays, &e.newest.SetBy, &at

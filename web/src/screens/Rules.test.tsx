@@ -110,6 +110,7 @@ describe("Guardrails › Rules", () => {
     expect(gate("Before preview").getByText(S.beforePreview)).toBeDefined();
     expect(gate("Before production").getByText(S.beforeProduction)).toBeDefined();
     const gates = { "Before preview": gate("Before preview"), "Before production": gate("Before production") };
+    fireEvent.click(gates["Before preview"].getByRole("button", { name: new RegExp(`^${RULES.otherScanners}`) })); // the scanners' leftovers, folded
     for (const one of golden.policies.policies) {
       const where = GO_LIVE.some((id) => id === one.id) ? "Before production" : "Before preview";
       const other = where === "Before preview" ? "Before production" : "Before preview";
@@ -762,12 +763,15 @@ describe("Rules by risk", () => {
     expect(row("Before preview", "Every route needs sign-in").getByText(RULES.from.replace("<sources>", RULES.ai))).toBeDefined();
   });
 
+  // The fold is the product's one (#386's Disclosure): closed until its button opens it.
   it("folds the leftovers of tools with mixed results, closed, after the risks", async () => {
     server(routes);
     await drawn();
-    const fold = gate("Before preview").getByText(`${RULES.otherScanners} (3)`).closest("details")!;
-    expect(fold.open).toBe(false);
-    for (const label of ["Trivy's findings", "Opengrep's findings", "ESLint's findings"]) expect(within(fold).getByRole("region", { name: label })).toBeDefined();
-    expect(within(fold).queryByRole("region", { name: "Gitleaks' findings" })).toBeNull(); // in its risk's row
+    const button = gate("Before preview").getByRole("button", { name: `${RULES.otherScanners} (3)` });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(button);
+    const fold = within(gate("Before preview").getByRole("region", { name: RULES.otherScanners }));
+    for (const label of ["Trivy's findings", "Opengrep's findings", "ESLint's findings"]) expect(fold.getByRole("region", { name: label })).toBeDefined();
+    expect(fold.queryByRole("region", { name: "Gitleaks' findings" })).toBeNull(); // in its risk's row
   });
 });

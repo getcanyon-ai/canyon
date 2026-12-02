@@ -10,10 +10,11 @@ var statusStates = []string{"held", "down", "refused", "blocked", "waiting", "di
 	"approved", "in_preview", "platform_pending", "checked", "never_reviewed", "empty"}
 
 // appStatus is the app's status on the wire: its state, and the environment that state is of where it is one's.
-// statusGroups are the fleet's four sections of the states, its group= filter's: declared, not yet filled.
-var statusGroups = map[string][]string{}
+// statusGroups are the fleet's four sections of the states, its group= filter's (contracts/routes.md, the fleet read;
+// the big-moves design, D2): the states 1 to 8, 10 to 13, 9, and 14 to 16.
+var statusGroups = map[string][]string{"needs_person": statusStates[:8], "in_progress": statusStates[9:13], "live": statusStates[8:9], "not_deployed": statusStates[13:]}
 
-var statusGroupNames = []string{}
+var statusGroupNames = []string{"needs_person", "in_progress", "live", "not_deployed"}
 
 type appStatus struct {
 	State string  `json:"state"`

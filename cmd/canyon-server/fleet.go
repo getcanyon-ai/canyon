@@ -169,8 +169,10 @@ FROM fleet
 `
 
 // fleetWhere selects the rows of one fleet read: each filter is a guard that passes when its parameter is empty, stack and q
-// literal case-insensitive substrings (strpos, never LIKE), $11 needs_you — null off, else the apps whose rows carry a need
-// (needs.go): the rows read whole, and a responder's held rows — $13 "Your apps" — the caller's own grants at contributor or above,
+// literal case-insensitive substrings (strpos, never LIKE), $11 null off, else the apps needs_you and status= or group=
+// select, intersected: the apps whose rows carry a need (needs.go), the rows read whole and a responder's held rows, and the rows
+// read whole whose status they name (status.go) — $13 "Your apps" ("team"), the caller's own grants at contributor or above, or
+// "Shared with you" ("shared"), the rows they read reduced at viewer,
 // $14 the Held filter: every held row for a responder or an admin ("all"), the held rows read whole for anyone else ("team"),
 // $15 the apps the asked tile selects where the needs decide it (needs.go): those whose rows carry a refused need for
 // tile=refused, an unowned need for tile=unowned, so each tile and its filter never differ.
@@ -186,7 +188,7 @@ const fleetWhere = `WHERE ($5::text = '' OR team AND CASE $5 WHEN 'secrets_expos
   AND ($10::text = '' OR strpos(lower(id), lower($10)) > 0 OR strpos(lower(name), lower($10)) > 0)
   AND ($11::text[] IS NULL OR id = ANY($11))
   AND ($12::text = '' OR team AND CASE $12 WHEN 'everyone' THEN everyone WHEN 'shared' THEN NOT everyone AND people + group_grants > 0 ELSE NOT everyone AND people + group_grants = 0 END)
-  AND (NOT $13::bool OR level IN ('owner', 'contributor'))
+  AND ($13::text = '' OR CASE $13 WHEN 'team' THEN level IN ('owner', 'contributor') ELSE NOT team AND level = 'viewer' END)
   AND ($14::text = '' OR hold IS NOT NULL AND ($14 = 'all' OR team))
 `
 
@@ -208,6 +210,18 @@ ORDER BY rank = 8, since DESC, id LIMIT $19 OFFSET $20`,
 ORDER BY lower(name), id LIMIT $18 OFFSET $19`,
 }
 
+// fleetSectionsSQL is a sections read's rows (contracts/routes.md, the fleet read's sections): of the rows the filters select,
+// each group's first $20 in the risk order, $16 the apps and $17 the group each is in, $18 and $19 the risk sort's first needs.
+// fleetSectionTotalsSQL counts each group's rows, every one the filters select.
+var fleetSectionsSQL = fleetRowSQL + `LEFT JOIN unnest($18::text[], $19::int[]) AS need(app, top) ON need.app = fleet.id
+WHERE fleet.id IN (SELECT ranked.id FROM (SELECT fleet.id, row_number() OVER (PARTITION BY sec.grp ORDER BY coalesce(need.top, ` + fmt.Sprint(noNeed) + `), rank, since, fleet.id) AS at
+  FROM fleet JOIN unnest($16::text[], $17::text[]) AS sec(app, grp) ON sec.app = fleet.id LEFT JOIN unnest($18::text[], $19::int[]) AS need(app, top) ON need.app = fleet.id
+  ` + fleetWhere + `) ranked WHERE ranked.at <= $20)
+ORDER BY coalesce(need.top, ` + fmt.Sprint(noNeed) + `), rank, since, id`
+
+var fleetSectionTotalsSQL = fleetDerivation + `SELECT sec.grp, count(*) FROM fleet JOIN unnest($16::text[], $17::text[]) AS sec(app, grp) ON sec.app = fleet.id
+` + fleetWhere + `GROUP BY sec.grp`
+
 var projectsSQL = fleetRowSQL + `WHERE $5::text = '' OR id = $5 ORDER BY id`
 
 // fleetTilesSQL counts the apps the caller reads whole — every app for an admin — the tiles and the stats, and no filter
@@ -227,23 +241,25 @@ FROM fleet WHERE team`
 
 type fleetRow struct {
 	project
-	LastRun  *string    `json:"last_run"`
-	Warnings int        `json:"warnings"` // the last run's advisory findings, its verdict's count; 0 before a verdict (contracts/routes.md, the fleet read)
-	Needs    []need     `json:"needs"`    // what needs a person (needs.go), in order
-	Status   *appStatus `json:"status"`   // the app's one status (status.go), on a row read whole
+	LastRun    *string    `json:"last_run"`
+	Warnings   int        `json:"warnings"`    // the last run's advisory findings, its verdict's count; 0 before a verdict (contracts/routes.md, the fleet read)
+	Needs      []need     `json:"needs"`       // what needs a person (needs.go), in order
+	Status     *appStatus `json:"status"`      // the app's one status (status.go), on a row read whole
+	NameShared bool       `json:"name_shared"` // another app the caller sees carries its name, case-insensitively
 }
 
 // read is the fleet row as the caller may read it: whole from contributor with its needs and status, else the reduced
 // row, with no last_run, and a responder's its held need alone, and its status only while held.
-func (f fleetRow) read(responder bool, needs []need, status appStatus) any {
+func (f fleetRow) read(responder bool, needs []need, status appStatus, nameShared bool) any {
 	if f.team {
-		f.Needs, f.Status = needs, &status
+		f.Needs, f.Status, f.NameShared = needs, &status, nameShared
 		if f.Needs == nil {
 			f.Needs = []need{}
 		}
 		return f
 	}
 	r := f.reduced(responder)
+	r.NameShared = &nameShared
 	if responder {
 		r.Needs = needs
 		if len(needs) > 0 && needs[0].kind == "held" {
@@ -541,4 +557,75 @@ func fleetPage(ctx context.Context, pool *pgxpool.Pool, filters []any, top map[s
 	keys[limit-1].Sort = after.Sort
 	next := keys[limit-1].String()
 	return apps[:limit], &next, nil
+}
+
+// fleetSection is one section of a sections read: its group, how many rows the filters select in it, and how many of the
+// rows fleetSections answers are its, which follow the section before's.
+type fleetSection struct {
+	group       string
+	total, rows int
+}
+
+// fleetSections reads the risk view's sections in two statements over one derivation: each row read whole in the group its
+// status is in (status.go), under scope=team the caller's own grants alone, and then the rows read reduced at viewer as
+// shared, which scope=team's own filter would drop, so the statements are handed no scope. Rows come back in section order.
+func fleetSections(ctx context.Context, pool *pgxpool.Pool, filters []any, facts []needFacts, statuses map[string]appStatus, top map[string]int, limit int) ([]fleetSection, []fleetRow, error) {
+	team := filters[8] == "team"
+	group := map[string]string{}
+	for _, f := range facts {
+		if st, ok := statuses[f.id]; ok && (!team || f.level == "owner" || f.level == "contributor") {
+			for name, states := range statusGroups {
+				if slices.Contains(states, st.State) {
+					group[f.id] = name
+				}
+			}
+		} else if team && !f.team && f.level == "viewer" {
+			group[f.id] = "shared"
+		}
+	}
+	names := statusGroupNames
+	if team {
+		names = append(slices.Clip(names), "shared")
+		filters = slices.Concat(filters[:8], []any{""}, filters[9:])
+	}
+	apps, groups := []string{}, []string{}
+	for _, id := range slices.Sorted(maps.Keys(group)) {
+		apps, groups = append(apps, id), append(groups, group[id])
+	}
+	needApps, ranks := []string{}, []int{}
+	for _, id := range slices.Sorted(maps.Keys(top)) {
+		needApps, ranks = append(needApps, id), append(ranks, top[id])
+	}
+	totals := map[string]int{}
+	counted, err := pool.Query(ctx, fleetSectionTotalsSQL, slices.Concat(callerArgs(ctx), filters, []any{apps, groups})...)
+	if err != nil {
+		return nil, nil, err
+	}
+	var name string
+	var n int
+	if _, err := pgx.ForEachRow(counted, []any{&name, &n}, func() error { totals[name] = n; return nil }); err != nil {
+		return nil, nil, err
+	}
+	rows, err := pool.Query(ctx, fleetSectionsSQL, slices.Concat(callerArgs(ctx), filters, []any{apps, groups, needApps, ranks, limit})...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	in := map[string][]fleetRow{}
+	for rows.Next() {
+		f, _, err := scanFleetRow(rows)
+		if err != nil {
+			return nil, nil, err
+		}
+		in[group[f.ID]] = append(in[group[f.ID]], f)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	var sections []fleetSection
+	var out []fleetRow
+	for _, name := range names {
+		sections, out = append(sections, fleetSection{group: name, total: totals[name], rows: len(in[name])}), append(out, in[name]...)
+	}
+	return sections, out, nil
 }

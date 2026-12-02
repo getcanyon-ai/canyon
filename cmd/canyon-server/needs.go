@@ -117,7 +117,7 @@ func envNamed(env string) *string {
 
 // needFacts is one app as the fleet's derivation reads it for its needs.
 type needFacts struct {
-	id, level                 string
+	id, name, level           string
 	team, claimable, secrets  bool
 	secretsOpen               bool // a blocking secret of the latest review no unexpired approval covers
 	ownersN                   int
@@ -140,7 +140,7 @@ type openFinding struct {
 }
 
 // needFactsSQL is every live app the caller sees, by the fleet's one derivation ($1 to $4 the caller), or the one $5 names.
-var needFactsSQL = fleetDerivation + `SELECT id, level, team, claimable, secrets, secrets_open, owners_n, gate_state, stage, coalesce(label, substr(package, 5), ''), since, created_at,
+var needFactsSQL = fleetDerivation + `SELECT id, name, level, team, claimable, secrets, secrets_open, owners_n, gate_state, stage, coalesce(label, substr(package, 5), ''), since, created_at,
   (hold->>'at')::timestamptz,
   CASE WHEN preview_pending <> 'null'::jsonb THEN 'org' WHEN preview_package IS NOT NULL THEN preview_run_by END,
   CASE WHEN prod_package IS NOT NULL OR prod_pending <> 'null'::jsonb THEN CASE WHEN prod_pending <> 'null'::jsonb THEN 'org' ELSE prod_run_by END END,
@@ -162,7 +162,7 @@ func needFactsOf(ctx context.Context, q querier, id string) ([]needFacts, error)
 	var previewPending, prodPending bool
 	var previewSeen, prodSeen *bool // null where the env is no org's
 	var out []needFacts
-	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.level, &f.team, &f.claimable, &f.secrets, &f.secretsOpen, &f.ownersN, &f.gateState, &f.stage, &f.version, &f.since, &f.created,
+	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.name, &f.level, &f.team, &f.claimable, &f.secrets, &f.secretsOpen, &f.ownersN, &f.gateState, &f.stage, &f.version, &f.since, &f.created,
 		&f.heldAt, &preview, &prod, &open, &previewAt, &prodAt, &f.failure, &f.buildpacks, &previewPending, &prodPending, &previewSeen, &prodSeen}, func() error {
 		g := f
 		g.runs, g.deployed, g.open = map[string]string{}, map[string]time.Time{}, nil

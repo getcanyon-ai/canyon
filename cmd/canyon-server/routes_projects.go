@@ -64,10 +64,11 @@ type reducedRow struct {
 	Access      struct {
 		Level string `json:"level"`
 	} `json:"access"`
-	Envs   *viewerEnvs     `json:"envs,omitempty"`   // a viewer's and a responder's alone: nil at none, so the key is absent
-	Hold   json.RawMessage `json:"hold,omitempty"`   // a responder's alone (contracts/routes.md, The hold)
-	Needs  []need          `json:"needs,omitempty"`  // a responder's held need, on the fleet alone (contracts/routes.md, What needs a person)
-	Status *appStatus      `json:"status,omitempty"` // a responder's held row's, on the fleet alone (contracts/routes.md, The app's status)
+	Envs       *viewerEnvs     `json:"envs,omitempty"`        // a viewer's and a responder's alone: nil at none, so the key is absent
+	Hold       json.RawMessage `json:"hold,omitempty"`        // a responder's alone (contracts/routes.md, The hold)
+	Needs      []need          `json:"needs,omitempty"`       // a responder's held need, on the fleet alone (contracts/routes.md, What needs a person)
+	Status     *appStatus      `json:"status,omitempty"`      // a responder's held row's, on the fleet alone (contracts/routes.md, The app's status)
+	NameShared *bool           `json:"name_shared,omitempty"` // on the fleet alone (contracts/routes.md, the fleet read)
 }
 
 // viewerEnvs is what a viewer reads of the app's environments: each a url and, on one Canyon runs, its

@@ -13,10 +13,11 @@ const webhook = golden("release/meridian.json");
 
 fleet.viewer = { display: "Dana Whitfield", role: "admin", github_logins: [], github_link: false };
 const row = (id: string) => structuredClone(fleet.apps.find((one: { id: string }) => one.id === id));
-// An app whose name is one unbroken word, in preview and in production, which needs all the golden apps do and is blocked.
+// An app whose name is one unbroken word, in preview and in production, which needs all the golden apps do and is blocked,
+// its status too, so the Risk view's sections put it first among what needs a person, where the start line finds it.
 const NEEDS = fleet.apps.flatMap((one: { needs: unknown[] }) => one.needs);
 export const unbroken = (length: number) => "m".repeat(length);
-for (const length of [30, 48]) fleet.apps.unshift({ ...row("premium-ledger"), id: unbroken(length), name: unbroken(length), envs: { ...row("claims-portal").envs, ...row("premium-ledger").envs }, needs: NEEDS, gate_state: row("claims-portal").gate_state, latest: row("claims-portal").latest });
+for (const length of [30, 48]) fleet.apps.unshift({ ...row("premium-ledger"), id: unbroken(length), name: unbroken(length), envs: { ...row("claims-portal").envs, ...row("premium-ledger").envs }, needs: NEEDS, gate_state: row("claims-portal").gate_state, latest: row("claims-portal").latest, status: row("claims-portal").status });
 // Its changes, among the golden's: the fleet's Recent activity and the audit trail tell them.
 const audit = structuredClone(app.audit[0]);
 for (const one of [...audit.events]) audit.events.push({ ...one, id: `${one.id}_long`, project: unbroken(48), ...(one.run === undefined ? {} : { run: `${one.run}_long` }) });

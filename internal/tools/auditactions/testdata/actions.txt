@@ -58,6 +58,7 @@ egress.route.set
 egress.set
 ensure resource
 gate run from github
+getting-started.rules_checked
 github app registered
 hand over repository
 import repository

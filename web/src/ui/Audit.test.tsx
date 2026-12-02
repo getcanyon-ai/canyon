@@ -21,6 +21,12 @@ it("has words for every action the server records", () => {
   expect(recorded.filter((action) => sentence(event(action)) === action)).toEqual([]);
 });
 
+// Get started's These are fine, and its Undo, in words (#387): never the raw action name.
+it("says These are fine on the rules, and its Undo, in words", () => {
+  expect(sentence(event("getting-started.rules_checked", { before: false, after: true }))).toBe("checked the rules and found them fine");
+  expect(sentence(event("getting-started.rules_checked", { before: true, after: false }))).toBe("took back that the rules are fine");
+});
+
 // One dependency's findings approved together read as one row naming it (screens.md, The approval).
 it("an approval of one dependency's findings names the dependency and how many", () => {
   const row = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/app-page/birthday-list-dependency-approval.json"), "utf8")).audit as AuditEvent;

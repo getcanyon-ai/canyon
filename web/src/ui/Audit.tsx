@@ -76,6 +76,7 @@ function more({ action, detail, actor }: AuditEvent): string | undefined {
     case "platform reported deployed without resources": return M.noResources;
     case "PUT /api/v1/licence": return M.licence;
     case "PUT /api/v1/telemetry": return detail.enabled === true ? M.telemetryOn : M.telemetryOff;
+    case "getting-started.rules_checked": return detail.after === true ? M.rulesChecked : M.rulesUnchecked;
     case "replace platform repo host token": return M.hostToken;
   }
   return undefined;

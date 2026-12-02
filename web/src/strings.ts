@@ -1686,6 +1686,8 @@ export const AUDIT_MORE = {
   licence: "set the Enterprise licence for <customer>, until <until>",
   telemetryOn: "turned telemetry on",
   telemetryOff: "turned telemetry off",
+  rulesChecked: "checked the rules and found them fine", // Get started's These are fine (#387)
+  rulesUnchecked: "took back that the rules are fine", // and its Undo
   hostToken: "replaced the deploy repo's platform token",
 };
 // A database session's close_reason, in the words its closed row says it with (contracts/routes.md, Database sessions).

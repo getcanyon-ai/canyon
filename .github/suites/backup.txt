@@ -7,4 +7,5 @@ docs/src/content/docs/self-host/k3s.md
 cmd/canyon-server/routes_tls.go
 scripts/guide-block.sh
 .github/kind/**
+.github/fetch.sh
 Dockerfile

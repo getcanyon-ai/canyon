@@ -503,16 +503,21 @@ the drafts below:
   Dismiss icon button.
 - **Amended 2026-12-02** (the big-moves design, D; #389): under the title, the reader's Get started card while its
   checklist is open (Get started, below); then the health bar in place of the tiles, one bar of the
-  counts' apps by the four groups of *The app's status*, its legend each group's `group=` filter, an admin's
+  counts' apps by the four groups of *The app's status*, its legend each group's `group=` filter, the first said as apps,
+  `<n> apps need a person` (**amended 2026-12-02**, #405), an admin's
   `Secrets in code <n>` in red beside it, this week's deploys on the right (design/EXPERIENCE.md D5).
-- *Needs you* groups two or more apps of one kind into one line that opens to theirs (the fleet read's `needs_kinds`).
+- *Needs you*, headed `Needs you · <n>`, the rail's count (#405), groups two or more apps of one kind into one line that
+  opens to theirs (the fleet read's `needs_kinds`); while its own read is out it says `Checking what needs you…` and no count
+  of more.
 - The table (**amended 2026-12-02**, D): under Risk, the bar's four groups, all in one read (`sections=true`, 25 rows each), each
   headed `<group> · <n>` and ending in `Show all <n>`, its group's own paged view; a member's Your apps then `Shared with you`
   (that read's last section), and their
   All apps a directory (App, Summary, Owner, the way to ask); Name and Recently changed one flat, paged list. Rows are one
-  line, 40px or 32px compact, under a header that stays in view, only those near the window drawn; the columns
-  `Status · App · Version · Preview · Production · Owner · Changed`, Version and Changed giving way below 1280px and Owner below 1000px, the columns in shares of the table so it never scrolls sideways, the id
-  beside a name only where `name_shared`. A row click, the chevron at its end, or `Space` opens the peek, a drawer on the
+  line, 40px or 32px compact, under a header that stays in view, every row drawn, so a find in the page finds any app
+  (**amended 2026-12-02**, #405); the columns `App · Status · Version · Preview · Production · Owner · Changed`, App at
+  least 240px and Status 120px (its chip's words cut there, whole in its title and the peek), the rest shares of the table
+  so it never scrolls sideways, Version and Changed giving way below 1280px and Owner below 1000px; the id beside a name
+  whenever `name_shared`, never cut by the line after it. A row click, the chevron at its end, or `Space` opens the peek, a drawer on the
   right (D5's blocks: Needs, Environments, Latest review, Go-live and its actions; read-only and no-access peeks of their
   own); `j` `k` `Enter` `Esc` as before, `/` search, `[` `]` previous or next section, `?` the shortcuts.
   What follows is the table as it was before D, where D doesn't change it.
@@ -528,7 +533,8 @@ the drafts below:
 - `Recent activity` under the table, `Open audit` beside its title; empty, it reads `Nothing
   recorded yet. Deploys, reviews and promotions appear here.` Each line names who acted, `Canyon` on a run only
   its own steps wrote, as a patch's, and says where a version went, never "shipped": `deployed <app> <version> to
-  preview`, `sent <app> <version> for review` with its verdict under it, `promoted <app> <version> to production`; a
+  preview`, `sent <app> <version> for review` with its verdict under it, a run Canyon alone ran `reviewed <app> <version>:
+  <verdict>` on one line with the Canyon mark where a person has initials (**amended 2026-12-02**, #405), `promoted <app> <version> to production`; a
   rule by its name, never its id, and an approval by its reason and expiry (**amended 2026-12-01**, the UX review) A member's is what the audit read
   answers them: an org's policy or settings change is an admin's to see
   (**amended 2026-10-07**, contracts/routes.md, the audit read).

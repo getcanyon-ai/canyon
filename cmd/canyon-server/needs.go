@@ -23,7 +23,7 @@ import (
 
 // needKinds is every kind in the list's order (contracts/routes.md, *What needs a person*).
 var needKinds = []string{"held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "failed", "will_refuse",
-	"patch", "access", "unowned", "never_reviewed", "recreate", "notify_failing", "licence", "patching_unlicensed"}
+	"patch", "access", "unowned", "recreate", "notify_failing", "licence", "patching_unlicensed"}
 
 // noNeed is the rank of a row read whole that carries none: the risk sort puts it after every row that does.
 const noNeed = 12
@@ -72,7 +72,7 @@ func needRank(kind string, env *string, blocks bool) int {
 		return 7
 	}
 	return map[string]int{"held": 1, "down": 2, "refused": 3, "refused_code": 3, "secret": 4, "approval": 5, "blocked": 6, "unchecked": 6, "blocked_prod": 6, "failed": 6,
-		"patch": 8, "access": 9, "unowned": 10, "never_reviewed": 10, "recreate": 11, "notify_failing": 11, "licence": 11, "patching_unlicensed": 11}[kind]
+		"patch": 8, "access": 9, "unowned": 10, "recreate": 11, "notify_failing": 11, "licence": 11, "patching_unlicensed": 11}[kind]
 }
 
 // newNeed is a need of kind, ranked, with the fields it adds.
@@ -122,7 +122,7 @@ type needFacts struct {
 	secretsOpen               bool // a blocking secret of the latest review no unexpired approval covers
 	ownersN                   int
 	gateState, stage, version string
-	since, created            time.Time
+	since                     time.Time
 	heldAt                    *time.Time
 	runs                      map[string]string    // env → who runs it now, canyon or org; absent while nothing is deployed there
 	deployed                  map[string]time.Time // env → when what it runs was deployed there
@@ -140,7 +140,7 @@ type openFinding struct {
 }
 
 // needFactsSQL is every live app the caller sees, by the fleet's one derivation ($1 to $4 the caller), or the one $5 names.
-var needFactsSQL = fleetDerivation + `SELECT id, name, level, team, claimable, secrets, secrets_open, owners_n, gate_state, stage, coalesce(label, substr(package, 5), ''), since, created_at,
+var needFactsSQL = fleetDerivation + `SELECT id, name, level, team, claimable, secrets, secrets_open, owners_n, gate_state, stage, coalesce(label, substr(package, 5), ''), since,
   (hold->>'at')::timestamptz,
   CASE WHEN preview_pending <> 'null'::jsonb THEN 'org' WHEN preview_package IS NOT NULL THEN preview_run_by END,
   CASE WHEN prod_package IS NOT NULL OR prod_pending <> 'null'::jsonb THEN CASE WHEN prod_pending <> 'null'::jsonb THEN 'org' ELSE prod_run_by END END,
@@ -162,7 +162,7 @@ func needFactsOf(ctx context.Context, q querier, id string) ([]needFacts, error)
 	var previewPending, prodPending bool
 	var previewSeen, prodSeen *bool // null where the env is no org's
 	var out []needFacts
-	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.name, &f.level, &f.team, &f.claimable, &f.secrets, &f.secretsOpen, &f.ownersN, &f.gateState, &f.stage, &f.version, &f.since, &f.created,
+	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.name, &f.level, &f.team, &f.claimable, &f.secrets, &f.secretsOpen, &f.ownersN, &f.gateState, &f.stage, &f.version, &f.since,
 		&f.heldAt, &preview, &prod, &open, &previewAt, &prodAt, &f.failure, &f.buildpacks, &previewPending, &prodPending, &previewSeen, &prodSeen}, func() error {
 		g := f
 		g.runs, g.deployed, g.open = map[string]string{}, map[string]time.Time{}, nil
@@ -342,10 +342,6 @@ func (a *app) needsFrom(ctx context.Context, q querier, facts []needFacts, state
 			n := newNeed("unowned", nil, nil, f.claimable, nil)
 			n.ask = admins
 			add(f.id, n)
-		}
-		if f.gateState == "never_reviewed" {
-			created := f.created
-			add(f.id, newNeed("never_reviewed", nil, &created, true, nil))
 		}
 	}
 	for _, read := range []func(context.Context, querier, []string, map[string]bool, func(string, need)) error{a.refusedNeeds, codeNeeds, a.approvalNeeds, a.patchNeeds} {

@@ -279,7 +279,7 @@ describe("the fleet's search and Filter menu", () => {
     at("#/fleet?stage=passed&q=claims");
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("premium-ledger");
-    fireEvent.click(await screen.findByRole("link", { name: "Show 94 more" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Show 95 more" })); // four lines read: never reviewed is no need (#405)
     await waitFor(() => expect(latest(sent())).toBe("/api/v1/fleet?needs_you=true"));
   });
 

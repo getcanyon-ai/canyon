@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { listAudit, version, type Actor as ActorRef, type AuditEvent } from "../api";
+import { getPolicies, listAudit, version, type Actor as ActorRef, type AuditEvent } from "../api";
 import { actorName, anonymous } from "../ui/Actor";
 import { dependency, sentence } from "../ui/Audit";
 import { Avatar } from "../ui/Avatar";
+import { FAST } from "../strings";
 import { poll } from "../ui/poll";
 import { ago, day as calendarDay, stamp } from "../ui/Age";
 import { Icon, Mark } from "../ui/Icon";
@@ -85,6 +86,8 @@ function runLine(runs: Run[]): Line {
   // under it; promoting is its own line.
   const verb = top.deployed ? "deployed" : top.review !== "" ? "sent for review" : top.outcome === "Started" ? "started a review of" : "uploaded";
   const said = verb === "sent for review" ? `sent ${of(top.app, top.version)} for review` : `${verb} ${of(top.app, top.version)}${top.deployed ? " to preview" : ""}`;
+  // A run Canyon alone ran, as a patch's, is Canyon's review: nobody sent it, so its verdict is the line (#405).
+  if (verb === "sent for review" && top.who.kind === "canyon") return { key: top.id, who: top.who, text: FAST.reviewed.replace("<app>", () => of(top.app, top.version)).replace("<verdict>", top.review), at: top.at };
   return { key: top.id, who: top.who, text: `${said}${from}.`, note: top.review || undefined, at: top.at };
 }
 
@@ -236,9 +239,21 @@ export function RecentActivity({ org, names }: { org: string; names?: Map<string
     return () => { live = false; stop(); };
   }, []);
 
+  // A rule's change from before its row recorded the rule's name (#367) names it from the org's rules, which every member
+  // reads (#395), read once; unread, the row says one of the app's rules, never the id (#405).
+  const [rules, setRules] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    let live = true;
+    void getPolicies().then(({ policies }) => { if (live && Array.isArray(policies)) setRules(new Map(policies.map((rule) => [rule.id, rule.name]))); }, () => {});
+    return () => { live = false; };
+  }, []);
+  const named = (rows: AuditEvent[]) => rows.map((row) => {
+    const rule = rules.get(String(row.detail.rule ?? ""));
+    return row.action.startsWith("app_policy.") && !row.detail.name && rule !== undefined ? { ...row, detail: { ...row.detail, name: rule } } : row;
+  });
   const now = Date.now();
-  const { pinned } = activity(events?.day ?? [], org, now, undefined, names);
-  const lines = activity(events?.newest ?? [], org, now, undefined, names).lines.filter((line) => !pinned.some((one) => one.key === line.key));
+  const { pinned } = activity(named(events?.day ?? []), org, now, undefined, names);
+  const lines = activity(named(events?.newest ?? []), org, now, undefined, names).lines.filter((line) => !pinned.some((one) => one.key === line.key));
   const days: { label: string; lines: Line[] }[] = [];
   for (const line of lines) {
     const label = day(line.at, now);

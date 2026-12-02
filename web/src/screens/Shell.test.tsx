@@ -476,14 +476,13 @@ describe("the shell", () => {
     expect(sent().filter((line) => line.startsWith("GET /api/v1/fleet?limit=1"))).toEqual(["GET /api/v1/fleet?limit=1"]); // the audit's App filter reads its own
   });
 
-  // Guardrails is an admin's screen (design/specs/screens.md, A4b): the rail offers it once the reader is
-  // known to be an admin, and never to a member.
-  it("offers Guardrails in the rail to an admin, and never to a member", async () => {
+  // Every member reads Guardrails, read-only (design/PERMISSIONS.md; wave 2): the rail offers it to a member as to an admin.
+  it("offers Guardrails in the rail to an admin and to a member", async () => {
     window.location.hash = "#/audit";
     server(prefs, () => answer(200, { ...signedIn, viewer: { display: "Sam Reyes", role: "member", github_logins: [], github_link: false } }));
     const { unmount } = render(<Shell />);
     expect(await screen.findByText("Sam Reyes")).toBeDefined();
-    expect(screen.queryByRole("link", { name: "Guardrails" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Guardrails" })).toBeDefined();
     unmount();
     server(prefs, () => answer(200, signedIn));
     render(<Shell />);
@@ -501,7 +500,7 @@ describe("the shell", () => {
     server({ ...prefs, viewer: { ...prefs.viewer!, role: "member" } }, () => new Promise<Response>(() => {}) as unknown as Response);
     render(<Shell />);
     expect(await screen.findByRole("link", { name: "Audit" })).toBeDefined();
-    expect(screen.queryByRole("link", { name: "Guardrails" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Guardrails" })).toBeDefined(); // a member's too, from the first paint
   });
 
   // A host in setup answers every read but preferences with 409, so the name is asked for only once

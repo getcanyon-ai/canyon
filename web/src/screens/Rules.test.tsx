@@ -23,7 +23,8 @@ const golden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contr
   production_no_model: { rule: string; request: PolicyChange; response: { error: string; message: string } };
   app_policy_put: { project: string; rule: string; response: { policy: Policy } };
 };
-const record = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/guardrails/preferences.json"), "utf8")) as { preferences_admin: Preferences }).preferences_admin;
+const prefs = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/guardrails/preferences.json"), "utf8")) as { preferences_admin: Preferences; preferences_member: Preferences };
+const record = prefs.preferences_admin;
 const POLICIES = "/api/v1/policies";
 const CUSTOM = "/api/v1/custom-rules";
 const PREFS = "/api/v1/preferences";
@@ -712,5 +713,29 @@ describe("Approvers of a push must link GitHub", () => {
     const region = within(gate("Before preview").getByRole("region", { name: S.pushApproversTitle }));
     expect(await region.findByText("Needs sign-in")).toBeDefined();
     expect(region.queryByRole("radiogroup")).toBeNull();
+  });
+});
+
+// Every member reads Guardrails › Rules, read-only (design/PERMISSIONS.md, The gate pipeline; wave 2): each rule's Dial
+// with the state in force marked and nothing to press, no checkbox, no question, no preview of what it would block — the
+// server's PUT is an admin's — the switches shown and locked, and the custom rules without their admin's controls.
+describe("a member's Rules", () => {
+  it("draws every rule read-only and asks the server nothing but its reads", async () => {
+    const sent = server({ ...routes, [`GET ${CUSTOM}`]: { body: (golden as unknown as { custom_rules: unknown }).custom_rules } });
+    await drawn({ record: { ...prefs.preferences_member, design_system: null } });
+    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+    expect(radios.length).toBeGreaterThan(10);
+    expect(radios.every((one) => one.disabled)).toBe(true);
+    expect(screen.queryAllByRole("checkbox", { name: /^Also before production/ })).toHaveLength(0);
+    expect((screen.getByRole("checkbox", { name: "A person approves each promotion to production, here in Canyon" }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(RULES.designMember)).toBeDefined();
+    expect(screen.queryByRole("link", { name: "pick a default design system" })).toBeNull();
+    expect(await screen.findByRole("region", { name: "No lodash" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "New rule" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "History" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Try it on your apps/ })).toBeNull();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sent().filter((one) => /^(PUT|POST|DELETE) /.test(one))).toEqual([]); // reads alone, no preview: a preview is the admin's PUT
   });
 });

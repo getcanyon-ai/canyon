@@ -235,7 +235,8 @@ the `share app` and `unshare app` rows name who holds what on the app, which onl
 reads, and the `denied` rows naming it say who tried something on it and was turned away. A
 contributor reads none of the three. Every other row naming no app (a policy changed,
 an admin's or a setting's change, another person's sign-in, a change they made while they were an
-admin) is an admin's. The Guardrails screen is an admin's too. The org's current settings stay
+admin) is an admin's. Every member reads the Guardrails screen, read-only (decided 2026-12-02, wave 2): its controls, the
+history of changes, a custom rule's dry run and the scanners' data ages stay an admin's. The org's current settings stay
 readable to every member through the API, who last set each among them (the policies, the custom
 rules, the preferences): the CLI and every agent's manifest are built from them. The history of
 those changes is what is an admin's. A responder also reads the `stop app` and `lift hold` rows they
@@ -262,9 +263,9 @@ Decided 2026-10-02 with the redesign (`design/EXPERIENCE.md` D14); built after #
 | Who | The org's pipeline (Guardrails › Rules) | An app's additions |
 |---|---|---|
 | **Admin** | places, moves and sets every rule | adds and removes them on any app |
-| **Owner** | reads it, through the API and the CLI | adds **stricter** rules to their own app, and removes additions there, through the API alone: no screen does it yet (#303) |
-| **Contributor** | reads it, through the API and the CLI | reads them |
-| **Read-only, none** | reads it, through the API and the CLI | sees none (they are technical detail) |
+| **Owner** | reads it, on Guardrails, through the API and the CLI | adds **stricter** rules to their own app, and removes additions there, through the API alone: no screen does it yet (#303) |
+| **Contributor** | reads it, on Guardrails, through the API and the CLI | reads them |
+| **Read-only, none** | reads it, on Guardrails, through the API and the CLI | sees none (they are technical detail) |
 
 - **Stricter only.** An addition can never remove or weaken an org rule. It adds a rule the org
   does not run, or raises an org rule's state in a gate. For every rule and gate, the state in

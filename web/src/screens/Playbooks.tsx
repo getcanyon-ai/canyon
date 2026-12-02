@@ -29,7 +29,8 @@ type Open = { mode: "edit"; slug: string } | { mode: "new"; draft?: PlaybookText
 // Guardrails › Playbooks (design/specs/screens.md; design/specs/mcp.md §3.2): the org's own skills and notes on how
 // it builds, which every coding agent is handed by name and reads by slug. Canyon never checks one. An admin's
 // screen, as all of Guardrails is: a save, a restore and a removal are refused in the server's own words.
-export function Playbooks() {
+// A member reads them (admin false, wave 2): the list and each one's newest text, never a control, which is an admin's.
+export function Playbooks({ admin = true }: { admin?: boolean }) {
   const [list, setList] = useState<PlaybookEntry[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);
@@ -78,7 +79,7 @@ export function Playbooks() {
             <p className="mt-0.5 text-sm text-text-dim">
               {[S.playbookReads.replace("<n>", entry.reads.toLocaleString("en")), entry.machines !== undefined ? S.playbookMachines.replace("<n>", entry.machines.toLocaleString("en")) : ""].filter(Boolean).join(" · ")}
             </p>
-            {removing === entry.slug
+            {!admin ? <Read slug={entry.slug} /> : removing === entry.slug
               ? (
                 <span className="mt-2 flex flex-wrap items-center gap-2">
                   <span className="text-md">{S.playbookRemoveAsk.replace("<name>", entry.name)}</span>
@@ -100,7 +101,7 @@ export function Playbooks() {
       {list?.some((one) => one.kind === "skill") === true && <p className="mt-2 text-sm text-text-faint">{S.playbookCountsMean}</p>}
       {list !== null && open?.mode === "new" && <Editor draft={open.draft} taken={list.map((one) => one.slug)} done={done} cancel={() => setOpen(null)} />}
       {list !== null && open?.mode === "import" && <Import use={(draft) => setOpen({ mode: "new", draft })} cancel={() => setOpen(null)} />}
-      {list !== null && open?.mode !== "new" && open?.mode !== "import" && (
+      {admin && list !== null && open?.mode !== "new" && open?.mode !== "import" && (
         <span className="mt-3 flex flex-wrap gap-2">
           <Button onClick={() => setOpen({ mode: "new" })}>New playbook</Button>
           <Button variant="ghost" onClick={() => setOpen({ mode: "import" })}>{S.playbookImport}</Button>
@@ -197,6 +198,24 @@ function Editor({ slug: editing, draft, taken = [], done, cancel }: {
         <Button variant="ghost" onClick={cancel}>Cancel</Button>
       </span>
     </section>
+  );
+}
+
+// Read is a playbook's newest text for a member, read once its fold is opened.
+function Read({ slug }: { slug: string }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const toggle = () => {
+    setOpen(!open);
+    if (text === null) getPlaybook(slug).then((answer) => setText(answer.playbook.body), (err: unknown) => setFailure(said(err)));
+  };
+  return (
+    <div className="mt-1">
+      <button type="button" aria-expanded={open} className="text-md text-link hover:underline" onClick={toggle}>{S.playbookRead}</button>
+      {open && failure !== null && <p className="mt-1 text-base text-critical">{failure}</p>}
+      {open && text !== null && <div className="mt-2"><Markdown text={text} /></div>}
+    </div>
   );
 }
 

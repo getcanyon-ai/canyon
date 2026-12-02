@@ -252,3 +252,21 @@ describe("Guardrails → Scanners' data", () => {
     expect(screen.queryByRole("region", { name: "Scanner data" })).toBeNull();
   });
 });
+
+// Every member reads Guardrails › Scanners, read-only (wave 2): each tool's state on Rules, whether Canyon runs it and
+// its settings as words, and no Configure, no Save, no credential and no read of the scanners' data, an admin's.
+describe("a member's Scanners", () => {
+  it("says what each tool does and how it is set, with nothing to change", async () => {
+    const trivy: Policy = { id: "sarif.trivy", name: "Trivy's findings", state: "advisory", run: true, settings: { skip_paths: ["vendor/"] } };
+    const sent = server({ "GET /api/v1/policies": { body: { policies: [trivy] } } });
+    render(<Scanners admin={false} />);
+    const tool = within(await screen.findByRole("region", { name: "Trivy" }));
+    expect(tool.getByText("Canyon runs Trivy")).toBeDefined();
+    expect(tool.getByText("vendor/")).toBeDefined();
+    expect(within(screen.getByRole("region", { name: "Grype" })).getByText(S.scannerNotRun.replace("<tool>", "Grype"))).toBeDefined();
+    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    expect(screen.queryAllByRole("textbox")).toHaveLength(0);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sent()).toEqual(["GET /api/v1/policies"]);
+  });
+});

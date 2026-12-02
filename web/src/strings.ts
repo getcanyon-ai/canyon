@@ -104,6 +104,10 @@ export const S = {
   provenanceApproved: "<version> · shipped with approved problems",
   // Who approves a blocking finding, in place of its button for anyone else (design/PERMISSIONS.md, #2204).
   approvers: "Only an admin or a security responder can approve a blocking finding, and never their own.",
+  // Guardrails to a member, read-only (wave 2): who changes it, beside the admins line.
+  guardrailsAdmin: "Only an admin changes Guardrails.",
+  // A tool a member reads on Scanners that Canyon doesn't run.
+  scannerNotRun: "Canyon doesn't run <tool>",
   // A push's blocking finding, to a reader who would approve it but linked no GitHub account while the org asks it (#2342).
   pushApproversLink: "<org> asks whoever approves a push's blocking findings to link their GitHub account first.",
   // In place of the link while the host can't link an account (#2351): no GitHub App with a client secret.
@@ -123,6 +127,7 @@ export const S = {
   playbookWhen: "When to read it",
   playbookRemoveAsk: "Remove <name>? Agents stop being handed it. Its versions are kept.",
   playbookImport: "Import a SKILL.md",
+  playbookRead: "Read", // a member's fold over a playbook's newest text (wave 2)
   playbookImportHow: "Its name becomes the playbook's name and slug, its description when to read it, and the rest the body. Nothing is saved until you save it.",
   playbookImportNoFrontmatter: "This isn't a SKILL.md: it needs a frontmatter block between two --- lines.",
   playbookImportNoName: "The SKILL.md's frontmatter needs a name and a description.",
@@ -1502,6 +1507,8 @@ export const SETUP = {
 // Guardrails › Rules (#277): a rule's change asks first under the rule, saying what it would keep from production today
 // (D16), in place of the save bars Policies and Pipeline had. `<rule>` is the rule's name.
 export const RULES = {
+  // design.org-system's line to a member while no default design system is picked (wave 2): the admin's carries the link.
+  designMember: "Checks nothing until an admin picks a default design system.",
   ask: "Change \"<rule>\"?",
   now: "Change now",
   later: "Change in 14 days",

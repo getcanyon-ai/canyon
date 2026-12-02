@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createDesignSystem, getDesignSystems, getEgress, getPreferences, getSkillManifest, putPreferences, said, type DesignSystemRow, type Manifest, type Preferences, type Stack } from "../api";
+import { S } from "../strings";
 import { Button } from "../ui/Button";
 import { shownIntoView } from "../ui/media";
 import { Rail } from "../ui/Rail";
 import { useSaveChoice } from "../ui/Saved";
 import { SaveSection } from "../ui/SaveSection";
-import { isAdmin } from "./OrgSettings";
+import { AdminOnly, isAdmin } from "./OrgSettings";
 import { Playbooks } from "./Playbooks";
 import { hashQuery } from "./query";
 import { Rules } from "./Rules";
@@ -114,10 +115,14 @@ export function Guardrails() {
   // the screen is gone sets nothing. The host's via says whether agents are told of outbound, as
   // canyon manifest reads it: a via read that fails tells them nothing of it, and fails nothing here.
   const live = useRef(true);
-  const load = () => Promise.all([getPreferences(), getDesignSystems(), getSkillManifest(), getEgress().then((host) => host.via === "canyon", () => false)]).then(
-    ([answer, registry, handed, through]) => { if (live.current) { adopt(answer); if (answer.stacks.length === 0 && answer.design_system === null) setChatting(true); setRows(registry.design_systems); setManifest(handed); setOutbound(through); setFailure(null); } },
-    (err: unknown) => { if (live.current) setFailure(said(err)); }, // the server's words, as a re-read says them
-  );
+  // The design-system registry is the admin's picker's alone: a member reads the default the preferences name (wave 2).
+  const load = () => Promise.all([getPreferences(), getSkillManifest(), getEgress().then((host) => host.via === "canyon", () => false)]).then(
+    ([answer, handed, through]) => (isAdmin(answer) ? getDesignSystems().then((registry) => registry.design_systems) : Promise.resolve([])).then((registry) => {
+      if (!live.current) return;
+      adopt(answer); if (isAdmin(answer) && answer.stacks.length === 0 && answer.design_system === null) setChatting(true);
+      setRows(registry); setManifest(handed); setOutbound(through); setFailure(null);
+    }),
+  ).catch((err: unknown) => { if (live.current) setFailure(said(err)); }); // the server's words, as a re-read says them
 
   // The two re-reads, each owning its own read's failure so neither can throw the other's answer
   // away. The manifest is derived from the row the form writes, so it is stale on screen until the
@@ -160,26 +165,14 @@ export function Guardrails() {
     return Promise.all([pullPreferences(), pullManifest()]).then(() => undefined);
   };
 
-  // An admin's screen (design/specs/screens.md, A4b): a member who opens it is told so, and shown nothing of it.
-  if (record !== null && !admin) {
-    return (
-      <div className="flex min-h-screen items-start max-[860px]:block">
-        <Rail current="guardrails" />
-        <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-3.5 pb-24 max-[860px]:px-4">
-          <h1 className="text-title font-semibold tracking-tight">Guardrails</h1>
-          <p className="mt-3 text-base">Only an admin can open Guardrails.</p>
-          <p className={SUB}>What an app must pass is on that app's page.</p>
-          <a className="mt-3 inline-block text-base text-link no-underline hover:underline" href="#/fleet">Back to the fleet</a>
-        </main>
-      </div>
-    );
-  }
+  // Every member reads Guardrails (design/PERMISSIONS.md; wave 2), read-only to all but an admin, and told who changes it.
   return (
     <div className="flex min-h-screen items-start max-[860px]:block">
       <Rail current="guardrails" />
       <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-3.5 pb-24 max-[860px]:px-4">
         <h1 className="text-title font-semibold tracking-tight">Guardrails</h1>
         <p className={SUB}>What every app must pass before preview and before production, how your org builds, and what coding agents are told.</p>
+        {record !== null && !admin && <AdminOnly line={S.guardrailsAdmin} record={record} className={SUB} />}
         {record !== null && <nav aria-label="Guardrails" className="mt-4 flex gap-5 overflow-x-auto border-b border-border max-[860px]:-mx-4 max-[860px]:px-4 max-[520px]:gap-4">
           {PAGES.map(([key, label]) => (
             <a key={key} href={`#/guardrails/${key}`} aria-current={page === key ? "page" : undefined}
@@ -195,9 +188,27 @@ export function Guardrails() {
           </span>
         )}
         {record !== null && page === "rules" && <div className="mt-4"><Rules record={record} adopt={setRecord} /></div>}
-        {record !== null && page === "scanners" && <div className="mt-4"><Scanners /></div>}
-        {record !== null && page === "playbooks" && <div className="mt-4"><Playbooks /></div>}
-        {record !== null && rows !== null && page === "instructions" && (
+        {record !== null && page === "scanners" && <div className="mt-4"><Scanners admin={admin} /></div>}
+        {record !== null && page === "playbooks" && <div className="mt-4"><Playbooks admin={admin} /></div>}
+        {/* A member reads what agents are told, the stacks and the default design system, as words (wave 2). */}
+        {record !== null && !admin && page === "instructions" && (
+          <>
+            {manifest !== null && <SkillSection manifest={manifest} org={record.org_name} outbound={outbound} />}
+            <section aria-label="Stacks to build with" className="mt-8 border-t border-border pt-5">
+              <h2 className={H2}>Stacks to build with</h2>
+              {record.stacks.length === 0 ? <p className="mt-2.5 text-base text-text-dim">Nothing configured yet.</p> : (
+                <ul className="mt-3 grid gap-1.5">
+                  {record.stacks.map((one) => <li key={one.language} className="text-base"><span className="font-medium">{one.language}</span>{one.frameworks.length > 0 && <span className="text-text-dim">{` · ${one.frameworks.join(", ")}`}</span>}</li>)}
+                </ul>
+              )}
+            </section>
+            <section aria-label="Design system" className="mt-8 border-t border-border pt-5">
+              <h2 className={H2}>Design system</h2>
+              <p className="mt-2 text-base">{record.design_system === null ? "None" : `${record.design_system.name} · ${record.design_system.namespace}`}</p>
+            </section>
+          </>
+        )}
+        {record !== null && admin && rows !== null && page === "instructions" && (
           <>
             {/* What agents read first, then what sets it (#99): the tab is named for the text. */}
             {manifest !== null && <SkillSection manifest={manifest} org={record.org_name} outbound={outbound} />}

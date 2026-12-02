@@ -19,13 +19,16 @@ const walked = (page: Page, screen: string, who: string) => page.screenshot({ pa
 const members = ["owner", "contributor", "viewer", "none"] as const;
 const deciders = ["owner", "contributor", "admin"];
 
-// Guardrails › Playbooks: an admin's screen (design/specs/screens.md, A4b); everyone else reads the admins-only page.
+// Guardrails › Playbooks: every member reads it, read-only (design/specs/screens.md, A4b; wave 2), an admin changes it.
 async function playbooks(page: Page, who: string) {
   await page.goto("/#/guardrails/playbooks");
   if (who !== "admin") {
-    await expect(page.getByText("Only an admin can open Guardrails.")).toBeVisible();
+    await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
     await expect(page.getByRole("button", { name: "New playbook" })).toHaveCount(0);
-    await expect(page.getByText(env("RELEASE_PLAYBOOK"))).toHaveCount(0);
+    const card = page.getByRole("region", { name: env("RELEASE_PLAYBOOK"), exact: true });
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("button", { name: /^Edit / })).toHaveCount(0);
+    await card.getByRole("button", { name: "Read" }).click();
     await walked(page, "playbooks", who);
     return;
   }
@@ -138,7 +141,7 @@ const READ_SCOPE = "See your org's rules, and the apps you can see: their status
 const ACT_SCOPE = "Check, deploy and promote the apps you contribute to";
 
 // Connect an agent, the rail's own page, the same for everyone; then Settings › Sign-ins, Signed in now with the person's
-// own agent listed and Disconnect, which ends it. Only an admin sees everyone's sessions, and the rail's Guardrails (#52).
+// own agent listed and Disconnect, which ends it. Only an admin sees everyone's sessions (#52); every member the rail's Guardrails (#394).
 async function sessions(page: Page, who: string) {
   await page.goto("/#/connect");
   const connect = page.getByRole("region", { name: "Connect an agent" });
@@ -148,7 +151,14 @@ async function sessions(page: Page, who: string) {
   await expect(connect.getByText("claude mcp add", { exact: false })).toHaveCount(0);
   await connect.scrollIntoViewIfNeeded();
   await walked(page, "connect", who);
-  await expect(page.getByRole("navigation", { name: "Canyon" }).getByRole("link", { name: "Guardrails" })).toHaveCount(who === "admin" ? 1 : 0);
+  // Every member reads Guardrails, read-only (#394): the rail offers it to each, and a member's page changes nothing.
+  await expect(page.getByRole("navigation", { name: "Canyon" }).getByRole("link", { name: "Guardrails" })).toHaveCount(1);
+  if (who !== "admin") {
+    await page.goto("/#/guardrails");
+    await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
+    await expect(page.getByRole("radio").first()).toBeDisabled();
+    await page.goto("/#/connect");
+  }
 
   // the line under the heading links where each agent connected is listed (big move C)
   await connect.getByRole("link", { name: "Settings › Sign-ins" }).click();

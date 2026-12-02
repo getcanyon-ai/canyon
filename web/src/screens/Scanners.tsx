@@ -41,7 +41,8 @@ const lines = (text: string) => text.split("\n").map((one) => one.trim()).filter
 
 // Guardrails › Scanners, setup alone (#277): whether Canyon runs each tool on this host and its settings, saved
 // together, and each scanner's data about to turn stale. The shapes and refusals are the server's.
-export function Scanners() {
+// A member reads it (admin false, wave 2): each tool as words, and no read of the scanners' data, an admin's.
+export function Scanners({ admin = true }: { admin?: boolean }) {
   const [rules, setRules] = useState<Policy[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const saved = (policy: Policy) => setRules((list) => list && (list.some((one) => one.id === policy.id) ? list.map((one) => (one.id === policy.id ? policy : one)) : [...list, policy]));
@@ -59,11 +60,11 @@ export function Scanners() {
   return (
     <section aria-label="Scanners" className="grid gap-3">
       <p className={NOTE}>{S.scanners}</p>
-      <ScannerData />
+      {admin && <ScannerData />}
       {failure !== null && <p className="text-base text-critical">{failure}</p>}
       {rules !== null && TOOLS.map((tool) => {
         const rule = rules.find((one) => one.id === `sarif.${tool.id}`);
-        return <Tool key={tool.id} tool={tool} rule={rule} saved={saved} />;
+        return admin ? <Tool key={tool.id} tool={tool} rule={rule} saved={saved} /> : <ToolRead key={tool.id} tool={tool} rule={rule} />;
       })}
     </section>
   );
@@ -104,6 +105,30 @@ function ScannerData() {
   return (
     <section aria-label="Scanner data">
       {lines.map((line) => <p key={line} className="mt-1 text-md text-amber">{line}</p>)}
+    </section>
+  );
+}
+
+// ToolRead is a tool as a member reads it: what it does, where its findings are set, whether Canyon runs it and each of
+// its settings, as words.
+function ToolRead({ tool, rule }: { tool: (typeof TOOLS)[number]; rule?: Policy }) {
+  const settings = rule?.settings ?? {};
+  const set: [string, string[]][] = [
+    ...(tool.id === "trivy" && settings.scanners !== undefined ? [["Check for", TRIVY_SCANNERS.filter(([key]) => settings.scanners!.includes(key)).map(([, word]) => word)] as [string, string[]]] : []),
+    ...(settings.rules !== undefined ? [["Rules repo", [settings.rules.repo, settings.rules.commit, ...(settings.rules.paths ?? [])]] as [string, string[]]] : []),
+    ...tool.lists.filter((key) => (settings[key] ?? []).length > 0).map((key) => [LIST_LABEL[key], settings[key]!] as [string, string[]]),
+  ];
+  return (
+    <section aria-label={tool.name} className={ROW}>
+      <span className="grid gap-0.5">
+        <span className="text-base font-medium">{tool.name}</span>
+        <span className="text-md text-text-dim">{tool.about}</span>
+        <span className="text-md">{rule?.run === true ? `Canyon runs ${tool.name}` : S.scannerNotRun.replace("<tool>", tool.name)}</span>
+        {set.map(([label, values]) => (
+          <span key={label} className="text-md text-text-dim">{label}: {values.map((value, i) => <span key={value}>{i > 0 && ", "}<span className="font-mono text-sm text-text">{value}</span></span>)}</span>
+        ))}
+      </span>
+      {rule !== undefined && <a className="self-start text-md text-link no-underline hover:underline" href={`#/guardrails/rules?rule=${encodeURIComponent(rule.id)}`}>{S.scannerOnRules.replace("<state>", WORD[rule.state])}</a>}
     </section>
   );
 }

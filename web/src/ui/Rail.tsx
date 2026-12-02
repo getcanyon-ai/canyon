@@ -33,7 +33,7 @@ const VIEWS = [
 
 // Under 860px the rail is a bar across the top, and the views and the foot fold behind a menu button.
 export function Rail({ current }: { current: (typeof VIEWS)[number][0] }) {
-  const { org, viewer, admin, needs = 0, start = false } = useContext(RailContext);
+  const { org, viewer, needs = 0, start = false } = useContext(RailContext);
   const [open, setOpen] = useState(false);
   const [unsigned, setUnsigned] = useState(false); // a sign-out the server could not make (#153)
   return (
@@ -53,7 +53,8 @@ export function Rail({ current }: { current: (typeof VIEWS)[number][0] }) {
           </div>
         )}
         <div className="grid gap-0.5">
-          {VIEWS.filter(([view]) => (admin || view !== "guardrails") && (start || view !== "start")).map(([view, label]) => (
+          {/* Guardrails is every member's, read-only to all but an admin (design/PERMISSIONS.md; wave 2). */}
+          {VIEWS.filter(([view]) => start || view !== "start").map(([view, label]) => (
             <a
               key={view}
               href={`#/${view}`}

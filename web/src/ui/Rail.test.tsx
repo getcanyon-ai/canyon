@@ -60,10 +60,10 @@ describe("the rail", () => {
     expect(screen.queryByRole("link", { name: "Get started" })).toBeNull();
   });
 
-  // Guardrails is an admin's screen (design/specs/screens.md, A4b): a member's rail never offers it.
-  it("offers a member no Guardrails, and an admin all four views", () => {
+  // Every member reads Guardrails, read-only (design/PERMISSIONS.md; wave 2): the rail offers it to a member as to an admin.
+  it("offers a member Guardrails, as an admin", () => {
     const { unmount } = render(<RailContext value={{ org: null, viewer: { display: "Sam Reyes", role: "member", github_logins: [], github_link: false }, admin: false }}><Rail current="fleet" /></RailContext>);
-    expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual(["Fleet", "Audit", "Connect an agent", "Settings", S.sourceCode]);
+    expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual(["Fleet", "Guardrails", "Audit", "Connect an agent", "Settings", S.sourceCode]);
     unmount();
     signedIn("fleet");
     expect(screen.getAllByRole("link").map((one) => one.textContent)).toEqual(["Fleet", "Guardrails", "Audit", "Connect an agent", "Settings", S.sourceCode]);

@@ -41,11 +41,10 @@ describe("the go-live checklist", () => {
     expect(screen.getByRole("link", { name: "Production needs a passing review" }).getAttribute("href")).toBe("#/guardrails/rules?rule=prod.clean-gate");
   });
 
-  // Guardrails is an admin's screen (design/specs/screens.md, the blocked promote button): a member reads the name, with nowhere to go.
-  it("names each rule as plain text to a member", () => {
+  // Every member reads Guardrails (design/specs/screens.md, the blocked promote button; #396): a member's link goes to the rule's row too.
+  it("names each rule as a link to its row under Rules to a member", () => {
     render(<RailContext value={{ org: null, viewer: { display: "Sam Reyes", role: "member", github_logins: [], github_link: false }, admin: false }}><Receipt receipt={receipt(false)} /></RailContext>);
-    expect(screen.getByText("Production needs a passing review").closest("a")).toBeNull();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("link", { name: "Production needs a passing review" }).getAttribute("href")).toBe("#/guardrails/rules?rule=prod.clean-gate");
   });
 
   // A rule with nothing set to check against is neutral, never a failure, and stays where an admin

@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe("Finding", () => {
   // A finding that doesn't block is one line, folded, its severity neutral, and says why it only warns, in the words of
-  // the rule that decides it (#366): a High one's rule is set on Rules, linked for an admin; a Medium one never blocks.
+  // the rule that decides it (#366): a High one's rule is set on Rules, linked for every member (#396); a Medium one never blocks.
   it("folds a finding that doesn't block to one line, with a neutral severity and why it only warns", () => {
     const [high, , medium] = golden[1].results;
     const { container } = render(<RailContext.Provider value={{ org: null, viewer: null, admin: true }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
@@ -38,9 +38,9 @@ describe("Finding", () => {
     expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
     expect(fold.querySelector(":scope > div p")!.textContent).toBe("Warns only: set on Rules");
     cleanup();
-    render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
-    expect(screen.getByText("Warns only: set on Rules")).toBeDefined();
-    expect(screen.queryByRole("link", { name: "Rules" })).toBeNull();
+    const member = render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
+    fireEvent.click(member.container.querySelector("[data-disclosure] button")!);
+    expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
     cleanup();
     render(<Finding finding={medium} app="claims-portal" />);
     expect(screen.getByText("Warns only: only High and Critical findings block")).toBeDefined();

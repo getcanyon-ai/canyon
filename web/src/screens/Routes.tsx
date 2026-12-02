@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listSecrets, putRoute, removeRoute, routeFromSecret, routesOf, said, type EgressEnv, type EgressRoute, type GatewayPending, type LicenceState, type RouteScheme } from "../api";
 import { S } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
 import { EnterpriseLine, unlocks } from "../ui/Enterprise";
 import { pendingLine } from "../ui/pending";
@@ -89,7 +90,7 @@ export function Routes({ id, env, name, read, level, licence, credentials, saved
                   </>)}
                 </span>
                 {route.placeholder_env !== null && <span className={NOTE}>{S.routePlaceholder.replace("<variable>", () => route.placeholder_env ?? "")}</span>}
-                {wait !== null && <span className="text-md text-amber">{wait}</span>}
+                {wait !== null && <Callout>{wait}</Callout>}
                 {route.from_secret && contributes(level) && !owns(level) && <span className="text-md text-text-faint">{S.routeOwnerOnly}</span>}
               </li>
             );

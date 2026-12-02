@@ -7,7 +7,7 @@
     "unowned": 1,
     "failed": 0,
     "refused": 0,
-    "needs_you": 5
+    "needs_you": 4
   },
   "stats": {
     "apps": 7,
@@ -44,7 +44,6 @@
   "needs_kinds": {
     "down": 1,
     "secret": 2,
-    "never_reviewed": 1,
     "unowned": 1
   },
   "org_needs": [],
@@ -398,14 +397,6 @@
           "last_run": null,
           "warnings": 0,
           "needs": [
-            {
-              "kind": "never_reviewed",
-              "env": null,
-              "rank": 10,
-              "since": "2026-08-20T00:00:00Z",
-              "you": true,
-              "ask": []
-            },
             {
               "kind": "unowned",
               "env": null,

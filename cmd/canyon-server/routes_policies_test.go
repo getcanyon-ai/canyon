@@ -34,6 +34,26 @@ func getPolicies(t *testing.T, c *http.Client, base string) []map[string]any {
 	return got
 }
 
+// plain is whether a policy row carries its id, name and state, the display fields its rule has — risk and sources, each
+// as gate/policy names it (contracts/routes.md, the policies row) — and nothing else: no edit field.
+func plain(row map[string]any) bool {
+	id, _ := row["id"].(string)
+	want := 3
+	if risk := gatepolicy.Risk(id); risk != "" {
+		if row["risk"] != risk {
+			return false
+		}
+		want++
+	}
+	if sources := gatepolicy.Sources(id); sources != nil {
+		if fmt.Sprint(row["sources"]) != fmt.Sprint(sources) {
+			return false
+		}
+		want++
+	}
+	return len(row) == want
+}
+
 func policyOf(t *testing.T, rows []map[string]any, id string) map[string]any {
 	t.Helper()
 	for _, r := range rows {
@@ -55,7 +75,7 @@ func TestWithNoEditsTheListIsTheSnapshot(t *testing.T) {
 		t.Fatalf("%d rows for %d rules: %s", len(got), len(boot), lastBody)
 	}
 	for i, r := range boot {
-		if row := got[i]; row["id"] != r.ID || row["name"] != r.Name || row["state"] != string(r.State) || len(row) != 3 {
+		if row := got[i]; row["id"] != r.ID || row["name"] != r.Name || row["state"] != string(r.State) || !plain(row) {
 			t.Fatalf("row %d: %v, want %+v with no edit fields", i, row, r)
 		}
 	}
@@ -81,7 +101,7 @@ func TestAnAppliedEditShowsAndAScheduledOneIsStillAhead(t *testing.T) {
 	if ahead["state"] != "advisory" || ahead["grace_days"] != 14.0 || sched["state"] != "blocking" || err != nil || at.Before(time.Now().Add(13*24*time.Hour)) || ahead["set_by"].(map[string]any)["display"] != "Lee Park" {
 		t.Fatalf("the scheduled edit: %v (%v)", ahead, err)
 	}
-	if untouched := policyOf(t, rows, "secrets.client-bundle"); len(untouched) != 3 {
+	if untouched := policyOf(t, rows, "secrets.client-bundle"); !plain(untouched) {
 		t.Fatalf("a rule beside the edited ones grew edit fields: %v", untouched)
 	}
 }
@@ -129,7 +149,7 @@ func TestThePreviewCountsAtTheTargetState(t *testing.T) {
 	if n := count(t, ctx, pool, "SELECT count(*) FROM policy_edits") + count(t, ctx, pool, "SELECT count(*) FROM audit_events") - audited; n != 0 {
 		t.Fatalf("two previews wrote %d row(s)", n)
 	}
-	if got := policyOf(t, getPolicies(t, c, base), "auth.unauthenticated-route"); got["state"] != "advisory" || len(got) != 3 {
+	if got := policyOf(t, getPolicies(t, c, base), "auth.unauthenticated-route"); got["state"] != "advisory" || !plain(got) {
 		t.Fatalf("a preview moved the rule: %v", got)
 	}
 }
@@ -350,7 +370,7 @@ func TestAnApplyThatChangesNothingWritesNothing(t *testing.T) {
 	pool, ctx, base, c := withProject(t)
 	audited := count(t, ctx, pool, "SELECT count(*) FROM audit_events")
 	code, body, _ := do(t, c, http.MethodPut, base+policyPath+"?apply=true", `{"state":"advisory"}`)
-	if row, _ := body["policy"].(map[string]any); code != 200 || len(row) != 3 || row["state"] != "advisory" || string(mustJSON(body["would_block"])) != "[]" {
+	if row, _ := body["policy"].(map[string]any); code != 200 || !plain(row) || row["state"] != "advisory" || string(mustJSON(body["would_block"])) != "[]" {
 		t.Fatalf("the no-op apply: %d %s", code, lastBody)
 	}
 	if n := count(t, ctx, pool, "SELECT count(*) FROM policy_edits") + count(t, ctx, pool, "SELECT count(*) FROM audit_events") - audited; n != 0 {

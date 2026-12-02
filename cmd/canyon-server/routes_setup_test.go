@@ -662,7 +662,7 @@ func TestSetupProposal(t *testing.T) {
 	if n := count(t, ctx, pool, "SELECT count(*) FROM policy_edits") + count(t, ctx, pool, "SELECT count(*) FROM audit_events") - audited; n != 0 {
 		t.Fatalf("a proposal wrote %d row(s): the model holds no apply tool", n)
 	}
-	if rule := policyOf(t, getPolicies(t, c, base), "auth.unauthenticated-route"); rule["state"] != "advisory" || len(rule) != 3 {
+	if rule := policyOf(t, getPolicies(t, c, base), "auth.unauthenticated-route"); rule["state"] != "advisory" || !plain(rule) {
 		t.Fatalf("a proposal moved the rule: %v", rule)
 	}
 	m.script = []step{

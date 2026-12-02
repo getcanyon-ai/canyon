@@ -1,5 +1,5 @@
 Canyon
-Copyright (c) 2026 PlatCo GmbH and the Canyon contributors.
+Copyright (c) 2026 PlatEng Holding Berlin GmbH and the Canyon contributors.
 
 Canyon's source is licensed in parts, as LICENSE says:
 
@@ -24,7 +24,7 @@ The deploy repo's reference set-up, under 0BSD
 deploy/gitops/ (the Argo CD, Flux and External Secrets manifests, the admission policy, the example Gateway,
 the namespaces chart and the templates a platform team applies or copies for a deploy repo), in the source and in
 canyon-deploy.tar.gz, is licensed under the Zero-Clause BSD licence (SPDX 0BSD), Copyright (c) 2026
-PlatCo GmbH; its text is in deploy/gitops/LICENSE. It is not under the AGPL-3.0: copy, change and share it freely.
+PlatEng Holding Berlin GmbH; its text is in deploy/gitops/LICENSE. It is not under the AGPL-3.0: copy, change and share it freely.
 
 Third-party rules shipped inside Canyon
 ---------------------------------------

@@ -1,9 +1,9 @@
-Copyright (c) 2026 PlatCo GmbH and the Canyon contributors.
+Copyright (c) 2026 PlatEng Holding Berlin GmbH and the Canyon contributors.
 
 Portions of this software are licensed as follows:
 
 * Everything under a directory named "ee/" in this repository is licensed under the Elastic
-  License 2.0 (SPDX Elastic-2.0), with PlatCo GmbH as licensor, whose text is in ee/LICENSE.
+  License 2.0 (SPDX Elastic-2.0), with PlatEng Holding Berlin GmbH as licensor, whose text is in ee/LICENSE.
 * Everything under cli/ (including cli/skill/) and contracts/, and the other packages the canyon
   CLI is built from: cmd/canyon/, gate/finding/, gate/policy/, ingest/, internal/answered/,
   internal/names/ and internal/trivy/, is licensed under the Apache License, Version 2.0 (SPDX

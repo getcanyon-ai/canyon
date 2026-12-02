@@ -1,19 +1,19 @@
 # Canyon Corporate Contributor License Agreement
 
 This agreement is the Apache Software Foundation's Software Grant and Corporate Contributor License Agreement,
-version r190612 (https://www.apache.org/licenses/cla-corporate.pdf), with PlatCo GmbH, Berlin, Germany ("PlatCo"),
+version r190612 (https://www.apache.org/licenses/cla-corporate.pdf), with PlatEng Holding Berlin GmbH, Berlin, Germany ("PlatEng"),
 the company that publishes Canyon, in place of the Foundation. Two parts of the original are left out: its sentence
 on the Foundation's nonprofit status, which applies to the Foundation alone, and its paper form. Every term below is
 otherwise the original's.
 
 An employer whose employees contribute to Canyon signs it once, naming the people it authorises (its Schedule A): ask for it by opening a
-Discussion titled "Corporate CLA" in this repository, and PlatCo sends the copy to sign. Each of those people also accepts the individual agreement, [CLA.md](CLA.md), on their
+Discussion titled "Corporate CLA" in this repository, and PlatEng sends the copy to sign. Each of those people also accepts the individual agreement, [CLA.md](CLA.md), on their
 first pull request.
 
 You accept and agree to the following terms and conditions for Your
-present and future Contributions submitted to PlatCo. Except
-for the license granted herein to PlatCo and recipients of
-software distributed by PlatCo, You reserve all right, title,
+present and future Contributions submitted to PlatEng. Except
+for the license granted herein to PlatEng and recipients of
+software distributed by PlatEng, You reserve all right, title,
 and interest in and to Your Contributions.
 
 1. Definitions.
@@ -21,7 +21,7 @@ and interest in and to Your Contributions.
    "You" (or "Your") shall mean the copyright owner or legal entity
 
    authorized by the copyright owner that is making this Agreement
-   with PlatCo. For legal entities, the entity making a
+   with PlatEng. For legal entities, the entity making a
    Contribution and all other entities that control, are controlled by,
    or are under common control with that entity are considered to be a
    single Contributor. For the purposes of this definition, "control"
@@ -34,29 +34,29 @@ and interest in and to Your Contributions.
    works of authorship expressly identified in Schedule B, as well as
    any original work of authorship, including
    any modifications or additions to an existing work, that is intentionally
-   submitted by You to PlatCo for inclusion in, or
+   submitted by You to PlatEng for inclusion in, or
    documentation of, any of the products owned or managed by the
-   PlatCo (the "Work"). For the purposes of this definition,
+   PlatEng (the "Work"). For the purposes of this definition,
    "submitted" means any form of electronic, verbal, or written
-   communication sent to PlatCo or its representatives,
+   communication sent to PlatEng or its representatives,
    including but not limited to communication on electronic mailing
    lists, source code control systems, and issue tracking systems
-   that are managed by, or on behalf of, PlatCo for the
+   that are managed by, or on behalf of, PlatEng for the
    purpose of discussing and improving the Work, but excluding
    communication that is conspicuously marked or otherwise designated
    in writing by You as "Not a Contribution."
 
 2. Grant of Copyright License. Subject to the terms and conditions
-   of this Agreement, You hereby grant to PlatCo and to
-   recipients of software distributed by PlatCo a perpetual,
+   of this Agreement, You hereby grant to PlatEng and to
+   recipients of software distributed by PlatEng a perpetual,
    worldwide, non-exclusive, no-charge, royalty-free, irrevocable
    copyright license to reproduce, prepare derivative works of,
    publicly display, publicly perform, sublicense, and distribute
    Your Contributions and such derivative works.
 
 3. Grant of Patent License. Subject to the terms and conditions of
-   this Agreement, You hereby grant to PlatCo and to recipients
-   of software distributed by PlatCo a perpetual, worldwide,
+   this Agreement, You hereby grant to PlatEng and to recipients
+   of software distributed by PlatEng a perpetual, worldwide,
    non-exclusive, no-charge, royalty-free, irrevocable (except as
    stated in this section) patent license to make, have made, use,
    offer to sell, sell, import, and otherwise transfer the Work,
@@ -90,14 +90,14 @@ and interest in and to Your Contributions.
       MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE.
 
    7. Should You wish to submit work that is not Your original creation,
-      You may submit it to PlatCo separately from any
+      You may submit it to PlatEng separately from any
       Contribution, identifying the complete details of its source and
       of any license or other restriction (including, but not limited
       to, related patents, trademarks, and license agreements) of which
       you are personally aware, and conspicuously marking the work as
       "Submitted on behalf of a third-party: [named here]".
 
-   8. It is your responsibility to notify PlatCo when any change
+   8. It is your responsibility to notify PlatEng when any change
       is required to the list of designated employees authorized to submit
       Contributions on behalf of the Corporation, or to the Corporation's
-      Point of Contact with PlatCo.
+      Point of Contact with PlatEng.

@@ -382,7 +382,7 @@ to an admin) and **GitHub account** (`#/settings/github-account`: the accounts t
 General, People, **Database sessions** (`#/settings/database-sessions`, out of Hosting), Notifications, Outbound calls
 and Patching —; and **This Canyon** — Hosting, GitHub, Licence and Telemetry. A heading with no page for the reader
 isn't shown; bare `#/settings` opens General. Each section of typed values has its own Save (D16): **General** (`#/settings/general`, the name, and whether a
-model is set up for AI review), **People** (`#/settings/people`: who may sign in,
+model is set up for AI review), **People** (`#/settings/people`: who may sign in — to an admin a table of each person, their avatar, name, address, role and newest sign-in, `Add person` under it saving at once and each row on the list a menu whose `Remove` asks first (big move C) —
 who administers Canyon, the security responders — to an admin alone, since the read answers their
 keys to nobody else: `Security responders can stop any app's production and approve its blocking
 findings. They never deploy, promote or change secrets.`, the responders by address, and the claim and

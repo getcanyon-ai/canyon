@@ -62,8 +62,8 @@ identity provider.` and the callbacks note are visible; enter issuer `$E2E_OIDC_
 JSON for the value); cluster: no object labelled `canyon.probe` remains in `canyon-apps` within
 30 s. *Cleanup*: none. Docker cannot run this: `frontDoorDocker`.
 
-**A3 · the front door, outbound and playbooks refuse a member.** UI + API. *Given* A2. As alice: the front door reads
-`Only an admin can change how people reach apps.` with no form; `PUT /api/v1/front-door` as alice is
+**A3 · the front door, outbound and playbooks refuse a member.** UI + API. *Given* A2. As alice: Hosting reads
+`Only an admin can change these settings. Canyon's admins: …` once at the top, and the front door has no form; `PUT /api/v1/front-door` as alice is
 `403 {error:"admin_required"}` and writes no audit row. Settings › Outbound calls reads `Only an admin can
 change how apps call out.` above how apps call out, read-only, with no choice and no button; `PUT
 /api/v1/egress {mode}` as alice is `403 {error:"admin_required"}` (#2422). Guardrails › Playbooks reads `Only an admin can change Guardrails.`, the playbooks listed read-only (wave 2); `GET /api/v1/playbooks` as alice is `200`, and `PUT /api/v1/playbooks/:slug`

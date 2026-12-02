@@ -210,14 +210,14 @@ export function RuleQuestion({ flow, rule, here }: { flow: Flow; rule: Policy; h
 
 // A change scheduled ahead in a gate says what it becomes and when. An admin can keep the state in
 // force instead: saving it now supersedes the scheduled edit (contracts/routes.md, the policies row).
-export function Scheduled({ rule, flow, gate = "state" }: { rule: Policy; flow: Flow; gate?: Gate }) {
+export function Scheduled({ rule, flow, gate = "state", admin = true }: { rule: Policy; flow: Flow; gate?: Gate; admin?: boolean }) {
   const scheduled = waiting(rule, gate);
   if (scheduled === undefined) return null;
   const kept = now(rule, gate);
   return (
     <p className="mt-1 flex flex-wrap items-center gap-2 text-md text-text-dim">
       {`Becomes ${WORD[scheduled.state]} on ${stamp(scheduled.effective_at)}`}
-      <button type="button" className="text-link" aria-label={`Keep ${WORD[kept]}: ${rule.name}`} onClick={() => void flow.ask(rule, { [gate]: kept })}>{`Keep ${WORD[kept]}`}</button>
+      {admin && <button type="button" className="text-link" aria-label={`Keep ${WORD[kept]}: ${rule.name}`} onClick={() => void flow.ask(rule, { [gate]: kept })}>{`Keep ${WORD[kept]}`}</button>}
     </p>
   );
 }

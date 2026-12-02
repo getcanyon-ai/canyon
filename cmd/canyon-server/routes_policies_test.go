@@ -139,7 +139,8 @@ func TestThePreviewCountsAtTheTargetState(t *testing.T) {
 	do(t, c, http.MethodPost, base+"/api/v1/projects", `{"id":"retired-app"}`)
 	seedVerdict(t, ctx, pool, "retired-app", "gr_p3x", "auth.unauthenticated-route@critical")
 	do(t, c, http.MethodDelete, base+"/api/v1/projects/retired-app?confirm=retired-app", "") // a deleted project's verdict stays on the trail and out of the preview
-	if _, err := pool.Exec(ctx, `UPDATE projects SET name = 'Quote engine' WHERE id = 'quote-engine'`); err != nil { // the screen says the name (#418)
+	// The preview names each app as the screen says it (#418).
+	if _, err := pool.Exec(ctx, `UPDATE projects SET name = 'Quote engine' WHERE id = 'quote-engine'`); err != nil {
 		t.Fatal(err)
 	}
 	audited := count(t, ctx, pool, "SELECT count(*) FROM audit_events")

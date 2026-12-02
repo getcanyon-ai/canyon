@@ -456,8 +456,8 @@ describe("Guardrails › Rules", () => {
     const addition = gate("Before production").getByRole("region", { name });
     expect(addition.className).toContain("border-dashed");
     expect(within(addition).getByText(`${one.project} only · added by ${one.set_by.display}`)).toBeDefined();
-    expect(shown("Before production", name)).toBe(one.production);
-    for (const radio of within(addition).getAllByRole("radio") as HTMLInputElement[]) expect(radio.disabled).toBe(true);
+    expect(within(addition).getByText(WORD[one.production!])).toBeDefined(); // its value, a pill with nothing to press (#418)
+    expect(within(addition).queryByRole("radio")).toBeNull();
     expect(gate("Before preview").queryByRole("region", { name })).toBeNull();
   });
 
@@ -635,7 +635,7 @@ describe("Custom rules", () => {
     expect(card(email.name).queryByRole("radiogroup")).toBeNull(); // one control a gate: the row's
     expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed ${stamp(email.set_at)}`)).toBeDefined();
     expect(card(email.name).getByText(email.instructions, { normalizer: (text) => text })).toBeDefined();
-    expect(screen.getByText(/start at Warn to see what it finds/)).toBeDefined();
+    expect(screen.getByText(/set one to Warn first to see what it finds/)).toBeDefined();
   });
 
   it("writes a new rule in the editor and lists it, Off", async () => {
@@ -769,7 +769,7 @@ describe("Approvers of a push must link GitHub", () => {
 // server's PUT is an admin's — the switches shown and locked, and the custom rules without their admin's controls.
 describe("a member's Rules", () => {
   it("draws every rule read-only and asks the server nothing but its reads", async () => {
-    const sent = server({ ...routes, [`GET ${CUSTOM}`]: { body: (golden as unknown as { custom_rules: unknown }).custom_rules } });
+    const sent = server({ ...routes, [`GET ${CUSTOM}`]: { body: (golden as unknown as { custom_rules: unknown }).custom_rules }, "undefined /auth/config": { body: { org: "Meridian", auth: "oidc" } } });
     await drawn({ record: { ...prefs.preferences_member, design_system: null } });
     // Each rule's value as a pill in its Dial's words, and no control anywhere: no radio, no checkbox (#418).
     expect(screen.queryAllByRole("radio")).toHaveLength(0);

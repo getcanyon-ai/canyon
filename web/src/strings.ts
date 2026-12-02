@@ -1574,8 +1574,9 @@ export const TEARDOWN = {
   takeOffline: "Take <env> offline",
   offlineConfirm: "Take <app>'s <env> offline? The link stops working. Its databases, data and secrets are kept. <back> again to bring it back.",
   deleteTitle: "Delete app…",
-  destroys: "This permanently deletes <app>: <resources>, its preview and production, every version, its review history and its secrets. It can't be undone.",
-  destroysNothing: "This permanently deletes <app>: every version, its review history and its secrets. It can't be undone.",
+  // what Delete does, and what it keeps (contracts/routes.md: its ledger and runs stay)
+  destroys: "This permanently deletes <app>: <resources> and their data, its secrets and the images Canyon built, and takes preview and production offline. It can't be undone. The audit trail keeps its record.",
+  destroysNothing: "This permanently deletes <app>: its secrets and the images Canyon built, and takes preview and production offline. It can't be undone. The audit trail keeps its record.",
   typeName: "Type <app> to enable this button.",
   deleteButton: "Delete <app>",
   stillDeleting: "Still deleting: <resources>.",

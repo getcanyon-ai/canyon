@@ -709,11 +709,21 @@ Two columns. Left 62% is the gate. Right 38% is state and the promote decision. 
 
 The page reads as a release, its sections as tabs, and replaces the single column above for a reader on the app's team
 (a contributor, an owner, an admin). A read-only member's and a responder's reduced page stay as they are, with no tabs,
-and someone with no access is sent to the no-access screen.
+and someone with no access is sent to the no-access screen, drawn in the app shell with the rail beside it, Fleet current
+(amended 2026-12-02, the second pass: it stood alone, centred, with nothing of Canyon around it).
 
-- **Always visible, above the tabs:** the breadcrumb, the name, summary and owner, the access line (`Who can open it` ·
+- **On Overview, above the tabs:** the breadcrumb, the name, summary and owner, the access line (`Who can open it` ·
   `Share`, Share an owner's and an admin's); the status band with its one primary action (Promote, asking once; Rotate the
-  key; Review and approve; Allow) and the needs band; and the environment strip, Preview and Production.
+  key; Review and approve; Allow) and the needs band; the environment strip, Preview and Production; and the versions on
+  their way, the page's width (amended 2026-12-02, the second pass: they stood in Overview's column beside the rail, too
+  narrow for `4 met · 1 not set up`).
+- **On every other tab, one strip** in their place: the name, its status, and where it runs, labelled `Where it runs`:
+  `Preview: <state> <version> · Production: <state> <version>`, each environment in its card's words (`Running`,
+  `Nothing running`, `Stopped`, `Waiting on your platform`, `Held since <date>`), with Open preview and the ⋯ beside it.
+  The band and the environments are Overview's, but for a refusal's link to Outbound, whose needs band holds its Allow
+  (amended 2026-12-02, the second pass: the header and the rail stood over every tab, so a tab's content began some 520px
+  down). What the band's buttons jump to on another tab, it goes to: approving opens the first finding's form once Review
+  is shown, setting a secret production lacks goes to Secrets, and its `Back to promote <version>` comes back to Overview.
 - **Tabs**, each its own address, `#/apps/<id>/<tab>`, which the hash router serves without drawing the page anew; `#/apps/<id>`
   is Overview and `#/apps/<id>?run=<run>` opens Review on that run; `#/apps/<id>/outbound` (an egress refusal's link) and
   `#/apps/<id>/secrets?name=&env=` (`canyon_secret_link`'s) open their tabs, as before at their cards. The bar is labelled
@@ -721,18 +731,23 @@ and someone with no access is sent to the no-access screen.
 
   | Tab | Badge | Holds |
   |---|---|---|
-  | `Overview` (the default) | — | the versions on their way; `Review of <version>` with its verdict and one line a rule, `<rule> · <n> blocking` or `<rule> · <n> warnings` (`1 warning`), and `See the review`; System libraries as each environment's one sentence; `Recent activity`, the app's newest five rows on its trail with who and when, Canyon's own patches, reverts and promotions of its patch led by its mark and `Canyon` (what Canyon did, #366, folded in), to a reader the trail answers (contributor and up), nothing to one it refuses |
+  | `Overview` (the default) | — | `Review of <version>` with its verdict and one line a rule, `<rule> · <n> blocking` or `<rule> · <n> warnings` (`1 warning`), and `See the review`; System libraries as each environment's one sentence; `Recent activity`, the app's newest five rows on its trail with who and when, Canyon's own patches, reverts and promotions of its patch led by its mark and `Canyon` (what Canyon did, #366, folded in), to a reader the trail answers (contributor and up), nothing to one it refuses; the same row back to back, the same actor saying the same sentence, is one row, the newest, with ` ×<n>` after its sentence (the second pass, 2026-12-02: twenty rows read, so five stand after folding) |
   | `Review` | `<n> blocking` (red) or `<n> warnings` (`1 warning`) | the review in full, as before; System libraries in full |
   | `Outbound` | `<n> refused` (red) | the Outbound card, and what the org's platform provided |
   | `Secrets` | `<n>`, its secrets by name | the Secrets card |
-  | `Access` | `<n> request` / `<n> requests` (amber), its owners' and admins' | the Access card |
-  | `History` | — | Versions, reviews and activity, no longer folded; the reviews' columns `Blocks` and `Warnings` |
-  | `Settings` | — | an owner's and an admin's alone: `Where its code comes from` (the repository, auto-deploy, the hand-over), `Rename…` and `Delete app…`, each control keeping its own rule (D16) |
+  | `Access` | `<n> request` / `<n> requests` (amber), its owners' and admins' | the Access card, open: `Who can open it` and what it holds, never folded, since the tab is the fold (the second pass, 2026-12-02) |
+  | `History` | — | Versions, reviews and activity, no longer folded, opening on Versions the first time the tab is shown and reading nothing before (the second pass, 2026-12-02: no list was chosen, so the tab showed none); the reviews' columns `Blocks` and `Warnings` |
+  | `Settings` | — | an owner's and an admin's alone: `Where its code comes from` (the repository, auto-deploy, the hand-over); `Name`, the app's name over `Rename…`; and, apart in a red-bordered card, `Danger zone`: `Deleting <app> takes preview and production offline and removes its secrets, the images Canyon built and any databases with their data. It can't be undone. The audit trail keeps its record.` over `Delete app…`, a red-outlined button. Each control keeps its own rule (D16), and no heading repeats its button (the second pass, 2026-12-02) |
 
-- **The go-live rail, on every tab:** `Go-live checks for <version>` with Promote (disabled with its reason, D6) where the
-  band doesn't carry it, and What Canyon checked of the newest review, which no longer moves under the review's heading
-  when it found nothing (#2696). Sticky beside the tabs from 1200px; narrower, it stands under the environment strip on
-  Overview alone.
+- **The go-live rail, beside Overview and Review:** `Go-live checks for <version>` with Promote (disabled with its reason,
+  D6) where the band doesn't carry it, and What Canyon checked of the newest review, which no longer moves under the
+  review's heading when it found nothing (#2696). Sticky beside the tabs from 1200px; narrower, it stands under the
+  environment strip on Overview alone. The other tabs take the page's width (amended 2026-12-02, the second pass: it stood
+  beside every tab).
+- **A finding that doesn't block, folded,** is one line: `Warning` as an amber pill, its severity quiet (bars and the word,
+  dim), its title at 14px semibold cut short on one line with the whole of it on hover, and where it is; under that line,
+  folded or open, why it only warns (D5). A card that blocks stays open, its severity in colour (the second pass,
+  2026-12-02).
 - **One Disclosure** folds everything on the page that folds: a button that says whether it is open (`aria-expanded`),
   its chevron turned when it is, what it folds hidden until then. It replaces the browser's own details, whose triangle
   differs by browser. One the page names (what doesn't block) stays as this viewer left it, in this browser (D16:

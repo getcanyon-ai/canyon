@@ -26,9 +26,10 @@ function keep(key: string | undefined, open: boolean) {
 // One way to fold anything on the page (big move B): a button that says whether it's open, a chevron that turns, and what it
 // folds, hidden while closed. It stands in for the browser's own details, whose triangle and spacing differ by browser.
 // persist names it for this viewer's storage; omitted, it opens as `open` says on every visit.
-export function Disclosure({ summary, children, open: initially = false, persist, className = "", summaryClass = "", label }: {
+export function Disclosure({ summary, lead, children, open: initially = false, persist, className = "", summaryClass = "", label }: {
   summary: ReactNode; children: ReactNode; open?: boolean; persist?: string; className?: string; summaryClass?: string;
   label?: string; // the folded region's name, where its summary isn't one
+  lead?: ReactNode; // shown under the summary, open or folded: what a link in it does can't sit in the button
 }) {
   const [open, setOpen] = useState(() => kept(persist) ?? initially);
   const id = useId();
@@ -40,6 +41,7 @@ export function Disclosure({ summary, children, open: initially = false, persist
         <span aria-hidden="true" className={`shrink-0 self-center text-text-faint transition-transform duration-(--ds-motion-duration-short) ${open ? "rotate-90" : ""}`}><Icon name="chevron" size={14} /></span>
         <span className="min-w-0 flex-1">{summary}</span>
       </button>
+      {lead}
       <div id={id} role={label === undefined ? undefined : "region"} aria-label={label} hidden={!open}>{children}</div>
     </div>
   );

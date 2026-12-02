@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { day } from "../ui/Age";
 import type { EgressCA, EgressSetting, Preferences } from "../api";
 import { S, SAVE } from "../strings";
 import { OutboundKeys } from "./OutboundKeys";
@@ -45,8 +46,8 @@ describe("Settings › Outbound calls' certificates", () => {
   it("lists each root with its dates, the one signing marked", () => {
     render(<Keys setting={egress.setting_admin} />);
     expect(screen.getAllByRole("listitem").map((one) => one.textContent)).toEqual([
-      `${S.keysCanyon}SHA-256 ca7b8f9fa5bcee3b…made 1 Oct 2026 · valid until 1 Oct 2031 · in use until 1 Oct 2031`,
-      `${S.keysCanyon}SHA-256 d4ee9f8ddd95a685…${S.keysSigning}made 11 Jan 2026 · valid until 11 Jan 2031 · in use until 30 Nov 2026`,
+      `${S.keysCanyon}SHA-256 ca7b8f9fa5bcee3b…made ${day("2026-10-01T00:00:00Z")} · valid until 1 Oct 2031 · in use until 1 Oct 2031`,
+      `${S.keysCanyon}SHA-256 d4ee9f8ddd95a685…${S.keysSigning}made ${day("2026-01-11T00:00:00Z")} · valid until 11 Jan 2031 · in use until ${day("2026-11-30T00:00:00Z")}`,
     ]);
     expect(screen.getByText("Canyon replaces its certificate on 2 Aug 2031, and apps trust both for 60 days.")).toBeDefined();
   });

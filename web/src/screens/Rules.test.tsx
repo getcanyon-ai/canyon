@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import { GO_LIVE, type Blocked, type CustomRule, type DryRunApp, type Policy, type PolicyChange, type PolicyState, type Preferences } from "../api";
 import { APPROVAL, RULES, S } from "../strings";
 import { slugOf } from "./CustomRules";
@@ -121,7 +122,7 @@ describe("Guardrails › Rules", () => {
     // Every rule has one control a gate, the scanners' among them: Scanners is setup alone (#277).
     expect(gates["Before preview"].getByRole("radiogroup", { name: "Trivy's findings" })).toBeDefined();
     expect(row("Before preview", rule.name).getByText(POLICY_MEANING[rule.id]!)).toBeDefined();
-    const when = new Date(scheduled.scheduled!.effective_at).toLocaleDateString();
+    const when = stamp(scheduled.scheduled!.effective_at);
     expect(screen.getByText(`Becomes ${WORD[scheduled.scheduled!.state]} on ${when}`)).toBeDefined();
     // D16: no save bar, and no question before a control is used.
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
@@ -361,7 +362,7 @@ describe("Guardrails › Rules", () => {
     fireEvent.click(place(deps.name));
     choose("Before production", there(deps.name), golden.production_scheduled.request.production!);
     fireEvent.click(await (await asking("Before production", there(deps.name), deps.name)).findByRole("button", { name: RULES.later }));
-    const when = new Date(golden.production_scheduled.response.policy.scheduled_production!.effective_at).toLocaleDateString();
+    const when = stamp(golden.production_scheduled.response.policy.scheduled_production!.effective_at);
     await row("Before production", there(deps.name)).findByText(`Becomes ${WORD[golden.production_scheduled.request.production!]} on ${when}`);
     expect(applied(sent)).toEqual([`PUT ${DEPS}?apply=true ${JSON.stringify(golden.production_scheduled.request)}`]);
   });
@@ -632,7 +633,7 @@ describe("Custom rules", () => {
     await within(await screen.findByRole("region", { name: "Custom rules" })).findByRole("region", { name: email.name });
     expect(shown("Before preview", email.name)).toBe("off");
     expect(card(email.name).queryByRole("radiogroup")).toBeNull(); // one control a gate: the row's
-    expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed 30 Sept`)).toBeDefined();
+    expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed ${stamp(email.set_at)}`)).toBeDefined();
     expect(card(email.name).getByText(email.instructions, { normalizer: (text) => text })).toBeDefined();
     expect(screen.getByText(/start at Warn to see what it finds/)).toBeDefined();
   });

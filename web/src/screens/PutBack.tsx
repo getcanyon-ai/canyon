@@ -3,7 +3,8 @@ import { ApiError, cancelRun, getRun, getStatus, promote, putBack, said, version
 import { APPROVAL, S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { Button } from "../ui/Button";
-import { shortDate, TONE, verdict } from "../ui/Verdict";
+import { stamp } from "../ui/Age";
+import { TONE, verdict } from "../ui/Verdict";
 import { blockedBy, PromotionProgress } from "./Promote";
 
 const POLL_MS = 2000;
@@ -154,7 +155,7 @@ export function EarlierVersions({ id, name, earlier, prod, hold, ended }: { id: 
             {earlier.map((row) => (
               <li key={`${row.package} ${row.image_digest}`} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
                 <span className="min-w-0">
-                  <bdi className="tnum">{row.patched ? S.patched.replace("<version>", () => row.version).replace("<date>", () => shortDate(row.deployed_at)) : `${row.version} · ${shortDate(row.deployed_at)}`}</bdi>
+                  <bdi className="tnum">{row.patched ? S.patched.replace("<version>", () => row.version).replace("<date>", () => stamp(row.deployed_at)) : `${row.version} · ${stamp(row.deployed_at)}`}</bdi>
                   {row.promoted_by !== null && <span className="text-text-faint"> · promoted by <Actor actor={row.promoted_by} /></span>}
                 </span>
                 {/* An image Canyon no longer keeps can't be put back as it ran: no review is spent finding that out. */}
@@ -179,7 +180,7 @@ export function EarlierVersions({ id, name, earlier, prod, hold, ended }: { id: 
             {promotable && following === null && (
               <>
                 <p>{`${S.putBack.replace("<version>", () => ships.version)} ${replaces === null ? S.putBackNothing : S.putBackReplaces.replace("<version>", () => replaces)}`}</p>
-                <p>{S.putBackImage.replace("<date>", () => shortDate(asked.row.deployed_at))}</p>
+                <p>{S.putBackImage.replace("<date>", () => stamp(asked.row.deployed_at))}</p>
                 {/* the first <version> is what goes back, the second what it replaces */}
                 <p>{replaces === null ? S.putBackCodeBare : S.putBackCode.replace("<version>", () => ships.version).replace("<version>", () => replaces)}</p>
                 {refuses !== undefined && <p className="text-amber">{refuses.why}</p>}

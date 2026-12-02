@@ -701,3 +701,25 @@ func TestAnAIToolCoAuthorSignsNothingButAnAIToolAuthorDoes(t *testing.T) {
 		t.Errorf("claude a co-author of one commit and the author of the next: got %v, want red", err)
 	}
 }
+
+// #409: a merge whose message kept git's "# Conflicts:" comment lines. git reads its trailers past them, and finds
+// Claude a co-author; GitHub does not, so lists no co-author and links no account. An AI tool's own trailer email
+// is that tool's account still, and signs nothing; any other co-author git reads there still signs.
+func TestAnAIToolCoAuthorGitHubDoesNotReadSignsNothing(t *testing.T) {
+	merge := "Merge origin/main into feat/408-app-page-second-pass\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01PNpEJoxCP2DmQJEThtZcKa\nSigned-off-by: Canyon <150704+canyongp@users.noreply.github.com>\n\n# Conflicts:\n#\tweb/src/ui/Finding.tsx"
+	if got := coAuthors(merge); len(got) != 1 || got[0] != "noreply@anthropic.com" {
+		t.Fatalf("coAuthors = %q, want Claude's, as git reads it", got)
+	}
+	if err := check(coAuthored(merge).serve(t), "pull_request_target", opened()); err != nil {
+		t.Errorf("alice signed, Claude the co-author git reads and GitHub does not: %v", err)
+	}
+	human := strings.Replace(merge, "Claude Opus 5.5 <noreply@anthropic.com>", "Bob <b@example.com>", 1)
+	if err := check(coAuthored(human).serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) {
+		t.Errorf("bob in Claude's place: got %v, want red", err)
+	}
+	f := &fakeGitHub{signed: signedBy(alice)}
+	f.add(1, nil, "Claude", "noreply@anthropic.com")
+	if err := check(f.serve(t), "pull_request_target", opened()); !errors.Is(err, errUnsigned) {
+		t.Errorf("a commit authored as noreply@anthropic.com, linked to no account: got %v, want red", err)
+	}
+}

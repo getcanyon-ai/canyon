@@ -6,7 +6,7 @@ import { Age } from "../ui/Age";
 import { AppName } from "../ui/AppName";
 import { AppSource } from "./AppSource";
 import { Button } from "../ui/Button";
-import { EnvCard } from "../ui/EnvCards";
+import { EnvCard, envNow } from "../ui/EnvCards";
 import { Logs } from "../ui/Logs";
 import { down } from "../ui/EnvLink";
 import { DependencyCard } from "../ui/DependencyCard";
@@ -148,12 +148,9 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   // A secret production lacks, set from the promotion's question on this page, which stays open while it is (#102).
   const [settingFor, setSettingFor] = useState<{ name: string; env: "prod" } | null>(null);
   const [secretsSet, setSecretsSet] = useState(0);
-  const backToPromote = () => {
-    const box = document.getElementById("promote");
-    box?.scrollIntoView?.({ block: "center" });
-    const buttons = [...(box?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])];
-    (buttons.find((one) => one.textContent === "Cancel") ?? buttons[0] ?? box)?.focus(); // the question's safe answer, while it's open (#145)
-  };
+  // The Secrets tab's form, and back to the question on Overview's rail (the second pass: the rail is Overview's and Review's).
+  const [backAsked, setBackAsked] = useState(0);
+  const backToPromote = () => setBackAsked(Date.now());
   const [run, setRun] = useState<RunRead | Error | null>(null);
   const [seen, setSeen] = useState<RunRead | null>(null);
   // The runs that cleared what preview and production run, read once each: a deployed version's
@@ -563,17 +560,9 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   const refuses = status?.needs?.find((need) => need.kind === "will_refuse");
   // Approving is on each finding's card: the headline's button opens the first one's form, and the keyboard lands on its
   // reason (#102: it only scrolled there, and a second click opened it).
-  const toApprove = () => {
-    if (tab !== "review") { goTab(id, "review", pinned); setTimeout(toApprove, 0); return; } // its findings are the Review tab's (big move B)
-    const button = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Review"] button')].find((one) => one.textContent === "Approve with a reason");
-    const card = button?.closest("article");
-    button?.click();
-    setTimeout(() => {
-      const reason = card?.querySelector<HTMLTextAreaElement>("textarea");
-      reason?.scrollIntoView?.({ block: "center" });
-      reason?.focus();
-    }, 0);
-  };
+  // Its findings are the Review tab's (big move B): asked from another tab, the form opens once the Review tab is shown.
+  const [approveAsked, setApproveAsked] = useState(0);
+  const toApprove = () => { goTab(id, "review", pinned); setApproveAsked(Date.now()); };
   const act = (one: Act | undefined, primary: boolean) => {
     if (one === undefined || project === null || reduced(project) || status === null) return null;
     const again = band?.primary === "review" && project.latest.stage !== "awaiting_review" && project.gate_state !== "never_reviewed" ? project.latest.package : null;
@@ -671,11 +660,37 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   // What Canyon checked: beside the go-live checks while the review has findings to show, and under the review's
   // heading when it has none — there it is the review's content, never an empty column beside the checks (#2696).
   const gate = settled && reading !== null ? <ReviewGate run={reading.id} findings={reading.findings} /> : null;
-  // The go-live rail, on every tab (big move B): what preview runs and its checks, and What Canyon checked of the newest review.
+  // The go-live rail (big move B): what preview runs and its checks, and What Canyon checked of the newest review.
   const rail = preview !== null || gate !== null;
   // Settings is managing the app, its owners' and admins' (design/PERMISSIONS.md): the read answers `requests` to them alone.
   const manage = project !== null && !reduced(project) && project.access.requests !== undefined;
   const tab: TabId = shownTab === "settings" && !manage ? "overview" : shownTab;
+  // Off Overview the header is one strip, the name, its status and where it runs, and the band and the environments step
+  // aside (the second pass, 2026-12-02), but for a refusal's link to Outbound, whose band holds its Allow. The rail stands
+  // beside Overview and Review alone, where promoting is what a reader came for.
+  const compact = project !== null && !reduced(project) && status !== null && tab !== "overview";
+  const railOn = rail && (tab === "overview" || tab === "review");
+  useEffect(() => {
+    if (backAsked === 0) return;
+    if (!railOn) { goTab(id, "overview", pinned); return; }
+    setBackAsked(0);
+    const box = document.getElementById("promote");
+    box?.scrollIntoView?.({ block: "center" });
+    const buttons = [...(box?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])];
+    (buttons.find((one) => one.textContent === "Cancel") ?? buttons[0] ?? box)?.focus(); // the question's safe answer, while it's open (#145)
+  }, [backAsked, railOn]);
+  useEffect(() => {
+    if (approveAsked === 0 || tab !== "review") return;
+    setApproveAsked(0);
+    const button = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Review"] button')].find((one) => one.textContent === "Approve with a reason");
+    const card = button?.closest("article");
+    button?.click();
+    setTimeout(() => {
+      const reason = card?.querySelector<HTMLTextAreaElement>("textarea");
+      reason?.scrollIntoView?.({ block: "center" });
+      reason?.focus();
+    }, 0);
+  }, [approveAsked, tab]);
   // Overview's review, one line a rule, counted as the Review tab shows them: what blocks first, then what stops production,
   // then the rest, each rule where its first card stands.
   const ruleLines = (list: FindingRead[], blocks: boolean) => [...new Set(shown(list).map(policyOf))].map((name) => ({ name, n: shown(list).filter((one) => policyOf(one) === name).length, blocks }));
@@ -707,7 +722,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
       <Rail current="fleet" />
       <main className="mx-auto grid max-w-[1280px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-6 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
         <header className="grid gap-1.5">
-          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-md text-text-faint">
+          <nav aria-label="Breadcrumb" hidden={compact} className="flex items-center gap-1.5 text-md text-text-faint">
             <a className="text-text-faint no-underline hover:underline" href="#/fleet">Fleet</a>
             <Icon name="chevron" size={14} />
             <span aria-current="page" className="min-w-0 wrap-anywhere">{project?.name ?? id}</span>
@@ -721,8 +736,13 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                 {status?.status !== undefined && project !== null && !reduced(project) && (
                   <StatusPill status={status.status} needs={status.needs ?? []} stage={project.latest.stage} label={headerLabel(status)} />
                 )}
+                {compact && (
+                  <p aria-label={S.whereItRuns} className="text-md text-text-dim">
+                    {`Preview: ${envNow(status!.envs.preview)} · Production: ${envNow(status!.envs.prod, status!.hold === undefined ? undefined : S.heldSince.replace("<date>", () => status!.hold!.at.slice(0, 10)))}`}
+                  </p>
+                )}
               </div>
-              {project !== null && (
+              {project !== null && !compact && (
                 <p className="text-md text-text-dim">
                   {[project.summary || S.noDescription, reduced(project) ? null : project.stack].filter(Boolean).join(" · ")}
                   {" · "}
@@ -735,14 +755,14 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
               )}
               {/* Who can open it, under the name (the owner's decision 1, 2026-11-08): the card's line, its card a click away, and
                   Share to whoever manages it. Nothing is shared where nobody signs in. */}
-              {project !== null && !reduced(project) && auth === "oidc" && status !== null && (
+              {project !== null && !reduced(project) && auth === "oidc" && status !== null && !compact && (
                 <p className="text-md text-text-dim">
                   {sharedLine(project.access, status.receipt.org)}{" · "}
                   <button type="button" className="text-link hover:underline" onClick={() => { goTab(id, "access", pinned); setAccessAsked({ at: Date.now(), share: false }); }}>{S.whoCanOpen}</button>
                   {project.access.requests !== undefined && <>{" · "}<button type="button" className="text-link hover:underline" aria-label={`${S.share} ${project.name}`} onClick={() => { goTab(id, "access", pinned); setAccessAsked({ at: Date.now(), share: true }); }}>{S.share}</button></>}
                 </p>
               )}
-              {project !== null && !reduced(project) && project.repository !== undefined && !manage && <AppSource id={id} link={project.repository} autoDeploy={project.auto_deploy ?? false} owner={project.access.level === "owner"} team={project.access.level === "owner" || project.access.level === "contributor"} changed={() => tick.current()} />}
+              {project !== null && !reduced(project) && project.repository !== undefined && !manage && !compact && <AppSource id={id} link={project.repository} autoDeploy={project.auto_deploy ?? false} owner={project.access.level === "owner"} team={project.access.level === "owner" || project.access.level === "contributor"} changed={() => tick.current()} />}
             </div>
             {project !== null && reduced(project) && <More id={id} name={project.name} preview={false} prod={false} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} done={() => tick.current()} />}
             {project !== null && !reduced(project) && (
@@ -817,6 +837,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
         )}
         {project !== null && !reduced(project) && status !== null && (
           <>
+            <div hidden={compact && !allowHere} className="grid gap-6">
             {(() => {
               const headed = top.band === null ? null : (
                 <Headline key="headline" band={top.band} app={top.band.tail !== undefined && mayRead(top.band.tail) ? id : undefined} review={() => goTab(id, "review", pinned)}>
@@ -830,9 +851,10 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
               );
               return top.first ? [headed, listed] : [listed, headed]; // keyed: a band that moves is the same band, never drawn anew
             })()}
+            </div>
             {reviewFailure !== null && <p className="text-base text-critical">{reviewFailure}</p>}
             {/* What runs where, at a glance; a release your platform has not taken yet is said on its card (HAND-OFF §4: never silent). */}
-            <div className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1">
+            <div hidden={compact} className="grid grid-cols-2 gap-3 max-[620px]:grid-cols-1">
               <EnvCard name="Preview" env={status.envs.preview} empty={emptyPreview} calls={calls("preview")} who={preview?.deployed_by === undefined || preview.deployed_by === null ? undefined : <Actor actor={preview.deployed_by} />}>
                 {untailed("preview") && <LastLines app={id} env="preview" />}
                 {logs("preview", status.envs.preview)}
@@ -847,13 +869,14 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                 {status.earlier !== undefined && status.earlier.length > 0 && <EarlierVersions id={id} name={project.name} earlier={status.earlier} prod={prod} hold={status.hold} ended={() => void tick.current()} />}
               </EnvCard>
             </div>
-            {/* The tabs, and beside them on every tab the go-live rail with Promote (big move B): on a narrow screen the rail
-                stands under the strip, on Overview alone, so promoting never needs a scroll where it fits beside. */}
-            <div className={`grid items-start gap-7 ${rail ? "min-[1200px]:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+            {/* The versions on their way, the page's width above the tabs on Overview (the second pass, 2026-12-02) */}
+            {rows(project, status).length > 0 && <div hidden={tab !== "overview"}><Versions rows={rows(project, status)} /></div>}
+            {/* The tabs, and beside Overview and Review the go-live rail with Promote (big move B; the second pass): on a narrow
+                screen the rail stands under the strip, on Overview alone, so promoting never needs a scroll where it fits beside. */}
+            <div className={`grid items-start gap-7 ${railOn ? "min-[1200px]:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
               <div className="grid min-w-0 content-start gap-4">
                 <Tabs id={id} tab={tab} tabs={tabs} pinned={pinned} />
                 <TabPanel id="overview" tab={tab}>
-    {rows(project, status).length > 0 && <Versions rows={rows(project, status)} />}
                   <ReviewSummary id={id} pinned={pinned} titled={titled} lines={summary} verdict={summaryNote} />
                   <SystemLibraries images={images} summary />
                   <RecentActivity id={id} after={activityAfter} />
@@ -948,7 +971,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
             <Access id={id} access={project.access} owners={project.owners} groups={project.owner_groups} org={status.receipt.org} auth={auth} asked={accessAsked} />
                 </TabPanel>
                 <TabPanel id="history" tab={tab}>
-            <AppSections project={project} envs={status.envs} refreshed={() => void tick.current()} />
+            <AppSections project={project} envs={status.envs} refreshed={() => void tick.current()} shown={tab === "history"} />
                 </TabPanel>
                 {manage && (
                   <TabPanel id="settings" tab={tab}>
@@ -956,7 +979,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                   </TabPanel>
                 )}
               </div>
-              {rail && <div data-rail className={`grid content-start gap-4 self-start min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:max-h-[calc(100vh-2rem)] min-[1200px]:overflow-y-auto max-[1199px]:order-first ${tab === "overview" ? "" : "max-[1199px]:hidden"}`}>
+              {rail && <div data-rail hidden={!railOn} className={`grid content-start gap-4 self-start min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:max-h-[calc(100vh-2rem)] min-[1200px]:overflow-y-auto max-[1199px]:order-first ${tab === "overview" ? "" : "max-[1199px]:hidden"}`}>
                 {/* The go-live checks while preview runs something: a promotion that lands keeps its lines here to the end. */}
                 {preview !== null && (
                   <aside id="promote" tabIndex={-1} aria-label="Promote" className="grid gap-2.5 rounded-[10px] border border-border bg-surface p-4">
@@ -972,7 +995,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                       : (preview.package !== project.latest.package || status.receipt.held !== undefined) && (
                       <Promote id={id} name={project?.name} replaces={prod === null ? null : version(prod.package, prod.label)} pullRequest={preview.pull_request !== undefined} shown={preview.pull_request ? pullRequestName(preview.pull_request) : version(preview.package, preview.label)} live={prod?.package === preview.package && !down(prod)} receipt={status.receipt} hold={status.hold} answered={preview?.answered} gateRun={status.promote_run} refuses={refuses} send={send} ended={() => void tick.current()}
                         quiet={UNSETTLED.includes(project.latest.stage) || (newestRun !== null && newestRun.state === "blocked" && approved(newestRun) === null)}
-                        setSecret={(name) => setSettingFor({ name, env: "prod" })} secretsSet={secretsSet} />
+                        setSecret={(name) => { setSettingFor({ name, env: "prod" }); goTab(id, "secrets", pinned); }} secretsSet={secretsSet} />
                     )}
                   </aside>
                 )}

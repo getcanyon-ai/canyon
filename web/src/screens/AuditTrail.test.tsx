@@ -137,7 +137,7 @@ describe("the audit screen", () => {
     server({ ...pages[0]!, events: [done] });
     render(<AuditTrail query="" />);
     await screen.findByText("Started a deploy of");
-    expect(rows()[0]).toMatch(/Dana's agent, via CLI \| Started a deploy of v1.4/);
+    expect(rows()[0]).toMatch(/Dana's agent, via · CLI \| Started a deploy of v1.4/);
     fireEvent.click(screen.getByText("Started a deploy of").closest("button")!);
     const record = within(screen.getByRole("region", { name: "Record" }));
     const field = (name: string) => record.getByText(name).nextElementSibling?.textContent;
@@ -201,7 +201,7 @@ describe("the audit screen", () => {
   it("says what a refused request tried and why, and asks for the denied and failed together", async () => {
     const bob = { kind: "person" as const, subject: "bob@meridian.example", display: "Bob Lindqvist" };
     const denied = { ...pages[0]!.events[0]!, id: "ev_dn", action: "denied", actor: bob, project: undefined, run: undefined, detail: { action: "PUT /api/v1/preferences", error: "admin_required" } };
-    const refused = { ...pages[0]!.events[0]!, id: "ev_rf", action: "sign in refused", actor: { kind: "person" as const, subject: "mallory@gmail.example", display: "" }, project: undefined, run: undefined, detail: { flow: "browser", email: "mallory@gmail.example", reason: "not_a_member" } };
+    const refused = { ...pages[0]!.events[0]!, id: "ev_rf", action: "sign in refused", actor: { kind: "person" as const, subject: "mallory@mail.example", display: "" }, project: undefined, run: undefined, detail: { flow: "browser", email: "mallory@mail.example", reason: "not_a_member" } };
     const at = (id: string, action: string, error: string, project?: string) => ({ ...denied, id, project, detail: { action, error } });
     const asked = server({ ...pages[0]!, events: [denied, refused,
       at("ev_pr", "POST /api/v1/projects/{id}/promotions", "team_required", "claims-portal"),
@@ -209,8 +209,8 @@ describe("the audit screen", () => {
       at("ev_rd", "GET /api/v1/projects/{id}/status", "team_required", "claims-portal")] });
     render(<AuditTrail query="question=refused" />);
     await screen.findByText("Sign-in refused");
-    expect(rows()[0]).toMatch(/Bob L.+ \| Tried to change the org's settings — admins only \| Org \| Denied$/); // Bob tried; Canyon refused
-    expect(rows()[1]).toMatch(/Sign-in refused mallory@gmail.example: not on the allowed domains or emails \| Org \| Refused$/);
+    expect(rows()[0]).toMatch(/Bob L.+ \| Tried to change the org's settings — admins only \| — \| Denied$/); // Bob tried; Canyon refused
+    expect(rows()[1]).toMatch(/Sign-in refused mallory@mail.example: not on the allowed domains or emails \| — \| Refused$/);
     expect(rows().slice(2).map((row) => row.split(" | ")[2])).toEqual([
       "Tried to promote a version to production — the app's team only",
       "Tried to cancel a run — people only, not agents",
@@ -310,7 +310,7 @@ describe("the audit screen", () => {
     server({ ...pages[0]!, events: [admins] });
     render(<AuditTrail query="" />);
     await screen.findByText("Changed who is an admin");
-    expect(rows()[0]).toMatch(/Changed who is an admin added bob@meridian.example \| Org \| Admin change$/);
+    expect(rows()[0]).toMatch(/Changed who is an admin added bob@meridian.example \| — \| Admin change$/);
     fireEvent.click(screen.getByText("Changed who is an admin").closest("button")!);
     expect(within(screen.getByRole("region", { name: "What changed" })).getAllByRole("row").map((row) => row.textContent)).toEqual([
       "SettingBeforeAfter", "admin_emailsdana@meridian.exampledana@meridian.example, bob@meridian.example",
@@ -323,7 +323,7 @@ describe("the audit screen", () => {
     server({ ...pages[0]!, events: [approval] });
     render(<AuditTrail query="" />);
     await screen.findByText("Approved a blocking problem");
-    expect(rows()[0]).toMatch(/Approved a blocking problem secrets.client-bundle, "Test key, rotated on 3 Oct", until 3 Nov 2026 \| Claims portal \| Risk accepted$/);
+    expect(rows()[0]).toMatch(/Approved a blocking problem secrets.client-bundle, "Test key, rotated on 3 Oct", until 3 Nov \| Claims portal \| Risk accepted$/);
   });
 
   it("keeps the filters in the address, each link changing one of them", () => {

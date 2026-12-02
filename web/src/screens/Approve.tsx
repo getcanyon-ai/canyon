@@ -10,6 +10,7 @@ import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { hex12 } from "../ui/Patched";
 import { Receipt } from "../ui/Receipt";
+import { stamp } from "../ui/Age";
 
 // The production approval screen (design/specs/screens.md): the page `canyon deploy --env prod` sends a
 // person to where the org has a person approve production (design/AUTH.md §4.5). The code is looked up,
@@ -17,15 +18,6 @@ import { Receipt } from "../ui/Receipt";
 // promote receipt, read for this reader; the account approving is named above the buttons. While the
 // receipt blocks, Approve stays in its place, disabled, saying why (D6). Approving is the Promote
 // button: the same promotion, followed on the app's page.
-
-// "14:22 today", as the device page says it, or "tomorrow": an approval lasts a day. Further off names its date.
-function when(at: string): string {
-  const moment = new Date(at);
-  const clock = moment.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const tomorrow = new Date(Date.now() + 86_400_000).toDateString();
-  if (moment.toDateString() === new Date().toDateString()) return `${clock} today`;
-  return moment.toDateString() === tomorrow ? `${clock} tomorrow` : `${clock} on ${moment.toLocaleDateString()}`;
-}
 
 const fill = (line: string, values: Record<string, string>) => line.replace(/<(\w+)>/g, (whole, key: string) => values[key] ?? whole);
 
@@ -153,7 +145,7 @@ export function Approve({ code, org }: { code: string; org: string | null }) {
           <AuthHead eyebrow={<Eyebrow icon="production">{APPROVAL.eyebrow}</Eyebrow>} title={patch ? fill(PATCHING.approvalTitle, { app: read.app }) : question(read)} />
           <div className="flex items-center gap-2">
             <Avatar name={read.requested_by.display} size="sm" />
-            <p className="text-md text-text-dim">{before}<strong className="font-semibold text-text">{read.requested_by.display}</strong>{fill(after, { time: when(read.requested_at) })}</p>
+            <p className="text-md text-text-dim">{before}<strong className="font-semibold text-text">{read.requested_by.display}</strong>{fill(after, { time: stamp(read.requested_at) })}</p>
           </div>
         </div>
         {!clear && (
@@ -193,7 +185,7 @@ export function Approve({ code, org }: { code: string; org: string | null }) {
         </div>
         {failed}
         <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t border-border pt-3.5 text-md text-text-faint">
-          <span>{fill(APPROVAL.expires, { time: when(read.expires_at) })}</span>
+          <span>{fill(APPROVAL.expires, { time: stamp(read.expires_at) })}</span>
           <span>{APPROVAL.code}<span className="font-mono">{read.code}</span></span>
         </div>
       </>

@@ -253,6 +253,31 @@ describe("who changes a credential", () => {
   });
 });
 
+// Credentials off on this host (credential_routes false; the second pass, 2026-12-02): nothing can be added, so neither Add
+// nor Move is offered, and one line says so: to an admin, linked to where they turn them on; to any other member who
+// changes credentials, who can. Replace and Remove stay, so a set key can still be rotated or taken away.
+describe("a credential while credentials are off", () => {
+  it("offers no add or move, says credentials are off, and links an admin to turn them on", () => {
+    server();
+    for (const level of ["admin", "owner", "contributor"] as const) {
+      render(<Routes id="claims-portal" env="prod" name="Production" read={prod} level={level} licence={UNLOCKED} credentials={false} saved={vi.fn(async () => {})} />);
+      expect(screen.queryByRole("button", { name: "Add a credential" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Move a secret into a credential" })).toBeNull();
+      expect(routeRow("hooks.slack.com").getByRole("button", { name: "Replace the credential for hooks.slack.com" })).toBeDefined();
+      if (level === "admin") {
+        expect(screen.getByRole("link", { name: "Settings › Outbound calls" }).getAttribute("href")).toBe("#/settings/outbound");
+        expect(screen.getByRole("link", { name: "Settings › Outbound calls" }).closest("p")!.textContent).toBe(S.credentialsOffAdmin);
+      } else {
+        expect(screen.getByText(S.credentialsOffMember)).toBeDefined();
+        expect(screen.queryByRole("link")).toBeNull();
+      }
+      cleanup();
+    }
+    render(<Routes id="claims-portal" env="prod" name="Production" read={prod} level="viewer" licence={UNLOCKED} credentials={false} saved={vi.fn(async () => {})} />);
+    expect(screen.queryByText(/^Credentials are off/)).toBeNull(); // a read-only member changes none, so is told nothing of it
+  });
+});
+
 // Adding or changing a credential is Canyon Enterprise's (contracts/routes.md, Licence; #2879): without a licence that
 // unlocks it, the badge and the server's words stand in place of Add, Replace and Move; Remove stays, and what is set is
 // still listed.

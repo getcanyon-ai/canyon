@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUp, ArrowUpRight, Check, ChevronRight, CircleCheck, CircleDashed, CircleSmall, CircleX, Clock, Ellipsis, Funnel, Info, LayoutGrid, List, ListChecks, LoaderCircle, Lock, Menu, Plug, Search, Shield, SlidersVertical, Terminal, TriangleAlert, User, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUp, ArrowUpRight, Check, ChevronRight, CircleCheck, CircleDashed, CircleSmall, CircleX, Clock, Ellipsis, Funnel, Info, LayoutGrid, List, ListChecks, LoaderCircle, Lock, Menu, Plug, Search, Shield, Signal, SignalHigh, SignalLow, SignalMedium, SlidersVertical, Terminal, TriangleAlert, User, X, type LucideIcon } from "lucide-react";
 
 // The dashboard's icons, from Lucide by name: a 24-unit grid, a 2-unit stroke in the current colour,
 // so an icon takes the colour of the word beside it. Decorative — the word carries the meaning
@@ -32,6 +32,10 @@ const ICONS = {
   terminal: Terminal,
   arrow: ArrowRight,
   production: ArrowUp,
+  critical: Signal, // a finding's severity, as bars: the word beside it says it
+  high: SignalHigh,
+  medium: SignalMedium,
+  low: SignalLow,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

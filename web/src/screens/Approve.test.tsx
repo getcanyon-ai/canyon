@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import type { Receipt } from "../api";
 import { S } from "../strings";
 import { Shell } from "./Shell";
@@ -72,17 +73,17 @@ describe("the production approval screen", () => {
     expect(within(strip).getByText("dana@meridian.example")).toBeDefined();
     expect(within(strip).getByText("Dana Whitfield").tagName).toBe("STRONG");
     expect(strip.nextElementSibling?.contains(screen.getByRole("button", { name: "Approve" }))).toBe(true);
-    expect(screen.getByText(/^Expires \S+( \S+)? tomorrow\.$/)).toBeDefined(); // a day on: said as tomorrow, not a date
+    expect(screen.getByText(`Expires ${stamp(pending.expires_at)}.`)).toBeDefined(); // as every moment is said (#404)
     expect(screen.getByText(CODE).parentElement?.textContent).toBe(`Code ${CODE}`); // to match with what the asker pasted
     expect(sent()).toEqual([`GET ${APPROVAL}`]);
   });
 
-  it("says an approval asked a minute before midnight expires today, not tomorrow", async () => {
+  it("says when an approval asked a minute before midnight expires, its date with its time", async () => {
     vi.setSystemTime(new Date(2026, 10, 8, 0, 0, 30));
     const asked = new Date(2026, 10, 7, 23, 59, 30);
     const expires = new Date(asked.getTime() + 86_400_000);
     open(() => answer(200, { ...pending, requested_at: asked.toISOString(), expires_at: expires.toISOString() }));
-    expect(await screen.findByText(`Expires ${expires.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} today.`)).toBeDefined();
+    expect(await screen.findByText(`Expires ${stamp(expires.toISOString())}.`)).toBeDefined();
   });
 
   it("approving starts the promotion and sends the person to the app's page", async () => {

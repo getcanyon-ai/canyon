@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getTelemetry, putTelemetry, said, type TelemetryState } from "../api";
 import { S } from "../strings";
-import { ago } from "../ui/Age";
+import { ago, stamp } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
 import { Switch } from "../ui/Switch";
 import { useSaveChoice } from "../ui/Saved";
@@ -16,11 +16,10 @@ const OFF: Record<NonNullable<TelemetryState["off_because"]>, string> = {
   env: S.telemetryOffEnv, admin: S.telemetryOffAdmin, unreachable: S.telemetryOffUnreachable,
 };
 
-const day = (at: string, more: Intl.DateTimeFormatOptions = {}) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", ...more });
 
 // retrying is the line while no report has reached the collector: the next try and the last day, in the reader's time.
 const retrying = (next: string, until: string) =>
-  S.telemetryRetrying.replace("<when>", () => day(next, { hour: "2-digit", minute: "2-digit" })).replace("<day>", () => day(until));
+  S.telemetryRetrying.replace("<when>", () => stamp(next)).replace("<day>", () => stamp(until));
 
 export const statusLine = (s: TelemetryState) => (s.enabled ? (s.next_try_at && s.gives_up_at ? retrying(s.next_try_at, s.gives_up_at) : S.telemetryOn) : s.off_because === undefined ? S.telemetryOffDone : OFF[s.off_because]);
 

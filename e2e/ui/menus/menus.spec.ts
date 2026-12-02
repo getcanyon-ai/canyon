@@ -147,9 +147,8 @@ for (const [width, height] of WINDOWS) {
 
     // What acts on a grant or an organization is on screen where its row is: never past the edge of a table that scrolls.
     test("who can open an app: its selects and Remove are on screen", async ({ page }) => {
-      await page.goto("/#/apps/claims-portal/access"); // the Access tab (big move B)
+      await page.goto("/#/apps/claims-portal/access"); // the Access tab (big move B), open on it (the second pass)
       const card = page.getByRole("region", { name: "Access" });
-      await card.locator("summary").click();
       await expect(card.getByRole("button", { name: /^Remove / }).first()).toBeVisible();
       for (const one of [...await card.getByRole("combobox", { name: /^Access for / }).all(), ...await card.getByRole("button", { name: /^Remove / }).all()]) {
         const box = (await one.boundingBox())!;

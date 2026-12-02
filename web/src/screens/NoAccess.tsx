@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { askForAccess, getPreferences, getProject, said, type App, type Reduced } from "../api";
 import { S } from "../strings";
 import { Button } from "../ui/Button";
-import { Brand } from "../ui/Icon";
+import { Rail } from "../ui/Rail";
 
 // The org's admins by address, as the preferences read answers every member (design/PERMISSIONS.md, *Who to ask*; #103):
 // admin_emails and bootstrap_admins together, each once, sorted. None until read, and none when the read is refused, as
@@ -22,7 +22,8 @@ export function useAdmins(read: boolean): string[] {
 // (contracts/routes.md, App surfaces). The app's name, its owner and one button that asks; the
 // project read answers every member those, and nothing else of the app is read or shown. A share
 // reaches this read at once and the app's own sign-in about a minute later, so a person the read
-// already counts in is told to open the app's link again, and asked nothing.
+// already counts in is told to open the app's link again, and asked nothing. Drawn in the app shell, the rail beside it
+// with the fleet current, so the rest of Canyon stays a click away (the second pass, 2026-12-02).
 export function NoAccess({ id, auth }: { id: string; auth: "oidc" | "off" | null }) {
   const [project, setProject] = useState<App | Reduced | null>(null);
   const [asked, setAsked] = useState(false);
@@ -45,8 +46,9 @@ export function NoAccess({ id, auth }: { id: string; auth: "oidc" | "off" | null
   const group = project?.owner_groups[0];
   const fill = (line: string) => line.replace("<owner>", () => owner ?? "").replace("<group>", () => group ?? "").replace("<app>", () => project?.name ?? "").replace("<admins>", () => admins);
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 text-center">
-      <Brand />
+    <div className="flex min-h-screen items-start max-[860px]:block">
+    <Rail current="fleet" />
+    <main className="flex min-h-screen flex-1 flex-col items-center justify-center gap-4 px-4 text-center max-[860px]:min-h-0 max-[860px]:py-12">
       {project !== null && project.access.level !== "none" && (
         <p role="status" className="max-w-[440px] text-md">
           {S.accessNow.replace("<app>", () => project.name)}{" "}
@@ -67,5 +69,6 @@ export function NoAccess({ id, auth }: { id: string; auth: "oidc" | "off" | null
       {failure !== null && <p className="text-base text-critical">{failure}</p>}
       <a className="text-md text-link no-underline hover:underline" href="#/fleet">{S.backToFleet}</a>
     </main>
+    </div>
   );
 }

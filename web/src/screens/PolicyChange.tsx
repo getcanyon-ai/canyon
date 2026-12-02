@@ -4,6 +4,7 @@ import { POLICY_STATE as WORD, RULES } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
 import { Saved } from "../ui/Saved";
+import { stamp } from "../ui/Age";
 
 // The grace a tightening's question offers (design/specs/screens.md §A4b).
 const GRACE = 14;
@@ -215,7 +216,7 @@ export function Scheduled({ rule, flow, gate = "state" }: { rule: Policy; flow: 
   const kept = now(rule, gate);
   return (
     <p className="mt-1 flex flex-wrap items-center gap-2 text-md text-text-dim">
-      {`Becomes ${WORD[scheduled.state]} on ${new Date(scheduled.effective_at).toLocaleDateString()}`}
+      {`Becomes ${WORD[scheduled.state]} on ${stamp(scheduled.effective_at)}`}
       <button type="button" className="text-link" aria-label={`Keep ${WORD[kept]}: ${rule.name}`} onClick={() => void flow.ask(rule, { [gate]: kept })}>{`Keep ${WORD[kept]}`}</button>
     </p>
   );

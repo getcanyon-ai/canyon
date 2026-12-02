@@ -9,7 +9,10 @@ const H3 = "text-base font-semibold";
 const SUB = "mt-1 text-md text-text-dim";
 const CARD = "mt-4 rounded-xl border border-border bg-surface px-4 py-3.5";
 // A line to run scrolls inside itself, never the page (#99: on a phone the install line widened every Settings tab).
-const CODE = "block min-w-0 flex-1 overflow-x-auto rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-sm whitespace-pre";
+// A line longer than its box scrolls, its words fading at the box's end so the cut shows (the visual review); the box keeps
+// its fill and edge, and the line's own end, scrolled to, clears the fade.
+const CODE = "block min-w-0 flex-1 rounded-lg border border-border bg-surface-2 py-1.5 pl-2.5 font-mono text-sm";
+const LINE = "block overflow-x-auto pr-8 whitespace-pre [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]";
 
 // The CLI's install line, as the README and the docs give it.
 const INSTALL = "curl -fsSL https://github.com/getcanyon-ai/canyon-releases/releases/latest/download/install.sh -o install.sh && sh install.sh";
@@ -68,7 +71,7 @@ export function ConnectAgents({ signIn }: { signIn: boolean }) {
               <span className="grid min-w-0 gap-1">
                 <span>{step}</span>
                 <span className="flex min-w-0 items-center gap-2">
-                  <code className={CODE}>{run}</code>
+                  <code className={CODE}><span className={LINE}>{run}</span></code>
                   <Button size="sm" label={`${T.copy} ${step}`} onClick={() => void copy(run).then((ok) => setLine({ at, ok }))}>{T.copy}</Button>
                 </span>
               </span>

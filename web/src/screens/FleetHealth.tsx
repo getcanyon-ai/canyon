@@ -12,7 +12,7 @@ export const GROUPS = {
 export type Group = keyof typeof GROUPS;
 export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
 
-const TONE: Record<Group, string> = { needs_person: "bg-critical", in_progress: "bg-accent", live: "bg-ok", not_deployed: "bg-border-strong" };
+const TONE: Record<Group, string> = { needs_person: "bg-critical", in_progress: "bg-info", live: "bg-ok", not_deployed: "bg-border-strong" };
 const count = (n: number) => n.toLocaleString("en-US");
 // The first group said as apps, "7 apps need a person" (#405): the bar counts apps, Needs you and the rail count needs.
 const people = (n: number) => (n === 1 ? FAST.needsPerson : FAST.needsPeople.replace("<n>", count(n)));

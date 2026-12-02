@@ -5,8 +5,8 @@ import { pendingLine } from "../ui/pending";
 import { Age, ago } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
 import { Saved } from "../ui/Saved";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
-import { Chip } from "../ui/Chip";
 import { useMedia } from "../ui/media";
 import { CELL, Table, TableWrap } from "../ui/Table";
 import { Routes } from "./Routes";
@@ -295,7 +295,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
   if (read.via !== "canyon" && read.egress.floor === null) {
     return (
       <section ref={intoView} aria-label="Outbound" className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-        <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-semibold">Outbound<Chip tone="beta">{S.beta}</Chip></h2>
+        <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-semibold">Outbound</h2>
         <p className="text-md text-text-dim">{linked(S.outboundOff, level === "admin")}</p>
       </section>
     );
@@ -337,11 +337,11 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
   const [listed, afterList] = S.allowlist.split("<entries>");
   return (
     <section ref={intoView} aria-label="Outbound" className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-      <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-semibold">Outbound<Chip tone="beta">{S.beta}</Chip><span className="text-md font-regular text-text-faint">Destinations called in the last 30 days{off && ` · ${S.outboundOffNote}`}</span></h2>
+      <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-semibold">Outbound<span className="text-md font-regular text-text-faint">Destinations called in the last 30 days{off && ` · ${S.outboundOffNote}`}</span></h2>
       {/* The card's own line, the app its subject; an env's label keeps the fragment canyon status says (#2723). */}
-      {open && !perEnv && <p role="note" className="text-md text-amber">{runtime === null ? S.floorCardUnread : runtime === "kubernetes" ? S.floorCardKube : linked(admin ? S.floorCardAdmin : S.floorCard, admin)}</p>}
-      {stuck && <p role="note" className="text-md text-amber">{linked(admin ? S.offStillThrough : S.offStillThroughAsk, admin)}</p>}
-      {stale && <p role="note" className="text-md text-amber">{S.outboundStale}</p>}
+      {open && !perEnv && <Callout>{runtime === null ? S.floorCardUnread : runtime === "kubernetes" ? S.floorCardKube : linked(admin ? S.floorCardAdmin : S.floorCard, admin)}</Callout>}
+      {stuck && <Callout>{linked(admin ? S.offStillThrough : S.offStillThroughAsk, admin)}</Callout>}
+      {stale && <Callout>{S.outboundStale}</Callout>}
       {ENVS.map(([key, name]) => {
         if (envs[key] === undefined) { // the first promotion answers the same line: its env has nothing else to say yet
           return key === "prod" && prodRefuses(egress).length > 0 && (

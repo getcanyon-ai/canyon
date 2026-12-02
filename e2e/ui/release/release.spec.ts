@@ -80,10 +80,15 @@ async function finding(page: Page, who: string) {
     // A finding that doesn't block is one line until it's opened (#366): open it by its head, as a reader does, then its step shows.
     await page.getByRole("article").filter({ has: step }).getByRole("button", { expanded: false }).first().click();
     await expect(step).toBeVisible();
-    // With production's approval asked, the page offers its one step, Review and approve, never a second Promote.
+    await expect(page.getByRole("button", { name: /^Promote \S+ to production$/ })).toHaveCount(0); // the rail beside Review offers none
+    await step.scrollIntoViewIfNeeded();
+    await walked(page, "finding", who);
+    // With production's approval asked, the page offers its one step, Review and approve, never a second Promote: on the
+    // band, which is Overview's (the second pass, 2026-12-02).
+    await page.getByRole("tab", { name: "Overview" }).click();
     await expect(page.getByText("Review and approve", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Promote \S+ to production$/ })).toHaveCount(0);
-    await step.scrollIntoViewIfNeeded();
+    return;
   }
   await walked(page, "finding", who);
 }

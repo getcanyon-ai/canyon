@@ -36,7 +36,7 @@ describe("the headline", () => {
     ["blocked by checks that couldn't finish", { run: run({ state: "blocked", blocking: 2, findings: [finding("gate.unreadable"), finding("gate.unreadable")] }) },
       "v1.4 is blocked: 2 of Canyon's checks couldn't finish", /^A check that didn't run can't vouch for the code/, "review", "approve"],
     ["every blocker approved", { run: run({ state: "blocked", blocking: 1, findings: [finding("a", { reason: "r", expires_at: "2099-01-01T00:00:00Z", approved_by: { kind: "person", subject: "dana", display: "Dana" } })] }), ...at("approved") },
-      "v1.4 was approved past its review", /^Approved — 1 blocking finding, approved by Dana until 1 Jan\. Approved is not passed/, undefined, undefined],
+      "v1.4 was approved past its review", /^Approved — 1 blocking finding, approved by Dana until 1 Jan 2099\. Approved is not passed/, undefined, undefined],
     ["a build that failed after review", { run: run({ state: "failed", failure_reason: "build" }), ...at("failed") }, "v1.4 passed review, then didn't build", /^Its last line says why\./, undefined, "copy"],
     ["an app that didn't stay up", { run: run({ state: "failed", failure_reason: "start" }), ...at("failed") }, "v1.4 built, then stopped right after it started", /^It passed review and built\. Its last lines say why\./, undefined, "copy"],
     ["a starter missing its file", { run: run({ state: "failed", failure_reason: "start", fix: { file: "Procfile", why: "No start command.", examples: [] } }), ...at("failed") }, "v1.4 is missing a Procfile", /^No start command\./, undefined, undefined],

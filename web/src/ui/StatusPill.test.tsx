@@ -48,4 +48,11 @@ describe("the app's status chip", () => {
     rerender(<StatusPill status={of("in_preview")} label="Ready to promote" />);
     expect(container.firstElementChild!.textContent).toBe("Ready to promote");
   });
+
+  // A status is never the accent, which is what you can act on (the visual review): on its way is the info tone.
+  it.each(["working", "approved", "in_preview", "platform_pending"])("draws %s in the info tone, never the accent", (state) => {
+    const { container } = render(<StatusPill status={of(state)} />);
+    expect(container.firstElementChild!.className).toContain("text-info");
+    expect(container.firstElementChild!.className).not.toContain("accent");
+  });
 });

@@ -69,9 +69,10 @@ const FOLLOW_MS = 1000; // clients poll about once a second while a run is going
 // The app's history (the redesign: "history as tabs", Versions · Reviews · Activity; its secrets are the Secrets
 // section's, design/specs/screens.md): what it uploaded, what each review said, and what was done to it. Rarely needed, so it
 // comes last; a tab reads only once it is chosen. Who answers for the app is the Access card's.
-export function AppSections({ project, envs, refreshed }: { project: AppRead; envs: Status["envs"]; refreshed: () => void }) {
-  // No tab is open until one is chosen: nothing here is read until somebody asks for it.
+// shown: the History tab is on screen. Versions opens the first time it is, and nothing is read before.
+export function AppSections({ project, envs, refreshed, shown }: { project: AppRead; envs: Status["envs"]; refreshed: () => void; shown: boolean }) {
   const [tab, setTab] = useState<(typeof TABS)[number] | null>(null);
+  if (shown && tab === null) setTab("Versions");
   // the reviews newest first, page after page: the first of each package is its newest run
   const reviewed = useRef(new Set<string>());
   // each version's newest run, for the Versions tab, and the runs' next cursor: undefined before the first page, null after the last
@@ -117,7 +118,7 @@ export function AppSections({ project, envs, refreshed }: { project: AppRead; en
   const where = (pkg: string) => [at("Preview", envs.preview, pkg), at("Production", envs.prod, pkg)].filter(Boolean).join(" · ") || "—";
   return (
     <section aria-label="History">
-      {/* The History tab's own (big move B): its tabs read nothing until one is chosen. */}
+      {/* The History tab's own (big move B): Versions opens with the tab, and nothing is read while it is hidden. */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <h2 className="text-lg font-semibold">History<span className="ml-2 text-md font-regular text-text-faint">Versions, reviews, activity</span></h2>
       <div role="tablist" aria-label="Versions, reviews and activity" className="flex gap-5 overflow-x-auto border-b border-border">

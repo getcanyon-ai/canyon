@@ -33,6 +33,9 @@ function server(read: ProjectEgress | Answer | (() => ProjectEgress), via: "off"
 // Every read answered and every state set before anything is asserted.
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 const env = (name: string) => within(screen.getByRole("region", { name: `${name} outbound` }));
+// The card's own note, under its heading: a credential's line waiting on a deploy is a note of its row, in its list.
+const cardNotes = () => screen.queryAllByRole("note").filter((one) => one.closest("li") === null);
+const cardNote = () => { const [one, ...more] = cardNotes(); if (one === undefined || more.length > 0) throw new Error(`${cardNotes().length} card notes`); return one; };
 const rows = (name: string) => env(name).getAllByRole("row").slice(1).map((row) => [...row.querySelectorAll("td")].map((cell, at) => (at === 1 ? "" : cell.textContent)));
 const row = (over: Partial<EgressDestination>): EgressDestination => ({ ...egress.envs.prod.destinations[0]!, ...over });
 const withProd = (destinations: EgressDestination[]): ProjectEgress => ({ ...egress, envs: { ...egress.envs, prod: { ...egress.envs.prod, destinations } } });
@@ -57,13 +60,13 @@ describe("the Outbound card", () => {
     expect(screen.queryByText(AGAIN)).toBeNull();
   });
 
-  // design/EXPERIENCE.md D5 (#2384): outbound is beta in v0.2.0, the card marked beside its heading.
-  it("marks the card Beta beside its heading, with what beta means", async () => {
+  // design/EXPERIENCE.md D5 (#2384): outbound is beta, marked once, on the app page's Outbound tab (the visual review),
+  // never again on the card's heading.
+  it("carries no Beta beside its heading: its tab does", async () => {
     server(egress);
     render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    const heading = screen.getByRole("heading", { level: 2 });
-    expect(within(heading).getByText(S.beta).textContent).toBe(`${S.beta}: ${S.betaWhy}`);
+    expect(within(screen.getByRole("heading", { level: 2 })).queryByText(S.beta)).toBeNull();
   });
 
   // A refused call reads refused; a plain request's flags are no tunnel's, so its class shows; a call that
@@ -149,7 +152,7 @@ describe("the Outbound card", () => {
     server({ ...egress, floor: "not_enforced", envs: { ...egress.envs, prod: { ...egress.envs.prod, via: "off" } } });
     const { unmount } = render(<Outbound id="claims-portal" envs={orgPreview} />);
     await settle();
-    expect(screen.getByRole("note").textContent).toBe(FLOOR);
+    expect(cardNote().textContent).toBe(FLOOR);
     expect(env("Preview").getByText("runs on your own platform")).toBeDefined();
     expect(env("Preview").queryByRole("table")).toBeNull();
     expect(env("Production").queryByText("not yet through Canyon: deploy again")).toBeNull();
@@ -159,7 +162,7 @@ describe("the Outbound card", () => {
     await settle();
     expect(env("Production").getByText("not yet through Canyon: deploy again")).toBeDefined();
     expect(env("Preview").queryByText("not yet through Canyon: deploy again")).toBeNull();
-    expect(screen.queryByRole("note")).toBeNull();
+    expect(cardNotes()).toEqual([]);
   });
 
   // Under Off, an app whose network still sends its calls through Canyon says so, as Settings › Outbound calls does, and the way
@@ -175,7 +178,7 @@ describe("the Outbound card", () => {
       server(stuck, "off");
       const { unmount } = render(<Outbound id="claims-portal" envs={envs} level={level} />);
       await settle();
-      expect(screen.getByRole("note").textContent).toBe(line);
+      expect(cardNote().textContent).toBe(line);
       expect(screen.queryByRole("link", { name: "Settings › Outbound calls" })?.getAttribute("href") ?? null).toBe(level === "admin" ? "#/settings/outbound" : null);
       expect(screen.queryByText(AGAIN)).toBeNull();
       expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Destinations called in the last 30 days · Outbound is Off");
@@ -222,13 +225,13 @@ describe("the Outbound card", () => {
     server({ ...egress, floor: "not_enforced" });
     const { unmount } = render(<Outbound id="claims-portal" envs={envs} level="admin" />);
     await settle();
-    expect(screen.getByRole("note").textContent).toBe("This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound calls.");
+    expect(cardNote().textContent).toBe("This app's calls may skip Canyon, so Canyon may not record or refuse them. Restart it on the new setting in Settings › Outbound calls.");
     expect(screen.getByRole("link", { name: "Settings › Outbound calls" }).getAttribute("href")).toBe("#/settings/outbound");
     unmount();
     server({ ...egress, floor: "not_enforced" });
     render(<Outbound id="claims-portal" envs={envs} level="owner" />);
     await settle();
-    expect(screen.getByRole("note").textContent).toBe(FLOOR);
+    expect(cardNote().textContent).toBe(FLOOR);
     expect(screen.queryByRole("link", { name: "Settings › Outbound calls" })).toBeNull(); // the licence line's link is another
   });
 
@@ -238,7 +241,7 @@ describe("the Outbound card", () => {
       server({ ...egress, floor } as unknown as ProjectEgress);
       const { unmount } = render(<Outbound id="claims-portal" envs={envs} />);
       await settle();
-      expect(screen.getByRole("note").textContent).toBe(FLOOR);
+      expect(cardNote().textContent).toBe(FLOOR);
       unmount();
     }
   });
@@ -252,7 +255,7 @@ describe("the Outbound card", () => {
     server({ ...egress, floor: "not_enforced", envs: { ...egress.envs, prod: { ...egress.envs.prod, via: "off" } } }, "canyon", "kubernetes");
     const { unmount } = render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    expect(screen.queryByRole("note")).toBeNull();
+    expect(cardNotes()).toEqual([]);
     expect(env("Production").getByText(KUBE)).toBeDefined();
     // the env's name and its label are two words wherever the heading's text is read
     expect(env("Production").getByRole("heading", { level: 3 }).textContent).toBe(`Production ${KUBE}`);
@@ -262,7 +265,7 @@ describe("the Outbound card", () => {
     server({ ...egress, floor: "unknown" } as unknown as ProjectEgress, "canyon", "kubernetes");
     render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    expect(screen.getByRole("note").textContent).toBe(FLOOR_KUBE);
+    expect(cardNote().textContent).toBe(FLOOR_KUBE);
   });
 
   // Until the host's runtime is read the card names no remedy — never Docker's recreation on a Kubernetes host
@@ -278,11 +281,11 @@ describe("the Outbound card", () => {
     }));
     render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    expect(screen.getByRole("note").textContent).toBe(FLOOR_UNREAD);
+    expect(cardNote().textContent).toBe(FLOOR_UNREAD);
     expect(screen.queryByText(FLOOR)).toBeNull();
     door = { status: 200, body: { runtime: "docker" } };
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-    expect(screen.getByRole("note").textContent).toBe(FLOOR);
+    expect(cardNote().textContent).toBe(FLOOR);
   });
 
   // The calls past the cap, the env's own over_cap gap, said with a real plural.
@@ -354,16 +357,16 @@ describe("the Outbound card", () => {
     const fetch = server(() => ({ ...egress, floor }));
     const { rerender } = render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    expect(screen.getByRole("note")).toBeDefined();
+    expect(cardNote()).toBeDefined();
     floor = "enforced";
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-    expect(screen.queryByRole("note")).toBeNull();
+    expect(cardNotes()).toEqual([]);
     const asked = fetch.mock.calls.length;
     floor = "not_enforced";
     rerender(<Outbound id="claims-portal" envs={{ ...envs, prod: { ...envs.prod!, deployed_at: "2026-09-02T11:00:00Z" } as Status["envs"]["prod"] }} />);
     await settle();
     expect(fetch.mock.calls.length).toBe(asked + 2);
-    expect(screen.getByRole("note")).toBeDefined();
+    expect(cardNote()).toBeDefined();
   });
 });
 
@@ -380,10 +383,10 @@ describe("the Outbound card's reads", () => {
     }));
     render(<Outbound id="claims-portal" envs={envs} />);
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
-    expect(screen.getByRole("note").textContent).toBe(FLOOR);
+    expect(cardNote().textContent).toBe(FLOOR);
     await act(async () => { first({ ...egress, floor: "enforced" }); });
     await settle();
-    expect(screen.getByRole("note").textContent).toBe(FLOOR);
+    expect(cardNote().textContent).toBe(FLOOR);
   });
 });
 

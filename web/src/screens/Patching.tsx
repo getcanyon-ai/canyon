@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import { AskFirst } from "../ui/AskFirst";
 import { Saved } from "../ui/Saved";
 import { approveIdentity, getIdentities, putPreferences, resumeIdentity, said, type ApiError, type Identities, type Identity, type PlanSaid, type Preferences } from "../api";
-import { PATCHING, S } from "../strings";
+import { PATCHING } from "../strings";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
-import { Chip } from "../ui/Chip";
-import { ago } from "../ui/Age";
+import { ago, stamp } from "../ui/Age";
 import { hex12 } from "../ui/Patched";
-import { shortDate } from "../ui/Verdict";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 
 const NOTE = "mt-1 text-md text-text-dim";
@@ -87,7 +86,7 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
   const beside = plan !== null && plan.why === undefined && identities!.identities.some((identity) => identity.id === plan.identity && shown(identity)) ? plan.identity : null;
   return (
     <section aria-labelledby="patching" className="mt-2">
-      <h2 id="patching" className="flex items-center gap-2 text-lg font-semibold">{PATCHING.title}<Chip tone="beta">{S.beta}</Chip></h2>
+      <h2 id="patching" className="text-lg font-semibold">{PATCHING.title}</h2>
       <fieldset className="mt-2">
         <legend className="sr-only">{PATCHING.title}</legend>
         {([["off", PATCHING.off], ["ask", PATCHING.ask]] as const).filter(offered(record.patching)).map(([value, word]) => (
@@ -139,13 +138,13 @@ function RunImage({ read }: { read: Identities }) {
   return (
     <div className={NOTE}>
       {run.behind === 0 ? <p>{PATCHING.current}</p> : (
-        <p className="text-amber">
+        <Callout>
           {before}
           {run.projects.map((project, i) => (
             <span key={project}>{i > 0 && ", "}<a className="text-link no-underline hover:underline" href={`#/apps/${encodeURIComponent(project)}`}>{project}</a></span>
           ))}
           {after}
-        </p>
+        </Callout>
       )}
     </div>
   );
@@ -181,7 +180,7 @@ function LastCheck({ plan, on = false }: { plan: PlanSaid; on?: boolean }) {
 }
 
 // When a card's fix was planned, by the reader's clock: two can be planned on one date.
-const plannedAt = (at: string) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const plannedAt = stamp;
 
 // One platform identity: its system libraries image by 12 hex, its wave while it has work left, and its apps by patch state; Resume
 // while its breaker paused or stalled it; Approve for every app while it has work left and no admin has, with a reason;
@@ -215,13 +214,13 @@ function IdentityCard({ identity, newest, plan, off, reload }: { identity: Ident
       <Reference label={PATCHING.imageHex.replace("<hex>", () => hex12(identity.id))} image={identity.builder ?? identity.run_image} />
       <p className={NOTE}>{counts.length === 0 ? (identity.kind === "rebuild" ? PATCHING.noRebuildApps : PATCHING.noApps) : [wave, ...counts].filter(Boolean).join(" · ")}</p>
       {identity.paused !== undefined && (
-        <p role="note" className="mt-1 text-md text-amber">{plural(reverted, PATCHING.pausedOne, PATCHING.paused).replace("<image>", () => image)}</p>
+        <Callout className="mt-1">{plural(reverted, PATCHING.pausedOne, PATCHING.paused).replace("<image>", () => image)}</Callout>
       )}
       {identity.paused === undefined && identity.stalled !== undefined && (
-        <p role="note" className="mt-1 text-md text-amber">{PATCHING.stalled.replace("<image>", () => image).replace("<app>", () => identity.stalled!.projects.join(", "))}</p>
+        <Callout className="mt-1">{PATCHING.stalled.replace("<image>", () => image).replace("<app>", () => identity.stalled!.projects.join(", "))}</Callout>
       )}
       {identity.approved !== undefined && (
-        <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => shortDate(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>
+        <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => stamp(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>
       )}
       {plan !== null && <LastCheck plan={plan} />}
       {off && <p className={NOTE}>{PATCHING.offCard}</p>}

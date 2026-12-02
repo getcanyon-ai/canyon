@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { age, ago as said } from "./Age";
+import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Age, age, ago as said, day, stamp } from "./Age";
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
@@ -17,5 +18,33 @@ describe("age", () => {
     expect(said(ago(29 * 86_400_000))).toBe("29 days ago");
     expect(said(ago(70 * 86_400_000))).toBe("2 months ago");
     expect(said(null)).toBe("—");
+  });
+});
+
+// One way to say a moment (#404): the reader's own time, 24-hour, the year only when it isn't this year; a day that isn't a
+// moment says no time, in UTC, so a stored date never shifts a day.
+describe("stamp and day", () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const local = (y: number, m: number, d: number, h: number, min: number) => new Date(y, m - 1, d, h, min).toISOString();
+
+  it("says a moment this year as 1 Dec, 10:24, and another year's with its year", () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 2, 9, 0) });
+    expect(stamp(local(2026, 12, 1, 10, 24))).toBe("1 Dec, 10:24");
+    expect(stamp(local(2026, 3, 9, 7, 5))).toBe("9 Mar, 07:05");
+    expect(stamp(local(2025, 12, 1, 22, 24))).toBe("1 Dec 2025, 22:24");
+    expect(stamp("not a time")).toBe("—");
+  });
+
+  it("says a day with no time, in UTC, and its year when it isn't this year", () => {
+    vi.useFakeTimers({ now: new Date(Date.UTC(2026, 11, 2, 9, 0)) });
+    expect(day("2026-10-02T23:30:00Z")).toBe("2 Oct");
+    expect(day("2027-10-02")).toBe("2 Oct 2027");
+    expect(day("nope")).toBe("—");
+  });
+
+  it("shows every relative age's moment on hover", () => {
+    const at = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    render(<Age at={at} long />);
+    expect(screen.getByText("3 days ago").getAttribute("title")).toBe(stamp(at));
   });
 });

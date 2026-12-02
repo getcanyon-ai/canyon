@@ -169,7 +169,7 @@ export function Guardrails() {
   return (
     <div className="flex min-h-screen items-start max-[860px]:block">
       <Rail current="guardrails" />
-      <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-3.5 pb-24 max-[860px]:px-4">
+      <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
         <h1 className="text-title font-semibold tracking-tight">Guardrails</h1>
         <p className={SUB}>What every app must pass before preview and before production, how your org builds, and what coding agents are told.</p>
         {record !== null && !admin && <AdminOnly line={S.guardrailsAdmin} record={record} className={SUB} />}

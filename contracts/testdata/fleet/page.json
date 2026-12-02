@@ -1,5 +1,5 @@
 {
-  "tiles": { "secrets_exposed": 2, "blocked": 2, "approved": 0, "never_reviewed": 1, "unowned": 1, "failed": 0, "refused": 0, "needs_you": 5 },
+  "tiles": { "secrets_exposed": 2, "blocked": 2, "approved": 0, "never_reviewed": 1, "unowned": 1, "failed": 0, "refused": 0, "needs_you": 4 },
   "stats": { "apps": 7, "owners": 4, "production": 2, "preview": 2, "passed": 4, "deploys_7d": 0, "production_7d": 0, "status": {"held": 0, "down": 1, "refused": 0, "blocked": 2, "waiting": 0, "didnt_deploy": 0, "preview_trouble": 0, "unchecked_env": 0, "live": 1, "working": 0, "approved": 0, "in_preview": 1, "platform_pending": 0, "checked": 1, "never_reviewed": 1, "empty": 0} },
   "apps": [
     {
@@ -84,7 +84,6 @@
       "latest": { "package": "pkg_2b6d", "stage": "awaiting_review", "since": "2026-08-30T08:05:44Z" },
       "last_run": null, "warnings": 0,
       "needs": [
-        { "kind": "never_reviewed", "env": null, "rank": 10, "since": "2026-08-20T00:00:00Z", "you": true, "ask": [] },
         { "kind": "unowned", "env": null, "rank": 10, "since": null, "you": true, "ask": [] }
       ], "status": {"state": "never_reviewed", "env": null}
     },
@@ -157,7 +156,7 @@
   "page": 1,
   "next": null,
   "unchecked": 0,
-  "needs_kinds": {"down": 1, "secret": 2, "never_reviewed": 1, "unowned": 1}, "org_needs": [],
+  "needs_kinds": {"down": 1, "secret": 2, "unowned": 1}, "org_needs": [],
   "banner": "loopback",
   "viewer": { "display": "", "role": "admin", "github_logins": [], "github_link": false }
 }

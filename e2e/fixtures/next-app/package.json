@@ -1,5 +1,6 @@
 {
   "name": "fixture",
   "private": true,
-  "dependencies": { "next": "15.5.29" }
+  "dependencies": { "next": "15.5.29" },
+  "overrides": { "postcss": "8.5.23" }
 }

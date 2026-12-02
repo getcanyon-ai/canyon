@@ -23,16 +23,16 @@ function server(answer: Preferences) {
 
 afterEach(cleanup);
 
-// Settings › Hosting (#2835): an admin turns database sessions on, and the screen shows what it now is; a member
+// Settings › Database sessions (#2835; its own page since big move C): an admin turns database sessions on, and the screen shows what it now is; a member
 // reads whether they are on, with nothing to change.
-describe("Settings › Hosting", () => {
+describe("Settings › Database sessions", () => {
   it("an admin turns database sessions on", async () => {
     const sent = server({ ...golden.preferences_admin, db_sessions: "on" });
     let row: Preferences = golden.preferences_admin;
     const { rerender } = render(<DatabasesSettings record={row} admin adopt={(next) => { row = next; }} />);
     expect(screen.getByText(DATABASES.off)).toBeTruthy();
     expect(screen.getByText(DATABASES.turnOnMeans)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: DATABASES.turnOn }));
+    fireEvent.click(screen.getByRole("switch", { name: DATABASES.title, checked: false }));
     // It opens a way into apps' databases, so it asks first, saying what changes, and nothing is sent before yes (D16).
     const ask = within(screen.getByRole("group", { name: DATABASES.turnOnAsk }));
     expect(ask.getByText(DATABASES.turnOnMeans)).toBeTruthy();
@@ -42,7 +42,7 @@ describe("Settings › Hosting", () => {
     await waitFor(() => expect(row.db_sessions).toBe("on"));
     rerender(<DatabasesSettings record={row} admin adopt={() => undefined} />);
     expect(screen.getByText(DATABASES.on)).toBeTruthy();
-    expect(screen.getByRole("button", { name: DATABASES.turnOff })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: DATABASES.title, checked: true })).toBeTruthy();
     expect(screen.getByText("Saved.")).toBeTruthy(); // a choice says it saved (D16)
   });
 
@@ -50,14 +50,15 @@ describe("Settings › Hosting", () => {
   it("asks before turning database sessions off, and sends nothing on Cancel", async () => {
     const sent = server({ ...golden.preferences_admin, db_sessions: "off" });
     render(<DatabasesSettings record={{ ...golden.preferences_admin, db_sessions: "on" }} admin adopt={() => undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: DATABASES.turnOff }));
+    fireEvent.click(screen.getByRole("switch", { name: DATABASES.title, checked: true }));
     const ask = screen.getByRole("group", { name: DATABASES.turnOffAsk });
     expect(within(ask).getByText(DATABASES.turnOffMeans)).toBeTruthy();
     expect(sent()).toEqual([]);
     fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("group", { name: DATABASES.turnOffAsk })).toBeNull();
+    expect(screen.getByRole("switch", { name: DATABASES.title, checked: true })).toBeTruthy(); // back to what is saved
     expect(sent()).toEqual([]);
-    fireEvent.click(screen.getByRole("button", { name: DATABASES.turnOff }));
+    fireEvent.click(screen.getByRole("switch", { name: DATABASES.title }));
     fireEvent.click(within(screen.getByRole("group", { name: DATABASES.turnOffAsk })).getByRole("button", { name: DATABASES.turnOff }));
     await waitFor(() => expect(sent()).toEqual([{ db_sessions: "off" }]));
   });
@@ -68,5 +69,6 @@ describe("Settings › Hosting", () => {
     expect(screen.getByText(DATABASES.on)).toBeTruthy();
     expect(screen.getByText(DATABASES.admin)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
   });
 });

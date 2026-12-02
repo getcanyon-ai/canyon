@@ -41,7 +41,8 @@ import { TakeOffline } from "./Teardown";
 import { Versions, type Cell, type Version } from "./Versions";
 
 const POLL_MS = 2000;
-const H2 = "text-base font-semibold";
+const H2 = "text-lg font-semibold";
+const H3 = "text-base font-semibold"; // a head inside a section
 const ended = (run: RunRead) => run.state !== "pending" && run.state !== "running";
 // The findings that don't block as the ready band counts them (#366): entries, each by its highest severity.
 const warningsOf = (entries: FindingRead[][]) => {
@@ -782,7 +783,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                   {(cards.length > 0 || run instanceof Error) && <h2 className={H2}>Review</h2>}
                   {run instanceof Error && <p className="text-base text-critical">{run.message}</p>}
                   {lastRun !== null && reading === null && seen === null && !(run instanceof Error) && <p role="status" className="text-md text-text-dim">{S.reviewReading}</p>}
-                  {fix.length > 0 && <h3 className={H2}>{shownFix}<span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-surface-2 px-1.5 align-middle text-sm font-medium text-text-dim">{shown(fix).length}</span></h3>}
+                  {fix.length > 0 && <h3 className={H3}>{shownFix}<span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-surface-2 px-1.5 align-middle text-sm font-medium text-text-dim">{shown(fix).length}</span></h3>}
                   {whoApproves}
                   {shown(fix).map(card)}
                   {shown(rest).map(card)}
@@ -889,12 +890,12 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                 </>
               )}
               <div className={`grid grid-cols-[minmax(0,1fr)] gap-3 transition-opacity duration-(--ds-motion-duration-fast) ${dimmed ? "opacity-45" : ""}`}>
-                {fix.length > 0 && <h3 className={H2}>{shownFix}<span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-surface-2 px-1.5 align-middle text-sm font-medium text-text-dim">{shown(fix).length}</span></h3>}
+                {fix.length > 0 && <h3 className={H3}>{shownFix}<span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-surface-2 px-1.5 align-middle text-sm font-medium text-text-dim">{shown(fix).length}</span></h3>}
                 {whoApproves}
                 {shown(fix).map(card)}
                 {stopsProd.length > 0 && (
                   <section aria-label={S.blocksLive} className="grid grid-cols-[minmax(0,1fr)] gap-3">
-                    <h3 className={H2}>{S.blocksLive}<span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-surface-2 px-1.5 align-middle text-sm font-medium text-text-dim">{shown(stopsProd).length}</span></h3>
+                    <h3 className={H3}>{S.blocksLive}<span className="ml-2 inline-flex min-w-5 justify-center rounded-full bg-surface-2 px-1.5 align-middle text-sm font-medium text-text-dim">{shown(stopsProd).length}</span></h3>
                     {shown(stopsProd).map(card)}
                   </section>
                 )}
@@ -907,7 +908,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                     </section>
                   ));
                   return (fix.length > 0 || stopsProd.length > 0) && advisory.length > 0 ? (
-                    <Disclosure className="mt-2" persist={`doesnt-block`} summary={<h3 className={`${H2} inline`}>{S.doesntBlock}<span className="ml-2 text-md font-regular text-text-faint">{`${shown(advisory).length} ${shown(advisory).length === 1 ? "finding" : "findings"}`}</span></h3>}>
+                    <Disclosure className="mt-2" persist={`doesnt-block`} summary={<h3 className={`${H3} inline`}>{S.doesntBlock}<span className="ml-2 text-md font-regular text-text-faint">{`${shown(advisory).length} ${shown(advisory).length === 1 ? "finding" : "findings"}`}</span></h3>}>
                       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3">{advisories}</div>
                     </Disclosure>
                   ) : advisories;

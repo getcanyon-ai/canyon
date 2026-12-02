@@ -355,7 +355,7 @@ export function NeedList({ app, needs, viewer, signedIn, lift, changed, here = f
 export function NeedsBand(props: Parameters<typeof NeedList>[0]) {
   return (
     <section aria-label="Needs you" className={`rounded-[10px] border border-border border-l-4 bg-surface ${props.needs[0] === undefined ? TONE.neutral!.edge : tone(props.needs[0]).edge}`}>
-      <h2 className="border-b border-border px-4 py-2.5 text-base font-semibold">{S.needsBand.replace("<n>", String(props.needs.length))}</h2>
+      <h2 className="border-b border-border px-4 py-2.5 text-lg font-semibold">{S.needsBand.replace("<n>", String(props.needs.length))}</h2>
       <NeedList {...props} />
     </section>
   );

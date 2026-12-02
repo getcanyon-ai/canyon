@@ -7,6 +7,7 @@ import { App } from "./App";
 import { tabOf } from "./AppTabs";
 import { Approve } from "./Approve";
 import { AuditTrail } from "./AuditTrail";
+import { Connect } from "./ConnectAgents";
 import { Consent } from "./Consent";
 import { Device } from "./Device";
 import { Fleet } from "./Fleet";
@@ -44,7 +45,7 @@ function Dashboard({ hash, answered }: { hash: string; answered: () => void }) {
   // The reader's role as the setup gate's preferences read names it, which answers before the fleet's: the rail offers an
   // admin Guardrails on its first paint (the v0.11.0 role walk). The fleet's viewer, once read, is the one that counts.
   const [role, setRole] = useState<string | null>(null);
-  const fleet = !["#/apps/", "#/guardrails", "#/audit", "#/settings", "#/device", "#/approve", "#/oauth", "#/no-access/"].some((screen) => hash.startsWith(screen));
+  const fleet = !["#/apps/", "#/guardrails", "#/audit", "#/connect", "#/settings", "#/device", "#/approve", "#/oauth", "#/no-access/"].some((screen) => hash.startsWith(screen));
   const away = useRef(false);
   // The name is read again on each return to the fleet: a rename under Guardrails is the heading on
   // the way back. The first read is the setup gate's, below.
@@ -125,6 +126,7 @@ function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "
   if (hash.startsWith("#/guardrails")) return <Guardrails />;
   if (hash.startsWith("#/audit")) return <AuditTrail key={hash} query={hashQuery()} />;
   if (hash.startsWith("#/settings")) return <Settings />;
+  if (hash.startsWith("#/connect")) return <Connect auth={auth} />;
   if (hash.startsWith("#/no-access/")) {
     const id = hash.slice("#/no-access/".length);
     if (id !== "") return <NoAccess key={hash} id={id} auth={auth} />;
@@ -156,7 +158,8 @@ function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "
 const MOVED: Record<string, string> = {
   "#/settings/organisation": "#/settings/general",
   "#/settings/ai": "#/settings/general",
-  "#/settings/databases": "#/settings/hosting",
+  "#/settings/databases": "#/settings/database-sessions",
+  "#/settings/agents": "#/connect", // Connect an agent is the rail's own page; the sessions, Settings › Sign-ins (big move C)
   "#/settings/integrations": "#/settings/notifications",
   "#/guardrails/policies": "#/guardrails/rules",
   "#/guardrails/pipeline": "#/guardrails/rules",

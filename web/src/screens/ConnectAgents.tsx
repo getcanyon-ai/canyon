@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { getAgentAddress, said } from "../api";
 import { CONNECT as T, CONNECTOR_DOCS, S } from "../strings";
 import { Button } from "../ui/Button";
+import { PageHeader } from "../ui/PageHeader";
+import { Rail } from "../ui/Rail";
 
-const H2 = "text-lg font-semibold";
 const H3 = "text-base font-semibold";
 const SUB = "mt-1 text-md text-text-dim";
 const CARD = "mt-4 rounded-xl border border-border bg-surface px-4 py-3.5";
@@ -13,7 +14,28 @@ const CODE = "block min-w-0 flex-1 overflow-x-auto rounded-lg border border-bord
 // The CLI's install line, as the README and the docs give it.
 const INSTALL = "curl -fsSL https://github.com/getcanyon-ai/canyon-releases/releases/latest/download/install.sh -o install.sh && sh install.sh";
 
-// Connect an agent, on Settings › Agents above the sessions list, every member's: on a laptop the CLI, for
+// Connect an agent, the rail's own page (#/connect, big move C), every member's, the sessions it makes listed on
+// Settings › Sign-ins, which its line under the heading links. The page: the rail, and the block below once the host has
+// said whether people sign in here.
+export function Connect({ auth }: { auth: "oidc" | "off" | null }) {
+  return (
+    <div className="flex min-h-screen items-start max-[860px]:block">
+      <Rail current="connect" />
+      <main className="mx-auto grid max-w-[1280px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
+        {auth !== null && <ConnectAgents signIn={auth === "oidc"} />}
+      </main>
+    </div>
+  );
+}
+
+// The line under the heading, Settings › Sign-ins a link.
+const SIGN_INS = "Settings › Sign-ins";
+const about = () => {
+  const [before, after] = T.about.split(SIGN_INS);
+  return after === undefined ? T.about : <>{before}<a className="text-link no-underline hover:underline" href="#/settings/sign-ins">{SIGN_INS}</a>{after}</>;
+};
+
+// Connect an agent, every member's: on a laptop the CLI, for
 // this host; in the cloud Canyon's address, where the host serves one, and each cloud agent's way to it. The address is
 // never offered for a laptop, by a command, an install link or managed settings, all of which reach laptops: a laptop's
 // agents use the server canyon skill install sets up (design/specs/mcp.md §2.4, §12).
@@ -36,8 +58,7 @@ export function ConnectAgents({ signIn }: { signIn: boolean }) {
   // Two cards, the laptop's first (#99): the cloud's words send a laptop to "the CLI above", so it stays above.
   return (
     <section aria-label={T.title}>
-      <h2 className={H2}>{T.title}</h2>
-      <p className={SUB}>{T.about}</p>
+      <PageHeader title={T.title}>{about()}</PageHeader>
       <section aria-label={T.laptop} className={CARD}>
         <h3 className={H3}>{T.laptop}</h3>
         <ol className="mt-2 grid gap-3 text-md">

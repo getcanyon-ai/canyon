@@ -61,8 +61,8 @@ note: "**Either way, the agent can do only what you can.** Each tool does what t
 
 Connect each agent one way, not both: one `canyon` server per agent.
 
-In the dashboard, **Settings › Agents** shows both, with your Canyon's address filled in, right above
-the **Signed in now** list where you disconnect an agent.
+In the dashboard, **Connect an agent** in the side menu shows both, with your Canyon's address filled in.
+**Settings › Sign-ins** lists each agent you connect, where you disconnect it.
 
 ## On a laptop
 
@@ -145,13 +145,13 @@ pushed to GitHub.
    values.
 4. Choose **Allow**. Only allow a connection you started yourself.
 
-The connection lasts 7 days, as a CLI sign-in does; then you allow it again. Under **Settings › Agents**, **Signed in now** lists each one as
+The connection lasts 7 days, as a CLI sign-in does; then you allow it again. Under **Settings › Sign-ins**, **Signed in now** lists each one as
 `<agent> (MCP)`; **Disconnect** ends it at once.
 
 ### From the MCP Registry
 
 Canyon is in the [MCP Registry](https://registry.modelcontextprotocol.io) as `io.github.getcanyon-ai/canyon`. An
-agent that installs servers from the registry asks for your Canyon's host: its address in **Settings › Agents**
+agent that installs servers from the registry asks for your Canyon's host: its address on **Connect an agent**
 without `https://` and `/mcp`, such as `canyon.example.com`. It then connects to `https://<host>/mcp` and you allow
 it in your browser, as above. It works only with a Canyon that has sign-in on and is served over https, as a cloud
 agent needs, and it reviews and deploys what you've pushed to GitHub.

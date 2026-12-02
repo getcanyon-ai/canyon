@@ -28,6 +28,13 @@ const served = { status: 200, body: { resource: ADDRESS, authorization_servers: 
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Connect an agent", () => {
+  // Each agent connected is listed on Settings › Sign-ins now (big move C), which the line under the heading links.
+  it("says where each agent connected is listed, a link to Settings › Sign-ins", () => {
+    render(<ConnectAgents signIn={false} />);
+    expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === T.about)).toBeDefined();
+    expect(screen.getByRole("link", { name: "Settings › Sign-ins" }).getAttribute("href")).toBe("#/settings/sign-ins");
+  });
+
   // Every line to run has its own Copy (#99): the commands are what a person types, and copying them is the job.
   it("copies each line to run on its own", async () => {
     server({ [METADATA]: served });
@@ -86,7 +93,7 @@ describe("Connect an agent", () => {
     await panel().findByLabelText(T.address);
     const text = screen.getByRole("region", { name: T.title }).textContent ?? "";
     for (const laptop of ["claude mcp add", "codex mcp add", "managedMcpServers", "managed-mcp.json", "mcpServers"]) expect(text).not.toContain(laptop);
-    expect(panel().queryAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([CONNECTOR_DOCS]);
+    expect(panel().queryAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["#/settings/sign-ins", CONNECTOR_DOCS]); // Sign-ins is the line under the heading's (big move C)
   });
 
   it("says why there is no address on a host that serves none, and keeps the laptop's steps", async () => {

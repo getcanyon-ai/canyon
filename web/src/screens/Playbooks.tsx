@@ -12,7 +12,7 @@ import { Markdown } from "../ui/Markdown";
 import { lineDiff } from "./lineDiff";
 import { skillOf } from "./skillFile";
 
-const H3 = "mt-6 text-base font-semibold";
+const H2 = "mt-6 text-lg font-semibold";
 const FIELD = "rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 const NAME_MAX = 80;
@@ -55,7 +55,7 @@ export function Playbooks() {
   };
   return (
     <section aria-label="Playbooks">
-      <h3 className={H3}>Playbooks</h3>
+      <h2 className={H2}>Playbooks</h2>
       <p className="mt-1 text-md text-text-dim">{S.playbooksIntro}</p>
       {/* What the two kinds are, before anything about the counts (#118). */}
       <ul className="mt-1.5 grid gap-0.5 text-md text-text-dim">

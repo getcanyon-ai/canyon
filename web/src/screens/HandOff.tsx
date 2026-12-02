@@ -259,7 +259,7 @@ export function HandOff({ read, record, admin, adopt, reload, toFrontDoor }: {
 
   return (
     <section aria-labelledby="run-where">
-      <h2 id="run-where" ref={heading} tabIndex={-1} className="text-base font-semibold">{S.runWhere}</h2>
+      <h2 id="run-where" ref={heading} tabIndex={-1} className="text-lg font-semibold">{S.runWhere}</h2>
       {failure !== null && <p className="text-base text-critical">{failure}</p>}
       {!admin && <p className={NOTE}>{S.runAdmin}</p>}
       {admin ? (

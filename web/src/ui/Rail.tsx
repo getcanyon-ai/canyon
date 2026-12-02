@@ -24,6 +24,7 @@ const VIEWS = [
   ["fleet", "Fleet"],
   ["guardrails", "Guardrails"],
   ["audit", "Audit"],
+  ["connect", "Connect an agent"], // every role's (big move C)
   ["settings", "Settings"],
 ] as const;
 
@@ -77,11 +78,6 @@ export function Rail({ current }: { current: (typeof VIEWS)[number][0] }) {
                 {AUTH.role[viewer.role]} · <button type="button" className="-my-2 py-2 text-link hover:underline max-[860px]:-my-3 max-[860px]:py-3" onClick={() => { setUnsigned(false); signOut().catch(() => setUnsigned(true)); }}>{AUTH.signOut}</button>
               </span>
               {unsigned && <span role="alert" className="text-sm text-critical">{AUTH.signOutFailed}</span>}
-              {viewer.github_logins.length > 0 ? (
-                <span className="truncate text-sm text-text-faint">{AUTH.githubLinked.replace("<logins>", viewer.github_logins.join(", "))}</span>
-              ) : viewer.github_link && (
-                <a href="/api/v1/github/link" className="-my-2 py-2 text-sm text-link no-underline hover:underline max-[860px]:-my-3 max-[860px]:py-3">{AUTH.githubLink}</a>
-              )}
             </div>
           </div>
         )}

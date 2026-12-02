@@ -44,7 +44,7 @@ function Stage({ cell, name, link }: { cell: Cell; name: string; link?: "dashed"
 export function Versions({ rows }: { rows: Version[] }) {
   return (
     <section aria-label="Versions on their way" className="grid gap-3">
-      <h2 className="text-base font-semibold">Versions on their way</h2>
+      <h2 className="text-lg font-semibold">Versions on their way</h2>
       <div role="table" aria-label="Versions" className="overflow-hidden rounded-[10px] border border-border bg-surface">
         <div role="row" className="grid grid-cols-[170px_repeat(4,minmax(0,1fr))] gap-3 bg-surface-2 px-4 py-2.5 text-sm font-semibold text-text-faint max-[860px]:hidden">
           <span role="columnheader">Version</span>

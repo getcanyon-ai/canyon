@@ -215,3 +215,20 @@ describe("the parts", () => {
     expect(playbookSlugOf("a".repeat(39) + " b c")).toBe("a".repeat(39));
   });
 });
+
+// Every member reads the org's playbooks (design/PERMISSIONS.md, Playbooks): the list, and each one's newest text in a
+// fold, Read; never Edit, History, Remove, New or Import, which are an admin's (wave 2).
+describe("a member's Playbooks", () => {
+  it("lists the playbooks and reads one, with nothing to change", async () => {
+    const sent = server(routes);
+    render(<Playbooks admin={false} />);
+    const one = await card(service.name);
+    expect(one.queryByRole("button", { name: `Edit ${service.name}` })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New playbook" })).toBeNull();
+    expect(screen.queryByRole("button", { name: S.playbookImport })).toBeNull();
+    fireEvent.click(one.getByText(S.playbookRead));
+    await waitFor(() => expect(sent()).toContain(`GET ${AT}/${service.slug}`));
+    expect(await one.findByText(golden.playbook.playbook.body.split("\n").find((line) => line.trim() !== "" && !line.startsWith("#"))!.trim(), { exact: false })).toBeDefined();
+    expect(sent().filter((call) => !call.startsWith("GET "))).toEqual([]);
+  });
+});

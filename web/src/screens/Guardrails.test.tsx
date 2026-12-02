@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignSystemRow, Manifest, Preferences, SetupAnswer, SetupMessage } from "../api";
+import { S } from "../strings";
 import { Guardrails } from "./Guardrails";
 import { handed } from "./SkillSection";
 
@@ -450,19 +451,26 @@ describe("the guardrails screen", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("Your message"));
   });
 
-  // Guardrails is an admin's screen (design/specs/screens.md, A4b): a member who opens it is told so and
-  // sent back, and shown nothing of the form, read-only or otherwise.
-  it("a member is shown the admins-only page, never the form", async () => {
-    server({ ...reads, [`GET ${PREFERENCES}`]: { body: golden.preferences_member } });
+  // Every member reads Guardrails, read-only (design/PERMISSIONS.md; wave 2): the four tabs, who changes it, and on Agent
+  // instructions the text agents read, the stacks and the design system as words, with no chat and nothing to change.
+  it("a member reads Guardrails read-only, and is told who changes it", async () => {
+    window.location.hash = "#/guardrails/instructions";
+    const sent = server({ ...reads, [`GET ${PREFERENCES}`]: { body: { ...golden.preferences_member, stacks: golden.preferences.stacks, design_system: golden.preferences.design_system } } });
     render(<Guardrails />);
-    expect(await screen.findByText("Only an admin can open Guardrails.")).toBeDefined();
-    expect(screen.getByRole("heading", { level: 1, name: "Guardrails" })).toBeDefined();
-    expect(screen.getByText("What an app must pass is on that app's page.")).toBeDefined();
-    expect(screen.getByRole("link", { name: "Back to the fleet" }).getAttribute("href")).toBe("#/fleet");
-    expect(screen.queryByRole("navigation", { name: "Guardrails" })).toBeNull();
-    const page = within(screen.getByRole("main"));
-    expect(page.queryAllByRole("region")).toHaveLength(0);
-    expect(page.queryAllByRole("button")).toHaveLength(0);
+    expect(await screen.findByText(S.guardrailsAdmin)).toBeDefined();
+    expect(screen.queryByText("Only an admin can open Guardrails.")).toBeNull();
+    expect(within(screen.getByRole("navigation", { name: "Guardrails" })).getAllByRole("link")).toHaveLength(4);
+    const stacks = region("Stacks to build with");
+    expect(stacks.getByText(golden.preferences.stacks[0]!.language)).toBeDefined();
+    expect(stacks.queryAllByRole("textbox")).toHaveLength(0);
+    expect(stacks.queryByRole("button", { name: "Add a stack" })).toBeNull();
+    const design = region("Design system");
+    expect(design.getByText(`${golden.preferences.design_system!.name} · ${golden.preferences.design_system!.namespace}`)).toBeDefined();
+    expect(design.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Set up with Canyon" })).toBeNull();
+    expect(sent().filter((call) => !call.startsWith("GET "))).toEqual([]);
+    expect(sent().some((call) => call.startsWith(`GET ${SYSTEMS}`))).toBe(false); // the registry is the admin's picker's
+    window.location.hash = "";
   });
 
 

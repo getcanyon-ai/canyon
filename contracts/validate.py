@@ -1132,6 +1132,10 @@ def seam3_fast_fleet():
             errors.append(f"fleet: {name}.json: needs_kinds is {doc['needs_kinds']}, but its rows carry {counted}")
         names = [a["name"].lower() for a in doc["apps"]]
         for a in doc["apps"]:
+            if "last_run" not in a:  # a reduced row says nothing of other apps' names (routes.md, the fleet read)
+                if "name_shared" in a:
+                    errors.append(f"fleet: {name}.json: {a['id']} is reduced and says name_shared")
+                continue
             if a["name_shared"] != (names.count(a["name"].lower()) > 1):
                 errors.append(f"fleet: {name}.json: {a['id']}'s name_shared is {a['name_shared']}, but {names.count(a['name'].lower())} rows carry its name")
     sections = load(CONTRACTS / "testdata" / "fleet" / "sections.json")
@@ -1150,6 +1154,8 @@ def seam3_fast_fleet():
     page = load(CONTRACTS / "testdata" / "fleet" / "page.json")
     row0 = page["apps"][0]
     paged = {**page, "apps": [], "page": None, "next": None}
+    member = load(CONTRACTS / "testdata" / "fleet" / "member.json")
+    reduced0 = next(a for a in member["apps"] if "last_run" not in a)
     four = [{"group": g, "total": 0, "apps": []} for g in STATUS_GROUPS]
     for name, probe, ok in (("needs_kinds counting a kind", {**page, "needs_kinds": {"secret": 2}}, True),
                             ("needs_kinds naming a kind routes.md does not", {**page, "needs_kinds": {"stuck": 1}}, False),
@@ -1157,6 +1163,7 @@ def seam3_fast_fleet():
                             ("a read with no needs_kinds", {k: v for k, v in page.items() if k != "needs_kinds"}, False),
                             ("a row saying nothing of its name", {**page, "apps": [{k: v for k, v in row0.items() if k != "name_shared"}]}, False),
                             ("a row whose name another carries", {**page, "apps": [{**row0, "name_shared": True}]}, True),
+                            ("a member's reduced row saying name_shared", {**member, "apps": [{**reduced0, "name_shared": False}]}, False),
                             ("a read of the four sections", {**paged, "sections": four}, True),
                             ("sections with a page of their own", {**page, "sections": four}, False),
                             ("a section routes.md doesn't name", {**paged, "sections": [*four, {"group": "stuck", "total": 0, "apps": []}]}, False),

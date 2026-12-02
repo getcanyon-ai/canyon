@@ -246,12 +246,11 @@
       "if": { "required": ["gate_state"] }, "then": { "$ref": "#/definitions/teamApp" }, "else": { "$ref": "#/definitions/responderReduced" }
     },
     "responderReduced": {
-      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "name_shared"],
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable"],
       "if": { "properties": { "access": { "properties": { "level": { "const": "viewer" } } } } },
       "then": { "required": ["envs"] },
       "else": { "properties": { "envs": { "properties": { "preview": false } } } },
       "properties": {
-        "name_shared": { "description": "Added 2026-12-02 (D): whether another app the caller sees carries the same name, compared case-insensitively (routes.md, the fleet read).", "type": "boolean" },
         "envs": {
           "type": "object", "additionalProperties": false,
           "properties": { "preview": { "$ref": "#/definitions/viewerEnv" }, "prod": { "$ref": "#/definitions/viewerEnv" } }
@@ -292,12 +291,11 @@
     },
     "reducedApp": {
       "description": "Below contributor: the seven fields and nothing else, but a viewer's adds envs, the app's live addresses (routes.md, the project read); none carries no envs.",
-      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "name_shared"],
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable"],
       "if": { "properties": { "access": { "properties": { "level": { "const": "viewer" } } } } },
       "then": { "required": ["envs"] },
       "else": { "not": { "required": ["envs"] } },
       "properties": {
-        "name_shared": { "description": "Added 2026-12-02 (D): whether another app the caller sees carries the same name, compared case-insensitively (routes.md, the fleet read).", "type": "boolean" },
         "envs": {
           "type": "object", "additionalProperties": false,
           "properties": { "preview": { "$ref": "#/definitions/viewerEnv" }, "prod": { "$ref": "#/definitions/viewerEnv" } }

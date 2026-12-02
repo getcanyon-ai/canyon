@@ -72,10 +72,12 @@ for (const [width, height] of WINDOWS) {
       const opener = page.getByRole("button", { name: /^Rename/ });
       await expect(opener).toBeVisible();
       await page.evaluate(() => scrollTo(0, 60));
-      const button = (await opener.boundingBox())!;
+      // where each is on the page, never in the window: clicking scrolls a button that is off screen into it first
+      const onPage = async (at: Locator) => (await at.boundingBox())!.y + await page.evaluate(() => scrollY);
+      const button = await onPage(opener);
       await opener.click();
-      const box = (await page.getByRole("region", { name: "Rename this app" }).boundingBox())!;
-      expect(Math.abs(box.y - button.y), "from where its button was to it").toBeLessThanOrEqual(30);
+      const box = await onPage(page.getByRole("region", { name: "Rename this app" }));
+      expect(Math.abs(box - button), "from where its button was to it").toBeLessThanOrEqual(30);
       await opensOnScreen(page, page.getByRole("region", { name: "Rename this app" }));
     });
 

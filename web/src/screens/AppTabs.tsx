@@ -60,7 +60,7 @@ export function ReviewSummary({ id, pinned, titled, lines, verdict }: { id: stri
   if (titled === null) return null;
   return (
     <section aria-label={S.reviewSummary} className="grid gap-1.5">
-      <h2 className="text-base font-semibold">
+      <h2 className="text-lg font-semibold">
         {`Review of ${titled}`}
         {verdict !== null && <span className="ml-2 text-md font-regular text-text-faint">{verdict}</span>}
       </h2>
@@ -95,7 +95,7 @@ export function RecentActivity({ id, after }: { id: string; after: string }) {
   if (rows === null || rows.key !== key || rows.events.length === 0) return null;
   return (
     <section aria-label={S.recentActivity} className="grid gap-1.5">
-      <h2 className="text-base font-semibold">{S.recentActivity}</h2>
+      <h2 className="text-lg font-semibold">{S.recentActivity}</h2>
       <ul className="grid gap-1 text-md">
         {rows.events.map((event) => (
           <li key={event.id} className="flex flex-wrap items-baseline gap-x-1.5 text-text-dim">
@@ -119,6 +119,9 @@ export function AppSettings({ id, project, live, changed }: { id: string; projec
   const rename = useRef<HTMLButtonElement>(null);
   const remove = useRef<HTMLButtonElement>(null);
   const back = useRef<"rename" | "delete" | null>(null);
+  // Rename's panel takes its button's place, and comes into view there once, as it opens.
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (renaming) panel.current?.scrollIntoView?.({ block: "nearest" }); }, [renaming]);
   useEffect(() => {
     if (back.current === "rename" && !renaming) rename.current?.focus();
     if (back.current === "delete" && !deleting) remove.current?.focus();
@@ -128,18 +131,18 @@ export function AppSettings({ id, project, live, changed }: { id: string; projec
     <>
       {project.repository !== undefined && (
         <section aria-label={S.settingsSource} className="grid gap-2">
-          <h2 className="text-base font-semibold">{S.settingsSource}</h2>
+          <h2 className="text-lg font-semibold">{S.settingsSource}</h2>
           <AppSource id={id} link={project.repository} autoDeploy={project.auto_deploy ?? false} owner={project.access.level === "owner"} team changed={() => void changed()} />
         </section>
       )}
       <section aria-label={RENAME.title} className="grid gap-2">
-        <h2 className="text-base font-semibold">{RENAME.title}</h2>
+        <h2 className="text-lg font-semibold">{RENAME.title}</h2>
         {renaming
-          ? <div className="max-w-[420px]" onKeyDown={(event) => { if (event.key === "Escape") { back.current = "rename"; setRenaming(false); } }}><RenameApp id={id} name={project.name} done={async () => { await changed(); back.current = "rename"; setRenaming(false); }} cancel={() => { back.current = "rename"; setRenaming(false); }} /></div>
+          ? <div ref={panel} className="max-w-[420px]" onKeyDown={(event) => { if (event.key === "Escape") { back.current = "rename"; setRenaming(false); } }}><RenameApp id={id} name={project.name} done={async () => { await changed(); back.current = "rename"; setRenaming(false); }} cancel={() => { back.current = "rename"; setRenaming(false); }} /></div>
           : <div><Button ref={rename} size="sm" onClick={() => setRenaming(true)}>{RENAME.title}</Button></div>}
       </section>
       <section aria-label={TEARDOWN.deleteTitle} className="grid gap-2">
-        <h2 className="text-base font-semibold">{TEARDOWN.deleteTitle}</h2>
+        <h2 className="text-lg font-semibold">{TEARDOWN.deleteTitle}</h2>
         <div><Button ref={remove} size="sm" variant="secondary" onClick={() => setDeleting(true)}>{TEARDOWN.deleteTitle}</Button></div>
         {deleting && <Modal label={TEARDOWN.deleteButton.replace("<app>", () => project.name)} close={() => { back.current = "delete"; setDeleting(false); }}><DeleteApp id={id} name={project.name} live={live} cancel={() => { back.current = "delete"; setDeleting(false); }} /></Modal>}
       </section>

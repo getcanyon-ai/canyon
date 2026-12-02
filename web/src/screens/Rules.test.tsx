@@ -124,7 +124,7 @@ describe("Guardrails › Rules", () => {
     expect(screen.getByText(`Becomes ${WORD[scheduled.scheduled!.state]} on ${when}`)).toBeDefined();
     // D16: no save bar, and no question before a control is used.
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
   });
 
   // Before production starts far below the fold (#118): a line under the tabs links both gates, each with how many rules it
@@ -172,7 +172,7 @@ describe("Guardrails › Rules", () => {
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));
     await waitFor(() => expect(applied(sent)).toEqual([`PUT ${RULE}?apply=true ${JSON.stringify(golden.apply.request)}`]));
     expect(await row("Before preview", rule.name).findByText("Saved.")).toBeDefined();
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
     expect(shown("Before preview", rule.name)).toBe(golden.apply.response.policy.state);
     choose("Before preview", rule.name, rule.state);
     expect(row("Before preview", rule.name).queryByText("Saved.")).toBeNull(); // a new change is not saved yet
@@ -219,7 +219,7 @@ describe("Guardrails › Rules", () => {
     await asking("Before preview", rule.name, rule.name);
     choose("Before preview", loose.name, "off");
     await asking("Before preview", loose.name, loose.name);
-    expect(screen.getAllByRole("group")).toHaveLength(1);
+    expect(screen.getAllByRole("group", { name: /^Change "/ })).toHaveLength(1);
     expect(shown("Before preview", rule.name)).toBe(rule.state);
     expect(applied(sent)).toHaveLength(0);
   });
@@ -234,7 +234,7 @@ describe("Guardrails › Rules", () => {
       await ask.findByRole("button", { name: RULES.now });
       const before = sent().length;
       leave(ask);
-      expect(screen.queryByRole("group")).toBeNull();
+      expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
       expect(shown("Before preview", rule.name)).toBe(rule.state);
       expect(sent()).toHaveLength(before);
     }
@@ -247,7 +247,7 @@ describe("Guardrails › Rules", () => {
     choose("Before preview", rule.name, golden.preview.request.state);
     await asking("Before preview", rule.name, rule.name);
     choose("Before preview", rule.name, rule.state);
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
   });
 
   it("holds its yes back until the preview has answered", async () => {
@@ -280,7 +280,7 @@ describe("Guardrails › Rules", () => {
     choose("Before preview", rule.name, golden.preview.request.state);
     expect(await row("Before preview", rule.name).findByText(`${rule.name}: ${golden.member.message}`)).toBeDefined();
     expect(shown("Before preview", rule.name)).toBe(rule.state);
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
   });
 
   it("a preview that fails after Cancel brings nothing back", async () => {
@@ -293,7 +293,7 @@ describe("Guardrails › Rules", () => {
     fireEvent.click((await asking("Before preview", rule.name, rule.name)).getByRole("button", { name: "Cancel" }));
     answer({ status: 500, body: { error: "internal", message: "the preview failed" } });
     await new Promise((done) => setTimeout(done, 0));
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
     expect(screen.queryByText(/the preview failed/)).toBeNull();
   });
 
@@ -390,7 +390,7 @@ describe("Guardrails › Rules", () => {
     await asking("Before production", there(deps.name), deps.name);
     fireEvent.click(place(deps.name));
     expect(gate("Before production").queryByRole("region", { name: there(deps.name) })).toBeNull();
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
   });
 
   it("a refused placement takes it out again and says the server's sentence after the rule's name", async () => {
@@ -426,7 +426,7 @@ describe("Guardrails › Rules", () => {
     expect(await (await asking("Before production", there(placed.name), placed.name)).findByText(`"${placed.name}" comes out of before production. It stays ${WORD[placed.state]} before preview.`)).toBeDefined();
     expect(shown("Before production", there(placed.name))).toBe("off");
     fireEvent.click(place(placed.name));
-    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("group", { name: /^Change "/ })).toBeNull();
     expect(shown("Before production", there(placed.name))).toBe(placed.production);
     expect(previewed(sent, DEPS).filter((one) => one.includes('{"production"'))).toEqual([`PUT ${DEPS} ${JSON.stringify({ production: "off" })}`]);
   });
@@ -737,5 +737,37 @@ describe("a member's Rules", () => {
     expect(screen.queryByRole("button", { name: /^Try it on your apps/ })).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
     expect(sent().filter((one) => /^(PUT|POST|DELETE) /.test(one))).toEqual([]); // reads alone, no preview: a preview is the admin's PUT
+  });
+});
+
+// One row per risk (wave 2; contracts/routes.md, the policies row): a risk two rules share is one row, its title the
+// risk's, each rule under it with its own Dial and where its findings come from, and the line saying the stricter setting
+// wins; a rule that reads tools says which; the leftovers of tools whose results are mixed fold apart, closed.
+describe("Rules by risk", () => {
+  it("draws a shared risk once, each rule under it with its own Dial and its sources", async () => {
+    server(routes);
+    await drawn();
+    const secrets = within(gate("Before preview").getByRole("region", { name: RULES.risks.secrets }));
+    expect(secrets.getByText(RULES.stricter)).toBeDefined();
+    for (const [label, from] of [["No secrets in the code", "Gitleaks"], ["Gitleaks' findings", "Gitleaks"]]) {
+      const one = within(secrets.getByRole("region", { name: label }));
+      expect(one.getByRole("radiogroup", { name: label })).toBeDefined();
+      expect(one.getByText(RULES.from.replace("<sources>", from!))).toBeDefined();
+    }
+    const sql = within(gate("Before preview").getByRole("region", { name: RULES.risks.sql }));
+    expect(sql.getByText(RULES.from.replace("<sources>", "Opengrep"))).toBeDefined();
+    expect(sql.getByText(RULES.from.replace("<sources>", RULES.ai))).toBeDefined();
+    expect(within(gate("Before preview").getByRole("region", { name: RULES.risks.injection })).getByText(RULES.from.replace("<sources>", "Opengrep and ESLint"))).toBeDefined();
+    expect(row("Before preview", "No known-vulnerable dependencies").getByText(RULES.from.replace("<sources>", "Trivy"))).toBeDefined();
+    expect(row("Before preview", "Every route needs sign-in").getByText(RULES.from.replace("<sources>", RULES.ai))).toBeDefined();
+  });
+
+  it("folds the leftovers of tools with mixed results, closed, after the risks", async () => {
+    server(routes);
+    await drawn();
+    const fold = gate("Before preview").getByText(`${RULES.otherScanners} (3)`).closest("details")!;
+    expect(fold.open).toBe(false);
+    for (const label of ["Trivy's findings", "Opengrep's findings", "ESLint's findings"]) expect(within(fold).getByRole("region", { name: label })).toBeDefined();
+    expect(within(fold).queryByRole("region", { name: "Gitleaks' findings" })).toBeNull(); // in its risk's row
   });
 });

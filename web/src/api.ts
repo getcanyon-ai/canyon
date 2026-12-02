@@ -217,6 +217,9 @@ export interface Policy {
   id: string; name: string; state: PolicyState; production?: PolicyState; grace_days?: number; scheduled?: { state: PolicyState; effective_at: string };
   scheduled_production?: { state: PolicyState; effective_at: string };
   set_by?: Actor; set_at?: string; run?: boolean; settings?: ToolSettings; additions?: Addition[];
+  // Display only (contracts/routes.md, the policies row): the risk the rule shares with another, and the tools whose
+  // results it reads (ai for Canyon's AI review).
+  risk?: "secrets" | "sql" | "injection" | "iac"; sources?: string[];
 }
 export interface Blocked { project: string; findings: number }
 // A preview's answer: the apps a target of blocking would hold and, before preview at blocking, the apps whose latest

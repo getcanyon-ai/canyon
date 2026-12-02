@@ -1507,6 +1507,18 @@ export const SETUP = {
 // Guardrails › Rules (#277): a rule's change asks first under the rule, saying what it would keep from production today
 // (D16), in place of the save bars Policies and Pipeline had. `<rule>` is the rule's name.
 export const RULES = {
+  // One row per risk (wave 2; contracts/routes.md, the policies row): a risk two rules share, each rule under it with
+  // its own Dial, where each one's findings come from, and the leftovers of tools with mixed results, folded.
+  risks: {
+    secrets: "Secrets in the code",
+    sql: "Hand-built SQL from user input",
+    injection: "User input reaching commands, files, pages or URLs",
+    iac: "Infrastructure config that fails its benchmark checks",
+  },
+  stricter: "Two checks cover this. The stricter setting wins.",
+  from: "From <sources>",
+  ai: "Canyon's AI review",
+  otherScanners: "Other findings from each scanner",
   // design.org-system's line to a member while no default design system is picked (wave 2): the admin's carries the link.
   designMember: "Checks nothing until an admin picks a default design system.",
   ask: "Change \"<rule>\"?",

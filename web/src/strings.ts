@@ -360,6 +360,8 @@ export const S = {
   aiOn: "AI review is on: a model is set up on this Canyon.",
   aiOff: "AI review is off: no model is set up on this Canyon. Scanners still run.",
   frontDoorAdmin: "Only an admin can change how people reach apps.",
+  // The refusal on General, People and above Hosting's sections, before the admins (#415).
+  settingsAdmin: "Only an admin can change these settings.",
   frontDoorSetBy: "Set by <who>, <ago>",
   // Guardrails › Scanners: a scanner's data a day before it turns stale, or once it has (D5; #2743).
   scannerStaleSoon: "<data> goes stale in <left>, and reviews can't check with <tool> after that. Canyon couldn't refresh it: its logs say why.",
@@ -420,10 +422,10 @@ export const S = {
   // sets for a destination to apps' calls, an admin's to turn, off until then.
   routes: "Credentials",
   routesOff: "Off",
-  routesOffNote: "Canyon adds no credential to apps' calls, and no one can set one.",
+  routesOffNote: "Credentials are off. An admin can turn them on.",
   routesOn: "On",
   routesAdd: "Add credentials to apps' calls",
-  routesOnNote: "Canyon adds the credential an app's team sets for a destination to the app's calls there, so the app never holds it. To add it, Canyon decrypts calls to that destination alone, so each app trusts Canyon's certificate from its next deploy or promotion.",
+  routesOnNote: "Canyon adds the credential an app's team sets for a destination to the app's calls there, so the app never holds it. To add it, Canyon decrypts the app's calls to that destination, and no other. Apps trust Canyon's certificate from their next deploy or promotion.",
   routesTurningOff: "Canyon stops adding credentials at once, so calls that need one will fail. Apps keep trusting its certificate until their next deploy or promotion.",
   routesUnread: "Canyon couldn't read whether it adds credentials. Reload the page to try again.",
   // The question before turning credentials on or off (D16), and its answers.
@@ -614,7 +616,7 @@ export const S = {
   reachesNodeHow: "How your cluster admin closes this",
   handOffNeeds: "To hand apps off to your platform, Canyon's server still needs:",
   gateway: "Your sign-in proxy signs people in",
-  gatewayNote: "Canyon checks who your gateway says it signed in: a standard OIDC ID token, or the token an AWS load balancer signs.",
+  gatewayNote: "Canyon trusts the identity your sign-in proxy passes on: a standard OIDC ID token, or the token an AWS load balancer signs.",
   proxy: "Canyon signs people in",
   proxyNote: "A sign-in proxy runs beside each app, against your sign-in provider.",
   callbacks: "Your sign-in provider must accept every app's sign-in address in both environments, https://<address>/oauth2/callback: one entry per app and environment, or a wildcard where your provider allows it.",
@@ -797,7 +799,7 @@ export const S = {
   needsNoneOneYours: "Your one app passed its latest review.",
   needsNoneAllYours: "All <n> of your apps passed their latest review.",
   needUnknown: "Something here needs a person.",
-  needAdmins: "Admins: <admins>.",
+  needAdmins: "Canyon's admins: <admins>.",
   needHeld: "<app>'s production is held.",
   needHeldWho: "An admin, or a security responder who isn't on its team, can lift it.",
   needDown: "<app> is down in <env>.",
@@ -1110,7 +1112,7 @@ export const CONSENT = {
 
 // Settings › Sign-ins, the sessions list (Settings › Agents until big move C).
 export const SESSIONS = {
-  title: "Signed in now",
+  title: "Sign-ins", // the region's name: the page's own heading says it (#415)
   line: "Where you're signed in. Admins see everyone's.",
   person: "Person",
   how: "How",
@@ -1237,7 +1239,6 @@ export const PATCHING = {
   earlierTools: "Earlier build tools, planned <date>",
   theseLibraries: "these system libraries",
   theseTools: "these build tools",
-  imageHex: "Image <hex>",
   paused: "Canyon paused patching with <image>: <n> apps reverted after the patch.",
   pausedOne: "Canyon paused patching with <image>: 1 app reverted after the patch.",
   stalled: "Canyon is holding the next wave of patches with <image>: <app> reverted after the patch.",
@@ -1410,7 +1411,7 @@ export const GET_STARTED = {
     connect_agent: "Connect your coding agent",
     first_app: "Deploy a first app",
     rules: "Check your rules",
-    notifications: "Choose where Canyon posts",
+    notifications: "Choose where Canyon sends alerts",
     github: "Connect GitHub",
     responders: "Name security responders",
     cli: "Install the CLI and sign in",
@@ -1422,7 +1423,7 @@ export const GET_STARTED = {
   aiReviewWho: "Whoever runs Canyon sets a model on the server.",
   aiReviewDocs: "How to set a model",
   rulesFine: "These are fine",
-  dismiss: "Dismiss",
+  dismiss: "Hide this checklist",
   showAgain: "Show it again",
 } as const;
 
@@ -1438,14 +1439,14 @@ export const CONNECT = {
   askCloud: "Then push the app to GitHub and ask the agent: Deploy this repository to Canyon.",
   laptopNote: "The last step sets up every coding agent on your machine: Canyon's skill, your org's rules at each session start, and Canyon's tools. They load the next time each agent starts.",
   cloud: "In the cloud",
-  cloudNote: "For agents that run on their vendor's machines. They review and deploy what you've pushed to GitHub. On a laptop, use the CLI above: one way per agent.",
+  cloudNote: "For agents that run on their vendor's machines. They review and deploy what you've pushed to GitHub. On a laptop, use the CLI above instead. Connect each agent one way only.",
   address: "Canyon's address for agents",
   addressNote: "The first time an agent uses it, Canyon opens in your browser and asks you to allow it.",
   copy: "Copy",
   copied: "Address copied",
   noAddress: "Agents can't connect to this Canyon by its address, because it isn't served over https. Use the CLI above.",
   claudeWeb: "Claude Code on the web",
-  claudeWebHow: "Add this address as a custom connector in claude.ai. On Team and Enterprise plans, an owner of your claude.ai organization adds it once, and each person connects it. The connector also shows up in Claude Code on laptops, where the server canyon skill install set up stays the one to use.",
+  claudeWebHow: "Add this address as a custom connector in claude.ai. On Team and Enterprise plans, an owner of your claude.ai organization adds it once, and each person connects it. Claude Code on a laptop also lists this connector. Keep using the one canyon skill install set up.",
   claudeDocs: "Anthropic's connector docs",
   cursorCloud: "Cursor's cloud agents",
   cursorCloudHow: "A team admin adds this address as a team MCP server in Cursor's dashboard, under Plugins & MCPs.",

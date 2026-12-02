@@ -61,17 +61,15 @@ func (a *app) startedOf(ctx context.Context, q querier) (startRead, error) {
 			startStep{"notifications", channel}, startStep{"github", github}, startStep{"responders", len(o.responders) > 0 || o.responderClaim != ""})
 		return out, nil
 	}
-	team, err := teamApps(ctx, q)
-	if err != nil {
-		return out, err
-	}
+	// Each step by what the caller did, never their team (#415): a run arrives only from the CLI or an agent, so any run
+	// of theirs sets up their agents; a promotion of theirs is on production's row or, once moved on from, its history.
 	var cli, agents, deploy, prod, share bool
-	err = q.QueryRow(ctx, `SELECT `+signedInBy("$2")+`,
-		`+signedInBy("$3")+` OR EXISTS (SELECT 1 FROM runs WHERE started_by_subject = $1 AND (harness IS NOT NULL OR transport IS NOT NULL)),
-		EXISTS (SELECT 1 FROM runs WHERE kind = 'gate' AND project_id = ANY($4::text[])),
-		EXISTS (SELECT 1 FROM deploys WHERE env = 'prod' AND project_id = ANY($4::text[])),
-		EXISTS (SELECT 1 FROM project_access WHERE granted_by_kind = 'person' AND granted_by_subject = $1 AND NOT (kind = 'email' AND (subject = $1 OR grantee = lower($5))))`,
-		me, []string{"device"}, []string{"oauth"}, team, addressOf(ctx)).Scan(&cli, &agents, &deploy, &prod, &share)
+	err := q.QueryRow(ctx, `SELECT `+signedInBy("$2")+`,
+		`+signedInBy("$3")+` OR EXISTS (SELECT 1 FROM runs WHERE started_by_subject = $1),
+		EXISTS (SELECT 1 FROM runs WHERE kind = 'gate' AND started_by_subject = $1),
+		EXISTS (SELECT 1 FROM deploys WHERE env = 'prod' AND promoted_by_subject = $1) OR EXISTS (SELECT 1 FROM deploy_history WHERE promoted_by_subject = $1),
+		EXISTS (SELECT 1 FROM project_access WHERE granted_by_kind = 'person' AND granted_by_subject = $1 AND NOT (kind = 'email' AND (subject = $1 OR grantee = lower($4))))`,
+		me, []string{"device"}, []string{"oauth"}, addressOf(ctx)).Scan(&cli, &agents, &deploy, &prod, &share)
 	out.Steps = []startStep{{"cli", cli}, {"agents", agents}, {"deploy", deploy}, {"production", prod}, {"share", share}}
 	return out, err
 }

@@ -14,16 +14,6 @@ const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many.replace("<n>", String(n)));
 
-// An image by its 12 hex (#2582), the whole reference folded under it for whoever asks.
-function Reference({ label, image }: { label: string; image: string }) {
-  return (
-    <details>
-      <summary className="cursor-pointer font-mono text-sm text-text">{label}</summary>
-      <p className="font-mono text-sm break-all text-text-dim">{image}</p>
-    </details>
-  );
-}
-
 // What an identity has left to do (contracts/routes.md, the identities row): its apps planned, patched in preview or
 // asked. The fleet approval decides only patch approvals, filed once a preview's watch passed, so an identity with none
 // of these left — nothing to patch, every app patched, reverted or held, or paused — gives it nothing to decide.
@@ -85,9 +75,8 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
   const plan = identities?.plan ?? null;
   const beside = plan !== null && plan.why === undefined && identities!.identities.some((identity) => identity.id === plan.identity && shown(identity)) ? plan.identity : null;
   return (
-    <section aria-labelledby="patching" className="mt-2">
-      <h2 id="patching" className="text-lg font-semibold">{PATCHING.title}</h2>
-      <fieldset className="mt-2">
+    <section aria-label={PATCHING.title}>
+      <fieldset>
         <legend className="sr-only">{PATCHING.title}</legend>
         {([["off", PATCHING.off], ["ask", PATCHING.ask]] as const).filter(offered(record.patching)).map(([value, word]) => (
           <label key={value} className="mt-1 flex items-center gap-2 text-base">
@@ -210,8 +199,8 @@ function IdentityCard({ identity, newest, plan, off, reload }: { identity: Ident
   const wave = left(identity) > 0 ? PATCHING.wave[identity.wave] ?? "" : "";
   return (
     <div className={CARD} aria-label={title} role="group">
-      <p className="text-base font-medium">{title}</p>
-      <Reference label={PATCHING.imageHex.replace("<hex>", () => hex12(identity.id))} image={identity.builder ?? identity.run_image} />
+      {/* Its 12 hex on hover alone (#415): the name already says when it was planned. */}
+      <p className="text-base font-medium" title={hex12(identity.id)}>{title}</p>
       <p className={NOTE}>{counts.length === 0 ? (identity.kind === "rebuild" ? PATCHING.noRebuildApps : PATCHING.noApps) : [wave, ...counts].filter(Boolean).join(" · ")}</p>
       {identity.paused !== undefined && (
         <Callout className="mt-1">{plural(reverted, PATCHING.pausedOne, PATCHING.paused).replace("<image>", () => image)}</Callout>

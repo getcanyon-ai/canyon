@@ -13,7 +13,7 @@ import { Rail, RailContext } from "../ui/Rail";
 import { GitHubSettings } from "./GitHub";
 import { IntegrationsSettings } from "./Integrations";
 import { HandOff } from "./HandOff";
-import { AdminOnly, adminsLine, isAdmin, OrganisationSettings, PeopleSettings, Sessions } from "./OrgSettings";
+import { AdminOnly, isAdmin, OrganisationSettings, PeopleSettings, Sessions } from "./OrgSettings";
 import { pendingLine } from "../ui/pending";
 import { Saved } from "../ui/Saved";
 import { useUnsaved } from "../ui/Unsaved";
@@ -98,6 +98,7 @@ type Page = (typeof GROUPS)[number][1][number][0];
 const ADMINS: readonly Page[] = ["notifications", "patching", "github", "licence", "telemetry"];
 const BETA: readonly Page[] = ["outbound", "patching"];
 const KEYS = GROUPS.flatMap(([, pages]) => pages.map(([key]) => key as Page)).sort((a, b) => b.length - a.length);
+const NAMES = Object.fromEntries(GROUPS.flatMap(([, pages]) => pages as readonly (readonly [Page, string])[])) as Record<Page, string>;
 const pageOf = (hash: string): Page => KEYS.find((key) => hash === `#/settings/${key}` || hash.startsWith(`#/settings/${key}?`) || hash.startsWith(`#/settings/${key}/`)) ?? "general";
 
 
@@ -156,6 +157,8 @@ export function Settings() {
           ))}
         </nav>
         <div className="grid min-w-0 content-start gap-4">
+        {/* Every page opens with its name as the column says it, Beta beside it where the column has it (#415). */}
+        <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-semibold">{NAMES[page]}{BETA.includes(page) && <>{" "}<Chip tone="beta">{S.beta}</Chip></>}</h2>
         {failure !== null && (
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base text-critical">{failure}</span>
@@ -182,7 +185,7 @@ export function Settings() {
         {page === "sign-ins" && auth !== null && (auth === "off" ? <p className={NOTE}>{S.signInOff}</p> : <Sessions admin={admin} />)}
         {page === "github-account" && auth !== null && (auth === "off" ? <p className={NOTE}>{S.signInOff}</p> : <GitHubAccount />)}
         {/* Hosting has an admin's line in each section: who the admins are is said once, above them (wave 1). */}
-        {page === "hosting" && !admin && record !== null && adminsLine(record) !== null && <p className={NOTE}>{adminsLine(record)}</p>}
+        {page === "hosting" && !admin && record !== null && <AdminOnly line={S.settingsAdmin} record={record} className={NOTE} />}
         {read !== null && record !== null && page === "hosting" && read.runtime === "kubernetes" && (
           <HandOff read={read} record={record} admin={admin} adopt={setRecord} reload={load} toFrontDoor={toFrontDoor} />
         )}

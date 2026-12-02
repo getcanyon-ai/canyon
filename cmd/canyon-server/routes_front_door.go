@@ -42,7 +42,7 @@ const (
 	httpsRequired         = "Canyon's address, CANYON_PUBLIC_URL, is not https, and the sign-in sidecar in your pods won't start without it. Set it to Canyon's https address and restart the server."
 	// Whether a grant to a person applies through the front door (design/PERMISSIONS.md, Grants; #2299).
 	grantsOtherIssuer = "People sign in at this front door through another issuer than Canyon's, so an app shared with a person won't let them in. Sharing with a group or with everyone still does."
-	grantsALB         = "An app shared with a person lets them in only if the load balancer signs people in through Canyon's own sign-in. Sharing with a group or with everyone works either way."
+	grantsALB         = "Sharing an app with one person works only when your load balancer signs people in through Canyon. Sharing with a group or with everyone works either way."
 	// Whether apps routed through Canyon reach the front door's sign-in: not one served through the cluster's own gateway (#2316).
 	egressGatewayNote = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody can sign in to them. Use another sign-in provider here, or turn off Through Canyon in Settings › Outbound calls."
 	discoveryNote     = "Canyon couldn't read your sign-in provider's discovery document yet and keeps trying every minute; until it does, apps whose outbound mode is allowlist can't sign people in."

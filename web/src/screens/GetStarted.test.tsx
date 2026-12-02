@@ -66,6 +66,8 @@ describe("Get started", () => {
   it("dismisses for the reader: Show it again on the page, Saved. and Undo on the card", async () => {
     const sent = host(golden.admin);
     page(true);
+    expect(G.dismiss).toBe("Hide this checklist"); // what it does, said (#415)
+    expect(G.steps.notifications).toBe("Choose where Canyon sends alerts");
     fireEvent.click(await screen.findByRole("button", { name: G.dismiss }));
     await waitFor(() => expect(sent).toEqual([{ dismissed: true }]));
     fireEvent.click(await screen.findByRole("button", { name: G.showAgain }));

@@ -376,12 +376,12 @@ What stays true here: on a host that has been onboarded, A0 is the first screen.
 settings live under **Settings** (amended 2026-10-02, redesign #1401, #1348; they were under
 Guardrails), as pages, each its own address, named for what a person comes to it for (renamed 2026-11-29, #277),
 under three headings in a column beside the page, a strip that scrolls sideways on a phone (amended 2026-12-01, big move
-C): **You** — **Sign-ins** (`#/settings/sign-ins`: *Signed in now*, the reader's sessions with Disconnect, everyone's
+C): **You** — **Sign-ins** (`#/settings/sign-ins`: the reader's sessions with Disconnect, everyone's
 to an admin) and **GitHub account** (`#/settings/github-account`: the accounts the reader linked, or why to link one and
 `Link GitHub account`, or that this Canyon has no GitHub to link; the rail's foot names none) —; **Organization** —
 General, People, **Database sessions** (`#/settings/database-sessions`, out of Hosting), Notifications, Outbound calls
 and Patching —; and **This Canyon** — Hosting, GitHub, Licence and Telemetry. A heading with no page for the reader
-isn't shown; bare `#/settings` opens General. Each section of typed values has its own Save (D16): **General** (`#/settings/general`, the name, and whether a
+isn't shown; bare `#/settings` opens General. Every page opens with its name as it reads in the column, at the same top, Beta beside it where the column has it (amended 2026-12-02, #415). Each section of typed values has its own Save (D16): **General** (`#/settings/general`, the name, and whether a
 model is set up for AI review), **People** (`#/settings/people`: who may sign in — to an admin a table of each person, their avatar, name, address, role and newest sign-in, `Add person` under it saving at once and each row on the list a menu whose `Remove` asks first (big move C) —
 who administers Canyon, the security responders — to an admin alone, since the read answers their
 keys to nobody else: `Security responders can stop any app's production and approve its blocking
@@ -418,7 +418,7 @@ platform identity, its system libraries image, wave and apps — paused, `Canyon
 reverted after the patch.` with **Resume** (also offered on a stalled one), and **Approve for every app**, which
 asks for a reason, then reads `Approved for every app by <name>, <date>: <reason>` (all D5's). Each card is
 `Newest system libraries` (exactly one) or `Earlier system libraries, planned <date>`, the same for build tools, and every button on
-it ends its accessible name with that; its image sits folded inside it as `Image <12 hex>` (#2582; getcanyon-ai/canyon#118). Its apps by
+it ends its accessible name with that; its image's 12 hex is in the name's title (amended 2026-12-02, #415: it was folded inside as `Image <12 hex>`; #2582; getcanyon-ai/canyon#118). Its apps by
 state include `turned down for production`, those whose team denied the patch, production still unpatched (#2601). An
 identity's work left is its apps `planned`, `patched_preview` and `asked`: its wave is said, and **Approve for every
 app** offered, only while it has some, since the fleet approval decides only patch approvals, filed once a
@@ -1136,7 +1136,7 @@ done by what the server holds, so a step done elsewhere is ticked here too. Its 
 the line under it the admin's or the member's, then `Get Canyon ready · <done> of <n>` or `Start deploying · <done> of
 <n>` over the required steps, and the optional ones under `Optional`. Each step is a link to where it is done, with a
 check and `Done` once it is; `Turn on AI review` is a line, not a link, with who turns it on and the docs a link away,
-since the dashboard can't. `These are fine` beside `Check your rules` (an admin's, the org's) and `Dismiss` (the
+since the dashboard can't. `These are fine` beside `Check your rules` (an admin's, the org's) and `Hide this checklist` (the
 reader's own) are choices (D16): each saves as it is made, says `Saved.` and offers `Undo`; once dismissed the page
 offers `Show it again`. The rail offers `Get started` above Fleet while the reader's required steps are not all done
 and they haven't dismissed it. The fleet shows the same checklist as a card (`GetStartedCard`), placed by the fleet.
@@ -1161,7 +1161,7 @@ is never offered for a laptop):
   step sets up every coding agent on your machine: Canyon's skill, your org's rules at each session start, and Canyon's
   tools. They load the next time each agent starts.` Every host shows them, sign-in on or off.
 - **`In the cloud`**: `For agents that run on their vendor's machines. They review and deploy what you've pushed to
-  GitHub. On a laptop, use the CLI above: one way per agent.` Then `Canyon's address for agents`, the protected-resource
+  GitHub. On a laptop, use the CLI above instead. Connect each agent one way only.` Then `Canyon's address for agents`, the protected-resource
   metadata's `resource`, exactly, read-only, with `Copy` (`Address copied`, or `Couldn't copy. The browser did not allow
   it.`), and `The first time an agent uses it, Canyon opens in your browser and asks you to allow it.` Then each cloud
   agent (design/specs/mcp.md §2.4):

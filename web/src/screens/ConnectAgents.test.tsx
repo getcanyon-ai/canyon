@@ -62,6 +62,8 @@ describe("Connect an agent", () => {
     expect(await panel().findByText(T.copied)).toBeDefined();
     expect(writeText).toHaveBeenCalledWith(ADDRESS);
     expect(term(T.claudeWeb).textContent).toBe(`${T.claudeWebHow} ${T.claudeDocs}${T.askCloud}`);
+    expect(T.claudeWebHow.endsWith(" Claude Code on a laptop also lists this connector. Keep using the one canyon skill install set up.")).toBe(true); // #415
+    expect(T.cloudNote.endsWith(" On a laptop, use the CLI above instead. Connect each agent one way only.")).toBe(true);
     expect(within(term(T.claudeWeb)).getByRole("link", { name: T.claudeDocs }).getAttribute("href")).toBe(CONNECTOR_DOCS);
     expect(within(term(T.claudeWeb)).getByRole("link", { name: T.claudeDocs }).className).toMatch(/\btext-link\b/); // drawn as a link, never as plain text
     expect(term(T.cursorCloud).textContent).toBe(`${T.cursorCloudHow}${T.askCloud}`);

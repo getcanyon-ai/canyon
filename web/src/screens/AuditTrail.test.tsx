@@ -263,6 +263,11 @@ describe("the audit screen", () => {
     const said = (stop: string) => { const one = what({ ...pages[0]!.events[0]!, action: "DELETE /api/v1/projects/{id}/envs/{env}", detail: { env: "prod", stop } }); return `${one.verb} ${one.rest ?? ""}`; };
     expect([said("stopped"), said("remove_sent"), said("nothing")]).toEqual(["Took production offline, keeping its data", "Asked your platform to take production offline, keeping its data", "Stopped the deploy to production; nothing ran there"]);
   });
+  // A sign-in says where it came from (#415): "Signed in in a browser" read twice.
+  it("says a sign-in from a browser or from the CLI", () => {
+    const said = (flow: string) => { const one = what({ ...pages[0]!.events[0]!, action: "sign in", detail: { flow } }); return `${one.verb} ${one.rest ?? ""}`; };
+    expect([said("browser"), said("device")]).toEqual(["Signed in from a browser", "Signed in from the CLI"]);
+  });
   it("each of them that can be preview's names its environment", () => {
     const either = ["DELETE /api/v1/projects/{id}/envs/{env}", "request undeploy", "send remove again", ...PLATFORM];
     for (const action of either) for (const [env, word] of [["prod", "production"], ["preview", "preview"]] as const) {

@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Age, age, ago as said, day, stamp } from "./Age";
+import { Age, age, ago as said, day, stamp, until } from "./Age";
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
@@ -18,6 +18,16 @@ describe("age", () => {
     expect(said(ago(29 * 86_400_000))).toBe("29 days ago");
     expect(said(ago(70 * 86_400_000))).toBe("2 months ago");
     expect(said(null)).toBe("—");
+  });
+
+  // An expiry says how long until it, in the same units (#415): Sign-ins' Expires column.
+  it("says a span to come as how long until it, never a negative one", () => {
+    expect(until(ago(-(11 * 3_600_000 + 60_000)))).toBe("in 11 hours");
+    expect(until(ago(-(86_400_000 + 60_000)))).toBe("in 1 day");
+    expect(until(ago(-(3 * 86_400_000 + 60_000)))).toBe("in 3 days");
+    expect(until(ago(-90_000))).toBe("in 1 minute");
+    expect(until(ago(60_000))).toBe("in 1 minute"); // already past: the least there is, as age clamps the future
+    expect(until(null)).toBe("—");
   });
 });
 

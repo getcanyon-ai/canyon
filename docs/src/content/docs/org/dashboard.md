@@ -13,12 +13,20 @@ becomes a bar across the top with a menu button.
 
 The fleet is the list of every app in your org.
 
-<a class="dark:sl-hidden" href="/screens/fleet-light.webp"><img src="/screens/fleet-light.webp" alt="The fleet of the demo org Meridian: four counts, a line saying to start with claims-portal, a Needs you list with a leaked secret, a blocked app, and an app never reviewed and with no owner, and claims-portal's details panel open beside the list." width="1056" loading="lazy"></a>
-<a class="light:sl-hidden" href="/screens/fleet-dark.webp"><img src="/screens/fleet-dark.webp" alt="The fleet of the demo org Meridian: four counts, a line saying to start with claims-portal, a Needs you list with a leaked secret, a blocked app, and an app never reviewed and with no owner, and claims-portal's details panel open beside the list." width="1056" loading="lazy"></a>
+<a class="dark:sl-hidden" href="/screens/fleet-light.webp"><img src="/screens/fleet-light.webp" alt="The fleet of the demo org Meridian: the health bar, a line saying to start with claims-portal, a Needs you list, the apps grouped by status, and claims-portal's peek open on the right." width="1056" loading="lazy"></a>
+<a class="light:sl-hidden" href="/screens/fleet-dark.webp"><img src="/screens/fleet-dark.webp" alt="The fleet of the demo org Meridian: the health bar, a line saying to start with claims-portal, a Needs you list, the apps grouped by status, and claims-portal's peek open on the right." width="1056" loading="lazy"></a>
 
 An admin's counts and lists cover the whole org; a member's cover their own apps. A member's fleet opens
-on "Your apps", the apps they own or work on, and "All apps" shows the rest of the org. Above the list,
-"Needs you" says what needs a person. It can say:
+on "Your apps": the apps they own or work on, then "Shared with you", the apps they can open read-only.
+"All apps" lists every app in the org with its summary and owner, and a way to ask for access. Your
+choice is kept in your browser for next time.
+
+**The health bar.** At the top, one bar shows your apps by status: "Needs a person", "In progress",
+"Live" and "Not deployed". Click one to show only those apps, and click it again to show them all.
+Admins also see "Secrets in code" in red when an app has a secret in its code. To the right is how many
+deploys went out this week, and how many of them reached production.
+
+**Needs you.** Under the bar, "Needs you" says what needs a person. It can say:
 
 - apps with a secret in their code: rotate the key, then upload a fix;
 - apps blocked at review: fix the blocking finding, or
@@ -28,19 +36,28 @@ on "Your apps", the apps they own or work on, and "All apps" shows the rest of t
 - apps with no owner: assign one, or claim it;
 - apps never reviewed: deploy or check it so Canyon reviews it.
 
+When two or more apps need the same thing, they share one line, such as "3 apps have a secret in their
+code". Click it to see each app's own line.
+
 "Only apps that need you" also picks apps waiting on your decision: a patch asking to go to production, or a
 destination [refused on its outbound allowlist](/org/outbound/#on-an-apps-page) that nobody has allowed or dismissed.
 
-**The list.** Where people sign in, an Access column says who can open each app, and a filter picks
-by it. "Filter" also has "Only apps that need you". In an app's details
-panel, security responders and admins can stop its production, and admins can lift its hold
-([Stopping production](/org/who-can-do-what/#stopping-production)). For an app outside their teams, a
-responder does either on the app's row.
+**The list.** Sorted by risk, the list is split into the health bar's four groups. Each group shows its
+first 25 apps, then "Show all". Sorted by name or by recent changes, it is one list. Each app takes one
+line: its status, name, version, what runs in preview and in production, its owner and when it last
+changed. "Compact rows" fits more on the screen. A responder sees an app outside their teams by its
+name, production and owner, and can stop its production or lift its hold from its row
+([Stopping production](/org/who-can-do-what/#stopping-production)).
 
-**The details panel.** Click a row to open its panel beside the list. When something blocks the app,
-"Copy for your agent" copies the problem for a coding agent. "All activity" opens its audit trail. On
-a wide screen, with the keyboard in the list, `j` and `k` move between rows, Space opens or closes
-the panel, Enter opens the app whose panel is open, and Esc closes the panel.
+**The peek.** Click a row, or press Space, to open the app's peek on the right. It shows what the app
+needs, with the actions you can take, then its preview and production, its latest review and its go-live
+checks. "Open app", "Open review" and "Open preview" are at the bottom. In the peek, security responders
+and admins can stop production, and admins can lift a hold. For an app you can open read-only, the peek
+shows its addresses and whether each runs; for one you can't open, it shows the way to ask for access.
+
+**Keys.** With the keyboard in the list, `j` and `k` move between apps, Space opens or closes the peek,
+Enter opens the app, Esc closes the peek, `/` jumps to the search, `[` and `]` go to the previous or next
+group, and `?` lists the keys.
 
 **Recent activity.** Under the list, the org's latest deploys, reviews and promotions, with failures
 from the last 24 hours first. "Open audit" opens the [audit trail](/org/audit-trail/).

@@ -501,7 +501,21 @@ the drafts below:
   Stack, and `Only apps that need you`.
 - The demo strip: `Start here: claims-portal v1.4 is blocked.` and `Open claims-portal →`, with a
   Dismiss icon button.
-- The tiles as one row of filter chips in D4's words, a zero grey, no sub-lines.
+- **Amended 2026-12-02** (the big-moves design, D; #389): under the title, the reader's Get started card while its
+  checklist is open (Get started, below); then the health bar in place of the tiles, one bar of the
+  counts' apps by the four groups of *The app's status*, its legend each group's `group=` filter, an admin's
+  `Secrets in code <n>` in red beside it, this week's deploys on the right (design/EXPERIENCE.md D5).
+- *Needs you* groups two or more apps of one kind into one line that opens to theirs (the fleet read's `needs_kinds`).
+- The table (**amended 2026-12-02**, D): under Risk, the bar's four groups, all in one read (`sections=true`, 25 rows each), each
+  headed `<group> · <n>` and ending in `Show all <n>`, its group's own paged view; a member's Your apps then `Shared with you`
+  (that read's last section), and their
+  All apps a directory (App, Summary, Owner, the way to ask); Name and Recently changed one flat, paged list. Rows are one
+  line, 40px or 32px compact, under a header that stays in view, only those near the window drawn; the columns
+  `Status · App · Version · Preview · Production · Owner · Changed`, Version and Changed giving way below 1100px, the id
+  beside a name only where `name_shared`. A row click, the chevron at its end, or `Space` opens the peek, a drawer on the
+  right (D5's blocks: Needs, Environments, Latest review, Go-live and its actions; read-only and no-access peeks of their
+  own); `j` `k` `Enter` `Esc` as before, `/` search, `[` `]` previous or next section, `?` the shortcuts.
+  What follows is the table as it was before D, where D doesn't change it.
 - The table: `App · Version · Status · Preview · Production · Owner · Updated`, plus `Access` on a
   host with sign-in. Status is the app's one status (contracts/routes.md, *The app's status*; **amended 2026-12-01**,
   the big-moves design, A, in place of the Review chip): its chip, an icon, a colour and D5's label, never filled,

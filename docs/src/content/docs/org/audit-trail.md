@@ -108,6 +108,4 @@ A request Canyon refuses is recorded too, as "Tried to" and what it tried, with 
 
 ## On an app's page
 
-An app's **History** has an **Activity** tab: the same trail for that one app. In the fleet (the
-dashboard's list of apps), an app's details panel has "All activity", which opens the trail
-filtered to that app.
+An app's **History** has an **Activity** tab: the same trail for that one app.

@@ -784,6 +784,9 @@ describe("a member's Rules", () => {
     const blessed = within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
     expect(blessed.getByText("Approved: Node.js.")).toBeDefined();
     expect(blessed.queryByRole("button", { name: RULES.advanced })).toBeNull();
+    // A scheduled change says when, and keeping the state now is the admin's (#422).
+    expect(screen.getByText(/^Becomes .* on /)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Keep / })).toBeNull();
     expect(screen.getByText(RULES.designMember)).toBeDefined();
     expect(screen.queryByRole("link", { name: "pick a default design system" })).toBeNull();
     expect(await screen.findByRole("region", { name: "No lodash" })).toBeDefined();
@@ -814,6 +817,19 @@ describe("a member's Rules", () => {
 // One row per risk (wave 2; contracts/routes.md, the policies row): a risk two rules share is one row, its title the
 // risk's, each rule under it with its own Dial and where its findings come from, and the line saying the stricter setting
 // wins; a rule that reads tools says which; the leftovers of tools whose results are mixed fold apart, closed.
+// Every control on Rules sits in one column of one width, so they line up down the page (#418, #422): each rule's Dial,
+// an addition's, and the push approvers' On and Off.
+describe("the control column", () => {
+  it("holds every control, the push approvers' too", async () => {
+    server({ ...routes, [`GET ${PREFS}`]: { body: { push_approvers_linked: false } }, "undefined /auth/config": { body: { org: "Meridian", auth: "oidc" } } });
+    await drawn();
+    await within(gate("Before preview").getByRole("region", { name: S.pushApproversTitle })).findByRole("radiogroup");
+    const groups = screen.getAllByRole("radiogroup");
+    expect(groups.length).toBeGreaterThan(10);
+    for (const group of groups) expect(group.parentElement!.className, group.getAttribute("aria-label") ?? "").toContain("w-[184px]");
+  });
+});
+
 describe("Rules by risk", () => {
   it("draws a shared risk once, each rule under it with its own Dial and its sources", async () => {
     server(routes);

@@ -72,7 +72,7 @@ test("S1 share with bob as viewer; bob opens the app within two minutes", async 
     await bobPage.goto("/#/fleet?scope=all"); // All apps: a member's fleet opens on the apps they work on, where they have any
     const row = bobPage.getByRole("row").filter({ has: bobPage.getByRole("link", { name: app, exact: true }) });
     await expect(row).toContainText(owner); // the owner cell names its owner in full (web/src/screens/Fleet.tsx, Owner)
-    await expect(row.getByRole("button")).toHaveCount(0);
+    await expect(row.getByRole("button").filter({ hasNotText: "Ask to join its team" })).toHaveCount(0); // a reader's own way to ask, and none of the team's controls (All apps' directory)
     await bobPage.goto(`/#/apps/${app}`);
     await expect(bobPage.getByRole("heading", { name: app })).toBeVisible();
     await expect(bobPage.getByRole("button", { name: /^Promote .*to production$/ })).toHaveCount(0);

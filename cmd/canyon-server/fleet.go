@@ -258,8 +258,7 @@ func (f fleetRow) read(responder bool, needs []need, status appStatus, nameShare
 		}
 		return f
 	}
-	r := f.reduced(responder)
-	r.NameShared = &nameShared
+	r := f.reduced(responder) // never name_shared: a reduced row says nothing of other apps (contracts/routes.md, the fleet read)
 	if responder {
 		r.Needs = needs
 		if len(needs) > 0 && needs[0].kind == "held" {

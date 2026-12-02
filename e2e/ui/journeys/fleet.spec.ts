@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { journey } from "../harness/factory";
 
 // Reading the fleet writes nothing: every line of what needs a person, filter and panel is a request, never a change.
-journey("narrow the fleet with tiles, filters and the details panel", {
+journey("narrow the fleet with the health bar, filters and the peek", {
   steps: [
     {
       name: "open the fleet",
@@ -11,15 +11,18 @@ journey("narrow the fleet with tiles, filters and the details panel", {
       see: async (page) => { await expect(page.getByRole("region", { name: /^Needs (attention|you)$/ })).toBeVisible(); },
     },
     {
-      name: "the blocked tile narrows to blocked apps",
-      // A tile is its address: ?tile=blocked selects exactly the apps it counts.
-      do: async (page) => { await page.goto("/#/fleet?tile=blocked"); },
+      name: "the health bar narrows to the apps that need a person",
+      // A legend item is its address: group=needs_person selects exactly the apps in the bar's red section (the big-moves
+      // design, D2), one flat list of them, each with a red state's chip.
+      do: async (page) => { await page.getByRole("region", { name: "Apps by status" }).getByRole("link", { name: /^Needs a person/ }).click(); },
       see: async (page) => {
-        await expect(page).toHaveURL(/tile=blocked/);
-        const latest = page.locator("tbody tr, [aria-label='Apps'] > li");
-        // until the filtered page replaces the one the click left: rows that are not blocked, none
-        await expect.poll(async () => (await latest.allInnerTexts()).filter((row) => !row.includes("Blocked")).length).toBe(0);
-        await expect(latest.first()).toContainText("Blocked");
+        await expect(page).toHaveURL(/group=needs_person/);
+        const latest = page.locator("tr[data-app], [aria-label='Apps'] > li");
+        const red = /Production held|Down in|Restarting in|Calls refused|Blocked|Waiting for approval|Didn't deploy|Couldn't check/;
+        // until the filtered page replaces the one the click left: rows in no red state, none
+        await expect.poll(async () => (await latest.allInnerTexts()).filter((row) => !red.test(row)).length).toBe(0);
+        await expect(latest.first()).toContainText(red);
+        await expect(page.getByRole("columnheader", { name: /^Needs a person · / })).toHaveCount(0); // one group: no sections
       },
     },
     {
@@ -34,7 +37,7 @@ journey("narrow the fleet with tiles, filters and the details panel", {
       see: async (page) => { await expect(page).toHaveURL(/#\/fleet$|#\/fleet\?$/); },
     },
     {
-      // A phone draws cards that open the app page; the panel is the wide screen's.
+      // A phone draws cards that open the app page; the peek is the wide screen's.
       name: "open a row's details",
       do: async (page) => { if ((page.viewportSize()?.width ?? 1440) > 700) await page.getByRole("button", { name: /^Details for / }).first().click(); },
       see: async (page) => { if ((page.viewportSize()?.width ?? 1440) > 700) await expect(page.getByRole("complementary").first()).toBeVisible(); },

@@ -37,7 +37,7 @@ export interface App { id: string; name: string; owners: Actor[]; owner_groups: 
 // `owners` are people; `owner_groups` the groups that own it, whom a reader asks where no person does.
 // `seen_at` is when a pod the org runs last checked in (#2452): never beside `state`, which is Canyon's.
 export interface ViewerEnv { url: string; state?: Env["state"]; seen_at?: string }
-export interface Reduced { id: string; name: string; owners: Actor[]; owner_groups: string[]; summary: string; claimable: boolean; access: { level: "viewer" | "none" }; envs?: { preview?: ViewerEnv; prod?: ViewerEnv }; hold?: Hold; needs?: Need[]; name_shared?: boolean }
+export interface Reduced { id: string; name: string; owners: Actor[]; owner_groups: string[]; summary: string; claimable: boolean; access: { level: "viewer" | "none" }; envs?: { preview?: ViewerEnv; prod?: ViewerEnv }; hold?: Hold; needs?: Need[] }
 export const reduced = (row: App | Reduced): row is Reduced => !("latest" in row);
 export type TileKey = "secrets_exposed" | "blocked" | "approved" | "never_reviewed" | "unowned" | "failed" | "refused";
 // What needs a person (contracts/routes.md; fleet.schema.json's need): an app's, in the server's order. A kind this

@@ -22,6 +22,21 @@ const audit = structuredClone(app.audit[0]);
 for (const one of [...audit.events]) audit.events.push({ ...one, id: `${one.id}_long`, project: unbroken(48), ...(one.run === undefined ? {} : { run: `${one.run}_long` }) });
 const status = (id: string) => ({ ...app.status, project: id, envs: row(id).envs, last_run: null, promote_run: null, needs: [] });
 
+// The fleet's Risk view in one read, as the server answers sections=true (contracts/routes.md, the fleet read): each group's
+// rows read whole of its states, its first `limit`, then under scope=team the rows read at viewer as shared.
+const GROUPS: Record<string, string[]> = {
+  needs_person: ["held", "down", "refused", "blocked", "waiting", "didnt_deploy", "preview_trouble", "unchecked_env"],
+  in_progress: ["working", "approved", "in_preview", "platform_pending"], live: ["live"], not_deployed: ["checked", "never_reviewed", "empty"],
+};
+type Row = { last_run?: unknown; status?: { state: string }; access: { level: string } };
+function sectioned(page: { apps: Row[] }, query: URLSearchParams) {
+  if (query.get("sections") !== "true") return page;
+  const limit = Number(query.get("limit") ?? 50);
+  const of = (group: string) => page.apps.filter((one) => (group === "shared" ? one.access.level === "viewer" : "last_run" in one && GROUPS[group]!.includes(one.status?.state ?? "")));
+  const sections = [...Object.keys(GROUPS), ...(query.get("scope") === "team" ? ["shared"] : [])].map((group) => ({ group, total: of(group).length, apps: of(group).slice(0, limit) }));
+  return { ...page, apps: [], page: null, next: null, total: sections.reduce((n, one) => n + one.total, 0), sections };
+}
+
 // An app whose review found something on a path far wider than a phone.
 function blocked(rest: string) {
   const ok = (body: unknown) => ({ status: 200, body });
@@ -33,7 +48,7 @@ function blocked(rest: string) {
   return { status: 404, body: { error: "not_found", message: "not found" } };
 }
 
-function answer(method: string, path: string, role: string, banner: string): { status: number; body: unknown } {
+function answer(method: string, path: string, query: URLSearchParams, role: string, banner: string): { status: number; body: unknown } {
   const ok = (body: unknown) => ({ status: 200, body });
   if (path === "/auth/config") return ok({ canyon: true, auth: "oidc", org: "Meridian Insurance", device: true });
   const at = path.replace("/api/v1", "");
@@ -61,7 +76,7 @@ function answer(method: string, path: string, role: string, banner: string): { s
   switch (at) {
     case "/audit": return ok(audit);
     case "/preferences": return ok(prefs.preferences_admin);
-    case "/fleet": return ok({ ...fleet, banner, viewer: { ...fleet.viewer, role } });
+    case "/fleet": return ok(sectioned({ ...fleet, banner, viewer: { ...fleet.viewer, role } }, query));
     case "/projects": return ok({ projects: fleet.apps });
     case "/policies": return ok(golden("policies/meridian.json").policies);
     case "/front-door": return ok(golden("front-door/meridian.json").get);
@@ -81,7 +96,8 @@ function answer(method: string, path: string, role: string, banner: string): { s
 
 export async function answered(page: Page, role = "admin", banner = "none") {
   await page.route((url) => /^\/(api|auth)\//.test(url.pathname), async (route) => {
-    const { status: code, body } = answer(route.request().method(), new URL(route.request().url()).pathname, role, banner);
+    const url = new URL(route.request().url());
+    const { status: code, body } = answer(route.request().method(), url.pathname, url.searchParams, role, banner);
     await route.fulfill({ status: code, contentType: "application/json", body: JSON.stringify(body) });
   });
 }

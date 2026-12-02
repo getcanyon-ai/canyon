@@ -48,9 +48,10 @@ const KBD = "rounded border border-b-2 border-border-strong bg-surface px-1.5 fo
 
 const DASH = <span className="text-text-faint">—</span>;
 
-// An app's name, and its id beside it only where another app the reader sees has the same name (name_shared; D4).
+// An app's name, and its id beside it only where another app the reader sees has the same name (name_shared; D4), which a
+// reduced row never says.
 function Name({ app }: { app: FleetRow | Reduced }) {
-  return <>{app.name}{app.name_shared === true && <span className="ml-1.5 font-mono text-md font-regular text-text-faint">{app.id}</span>}</>;
+  return <>{app.name}{"name_shared" in app && app.name_shared === true && <span className="ml-1.5 font-mono text-md font-regular text-text-faint">{app.id}</span>}</>;
 }
 
 // The app's status on a row that carries none, as a server before it answers: never one that reads as running.

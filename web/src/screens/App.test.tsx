@@ -2874,7 +2874,7 @@ describe("taking an environment offline and deleting the app", () => {
     const sent = server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources: [] } } });
     render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
-    expect(screen.getByText("This permanently deletes claims-portal: every version, its review history and its secrets. It can't be undone.")).toBeDefined();
+    expect(screen.getByText("This permanently deletes claims-portal: its secrets and the images Canyon built, and takes preview and production offline. It can't be undone. The audit trail keeps its record.")).toBeDefined();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Type claims-portal to enable this button.")));
     type("claims-portal");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -2915,7 +2915,7 @@ describe("taking an environment offline and deleting the app", () => {
     const sent = server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources } } });
     render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
-    expect(screen.getByText("This permanently deletes claims-portal: the production Postgres database (db), the preview Postgres database (reports), its preview and production, every version, its review history and its secrets. It can't be undone.")).toBeDefined();
+    expect(screen.getByText("This permanently deletes claims-portal: the production Postgres database (db), the preview Postgres database (reports) and their data, its secrets and the images Canyon built, and takes preview and production offline. It can't be undone. The audit trail keeps its record.")).toBeDefined();
     const button = () => screen.getByRole("button", { name: "Delete claims-portal" }) as HTMLButtonElement;
     for (const near of ["", "claims", "Claims-portal", "claims-portal "]) {
       type(near);
@@ -2931,7 +2931,7 @@ describe("taking an environment offline and deleting the app", () => {
     server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources: [resources[1], { name: "files", type: "s3", env: "preview", state: "provided" }] } } });
     render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
-    expect(screen.getByText("This permanently deletes claims-portal: the preview Postgres database (reports), the preview s3 (files) (your platform deletes it), its preview and production, every version, its review history and its secrets. It can't be undone.")).toBeDefined();
+    expect(screen.getByText("This permanently deletes claims-portal: the preview Postgres database (reports), the preview s3 (files) (your platform deletes it) and their data, its secrets and the images Canyon built, and takes preview and production offline. It can't be undone. The audit trail keeps its record.")).toBeDefined();
   });
 
   it("sends the confirmed delete and goes to the fleet when it is done", async () => {

@@ -703,6 +703,10 @@ func (a *app) oauthToken(w http.ResponseWriter, r *http.Request) {
 			internal(err)
 			return
 		}
+		if err := signedInAs(ctx, tx, p.email, p.act, p.claimedAdmin, p.claimedResponder); err != nil {
+			internal(err)
+			return
+		}
 		a.log.Printf("canyon-server: sign in sub=%s %s flow=oauth role=%s", oneLine(p.act.Subject), oneLine(p.email), role)
 	case "refresh_token":
 		hash := sha256.Sum256([]byte(f.Get("refresh_token")))

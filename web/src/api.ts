@@ -612,6 +612,7 @@ export const getLicence = () => call<LicenceState>("GET", "/licence");
 // Who may sign in, an admin's read (contracts/schema/people.schema.json, read; contracts/routes.md, People): each address
 // once, its name and newest sign-in where it has signed in, its role, and the allowed domain that still lets it in.
 export interface Person { email: string; display?: string; role: "admin" | "responder" | "member"; last_signed_in_at?: string; domain?: string }
+export const getPeople = () => call<{ people: Person[] }>("GET", "/people");
 // Each person's checklist (contracts/schema/getting-started.schema.json, read; contracts/routes.md, Getting started; big
 // move C): the reader's steps in order, each done by what the server holds, and whether they dismissed it. dismissed is
 // anyone's for themselves; rules_checked an admin's for the org.

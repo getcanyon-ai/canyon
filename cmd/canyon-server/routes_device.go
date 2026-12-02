@@ -190,6 +190,10 @@ func (a *app) deviceToken(w http.ResponseWriter, r *http.Request) {
 		internal(err)
 		return
 	}
+	if err := signedInAs(ctx, tx, email, act, claimedAdmin, claimedResponder); err != nil {
+		internal(err)
+		return
+	}
 	if err := tx.Commit(ctx); err != nil {
 		internal(err)
 		return

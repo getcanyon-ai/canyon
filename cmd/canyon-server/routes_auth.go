@@ -257,6 +257,10 @@ func (a *app) authCallback(w http.ResponseWriter, r *http.Request) {
 		internal(err)
 		return
 	}
+	if err := signedInAs(ctx, tx, email, act, admin == "hit", responder); err != nil {
+		internal(err)
+		return
+	}
 	if len(bound) > 0 { // one row for the batch, naming the apps whose grant to this address now names this person, and the issuer it is bound under
 		detail := map[string]any{"email": email, "issuer": a.oidc.issuer, "projects": bound}
 		if len(rebound) > 0 { // who a grant bound under another issuer named until now (contracts/routes.md, App teams)

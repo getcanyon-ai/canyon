@@ -1,9 +1,14 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import { endSession, listSessions, putPreferences, said, type ListedSession, type Overridable, type Preferences, type PreferencesEdit } from "../api";
-import { S, SESSIONS } from "../strings";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { endSession, getPeople, listSessions, putPreferences, said, type ListedSession, type Overridable, type Person, type Preferences, type PreferencesEdit } from "../api";
+import { AUTH, PEOPLE, S, SESSIONS } from "../strings";
 import { Button } from "../ui/Button";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 import { AskFirst } from "../ui/AskFirst";
+import { ago } from "../ui/Age";
+import { Avatar } from "../ui/Avatar";
+import { Icon } from "../ui/Icon";
+import { useSaveChoice } from "../ui/Saved";
+import { CELL, HEAD, TableWrap, WRAP_CELL } from "../ui/Table";
 import { SaveSection } from "../ui/SaveSection";
 
 const H2 = "mt-5 text-lg font-semibold";
@@ -125,7 +130,8 @@ const has = (edit: PreferencesEdit) => Object.keys(edit).length > 0;
 // heading above it and the Save under it belong to whoever is drawing it. `mine` is the reader's
 // own address on the screen setting this host up for the first time, and null on the settings
 // page: it is what marks a row `you` and what the domain box is about.
-interface Fields { record: Preferences; draft: ReturnType<typeof useOrgDraft>; admin: boolean; mine?: string | null }
+// people stands in for the People list where a screen draws who may sign in its own way: Settings › People's table.
+interface Fields { record: Preferences; draft: ReturnType<typeof useOrgDraft>; admin: boolean; mine?: string | null; people?: ReactNode }
 
 export function OrganisationFields({ record, draft, admin }: Fields) {
   return (
@@ -141,7 +147,7 @@ export function OrganisationFields({ record, draft, admin }: Fields) {
   );
 }
 
-export function SignInFields({ record, draft, admin, mine = null }: Fields) {
+export function SignInFields({ record, draft, admin, mine = null, people }: Fields) {
   const myDomain = mine === null ? null : domainOf(mine);
   // The box owns the reader's own domain and the list below owns every other one, so one domain is
   // never two controls that can disagree about it.
@@ -151,7 +157,7 @@ export function SignInFields({ record, draft, admin, mine = null }: Fields) {
   return (
     <>
       <p className={`${LABEL} mt-3`}>People</p>
-      {admin && pinnedIn(record, "allowed_emails")
+      {people !== undefined ? people : admin && pinnedIn(record, "allowed_emails")
         ? <Pinned keys={["allowed_emails"]} values={record.allowed_emails} />
         : admin
           ? <List name="Address" values={draft.emails} onChange={draft.setEmails} add="Add person" mine={mine} />
@@ -296,8 +302,9 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
   const [responderValue, setResponderValue] = useState(record.responder_value ?? "");
   // Each section saves its own keys and only the ones that changed (D16): a key the environment pins is never sent, since
   // its only answer is set_by_operator, and an untouched list is not re-judged by the server's membership checks.
+  // Who may sign in by address is the table's, saved by each Add and each removal; the section's Save holds the domains.
+  const table = admin && !pinnedIn(record, "allowed_emails");
   const signIn: PreferencesEdit = {};
-  if (admin && !pinnedIn(record, "allowed_emails") && differs(record.allowed_emails, draft.emails)) signIn.allowed_emails = draft.emails;
   if (admin && !pinnedIn(record, "allowed_domains") && differs(record.allowed_domains, draft.domains)) signIn.allowed_domains = draft.domains;
   const admins: PreferencesEdit = {};
   if (admin && differs(record.admin_emails, draft.admins)) admins.admin_emails = draft.admins;
@@ -320,7 +327,7 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
       <section aria-label="People and sign-in">
         <section aria-label="Who may sign in">
           <h2 className={H2}>Who may sign in</h2>
-          <SignInFields record={record} draft={draft} admin={admin} />
+          <SignInFields record={record} draft={draft} admin={admin} people={table ? <PeopleTable record={record} adopt={(answer) => { draft.setEmails(answer.allowed_emails); adopt(answer); }} /> : undefined} />
           <p className={NOTE}>A removal takes effect on that person's next request.</p>
           <SaveSection label="Save who may sign in" changed={has(signIn)} save={send(signIn, draft.took.signIn)} />
         </section>
@@ -447,5 +454,89 @@ export function Sessions({ admin }: { admin: boolean }) {
         </table>
       )}
     </section>
+  );
+}
+
+// Settings › People's table (big move C; contracts/routes.md, People), an admin's: who may sign in, each with the shared
+// avatar, their name over their address, their role and their newest sign-in. Add person saves an address onto the list
+// at once; a row on the list has a menu whose Remove asks first, saying what removing does — or, while the address's
+// domain is allowed, that it still lets them in (D16: ending access asks first). A row in by a domain alone says so and
+// has no menu: there is no address to remove. Read again after each change.
+function PeopleTable({ record, adopt }: { record: Preferences; adopt: (answer: Preferences) => void }) {
+  const [people, setPeople] = useState<Person[] | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [menu, setMenu] = useState<string | null>(null);
+  const [asking, setAsking] = useState<Person | null>(null);
+  const choice = useSaveChoice();
+  const read = () => getPeople().then((answer) => setPeople(Array.isArray(answer?.people) ? answer.people : []), (err: unknown) => setFailure(said(err)));
+  useEffect(() => { void read(); }, []);
+  const save = (emails: string[]) => void choice.save(() => putPreferences({ allowed_emails: emails }).then((answer) => { adopt(answer); setAsking(null); setTyped(""); return read(); }));
+  const listed = (email: string) => record.allowed_emails.includes(email);
+  const address = typed.trim().toLowerCase();
+  const addable = address.includes("@") && !listed(address); // the server judges the address; this only holds back nothing typed
+  if (failure !== null) return <p className="text-base text-critical">{failure}</p>;
+  if (people === null) return null;
+  return (
+    <div className="grid gap-2">
+      <TableWrap minWidth={560}>
+        <table className="w-full border-collapse bg-surface text-base">
+          <thead>
+            <tr>
+              <th className={HEAD}>{PEOPLE.person}</th>
+              <th className={HEAD}>{PEOPLE.role}</th>
+              <th className={HEAD}>{PEOPLE.lastSignIn}</th>
+              <th className={HEAD}><span className="sr-only">{""}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {people.map((one) => (
+              <tr key={one.email}>
+                <td className={WRAP_CELL}>
+                  <span className="flex items-center gap-2.5">
+                    <Avatar name={one.display ?? one.email} />
+                    <span className="grid min-w-0 leading-snug">
+                      {one.display !== undefined && <span className="font-medium">{one.display}</span>}
+                      <span className={one.display === undefined ? "" : "text-sm text-text-dim"}>{one.email}</span>
+                      {!listed(one.email) && one.domain !== undefined && <span className="text-sm text-text-faint">{PEOPLE.viaDomain.replace("<domain>", () => one.domain!)}</span>}
+                    </span>
+                  </span>
+                </td>
+                <td className={CELL}>{AUTH.role[one.role]}</td>
+                <td className={CELL}>{one.last_signed_in_at === undefined ? <span className="text-text-faint">{PEOPLE.never}</span> : ago(one.last_signed_in_at)}</td>
+                <td className={`${CELL} relative w-10 text-right`}>
+                  {listed(one.email) && (
+                    <>
+                      <button type="button" aria-label={PEOPLE.actions.replace("<email>", () => one.email)} aria-expanded={menu === one.email}
+                        className="grid size-8 place-items-center rounded-[7px] text-text-dim hover:bg-surface-2" onClick={() => setMenu(menu === one.email ? null : one.email)}>
+                        <Icon name="more" />
+                      </button>
+                      {menu === one.email && (
+                        <div role="menu" className="absolute top-full right-2 z-10 grid w-[160px] rounded-[10px] border border-border-strong bg-surface p-1.5 shadow-overlay">
+                          <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base text-critical hover:bg-surface-2"
+                            onClick={() => { setMenu(null); choice.clear(); setAsking(one); }}>{PEOPLE.remove}</button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      {asking !== null && (
+        <AskFirst question={PEOPLE.removeAsk.replace("<email>", () => asking.email)} yes={PEOPLE.remove} danger busy={choice.sending}
+          onYes={() => save(record.allowed_emails.filter((email) => email !== asking.email))} onNo={() => setAsking(null)}>
+          <p className="text-md">{asking.domain !== undefined ? PEOPLE.removeDomain.replace("<domain>", () => asking.domain!) : PEOPLE.removeMeans}</p>
+        </AskFirst>
+      )}
+      <span className="mt-1 flex flex-wrap items-center gap-2">
+        <input aria-label={PEOPLE.addLabel} placeholder={PEOPLE.addLabel} className={`${FIELD} max-w-md min-w-0 flex-1`} value={typed} onChange={(event) => setTyped(event.target.value)} />
+        {addable && !choice.sending ? <Button variant="secondary" onClick={() => save([...record.allowed_emails, address])}>{PEOPLE.add}</Button>
+          : <Button disabled reason={choice.sending ? "Saving…" : PEOPLE.addFirst}>{PEOPLE.add}</Button>}
+      </span>
+      {choice.line()}
+    </div>
   );
 }

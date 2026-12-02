@@ -39,7 +39,7 @@ func TestEveryRuleHasItsPage(t *testing.T) {
 		page := string(raw)
 		heading := "not on until an admin adds it"
 		if i < len(canonical) {
-			heading = strings.ToUpper(string(r.State[:1])) + string(r.State[1:]) + " by default"
+			heading = map[State]string{"off": "Off", "advisory": "Warn", "blocking": "Block"}[r.State] + " by default" // the Dial's words (#376)
 		}
 		for _, want := range []string{
 			"slug: rules/" + r.ID + "\n",

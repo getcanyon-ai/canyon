@@ -55,7 +55,7 @@ describe("the go-live checklist", () => {
     const { container } = render(<Receipt receipt={unset} />);
     expect(row(container).textContent).toContain("Nothing to checkApproved stacks onlyno approved stacks set"); // the icon's words, for a screen reader
     expect(row(container).textContent).not.toContain("Not met");
-    expect(screen.queryByText("advisory")).toBeNull();
+    expect(screen.queryByText("warning")).toBeNull();
   });
 
   // Neutral whatever its state: a framed row at blocking is no failure, so it isn't tinted as one, and a row that blocks is.
@@ -211,7 +211,7 @@ describe("the go-live checklist", () => {
     expect(screen.getAllByText(S.beta)).toHaveLength(1);
     const beta = [...container.querySelectorAll("li")].find((one) => one.textContent?.includes(knownVuln.rules[0]!.name))!;
     expect(within(beta).getByText(S.beta).textContent).toBe(`${S.beta}: ${S.betaWhy}`);
-    expect(screen.getAllByText("advisory")).toHaveLength(2); // the advisory rule is drawn, and only known-vuln's row is Beta
+    expect(screen.getAllByText("warning")).toHaveLength(2); // the advisory rule is drawn, and only known-vuln's row is Beta
   });
 
   // A package only the built app holds is approved as a blocking finding is (#2610): its go-live check lists each one

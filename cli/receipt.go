@@ -28,7 +28,7 @@ type receiptRule struct {
 	patching bool              // never on the wire: preview's patch is planned (withPatch)
 }
 
-const advisoryChip = "advisory" // the dashboard's chip for a rule that failed and blocks nothing
+const advisoryChip = "warning" // the dashboard's chip for a rule that failed and blocks nothing
 
 // betaMark is said once on the row of a feature that works but isn't complete or fully tested yet, plain and a
 // space after the row's own words, and betaRules are the rules it marks: the dashboard's Beta chip

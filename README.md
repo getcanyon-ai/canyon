@@ -137,7 +137,7 @@ too. With a model, an AI review looks for what scanners can't, such as a route w
 only adds findings. Without one, the review says the AI review was skipped.
 
 Every finding names a rule. Canyon ships 21, and an admin can add their own and set each to Off,
-Advisory or Blocking. Out of the box these block:
+Warn or Block. Out of the box these block:
 
 | Rule | Blocks |
 |---|---|

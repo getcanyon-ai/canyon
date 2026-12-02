@@ -4,7 +4,7 @@ title: "No runtime past its support date"
 description: "An app built on a .NET, Node.js, Python or PHP line past its support date, found by Canyon's review."
 ---
 
-`stack.runtime-supported` · Advisory by default · found by Canyon, from the app's runtime files
+`stack.runtime-supported` · Warn by default · found by Canyon, from the app's runtime files
 
 ## What it finds
 
@@ -55,4 +55,4 @@ Move to the line the finding names. For the .NET app above, Canyon prints:
 ## If you think it's wrong
 
 If the app has to stay on that line for now, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Off or Blocking under Guardrails › Rules. Set to Blocking, its finding stops a deploy.
+An admin can set the rule to Off or Block under Guardrails › Rules. Set to Block, its finding stops a deploy.

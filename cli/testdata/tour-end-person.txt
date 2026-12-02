@@ -7,7 +7,7 @@
 
   Where to go from here:
 
-    Try this on your own app      First set the design-system rule back to Advisory: it still
+    Try this on your own app      First set the design-system rule back to Warn: it still
                                   blocks an app with a page of its own. Open
                                   http://localhost:7777/#/guardrails/rules?rule=design.org-system.
                                   Then in your project: canyon skill install, and ask your coding

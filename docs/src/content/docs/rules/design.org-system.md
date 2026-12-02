@@ -4,7 +4,7 @@ title: "Apps use the org's design system"
 description: "An app whose package.json doesn't list the org's design system, found by Canyon's review."
 ---
 
-`design.org-system` · Advisory by default · found by Canyon, from the app's package.json
+`design.org-system` · Warn by default · found by Canyon, from the app's package.json
 
 ## What it finds
 
@@ -60,5 +60,5 @@ Canyon, it says to add the `@canyon` registry to the UI's `components.json`.
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can pick another default design system, or set the rule to Off or Blocking under Guardrails → Rules. Set to Blocking, its finding stops a
+An admin can pick another default design system, or set the rule to Off or Block under Guardrails → Rules. Set to Block, its finding stops a
 deploy.

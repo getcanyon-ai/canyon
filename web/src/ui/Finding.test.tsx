@@ -32,7 +32,7 @@ describe("Finding", () => {
     const { container } = render(<RailContext.Provider value={{ org: null, viewer: null, admin: true }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
     const fold = container.querySelector("[data-disclosure]")!;
     expect(fold.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
-    expect(fold.querySelector("button")!.textContent).toBe(`${S.doesntBlock}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
+    expect(fold.querySelector("button")!.textContent).toBe(`${S.warning}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
     expect(screen.getByText("High").className).not.toMatch(/critical/);
     fireEvent.click(fold.querySelector("button")!); // its body, the reason line among it, opens on a click
     expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
@@ -235,7 +235,7 @@ apps/web/src/app/api/admin/policies/route.ts:8 — ${advisory.properties.canyon.
 ${advisory.properties.canyon.fix}
 
 required end state:
-  Not required. This severity does not block deployment.
+  Not required: it's a warning.
 
 Then run: canyon check
 This runs the identical gate without deploying. It takes about 15 seconds.

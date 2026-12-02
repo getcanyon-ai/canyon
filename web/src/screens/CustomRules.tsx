@@ -50,7 +50,7 @@ export function CustomRules({ saved }: { saved: () => void }) {
   return (
     <section aria-label="Custom rules">
       <h2 className={H2}>Custom rules</h2>
-      <p className="mt-1 text-md text-text-dim">Your org's own rules, checked on every review: by code where what Canyon reads of an app decides the rule, and by Canyon's AI otherwise. A new rule starts Off: start in Advisory to see what it finds.</p>
+      <p className="mt-1 text-md text-text-dim">Your org's own rules, checked on every review: by code where what Canyon reads of an app decides the rule, and by Canyon's AI otherwise. A new rule starts Off: start at Warn to see what it finds.</p>
       {refusal !== null && <p className="mt-2.5 text-base text-critical">{refusal}</p>}
       {rules?.map((rule) => {
         if (editing !== "new" && editing?.rule === rule.rule) return <Editor key={rule.rule} rule={rule} taken={[]} done={done} cancel={() => setEditing(null)} />;

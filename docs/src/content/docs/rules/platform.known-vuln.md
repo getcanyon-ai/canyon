@@ -105,6 +105,6 @@ what Canyon counts and where each package is, the notes, and what Canyon's fixes
 
 ## If you think it's wrong
 
-An admin sets the rule to Off, Advisory or Blocking under Guardrails → Rules. While it is Off, it
-isn't in the go-live checks. As Advisory, a line that doesn't pass shows there and the promotion
+An admin sets the rule to Off, Warn or Block under Guardrails → Rules. While it is Off, it
+isn't in the go-live checks. At Warn, a line that doesn't pass shows there and the promotion
 goes ahead.

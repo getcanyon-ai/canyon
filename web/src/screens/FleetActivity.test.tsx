@@ -164,17 +164,17 @@ describe("the fleet's recent activity", () => {
     expect(container.querySelector("p")!.textContent).toBe("Canyon deployed claims-portal 631c59 to preview.");
   });
 
-  // A rule by its name, never its id (the UX review, 2026-12-01): an app's guardrail row that names none says which app.
-  it("names an app's guardrail by its name, and never by its id", () => {
+  // A rule by its name, never its id (the UX review, 2026-12-01): an app's rule row that names none says which app.
+  it("names an app's rule by its name, and never by its id", () => {
     const events = [
       row("14:01", alice, "app_policy.remove", { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools" }),
       row("14:00", alice, "app_policy.remove", { rule: "platform.known-vuln" }),
       row("13:59", alice, "app_policy.set", { rule: "platform.known-vuln", state: { before: "advisory", after: "blocking" } }),
     ];
     expect(said(activity(events, "Meridian", NOW).lines)).toEqual([
-      "Alice Moreau|removed claims-portal's guardrail No known-vulnerable system libraries or build tools.|",
-      "Alice Moreau|removed one of claims-portal's guardrails.|",
-      "Alice Moreau|changed one of claims-portal's guardrails.|",
+      'Alice Moreau|removed claims-portal\'s rule "No known-vulnerable system libraries or build tools".|',
+      "Alice Moreau|removed one of claims-portal's rules.|",
+      "Alice Moreau|changed one of claims-portal's rules.|",
     ]);
   });
 

@@ -4,7 +4,7 @@ title: "Opengrep's findings"
 description: "Opengrep's results that no Canyon rule maps, and the switch that decides whether Opengrep runs."
 ---
 
-`sarif.opengrep` · Advisory by default · found by Opengrep
+`sarif.opengrep` · Warn by default · found by Opengrep
 
 ## What it finds
 
@@ -30,7 +30,7 @@ GitLab's rule `go_http_rule-http-serve` reports it, tagged CWE-770, which no Can
 lands here as `sarif.opengrep.go_http_rule-http-serve`, at low severity.
 
 This rule's state also decides whether Opengrep runs at all: Canyon runs it only while this rule is
-Advisory or Blocking, and while **Canyon runs Opengrep** is ticked under Configure.
+Warn or Block, and while **Canyon runs Opengrep** is ticked under Configure.
 
 ## Why it matters
 
@@ -53,7 +53,7 @@ Canyon doesn't read `nosemgrep` comments or a `.semgrepignore` file, so neither 
 An admin can list paths to skip under Configure.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Blocking, or to Off under Guardrails → Scanners, which also stops Opengrep: then nothing
+An admin can set the rule to Block, or to Off under Guardrails → Scanners, which also stops Opengrep: then nothing
 checks `sql.string-concat`, and the review says so.
 
 If Opengrep can't finish, the review carries one blocking finding: "Canyon could not check this

@@ -30,17 +30,17 @@ describe("Disclosure", () => {
   // D16: collapse is navigation, kept for this viewer in this browser, never saved anywhere else nor said "Saved.".
   it("keeps a named one as this viewer left it, and opens as asked where storage keeps nothing", () => {
     const kept = storage();
-    const { unmount } = render(<Disclosure summary="Doesn't block" persist="doesnt-block"><p>three warnings</p></Disclosure>);
-    fireEvent.click(screen.getByRole("button", { name: "Doesn't block" }));
+    const { unmount } = render(<Disclosure summary="Warnings" persist="doesnt-block"><p>three warnings</p></Disclosure>);
+    fireEvent.click(screen.getByRole("button", { name: "Warnings" }));
     expect(kept.get("canyon.disclosure.doesnt-block")).toBe("open");
     expect(screen.queryByText("Saved.")).toBeNull();
     unmount();
-    render(<Disclosure summary="Doesn't block" persist="doesnt-block"><p>three warnings</p></Disclosure>);
-    expect(screen.getByRole("button", { name: "Doesn't block" }).getAttribute("aria-expanded")).toBe("true");
+    render(<Disclosure summary="Warnings" persist="doesnt-block"><p>three warnings</p></Disclosure>);
+    expect(screen.getByRole("button", { name: "Warnings" }).getAttribute("aria-expanded")).toBe("true");
     cleanup();
     vi.stubGlobal("localStorage", { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } });
-    render(<Disclosure summary="Doesn't block" persist="doesnt-block" open><p>three warnings</p></Disclosure>);
-    const button = screen.getByRole("button", { name: "Doesn't block" });
+    render(<Disclosure summary="Warnings" persist="doesnt-block" open><p>three warnings</p></Disclosure>);
+    const button = screen.getByRole("button", { name: "Warnings" });
     expect(button.getAttribute("aria-expanded")).toBe("true"); // its default, the storage unread
     fireEvent.click(button); // and a write that throws changes nothing but the fold
     expect(button.getAttribute("aria-expanded")).toBe("false");

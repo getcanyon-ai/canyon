@@ -320,7 +320,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   // time; the run is read again after, so the card says approved and the verdict counts it.
   // A finding blocking before production is the run read's own answer, as the receipt counts it (#2206).
   const atProduction = (one: FindingRead) => one.blocks_production === true;
-  // What stops production, though not preview, under a heading of its own: never inside "Doesn't block" (#102).
+  // What stops production, though not preview, under a heading of its own: never inside "Warnings" (#102).
   const stopsProd = rest.filter((one) => membersOf(one).some((other) => atProduction(other) && other.approval === undefined));
   const advisory = rest.filter((one) => !stopsProd.includes(one));
   const groups = [...new Set(advisory.map(policyOf))].map((name) => ({ name, cards: advisory.filter((one) => policyOf(one) === name) }));
@@ -411,7 +411,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
       if (at.receipt.waiting !== undefined || set === 0) return NONE; // nothing checked is never "all met"
       const sub = tally(at.receipt); // every row the checklist lists, counted (#366)
       if (at.receipt.blocked_by.length > 0) return { mark: "stop", text: "Not met", sub };
-      return met === set ? { mark: "pass", text: "All met", sub } : { mark: "wait", text: "Met, with advisories", sub };
+      return met === set ? { mark: "pass", text: "All met", sub } : { mark: "wait", text: "Met, with warnings", sub };
     };
     // What runs there now, never what the last deploy recorded (contracts/routes.md, envs.<env>.state), as
     // a label: why it stopped, where it answers and who put it there are its card's, above.
@@ -908,7 +908,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                     </section>
                   ));
                   return (fix.length > 0 || stopsProd.length > 0) && advisory.length > 0 ? (
-                    <Disclosure className="mt-2" persist={`doesnt-block`} summary={<h3 className={`${H3} inline`}>{S.doesntBlock}<span className="ml-2 text-md font-regular text-text-faint">{`${shown(advisory).length} ${shown(advisory).length === 1 ? "finding" : "findings"}`}</span></h3>}>
+                    <Disclosure className="mt-2" persist={`doesnt-block`} summary={<h3 className={`${H3} inline`}>{S.warnings}<span className="ml-2 text-md font-regular text-text-faint">{`${shown(advisory).length} ${shown(advisory).length === 1 ? "finding" : "findings"}`}</span></h3>}>
                       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3">{advisories}</div>
                     </Disclosure>
                   ) : advisories;

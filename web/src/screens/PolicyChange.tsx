@@ -123,9 +123,9 @@ const asked = ({ rule, change }: Change) => {
   if (production === undefined) return `${rule.name}, ${turn(rule.state, state!)}`;
   const was = now(rule, "production");
   const preview = state ?? rule.state;
-  const there = production === "off" && was !== "off" ? `${rule.name} comes out of before production.`
-    : was === "off" && production !== "off" ? `${rule.name} ${preview === "off" ? "" : "also "}${DOES[production]} before production.`
-    : `${rule.name}, ${turn(was, production)} before production.`;
+  const there = production === "off" && was !== "off" ? `"${rule.name}" comes out of before production.`
+    : was === "off" && production !== "off" ? `"${rule.name}" ${preview === "off" ? "" : "also "}${DOES[production]} before production.`
+    : `"${rule.name}", ${turn(was, production)} before production.`;
   if (state !== undefined) return `${there} It is ${WORD[state]} before preview.`;
   return rule.state === "off" ? there : `${there} It stays ${WORD[rule.state]} before preview.`;
 };
@@ -139,7 +139,7 @@ const AT_PROMOTION = ["prod.clean-gate", "prod.human-approval", "stack.blessed",
 // before production it names an app whose review had the rule off, and before preview the server names those apart.
 function nobody(rule: Policy, one: Change | undefined): string {
   const to = one?.change ?? { state: rule.state, production: rule.production };
-  if (!named(to).some((gate) => to[gate] === "blocking")) return one === undefined ? "No app is affected today." : loosens(one) ? "Canyon doesn't check which apps this lets through." : "Advisory warns and blocks no app.";
+  if (!named(to).some((gate) => to[gate] === "blocking")) return one === undefined ? "No app is affected today." : loosens(one) ? "Canyon doesn't check which apps this lets through." : "A rule set to Warn blocks no app.";
   if (AT_PROMOTION.includes(rule.id)) return "Canyon checks this rule when an app is promoted, so it can't say which apps this affects.";
   return "No app is affected today.";
 }

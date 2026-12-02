@@ -112,7 +112,7 @@ for (const [width, height] of WINDOWS) {
 
     test("a finding's long path leaves the page its width", async ({ page }) => {
       await page.goto("/#/apps/blocked/review"); // the findings are the Review tab's (big move B)
-      await page.getByRole("button", { name: /^Doesn't block/ }).click(); // what doesn't block waits behind its fold beside what blocks
+      await page.getByRole("button", { name: /^Warnings/ }).click(); // the warnings wait behind their fold beside what blocks
       await expect(page.getByText(/apps\/web\/src\/app\/api\/admin\/policies\/route\.ts/).first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(width);
     });

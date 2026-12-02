@@ -4,7 +4,7 @@ title: "Gitleaks' findings"
 description: "gitleaks' results that no Canyon rule takes, and the switch that decides whether gitleaks runs."
 ---
 
-`sarif.gitleaks` · Advisory by default · found by gitleaks
+`sarif.gitleaks` · Warn by default · found by gitleaks
 
 ## What it finds
 
@@ -12,7 +12,7 @@ gitleaks' own findings, where [No secrets in the code](/rules/secrets.client-bun
 (`secrets.client-bundle`) doesn't take them. Canyon runs gitleaks, with its default rules, inside
 the Canyon server. Every gitleaks result goes to
 `secrets.client-bundle` except one kind: a match of gitleaks' catch-all rule `generic-api-key` in a
-documentation file of prose, such as a `README.md`. That one stays here: rated critical, but this rule is Advisory by default, so it doesn't block.
+documentation file of prose, such as a `README.md`. That one stays here: rated critical, but this rule is set to Warn by default, so it doesn't block.
 
 For example, the stock NestJS starter's `README.md` carries a placeholder token in its
 CircleCI badge link. It lands here as `sarif.gitleaks.generic-api-key`, a warning that doesn't block.
@@ -21,7 +21,7 @@ The same pattern in code, a `License.tsx` or a docs site's `config.ts`, goes to
 even in a documentation file.
 
 This rule's state also decides whether gitleaks runs at all: Canyon runs it only while this rule is
-Advisory or Blocking.
+Warn or Block.
 
 ## Why it matters
 
@@ -40,6 +40,6 @@ tool's own fix when the rule has one, or a pointer to the gitleaks rule when it 
 ## If you think it's wrong
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule under Guardrails → Rules. Blocking makes these documentation findings block, since they are
+An admin can set the rule under Guardrails → Rules. Block makes these documentation findings block, since they are
 rated critical. Off stops gitleaks: then nothing checks `secrets.client-bundle`, and the review says
 so.

@@ -4,7 +4,7 @@ title: "ESLint's findings"
 description: "The switch that decides whether ESLint runs; ESLint's results themselves go to the injection rule."
 ---
 
-`sarif.eslint` · Advisory by default · found by ESLint
+`sarif.eslint` · Warn by default · found by ESLint
 
 ## What it finds
 
@@ -13,7 +13,7 @@ to [No user input reaching commands, files, pages or URLs](/rules/code.injection
 (`code.injection`), so in practice this rule holds no findings of its own.
 
 What it does is decide whether ESLint runs at all. Canyon runs ESLint only while this rule is
-Advisory or Blocking, and while **Canyon runs ESLint** is ticked under Guardrails → Scanners →
+Warn or Block, and while **Canyon runs ESLint** is ticked under Guardrails → Scanners →
 ESLint → Configure. Canyon's ESLint runs four rules, fixed in its own config, over the app's
 JavaScript and TypeScript files outside `node_modules`: `security/detect-child-process`,
 `security/detect-non-literal-fs-filename`, `no-eval` and `no-new-func`. The app's own ESLint config

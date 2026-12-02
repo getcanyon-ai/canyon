@@ -514,8 +514,8 @@ func TestAPromotionUnderAISaysItsAdvisoryLines(t *testing.T) {
 			"why": "6 known-vulnerable packages with a published fix, in the system libraries and build tools Canyon adds", "unset": false})
 	})
 	out, errs, code := promoting(t, h, "", false, "--yes", "--format", "ai")
-	line := "\nadvisory: No known-vulnerable system libraries or build tools (platform.known-vuln): 6 known-vulnerable packages with a published fix, in the system libraries and build tools Canyon adds\n"
-	step := ". Tell the user each advisory line in its own words: it did not stop production.\n\nexit code: 0\n"
+	line := "\nwarning: No known-vulnerable system libraries or build tools (platform.known-vuln): 6 known-vulnerable packages with a published fix, in the system libraries and build tools Canyon adds\n"
+	step := ". Tell the user each warning line in its own words: it did not stop production.\n\nexit code: 0\n"
 	if code != exitOK || errs != "" || !strings.Contains(out, line) || !strings.Contains(out, step) {
 		t.Errorf("exit %d, stderr %q: want %q and the step in\n%s", code, errs, line, out)
 	}

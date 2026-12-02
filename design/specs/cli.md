@@ -718,12 +718,12 @@ $ canyon deploy
 - **`fix` and `why` on every finding, aligned.** `fix` is what to do. `why` is the policy,
   named in English, plus the command to go deeper. Two labels, always the same two, so the
   eye learns where to look after the first finding.
-- **The advisory finding is shown in full, below the blocking ones,** with its severity (`high`) and `blocks: no`. It doesn't
+- **The warning is shown in full, below the blocking ones,** with its severity (`high`) and `blocks: no`. It doesn't
   block, and the summary line says so. Hiding warnings during a blocked run would make the
   next run's warning a surprise.
 - **A package's CVEs are one entry** (amended 2026-10-08, the QA rerun: a blocked run printed five
   full blocks for one lodash, and the agent re-ran the deploy through `sed` to read the rest). Findings
-  §5.3 would group, blocking and advisory grouped apart, print as one entry where the first stood: its
+  §5.3 would group, blocking findings and warnings grouped apart, print as one entry where the first stood: its
   head the highest severity and §5.3's line (`lodash 4.17.4: 5 known vulnerabilities, fixed in
   4.17.21`), the first's file, line and column, then one line per finding, `<CVE id>  <severity>
   <title>`, each finding's approved-by line under it, then `fix` once per distinct fix and `why`. No
@@ -731,7 +731,7 @@ $ canyon deploy
   `--format json` and every approval are per finding.
 - **One Canyon rule on one file and line is one entry** (amended 2026-10-11: the demo's
   claims-portal-next printed two full blocks, and "2 blocking findings", for one hand-built query
-  that two opengrep rules found). Tools' findings §5.2's list would join, blocking and advisory
+  that two opengrep rules found). Tools' findings §5.2's list would join, blocking findings and warnings
   apart, print as one entry where the first stood: the highest severity, the title, place, excerpt
   and problem of the first finding at it, a dim `found by <tool> (<n> rules)` line under the place
   (`found by opengrep (2 rules)`; `found by eslint and opengrep (3 rules)`; `found by opengrep` for
@@ -1403,7 +1403,7 @@ problem:
   with no patched release. This app parses uploaded spreadsheets with it.
 
 required end state:
-  Not required. This severity does not block deployment.
+  Not required: it's a warning.
 
 suggested fix:
   Move spreadsheet parsing into a server route that caps upload size, or replace
@@ -1520,13 +1520,13 @@ Design notes on this format:
   §5.3's. No command takes the tool's id: approving is a person's, on the app's page, and `--format
   json` keeps each finding's whole `rule`.
 - **One Canyon rule on one line is one entry here too** (amended 2026-10-10, QA round 7: eslint's and two
-  opengrep rules' path traversal at `server.js:9` were three entries). Joined as §5.3 joins advisories,
-  blocking and advisory apart, so a blocking finding never joins an advisory one: `severity:` the
+  opengrep rules' path traversal at `server.js:9` were three entries). Joined as §5.3 joins warnings,
+  blocking findings and warnings apart, so a blocking finding never joins a warning: `severity:` the
   highest, `found by:` under `rule:` every tool's rule once, in order, `title:`, `file:`, `line:`,
   `column:`, `source:` and `problem:` the first finding's at it, then `required end state:`, `suggested fix:` and, blocking,
   `do not:`, each distinct one once. The log keeps each finding, as §5.3 says.
 - **A package's CVEs are one entry here too** (amended 2026-10-08, the QA rerun, as §3.3). Grouped as
-  §5.3 groups advisories, blocking and advisory apart, `FINDING <i> of <n>` counting entries, and
+  §5.3 groups warnings, blocking findings and warnings apart, `FINDING <i> of <n>` counting entries, and
   `findings:` and `blocking:` count them too (amended 2026-10-10, QA round 9: node-secret-client's
   `findings: 6 · blocking: 1` stood over `FINDING 1 of 4`). A group's entry is `title:` §5.3's line, `severity:` the highest,
   `blocks:`, `rule:` the Canyon rule (`deps.known-vuln`), `found by: trivy`, the first's `file:`, `line:` and `column:`, then
@@ -1576,7 +1576,7 @@ Design notes on this format:
   blocking in what was checked` when the review names what it did not read — so an agent fixes
   what stopped the build or the app, never a finding. The line's blocking and warnings count entries,
   as `findings:` does (amended 2026-10-10, QA round 9). Its warnings follow the `outcome:` line, each as
-  §5.3 prints an advisory, so the count on the review line is never all an agent learns of them
+  §5.3 prints a warning, so the count on the review line is never all an agent learns of them
   (amended 2026-10-07, #1832: an agent told its user "the output didn't say what they were"). A failure that is Canyon's
   says why there too (`No front door is set, so no app can run on this Canyon yet. …`), and the
   agent passes those words on. Never the whole log; no lines streamed, no section. The exit is `1`, printed as text, and nothing reaches stderr: the
@@ -1695,7 +1695,7 @@ Design notes on this format:
 - **What the producers said about their own run comes before the findings.** Under `human` each
   producer's notes are rows under the review's stage row; under `ai` that transcript is held and
   dropped, so the block carries them, one line each in the producer's own words, after the
-  `outcome:` line (and the urls) and before `FINDING 1` or `advisory 1`. A skipped review is
+  `outcome:` line (and the urls) and before `FINDING 1` or `warning 1`. A skipped review is
   never a silent pass for an agent either (EXPERIENCE.md D10). No notes, no block:
 
   ```
@@ -1704,7 +1704,7 @@ Design notes on this format:
     ai review · skipped (no model configured on this Canyon host)
   These are the host's notes on its own review. Mention them to the user.
   ```
-  A passed run prints the same block in the same place, above its advisories. **Amended
+  A passed run prints the same block in the same place, above its warnings. **Amended
   2026-10-07** (the tester run): the block carries every notification but those at level `note` —
   what the review could not read or did not run, which the agent is told to mention. A `note` says how
   the review ran or what read a file (`ai review · reused from an earlier review of the same code and
@@ -1735,7 +1735,7 @@ live url: http://expense-tracker.preview.localhost:7777
 fleet url: http://localhost:7777/#/apps/expense-tracker
 Private: only its owners and admins can open it. Share it: canyon share <email> · canyon share everyone
 
-advisory 1 of 1 (high): deps.known-vuln at package.json:18
+warning 1 of 1 (high): deps.known-vuln at package.json:18
   xlsx 0.18.5 carries an unpatched prototype pollution advisory
   problem: xlsx 0.18.5 has a high-severity prototype pollution advisory (CVE-2023-30533)
     with no patched release. This app parses uploaded spreadsheets with it.
@@ -1784,8 +1784,8 @@ plain one.
 and the line under `fleet url` is the deploy's own access line (contracts/events.md). The link is
 not shareable with anyone in the org: a new app is private until its owner shares it.
 
-The advisory's head names its `severity` in brackets, the finding's own (contracts/finding.md: a
-scanner's comes from the tool's own rating, trivy's `security-severity`), so a critical advisory
+The warning's head names its `severity` in brackets, the finding's own (contracts/finding.md: a
+scanner's comes from the tool's own rating, trivy's `security-severity`), so a critical warning
 never reads like a low one (amended 2026-10-07, the tester run). Its two lines are the finding's
 `title` (contracts/finding.md, ≤80 characters), then `problem:` and `fix:`, the finding's own as
 `--format json` carries them, each continuation line of the host's prose indented under its label,
@@ -1799,7 +1799,7 @@ while a joined one read `code.injection`). Its head is the Canyon rule its resul
 tool's rule is under `found by:`, one shape whether one tool's rule found it or several (below):
 
 ```
-advisory 5 of 5 (medium): code.injection at server.js:31
+warning 5 of 5 (medium): code.injection at server.js:31
   Improper limitation of a pathname to a restricted directory ('Path Traversal')
   problem: Improper limitation of a pathname to a restricted directory ('Path Traversal'). 'Path constructed with user input …
   fix: Keep the user's input data: pass it as an argument or a parameter, never as part of a command, path, page, URL or code, and check it against the values allowed.
@@ -1809,14 +1809,14 @@ advisory 5 of 5 (medium): code.injection at server.js:31
 
 **A finding no Canyon policy covers names `sarif.<tool>` in the head** (amended 2026-10-09, QA round 5: an
 agent was handed `sarif.opengrep.go_http_rule-http-serve` as if it were Canyon's rule; amended 2026-11-15,
-#2950: the title that stood there instead left the advisory with no rule id). Its rule is
+#2950: the title that stood there instead left the warning with no rule id). Its rule is
 `sarif.<tool>.<ruleId>`, the tool's own rule under the tool's (contracts/snapshot.md, *Tool results
 mapped to a policy*), so the head reads `sarif.<tool>` where a Canyon rule's id stands, as the blocked
 list's `rule:` does, its `title` under it, and the tool's rule under `found by:` (amended 2026-10-10: it was
 after the place). With no fix of the tool's, its fix is the profile's (contracts/finding.md):
 
 ```
-advisory 2 of 2 (low): sarif.opengrep at main.go:17
+warning 2 of 2 (low): sarif.opengrep at main.go:17
   Allocation of resources without limits or throttling
   problem: Allocation of resources without limits or throttling. Go's `net/http` serve functions may be …
   fix: Change this code so opengrep no longer reports go_http_rule-http-serve here; the line above says what it found.
@@ -1824,10 +1824,10 @@ advisory 2 of 2 (low): sarif.opengrep at main.go:17
   This does not block. Mention it to the user; fix only if asked.
 ```
 
-**A package's CVEs are one advisory** (amended 2026-10-07, #1832: next-cve printed 39 advisories, 35
+**A package's CVEs are one warning** (amended 2026-10-07, #1832: next-cve printed 39 warnings, 35
 of them one package's). Trivy's results carry their package in trivy's own message lines, which a
 finding's `problem` keeps after the rule's description (contracts/finding.md): `Package: <name>`,
-`Installed Version: <version>` and `Fixed Version: <versions>`. Two or more advisories of one rule
+`Installed Version: <version>` and `Fixed Version: <versions>`. Two or more warnings of one rule
 but its CVE id (`deps.known-vuln.trivy`), one file, one package and one installed version print as
 one entry, where the first of them stood: its head the highest severity among them and the Canyon
 rule (`deps.known-vuln`; amended 2026-10-10, it was the rule without the CVE id), its line `<package> <version>: <n> known vulnerabilities, fixed in <v>`, `<v>` the
@@ -1840,37 +1840,37 @@ installed major line whenever trivy lists one there. It is `fixed versions
 <each, as trivy wrote it>` when the installed version or any fix is not a plain `X.Y.Z`, since a
 distribution's revision reads to semver as a pre-release, or none is at or above the installed one;
 then ` (<n> with none)` when some name none, or `, no fixed version yet` when none does, then `found by: trivy`. No `problem:` or `fix:`: `--format json` has each
-CVE's. A package with one CVE stays its own advisory; trivy naming one CVE twice is one. The rule is
-split at `.trivy.`, since trivy's own ids may carry dots (`pyup.io-38834`). `advisory <i> of <n>` counts entries, and so
+CVE's. A package with one CVE stays its own warning; trivy naming one CVE twice is one. The rule is
+split at `.trivy.`, since trivy's own ids may carry dots (`pyup.io-38834`). `warning <i> of <n>` counts entries, and so
 does the `findings:` line (amended 2026-10-10, as §5.2).
 
 ```
-advisory 1 of 2 (critical): deps.known-vuln at package-lock.json:12
+warning 1 of 2 (critical): deps.known-vuln at package-lock.json:12
   next 14.1.0: 35 known vulnerabilities, fixed in 14.2.25
   found by: trivy
   This is in the app's own dependencies. Canyon fixes the system libraries under the app, never these.
   This does not block. Mention it to the user; fix only if asked.
 ```
 
-**A dependency advisory says whose it is** (decided 2026-11-01, #2079; design/PATCHING.md §7): every
-`deps.known-vuln` advisory, one package's CVEs together or one alone, carries `This is in the app's own dependencies. Canyon fixes the system libraries under the app, never these.` before
+**A dependency's warning says whose it is** (decided 2026-11-01, #2079; design/PATCHING.md §7): every
+`deps.known-vuln` warning, one package's CVEs together or one alone, carries `This is in the app's own dependencies. Canyon fixes the system libraries under the app, never these.` before
 the closing line, so an agent told Canyon patches what runs under apps never waits for Canyon to bump the app's own
-packages. Another rule's advisory, and a package's CVEs no policy covers (`sarif.trivy`), do not.
+packages. Another rule's warning, and a package's CVEs no policy covers (`sarif.trivy`), do not.
 
-**One Canyon rule on one line is one advisory** (amended 2026-10-09, QA round 5: node-secret-client's
-path traversal at `server.js:37` was three advisories, one from eslint and two from opengrep's rules,
-each asking for the same fix). Advisories of tools' results under one Canyon rule — the policy a
+**One Canyon rule on one line is one warning** (amended 2026-10-09, QA round 5: node-secret-client's
+path traversal at `server.js:37` was three warnings, one from eslint and two from opengrep's rules,
+each asking for the same fix). Warnings of tools' results under one Canyon rule — the policy a
 result is mapped to, or `sarif.<tool>` for one no policy covers (contracts/snapshot.md) — on one file
 and one start line print as one entry, where the first of them stood: its head the Canyon
 rule at the highest severity among them, its title and `problem:` the first finding's at that
-severity, a `fix:` for each distinct fix, then `found by:` every tool's rule, once each, in order. Under `sarif.<tool>`, which no policy covers, the head reads the title where the rule stands, as such an advisory's does (above), and the rules are under `found by:`. The
+severity, a `fix:` for each distinct fix, then `found by:` every tool's rule, once each, in order. Under `sarif.<tool>`, which no policy covers, the head reads the title where the rule stands, as such a warning's does (above), and the rules are under `found by:`. The
 keys are exact: another line, another file or another rule is another entry; Canyon's own findings
 (its reviewers', its scanners') stay one entry each, since two on a line are two problems; and a
 package's CVEs join by their package (above). The log keeps each tool's result as its own finding, so each is approved, and
 fingerprinted, as before; `--format json` has each and counts each; the `findings:` line counts entries.
 
 ```
-advisory 4 of 5 (high): code.injection at server.js:37
+warning 4 of 5 (high): code.injection at server.js:37
   Detects variable in filename argument of "fs" calls, which might allow an attacker to access anything on your system
   problem: Detects variable in filename argument of "fs" calls, … Found readFile from package "fs" with non literal argument at index 0
   fix: Keep the user's input data: pass it as an argument or a parameter, never as part of a command, path, page, URL or code, and check it against the values allowed.
@@ -1888,7 +1888,7 @@ findings: 1 · blocking: 0
 outcome: nothing was deployed. canyon check reviews the package; canyon deploy ships it.
 There is no live url in this output.
 
-advisory 1 of 1 (high): …
+warning 1 of 1 (high): …
 
 NEXT STEPS:
 1. Run: canyon deploy
@@ -2035,7 +2035,7 @@ newest row, which can be a check's or a pull request's run and is never the app'
 **Amended 2026-10-01** (`canyonv2-5r11.12`): the gate row ends on its age, without the run's id —
 `gate      ✗ blocked   1 blocking finding, 3 warnings   2h ago` — and the receipt's reasons name
 versions, never runs (contracts/routes.md, *The promote receipt*). A rule nobody has set reads `·`,
-not `✗`: `· Approved stacks only   no approved stacks set` (amended again for `canyonv2-5r11.20`: the list is what is missing). With nothing in preview the receipt is one neutral line, `· Deploy a new version to preview to promote it.`, and no checklist; an advisory rule that did not pass is an amber `!`. The transcript above is the code's.
+not `✗`: `· Approved stacks only   no approved stacks set` (amended again for `canyonv2-5r11.20`: the list is what is missing). With nothing in preview the receipt is one neutral line, `· Deploy a new version to preview to promote it.`, and no checklist; a rule set to Warn that did not pass is an amber `!`. The transcript above is the code's.
 
 **Amended 2026-10-01** (`canyonv2-5r11.13`): the receipt answers for the run behind what preview
 runs (`promote_run`, contracts/routes.md), so the gate row's newer block — v1.4, which the gate
@@ -2072,7 +2072,7 @@ command that puts one back (§6.1.3).
 **Amended 2026-10-16** (#2300: the row said `6 known-vulnerable packages Canyon can fix` and nothing an
 admin or an agent could act on): under `platform.known-vuln`'s row, after its reason, the packages the row
 counts (its `packages`, contracts/routes.md), the first three in the server's order, one each — `<name>
-<version> · <id> fixed in <fixed>`, its first advisory, then `· and <n> more advisories` when it has more,
+<version> · <id> fixed in <fixed>`, its first vulnerability, then `· and <n> more vulnerabilities` when it has more,
 its own wrapped lines hanging under it — then, with more than three, `and <n> more: canyon status --format
 ai lists every one`. The promote refusal prints the same rows from the same renderer (§6.3).
 `cli/testdata/status-known-vuln.txt` is the record. **Amended 2026-10-19** (#2384, EXPERIENCE.md D5):
@@ -2256,7 +2256,7 @@ running` (preview) or `not promoted yet` (production). The review line is the ru
 when it started, while it has not — or `never reviewed`.
 The checklist is §6.3's, the receipt's rules one line each; a receipt with nothing in preview is its
 `waiting:` line. Under `platform.known-vuln`'s line, every package it counts, one line each: `package:
-<name> <version> · <id> fixed in <fixed>; <id> fixed in <fixed>`, every advisory (amended 2026-10-16,
+<name> <version> · <id> fixed in <fixed>; <id> fixed in <fixed>`, every vulnerability (amended 2026-10-16,
 #2300; `cli/testdata/status-ai-known-vuln.txt`). `--format json` carries the receipt as the host answered
 it, `packages` included.
 
@@ -2687,8 +2687,8 @@ result and prints as it does for a person: the directory moved since preview (ab
 transcript. `--yes` missing where no person approves production is a `CANYON PROMOTE — RESULT: REFUSED` block
 (**amended 2026-11-13**, #2875: an agent read the transcript and a stderr line telling it to re-run with `--yes`):
 `outcome: nothing was promoted: deploy --env prod asks before it changes production.`, `version:`, `replaces:` only
-when production runs a version, `fleet url:`, then what production lacks and each advisory as PROMOTED says them, and
-NEXT STEPS: `1. Tell the user the outcome line, in its own words.`, the missing and advisory steps, and last `Ask the user whether to put v1.3 in production; if they say yes, run canyon
+when production runs a version, `fleet url:`, then what production lacks and each warning as PROMOTED says them, and
+NEXT STEPS: `1. Tell the user the outcome line, in its own words.`, the missing and warning steps, and last `Ask the user whether to put v1.3 in production; if they say yes, run canyon
 deploy --env prod --yes.`, exit `1` (`cli/testdata/deploy-prod-ai-no-yes.txt`); a rollback's says its own (§6.3.1).
 Any other refusal
 (§9) drops the held transcript, as every verb's does, and so does a promotion this terminal stopped
@@ -2756,13 +2756,13 @@ when the project read answers no access. `not set for production` and step 2 pri
 value is set for preview and not for production (#1698), the names joined by `, `; a secrets read that
 fails is `not set for production: couldn't check: <why>`, never read as nothing missing. Each rule of
 the receipt that failed and blocks nothing prints after them as the checklist below says it,
-`advisory: <name> (<id>): <why>`, as `canyon status` does — `platform.known-vuln`'s followed by its
-`package:` lines (§6.1.2) — and the last step is then `Tell the user each advisory line in its own words:
+`warning: <name> (<id>): <why>`, as `canyon status` does — `platform.known-vuln`'s followed by its
+`package:` lines (§6.1.2) — and the last step is then `Tell the user each warning line in its own words:
 it did not stop production.` (amended 2026-10-16, #2300).
 
 A receipt that refuses — at rest on the status read, or in a `409` — is `RESULT: BLOCKED`, exit `2`,
 and the checklist is the receipt's rules in the server's order and words, one line each:
-`<state>: <name> (<id>): <why>`, the state `passed`, `blocking` (failed, and blocks), `advisory`
+`<state>: <name> (<id>): <why>`, the state `passed`, `blocking` (failed, and blocks), `warning`
 (failed, and blocks nothing) or `not set`. A receipt with nothing in preview prints its one line,
 `waiting: <the line>`, in place of the checklist.
 
@@ -4040,13 +4040,13 @@ names no number of minutes, for itself or a chapter: it says it takes minutes.
    `canyon skill install`, which gives it Canyon's skill, hook and tools (§7; design/specs/mcp.md §11), and say that the
    tools load in this session or after a restart, the shell standing in until then. Then one question: the full tour,
    or the short one, which is chapter 2 alone. Then the agent shows what is running (`canyon fleet`). The demo
-   starts with Canyon as its default design system and `design.org-system` Advisory (**amended 2026-11-15**, review of
+   starts with Canyon as its default design system and `design.org-system` at Warn (**amended 2026-11-15**, review of
    #2863: its sample apps' deployer picks the design system once they run, as the dashboard does; the tour has no form
    that changes a rule). The agent gives the visitor one link, `<host>/#/guardrails/rules?rule=design.org-system`,
-   which opens Rules at the marked row; the visitor sets the rule to Blocking and presses Change now, the text naming that
+   which opens Rules at the marked row; the visitor sets the rule to Block and presses Change now, the text naming that
    button and warning off *Change in 14 days*. The agent goes on only when `canyon manifest` lists the rule
    among the policies that block, and otherwise shows the link again or offers the short tour. An app Canyon passed in
-   this chapter and never blocked is the rule not yet Blocking, and `next` and `plant` say so with the one link.
+   this chapter and never blocked is the rule not yet set to Block, and `next` and `plant` say so with the one link.
    The visitor asks for a claims
    tracker, the tour plants one with a page of its own making, and `canyon deploy` is blocked on
    `design.org-system`. The second plant is the page in the design system, handed over because the demo's registry
@@ -4063,7 +4063,7 @@ names no number of minutes, for itself or a chapter: it says it takes minutes.
    this conversation, never on its own; where the client asks the person itself, they answer there. Done when
    production runs the app.
 4. **The end.** A recap in the four lines below, four ways on (their own app, their pipeline, their team, real
-   workloads), that the design-system rule is still Blocking and where to set it back, where the docs give
+   workloads), that the design-system rule is still at Block and where to set it back, where the docs give
    their other agents Canyon's tools (*Connect your agent*), and how to stop the demo.
 
 **What the agent is told in every chapter:** report every beat in exactly four lines, one short sentence each (What
@@ -4758,7 +4758,7 @@ Ada builds expense-tracker in Claude Code. She has never heard of a review gate.
 
       findings: 1 · blocking: 0
 
-      advisory 1 of 1 (high): deps.known-vuln at package.json:18
+      warning 1 of 1 (high): deps.known-vuln at package.json:18
         xlsx 0.18.5 carries an unpatched prototype pollution advisory
         This is in the app's own dependencies. Canyon fixes the system libraries under the app, never these.
         This does not block. Mention it to the user; fix only if asked.
@@ -4814,8 +4814,8 @@ Canyon host
 http://localhost:7777
 
 Policies
-No secrets in the code  blocking  secrets.client-bundle
-Every route needs sign-in  advisory  auth.unauthenticated-route
+No secrets in the code  block  secrets.client-bundle
+Every route needs sign-in  warn  auth.unauthenticated-route
 
 Component types
 postgres

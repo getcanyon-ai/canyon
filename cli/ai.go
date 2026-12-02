@@ -104,7 +104,7 @@ const (
 const (
 	aiAdvisory    = "This does not block. Mention it to the user; fix only if asked."
 	aiOwnDeps     = "This is in the app's own dependencies. Canyon fixes the system libraries under the app, never these." // a deps.known-vuln advisory's (design/PATCHING.md §7)
-	aiNotRequired = "Not required. This severity does not block deployment."
+	aiNotRequired = "Not required: it's a warning."
 	aiUnsaid      = "(the host did not say)" // a blocking finding without its prose: K5 makes the host refuse it
 	aiSameFinding = "Each of these produces the same finding on the next run."
 	// aiCarried is a finding an earlier review made, carried while its code is unchanged (contracts/finding.md; #2900).
@@ -538,9 +538,9 @@ func (a *app) aiAdvisories(findings []finding) {
 		case e.tools != nil:
 			a.aiLine(i, len(entries), e)
 		case len(e.cves) > 1: // a group is trivy's results by construction (cveGroups)
-			a.printf("\nadvisory %d of %d (%s): %s%s\n  %s\n  found by: trivy\n  %s\n", i+1, len(entries), cell(e.severity), cell(e.rule), at, cell(e.summary()), advised(e))
+			a.printf("\nwarning %d of %d (%s): %s%s\n  %s\n  found by: trivy\n  %s\n", i+1, len(entries), cell(e.severity), cell(e.rule), at, cell(e.summary()), advised(e))
 		default:
-			a.printf("\nadvisory %d of %d (%s): %s%s\n  %s\n", i+1, len(entries), cell(e.severity), cell(f.RuleID), at, cell(f.Properties.Canyon.Title))
+			a.printf("\nwarning %d of %d (%s): %s%s\n  %s\n", i+1, len(entries), cell(e.severity), cell(f.RuleID), at, cell(f.Properties.Canyon.Title))
 			a.aiField("problem", f.Properties.Canyon.Problem)
 			a.aiField("fix", f.Properties.Canyon.Fix)
 			a.printf("  %s\n", advised(e))
@@ -566,7 +566,7 @@ func (a *app) aiLine(i, n int, e *cveGroup) {
 	head := fmt.Sprintf(" at %s:%d", cell(where.ArtifactLocation.URI), where.Region.StartLine)
 	rule, _, _ := toolRule(top) // sarif.<tool> when no Canyon policy covers it, never the tool's rule as if it were Canyon's: that is under found by (#2950)
 	head = cell(rule) + head + "\n  " + cell(top.Properties.Canyon.Title)
-	a.printf("\nadvisory %d of %d (%s): %s\n", i+1, n, cell(e.severity), head)
+	a.printf("\nwarning %d of %d (%s): %s\n", i+1, n, cell(e.severity), head)
 	a.aiField("problem", top.Properties.Canyon.Problem)
 	for _, fix := range e.toolFixes() {
 		a.aiField("fix", fix)

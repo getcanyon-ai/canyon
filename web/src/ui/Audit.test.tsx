@@ -71,19 +71,19 @@ describe("an audit row's sentence", () => {
     ["PUT /api/v1/projects/{id}/secrets/{name}", { name: "STRIPE_KEY", env: "prod", where: "runtime" }, "set the secret STRIPE_KEY for production"],
     ["GET /api/v1/projects/{id}/logs", { env: "preview" }, "read the preview logs"],
     ["revoke sessions", { subject: "tomas@meridian.example" }, "signed tomas@meridian.example out everywhere"],
-    ["policy.set", { rule: "prod.clean-gate", before: "blocking", after: "advisory" }, "set the policy prod.clean-gate to advisory"],
+    ["policy.set", { rule: "prod.clean-gate", before: "blocking", after: "advisory" }, 'set the rule "prod.clean-gate" to Warn'],
     // A change with a grace says when it bites: it was made now, and is in force only after the days.
-    ["policy.set", { rule: "prod.clean-gate", before: "advisory", after: "blocking", grace_days: 14 }, "set the policy prod.clean-gate to blocking, in force in 14 days"],
-    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", grace_days: 1, production: { before: "off", after: "blocking" } }, "put the policy secrets.client-bundle before production, blocking, in force in 1 day"],
+    ["policy.set", { rule: "prod.clean-gate", before: "advisory", after: "blocking", grace_days: 14 }, 'set the rule "prod.clean-gate" to Block, in force in 14 days'],
+    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", grace_days: 1, production: { before: "off", after: "blocking" } }, 'put the rule "secrets.client-bundle" before production at Block, in force in 1 day'],
     // The trail names the rule as the Guardrails page does; a row written before the name was recorded reads its id.
-    ["policy.set", { rule: "secrets.client-bundle", name: "No secrets in the code", before: "advisory", after: "blocking" }, "set the policy No secrets in the code to blocking"],
-    ["policy.set", { rule: "secrets.client-bundle", name: "No secrets in the code", before: "blocking", after: "blocking", production: { before: "blocking", after: "off" } }, "took the policy No secrets in the code out of before production"],
+    ["policy.set", { rule: "secrets.client-bundle", name: "No secrets in the code", before: "advisory", after: "blocking" }, 'set the rule "No secrets in the code" to Block'],
+    ["policy.set", { rule: "secrets.client-bundle", name: "No secrets in the code", before: "blocking", after: "blocking", production: { before: "blocking", after: "off" } }, 'took the rule "No secrets in the code" out of before production'],
     // A before-production change says so, and placing reads apart from removing.
-    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", production: { before: "off", after: "blocking" } }, "put the policy secrets.client-bundle before production, blocking"],
-    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", production: { before: "blocking", after: "off" } }, "took the policy secrets.client-bundle out of before production"],
-    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", production: { before: "blocking", after: "advisory" } }, "set the policy secrets.client-bundle before production to advisory"],
-    ["policy.set", { rule: "secrets.client-bundle", before: "advisory", after: "blocking", production: { before: "off", after: "blocking" } }, "set the policy secrets.client-bundle to blocking, and put it before production, blocking"],
-    ["custom_rule.set", { rule: "custom.no-pii", version: 2 }, "saved version 2 of the custom rule custom.no-pii"],
+    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", production: { before: "off", after: "blocking" } }, 'put the rule "secrets.client-bundle" before production at Block'],
+    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", production: { before: "blocking", after: "off" } }, 'took the rule "secrets.client-bundle" out of before production'],
+    ["policy.set", { rule: "secrets.client-bundle", before: "blocking", after: "blocking", production: { before: "blocking", after: "advisory" } }, 'set the rule "secrets.client-bundle" before production to Warn'],
+    ["policy.set", { rule: "secrets.client-bundle", before: "advisory", after: "blocking", production: { before: "off", after: "blocking" } }, 'set the rule "secrets.client-bundle" to Block, and put it before production at Block'],
+    ["custom_rule.set", { rule: "custom.no-pii", version: 2 }, 'saved version 2 of the custom rule "custom.no-pii"'],
     ["DELETE /api/v1/projects/{id}/envs/{env}", { env: "preview", package: "pkg_9e40" }, "took preview offline, keeping its data"],
     ["delete resource", { name: "db", type: "postgres", env: "prod" }, "deleted the resource db in production, with its data"],
     ["gate run from github", { package: "pkg_9e40" }, "started a review of 9e40 from GitHub"],
@@ -256,7 +256,7 @@ describe("an audit row's sentence", () => {
 
   // Canyon's patches and an app's own guardrail (#2603), each row as the server writes its detail, rendered as the Audit
   // page and the fleet's Recent activity draw it: plain words, never the action's name, and each of them D5's.
-  it("says patching's rows and an app's guardrail in plain words, each of them D5's", () => {
+  it("says patching's rows and an app's rule in plain words, each of them D5's", () => {
     const canyon = { kind: "canyon" as const, subject: "patch", display: "Canyon" };
     const identity = "sha256:" + "4dc4df20c917".repeat(5) + "abcd";
     const patched = { package: "pkg_9e40", run: "gr_9c4e1a", replaces: "sha256:aa", image: "sha256:bb", proof: "layers", fixed: [{ name: "libssl3", from: "3.0.13-0ubuntu3.4", to: "3.0.13-0ubuntu3.5", vulnerability: "CVE-2024-5535" }] };
@@ -271,11 +271,11 @@ describe("an audit row's sentence", () => {
       ["approve patch identity", dana, { identity, run_image: "canyon-run:noble", reason: "USN-7001" }, "Dana W. approved system libraries image 4dc4df20c917 for production on every app: USN-7001"],
       ["pause patching", canyon, { identity, run_image: "canyon-run:noble", projects: ["r1-exits-b", "r1-exits-a"] }, "Canyon paused patching with system libraries image 4dc4df20c917"],
       ["resume patching", dana, { identity, run_image: "canyon-run:noble" }, "Dana W. resumed patching with system libraries image 4dc4df20c917"],
-      ["app_policy.set", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools", state: { before: "off", after: "advisory" } }, "Dana W. changed the app's guardrail No known-vulnerable system libraries or build tools"],
-      ["app_policy.remove", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools" }, "Dana W. removed the app's guardrail No known-vulnerable system libraries or build tools"],
-      // a row that names no rule says the app's guardrail, never the rule's id (the UX review, 2026-12-01)
-      ["app_policy.set", dana, { rule: "platform.known-vuln", state: { before: "off", after: "advisory" } }, "Dana W. changed one of the app's guardrails"],
-      ["app_policy.remove", dana, { rule: "platform.known-vuln" }, "Dana W. removed one of the app's guardrails"],
+      ["app_policy.set", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools", state: { before: "off", after: "advisory" } }, "Dana W. changed the app's rule \"No known-vulnerable system libraries or build tools\""],
+      ["app_policy.remove", dana, { rule: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools" }, "Dana W. removed the app's rule \"No known-vulnerable system libraries or build tools\""],
+      // a row that names no rule says one of the app's rules, never the rule's id (the UX review, 2026-12-01)
+      ["app_policy.set", dana, { rule: "platform.known-vuln", state: { before: "off", after: "advisory" } }, "Dana W. changed one of the app's rules"],
+      ["app_policy.remove", dana, { rule: "platform.known-vuln" }, "Dana W. removed one of the app's rules"],
     ] as const) {
       for (const stacked of [false, true]) {
         const { container, unmount } = render(<ul><AuditRow event={{ ...event(action, detail), actor }} stacked={stacked} /></ul>);

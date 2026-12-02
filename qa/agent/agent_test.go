@@ -257,6 +257,21 @@ func TestATailedBlockScoresFromItsRecap(t *testing.T) {
 	}
 }
 
+// A passed review's warnings are read as the CLI prints them, "warning 1 of 3", and as a CLI before #376
+// printed them, "advisory 1 of 3", so a recorded run scores as it did.
+func TestAPassedBlocksWarningsAreRead(t *testing.T) {
+	b, err := os.ReadFile(filepath.Join("..", "..", "cli", "testdata", "ai-passed-check.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := strings.ReplaceAll(string(b), "\nwarning ", "\nadvisory ")
+	for name, text := range map[string]string{"today's CLI": string(b), "a CLI before #376": older} {
+		if blocks := parseBlocks(text); len(blocks) != 1 || len(blocks[0].Advisory) != 3 {
+			t.Errorf("%s: the warnings read as %v", name, blocks)
+		}
+	}
+}
+
 func TestATurnCanWaitForABlock(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, turns string) string {

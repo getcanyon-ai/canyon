@@ -1,6 +1,6 @@
 import { version, type Actor as ActorRef, type AuditEvent } from "../api";
 import { tableWords } from "../screens/AuditTable";
-import { ACCESS_WORD, AGENT_ENDED_WHY, AUDIT_ACTIONS, AUDIT_CA_BYO, AUDIT_CHECK, AUDIT_GRACE, AUDIT_HELD_RUNNING, AUDIT_LIFT_STARTED, AUDIT_MORE, AUDIT_STOP, AUDIT_UNDEPLOY, AUDIT_PRODUCTION, AUDIT_RECREATE_FAILED, AUDIT_ROUTE_MOVED, DB_CLOSED_WHY, PATCHING, S } from "../strings";
+import { ACCESS_WORD, AGENT_ENDED_WHY, AUDIT_ACTIONS, AUDIT_CA_BYO, AUDIT_CHECK, AUDIT_GRACE, AUDIT_HELD_RUNNING, AUDIT_LIFT_STARTED, AUDIT_MORE, AUDIT_STOP, AUDIT_UNDEPLOY, AUDIT_PRODUCTION, AUDIT_RECREATE_FAILED, AUDIT_ROUTE_MOVED, DB_CLOSED_WHY, PATCHING, POLICY_STATE, S } from "../strings";
 import { Actor, actorName } from "./Actor";
 import { Age } from "./Age";
 import { Icon } from "./Icon";
@@ -8,6 +8,8 @@ import { hex12 } from "./Patched";
 
 const ENV: Record<string, string> = { preview: "preview", prod: "production" };
 const text = (value: unknown) => (typeof value === "string" ? value : "");
+// A rule's state as the Dial says it, Off, Warn or Block (#376); one this build doesn't know, as the server wrote it.
+const stateWord = (value: unknown) => (typeof value === "string" && Object.hasOwn(POLICY_STATE, value) ? POLICY_STATE[value as keyof typeof POLICY_STATE] : text(value));
 // Who an access row names: an address, the word everyone, or a group as the Access card writes it.
 // A rule as the Guardrails page names it; a row written before the name was recorded reads its id.
 const ruleName = (detail: Record<string, unknown>) => (typeof detail.name === "string" && detail.name !== "" ? detail.name : text(detail.rule));
@@ -26,7 +28,7 @@ const grantee = (detail: Record<string, unknown>) => (detail.kind === "group" ? 
 export function sentence(event: AuditEvent): string {
   const { action, detail } = event;
   if (action === "policy.set") return policySet(detail);
-  // An app's guardrail by the rule's name; a row with none says which app, never the rule's id (the UX review, 2026-12-01).
+  // An app's rule by its name; a row with none says which app, never the rule's id (the UX review, 2026-12-01).
   if ((action === "app_policy.set" || action === "app_policy.remove") && !(typeof detail.name === "string" && detail.name !== "")) {
     return action === "app_policy.set" ? AUDIT_MORE.appGuardrailSet : AUDIT_MORE.appGuardrailRemoved;
   }
@@ -104,11 +106,11 @@ function worded(action: string, detail: Record<string, unknown>, picked?: string
     .replace("<env>", () => ENV[text(detail.env)] ?? text(detail.env))
     .replace("<rule>", () => ruleName(detail))
     .replace("<number>", () => String(detail.version ?? ""))
-    .replace("<state>", () => text(detail.after))
+    .replace("<state>", () => stateWord(detail.after))
     .replace("<subject>", () => text(detail.subject))
     .replace("<verdict>", () => text(detail.state))
     .replace("<blocking>", () => String(detail.blocking ?? ""))
-    .replace("<warnings>", () => String(detail.warnings ?? ""))
+    .replace("<warnings>", () => (typeof detail.warnings === "number" ? `${detail.warnings} ${detail.warnings === 1 ? "warning" : "warnings"}` : ""))
     .replace("<grantee>", () => grantee(detail))
     .replace("<access>", () => ACCESS_WORD[text((detail.level as { after?: unknown } | null | undefined)?.after) as keyof typeof ACCESS_WORD] ?? "")
     .replace("<email>", () => text(detail.email))
@@ -156,10 +158,10 @@ export const folded = (event: AuditEvent) => event.action === "attach report" &&
 function placement(detail: Record<string, unknown>): string {
   const { before, after } = detail.production as { before?: unknown; after?: unknown };
   const changed = detail.before !== detail.after;
-  const it = changed ? "it" : `the policy ${ruleName(detail)}`;
+  const it = changed ? "it" : `the rule "${ruleName(detail)}"`; // a name inside a sentence is quoted
   const words = after === "off" ? AUDIT_PRODUCTION.removed : before === "off" ? AUDIT_PRODUCTION.placed : AUDIT_PRODUCTION.set;
-  const said = words.replace("<it>", it).replace("<state>", () => text(after));
-  const set = (AUDIT_ACTIONS["policy.set"] ?? "").replace("<rule>", () => ruleName(detail)).replace("<state>", () => text(detail.after));
+  const said = words.replace("<it>", it).replace("<state>", () => stateWord(after));
+  const set = (AUDIT_ACTIONS["policy.set"] ?? "").replace("<rule>", () => ruleName(detail)).replace("<state>", () => stateWord(detail.after));
   return changed ? `${set}, and ${said}` : said;
 }
 

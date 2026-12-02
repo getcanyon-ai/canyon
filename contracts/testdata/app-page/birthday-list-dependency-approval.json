@@ -42,7 +42,7 @@
               "blocks": true,
               "title": "Lodash: Prototype pollution in utilities function",
               "problem": "Lodash: Prototype pollution in utilities function. Package: lodash\nInstalled Version: 4.17.4\nVulnerability CVE-2018-16487\nSeverity: HIGH\nFixed Version: 4.17.11\nLink: [CVE-2018-16487](https://avd.aquasec.com/nvd/cve-2018-16487)",
-              "fix": "Upgrade the package to a version the advisory lists as fixed, and commit the lockfile.",
+              "fix": "Upgrade the package to a version that fixes the vulnerability, then update the lockfile.",
               "policy_name": "No known-vulnerable dependencies",
               "required_end_state": "trivy no longer reports CVE-2018-16487 for this code when it runs again, and the app still does what it did.",
               "do_not": [
@@ -95,7 +95,7 @@
               "blocks": true,
               "title": "nodejs-lodash: prototype pollution in defaultsDeep function leading to modifying properties",
               "problem": "nodejs-lodash: prototype pollution in defaultsDeep function leading to modifying properties. Package: lodash\nInstalled Version: 4.17.4\nVulnerability CVE-2019-10744\nSeverity: CRITICAL\nFixed Version: 4.17.12\nLink: [CVE-2019-10744](https://avd.aquasec.com/nvd/cve-2019-10744)",
-              "fix": "Upgrade the package to a version the advisory lists as fixed, and commit the lockfile.",
+              "fix": "Upgrade the package to a version that fixes the vulnerability, then update the lockfile.",
               "policy_name": "No known-vulnerable dependencies",
               "required_end_state": "trivy no longer reports CVE-2019-10744 for this code when it runs again, and the app still does what it did.",
               "do_not": [
@@ -148,7 +148,7 @@
               "blocks": true,
               "title": "nodejs-lodash: prototype pollution in zipObjectDeep function",
               "problem": "nodejs-lodash: prototype pollution in zipObjectDeep function. Package: lodash\nInstalled Version: 4.17.4\nVulnerability CVE-2020-8203\nSeverity: HIGH\nFixed Version: 4.17.19\nLink: [CVE-2020-8203](https://avd.aquasec.com/nvd/cve-2020-8203)",
-              "fix": "Upgrade the package to a version the advisory lists as fixed, and commit the lockfile.",
+              "fix": "Upgrade the package to a version that fixes the vulnerability, then update the lockfile.",
               "policy_name": "No known-vulnerable dependencies",
               "required_end_state": "trivy no longer reports CVE-2020-8203 for this code when it runs again, and the app still does what it did.",
               "do_not": [
@@ -201,7 +201,7 @@
               "blocks": true,
               "title": "nodejs-lodash: command injection via template",
               "problem": "nodejs-lodash: command injection via template. Package: lodash\nInstalled Version: 4.17.4\nVulnerability CVE-2021-23337\nSeverity: HIGH\nFixed Version: 4.17.21\nLink: [CVE-2021-23337](https://avd.aquasec.com/nvd/cve-2021-23337)",
-              "fix": "Upgrade the package to a version the advisory lists as fixed, and commit the lockfile.",
+              "fix": "Upgrade the package to a version that fixes the vulnerability, then update the lockfile.",
               "policy_name": "No known-vulnerable dependencies",
               "required_end_state": "trivy no longer reports CVE-2021-23337 for this code when it runs again, and the app still does what it did.",
               "do_not": [
@@ -254,7 +254,7 @@
               "blocks": true,
               "title": "lodash: Arbitrary code execution via untrusted input in template imports",
               "problem": "lodash: Arbitrary code execution via untrusted input in template imports. Package: lodash\nInstalled Version: 4.17.4\nVulnerability CVE-2026-4800\nSeverity: HIGH\nFixed Version: 4.18.0\nLink: [CVE-2026-4800](https://avd.aquasec.com/nvd/cve-2026-4800)",
-              "fix": "Upgrade the package to a version the advisory lists as fixed, and commit the lockfile.",
+              "fix": "Upgrade the package to a version that fixes the vulnerability, then update the lockfile.",
               "policy_name": "No known-vulnerable dependencies",
               "required_end_state": "trivy no longer reports CVE-2026-4800 for this code when it runs again, and the app still does what it did.",
               "do_not": [
@@ -307,7 +307,7 @@
               "blocks": false,
               "title": "lodash: Prototype pollution in utilities function",
               "problem": "lodash: Prototype pollution in utilities function. Package: lodash\nInstalled Version: 4.17.4\nVulnerability CVE-2018-3721\nSeverity: MEDIUM\nFixed Version: 4.17.5\nLink: [CVE-2018-3721](https://avd.aquasec.com/nvd/cve-2018-3721)",
-              "fix": "Upgrade the package to a version the advisory lists as fixed, and commit the lockfile.",
+              "fix": "Upgrade the package to a version that fixes the vulnerability, then update the lockfile.",
               "policy_name": "No known-vulnerable dependencies",
               "required_end_state": "trivy no longer reports CVE-2018-3721 for this code when it runs again, and the app still does what it did.",
               "do_not": [
@@ -360,7 +360,7 @@
               "blocks": false,
               "title": "lodash: Prototype pollution in _.unset and _.omit",
               "problem": "lodash: Prototype pollution in _.unset and _.omit. Package: lodash\nInstalled Version: 4.17.4\nVulnerability CVE-2025-13465\nSeverity: MEDIUM\nLink: [CVE-2025-13465](https://avd.aquasec.com/nvd/cve-2025-13465)",
-              "fix": "Upgrade the package to a version the advisory lists as fixed, and commit the lockfile.",
+              "fix": "Upgrade the package to a version that fixes the vulnerability, then update the lockfile.",
               "policy_name": "No known-vulnerable dependencies",
               "required_end_state": "trivy no longer reports CVE-2025-13465 for this code when it runs again, and the app still does what it did.",
               "do_not": [

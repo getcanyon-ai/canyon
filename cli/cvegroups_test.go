@@ -22,7 +22,7 @@ func lodashBlocked(t *testing.T) checkRun {
 		c.Title = "lodash: " + id + " title"
 		c.Problem = c.Title + ". Package: lodash\nInstalled Version: 4.17.4\nVulnerability " + id + "\nSeverity: " + strings.ToUpper(severity) + "\nFixed Version: " + fixed
 		c.RequiredEndState = "trivy no longer reports " + id + " for this code when it runs again, and the app still does what it did."
-		c.Fix = "Upgrade the package to a version the advisory lists as fixed, then update the lockfile."
+		c.Fix = "Upgrade the package to a version that fixes the vulnerability, then update the lockfile."
 		c.DoNot = []string{"Silence it in trivy's settings or with an ignore comment — Canyon does not read those."}
 		c.PolicyName = "No known-vulnerable dependencies"
 		return f
@@ -66,7 +66,7 @@ func TestABlockedRunGroupsAPackagesBlockingCVEs(t *testing.T) {
 			"  trivy no longer reports CVE-2018-16487 for this code when it runs again, and the app still does what it did.\n" +
 			"  trivy no longer reports CVE-2019-10744 for this code when it runs again, and the app still does what it did.\n" +
 			"  trivy no longer reports CVE-2021-23337 for this code when it runs again, and the app still does what it did.\n" +
-			"\nsuggested fix:\n  Upgrade the package to a version the advisory lists as fixed, then update the lockfile.\n" +
+			"\nsuggested fix:\n  Upgrade the package to a version that fixes the vulnerability, then update the lockfile.\n" +
 			"\ndo not:\n  - Silence it in trivy's settings or with an ignore comment — Canyon does not read those.\n  " + aiSameFinding + "\n",
 		"--- FINDING 2 of 3 ",
 		"--- FINDING 3 of 3 ",

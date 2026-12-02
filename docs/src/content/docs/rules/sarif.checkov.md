@@ -4,7 +4,7 @@ title: "Checkov's findings"
 description: "The switch that decides whether Checkov runs; Checkov's results themselves go to the infrastructure rule."
 ---
 
-`sarif.checkov` · Advisory by default · found by Checkov
+`sarif.checkov` · Warn by default · found by Checkov
 
 ## What it finds
 
@@ -13,7 +13,7 @@ to [Infrastructure config passes its benchmark checks](/rules/iac.misconfig/) (`
 in practice this rule holds no findings of its own.
 
 What it does is decide whether Checkov runs at all. Canyon runs Checkov only while this rule is
-Advisory or Blocking, and while **Canyon runs Checkov** is ticked under Guardrails → Scanners →
+Warn or Block, and while **Canyon runs Checkov** is ticked under Guardrails → Scanners →
 Checkov → Configure. There an admin also chooses its frameworks, Terraform, CloudFormation and
 Dockerfile by default, the checks to skip, and the paths to skip.
 

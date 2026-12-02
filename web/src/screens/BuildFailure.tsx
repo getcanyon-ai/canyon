@@ -80,7 +80,7 @@ const ROUNDS = "If it still fails after two full rounds of fixes, stop and show 
 
 // agentBlock is that block for a failed build or start: the run's review, its reason, the lines the page shows and the
 // reason's next steps. What the run read doesn't carry, when the run started and a path left unpacked, it leaves out, and
-// the advisories, which the page lists beside it.
+// the warnings, which the page lists beside it.
 export function agentBlock({ app, env, host, run, lines }: { app: string; env: string; host: string; run: RunRead; lines: string[] }): string {
   const reason = run.failure_reason ?? "";
   const entries = (blocks: boolean) => new Set(run.findings.filter((one) => one.properties.canyon.blocks === blocks).map((one) => one.entry)).size;

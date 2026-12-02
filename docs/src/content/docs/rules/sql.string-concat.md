@@ -4,7 +4,7 @@ title: "No hand-built SQL from user input"
 description: "SQL whose text is built from a request's values, found by Opengrep."
 ---
 
-`sql.string-concat` · Blocking by default · found by Opengrep, with GitLab's sast-rules and Canyon's own rule
+`sql.string-concat` · Block by default · found by Opengrep, with GitLab's sast-rules and Canyon's own rule
 
 ## What it finds
 
@@ -35,7 +35,7 @@ app.get("/claims", (req, res) => {
 ```
 
 Canyon's own rule rates this critical. GitLab's rules for Python's and Go's SQL built by
-concatenation rate it high. A Blocking rule stops a deploy for its high and critical findings.
+concatenation rate it high. A rule set to Block stops a deploy for its high and critical findings.
 
 ## Why it matters
 
@@ -77,8 +77,8 @@ is not reported. Neither is a value passed through `Number()` or `parseInt()` fi
 Canyon doesn't read `nosemgrep` comments or a `.semgrepignore` file, so neither silences it.
 
 If the code is right as it is, [have the finding approved](/build/fix-or-approve/#approve-it-instead).
-An admin can set the rule to Advisory or Off under Guardrails → Rules.
+An admin can set the rule to Warn or Off under Guardrails → Rules.
 
 Opengrep runs only while [Opengrep's findings](/rules/sarif.opengrep/) (`sarif.opengrep`) is
-Advisory or Blocking, and Canyon runs it on your Canyon. Otherwise nothing checks this rule, and the
+Warn or Block, and Canyon runs it on your Canyon. Otherwise nothing checks this rule, and the
 review says so.

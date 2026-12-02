@@ -400,7 +400,7 @@ describe("the guardrails screen", () => {
     await screen.findByText(golden.proposal.response.message);
     // The rule as Rules names it, from the manifest, and its state as the Dial says it (#299): never its id.
     const name = golden.manifest.policies.find((one) => one.id === card.rule)!.name;
-    expect(screen.getByText(`${name}: Blocking, in ${card.grace_days} days`)).toBeDefined();
+    expect(screen.getByText(`${name}: Block, in ${card.grace_days} days`)).toBeDefined();
     expect(screen.queryByText(new RegExp(card.rule.replace(".", "\\.") + " →"))).toBeNull();
     expect(screen.getByText("Would block today")).toBeDefined();
     for (const row of card.would_block) {

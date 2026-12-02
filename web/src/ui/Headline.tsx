@@ -206,8 +206,8 @@ export function headline(f: Facts): Band {
     // that couldn't check; never what production won't allow, whose Allow it doesn't offer.
     if (why !== null) return { tone: "amber", title: `${v} isn't ready for production`, text: `${why}${keeps}`, review: true, covers: READY_COVERS[f.receipt.blocked_by[0] ?? ""] ?? [] };
     const { set, met, unset } = goLive(f.receipt);
-    const open = set - met; // nothing blocks here, so a check not met is an advisory
-    const checks = open > 0 ? `${met} of ${set} go-live checks, with ${open} ${open === 1 ? "advisory" : "advisories"} open` : unset > 0 ? `every go-live check that's set up (${tally(f.receipt)})` : set === 1 ? "the go-live check" : `all ${set} go-live checks`;
+    const open = set - met; // nothing blocks here, so a check not met is a warning
+    const checks = open > 0 ? `${met} of ${set} go-live checks, with ${open} ${open === 1 ? "warning" : "warnings"} open` : unset > 0 ? `every go-live check that's set up (${tally(f.receipt)})` : set === 1 ? "the go-live check" : `all ${set} go-live checks`;
     // What preview answered at / is said beside the checks when it is an answer to say beside readiness:
     // promoting it anyway is the person's call, and the CLI's never.
     const odd = oddAnswer(f.preview.answered);

@@ -25,34 +25,46 @@ afterEach(() => {
 });
 
 describe("Finding", () => {
-  // A finding that doesn't block is one line, folded, its severity neutral, and says why it only warns, in the words of
-  // the rule that decides it (#366): a High one's rule is set on Rules, linked for every member (#396); a Medium one never blocks.
-  it("folds a finding that doesn't block to one line, with a neutral severity and why it only warns", () => {
+  // A finding that doesn't block is one line, folded (#366; the second pass, 2026-12-02): Warning as an amber pill, its
+  // severity quiet, bars and the word, its title on one line cut short with the whole of it on hover, and under it, folded or
+  // open, why it only warns in the words of the rule that decides it: a High one's rule the org set to Warn, named and linked
+  // to its row on Rules for every member (#396); a Medium one never blocks; checkov's Dockerfile checks never apply.
+  it("folds a finding that doesn't block to one line, with a quiet severity and why it only warns under it", () => {
     const [high, , medium] = golden[1].results;
-    const { container } = render(<RailContext.Provider value={{ org: null, viewer: null, admin: true }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
-    const fold = container.querySelector("[data-disclosure]")!;
-    expect(fold.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
-    expect(fold.querySelector("button")!.textContent).toBe(`${S.warning}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
-    expect(screen.getByText("High").className).not.toMatch(/critical/);
-    fireEvent.click(fold.querySelector("button")!); // its body, the reason line among it, opens on a click
-    expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
-    expect(fold.querySelector(":scope > div p")!.textContent).toBe("Warns only: set on Rules");
-    cleanup();
-    const member = render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
-    fireEvent.click(member.container.querySelector("[data-disclosure] button")!);
-    expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
+    for (const admin of [true, false]) {
+      const { container } = render(<RailContext.Provider value={{ org: null, viewer: null, admin }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
+      const fold = container.querySelector("[data-disclosure]")!;
+      const button = fold.querySelector("button")!;
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      expect(button.textContent).toBe(`${S.warning}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
+      expect(screen.getByText(S.warning).className).toMatch(/border-amber/); // the pill
+      expect(screen.getByText("High").className).toMatch(/text-text-dim/);
+      expect(screen.getByText("High").querySelector("svg")).not.toBeNull(); // its bars
+      const title = screen.getByTitle(high.properties.canyon.title);
+      expect(title.parentElement!.className).toMatch(/truncate/);
+      expect(title.parentElement!.className).toMatch(/text-base font-semibold/);
+      // folded, the reason stands under the head, the rule a link to its row
+      const reason = screen.getByText((_, el) => el?.tagName === "P" && el.textContent === 'Warns only: your org set "Every route needs sign-in" to Warn');
+      expect(reason.closest("[hidden]")).toBeNull();
+      expect(screen.getByRole("link", { name: "Every route needs sign-in" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
+      cleanup();
+    }
+    const unnamed = { ...high, properties: { ...high.properties, canyon: { ...high.properties.canyon, policy_name: undefined } } };
+    render(<Finding finding={unnamed} app="claims-portal" />);
+    expect(screen.getByRole("link", { name: "this rule" }).closest("p")!.textContent).toBe(S.warnsSetThis);
     cleanup();
     render(<Finding finding={medium} app="claims-portal" />);
-    expect(screen.getByText("Warns only: only High and Critical findings block")).toBeDefined();
+    expect(screen.getByText("Warns only: only High and Critical findings block").closest("[hidden]")).toBeNull();
     cleanup();
     const docker = { ...high, ruleId: "iac.misconfig.checkov.CKV_DOCKER_2" };
     render(<Finding finding={docker} app="claims-portal" />);
     expect(screen.getByText("Warns only: Canyon builds without a Dockerfile, so this check doesn't apply")).toBeDefined();
     cleanup();
-    // a finding that blocks stays open, its severity in colour
+    // a finding that blocks stays open, its severity in colour, and says no reason to warn
     const { container: open } = render(<Finding finding={blocking} app="claims-portal" />);
-    expect(open.querySelector("details")).toBeNull();
+    expect(open.querySelector("[data-disclosure]")).toBeNull();
     expect(screen.getByText("High").className).toMatch(/critical/);
+    expect(screen.queryByText(/^Warns only/)).toBeNull();
   });
 
   // A title's backticked code reads as code, never as raw backticks; nothing else in it is read as markup (#366).

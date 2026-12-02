@@ -72,8 +72,9 @@ describe("an audit row's sentence", () => {
     ["start failed", { package: "pkg_9e40" }, "9e40 didn't stay up after it started"],
     ["detect failed", { package: "pkg_9e40", label: "v1.4" }, "this host can't build v1.4's kind of app"],
     ["build had no room", { package: "pkg_9e40", label: "v1.4" }, "the cluster had no room to build v1.4"],
-    // Canyon's roll of the sign-in sidecar after an upgrade names the env; the image stays in the detail (#2305).
-    ["update sidecar", { env: "prod", image: "ghcr.io/getcanyon-ai/canyon-identity@sha256:fe", roll: "4f1c0b9a" }, "updated the sign-in sidecar in production after an upgrade"],
+    // Canyon's roll of the sign-in sidecar after an upgrade names the env and says the app's code is as it was, never the
+    // sidecar's name; the image stays in the detail (#2305; the second pass, 2026-12-02).
+    ["update sidecar", { env: "prod", image: "ghcr.io/getcanyon-ai/canyon-identity@sha256:fe", roll: "4f1c0b9a" }, "updated production's sign-in after a Canyon upgrade. Your app's code didn't change."],
     ["PUT /api/v1/projects/{id}/secrets/{name}", { name: "STRIPE_KEY", env: "prod", where: "runtime" }, "set the secret STRIPE_KEY for production"],
     ["GET /api/v1/projects/{id}/logs", { env: "preview" }, "read the preview logs"],
     ["revoke sessions", { subject: "tomas@meridian.example" }, "signed tomas@meridian.example out everywhere"],

@@ -569,6 +569,9 @@ export const S = {
   routeFromSecret: "moved from a secret",
   routeWaitHost: "Canyon isn't adding it: apps here don't call out through Canyon.",
   routeWaitCredentials: "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound calls.",
+  // credential_routes off (the second pass, 2026-12-02): no Add or Move, and this line in their place; an admin's links the setting
+  credentialsOffAdmin: "Credentials are off. Turn them on in Settings › Outbound calls.",
+  credentialsOffMember: "Credentials are off. An admin can turn them on.",
   routeWaitSecret: "Canyon isn't adding it: the app's secret <secret> sets its own certificates. Delete that secret first.",
   routeWaitRedeploy: "Canyon starts adding it at this environment's next deploy or promotion.",
   routeOwnerOnly: "Only an owner of the app or an admin can change a credential moved from a secret.",
@@ -835,11 +838,16 @@ export const S = {
   seeReview: "See the review",
   recentActivity: "Recent activity",
   settingsSource: "Where its code comes from",
+  // The second pass (2026-12-02): Delete in its own card, and the strip that stands for the header on every tab but Overview.
+  dangerZone: "Danger zone",
+  deleteLine: "Deleting <app> takes preview and production offline and removes its secrets, the images Canyon built and any databases with their data. It can't be undone. The audit trail keeps its record.",
+  whereItRuns: "Where it runs",
   // Why a finding doesn't block, under its head (#366): its severity, a Dockerfile check, or its rule, set on Rules.
   warnsLow: "Warns only: only High and Critical findings block",
   warnsDockerfile: "Warns only: Canyon builds without a Dockerfile, so this check doesn't apply",
-  warnsRule: "Warns only: set on ",
-  warnsRuleLink: "Rules",
+  // its rule's choice, the rule named and linked (the second pass, 2026-12-02); a finding with no rule name says "this rule"
+  warnsSet: "Warns only: your org set \"<rule>\" to Warn",
+  warnsSetThis: "Warns only: your org set this rule to Warn",
   // A secret's finding by where it is: its scanner's own sentence is its Why (#102).
   secretIn: "A secret is in <file>:<line>",
   // Approving a secret's finding, said above its Approve (#102).
@@ -1616,7 +1624,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "send remove again": "asked your platform again to remove <env>: it had started what was taken offline",
   "declare resource": "declared the resource <name>",
   "ensure resource": "made the resource <name> ready in <env>",
-  "update sidecar": "updated the sign-in sidecar in <env> after an upgrade",
+  "update sidecar": "updated <env>'s sign-in after a Canyon upgrade. Your app's code didn't change.",
   "reissue resource password": "gave the resource <name> a new password in <env>",
   "delete resource": "deleted the resource <name> in <env>, with its data",
   "package from github": "pushed <version>",

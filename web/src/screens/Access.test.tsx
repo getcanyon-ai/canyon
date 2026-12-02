@@ -45,18 +45,23 @@ const yes = (question: string, word: string) => fireEvent.click(within(screen.ge
 afterEach(() => vi.unstubAllGlobals());
 
 describe("the Access card", () => {
-  // Closed until asked for, its line on the summary (the app-page redesign); open while requests wait on its owners.
-  it("is closed until asked for, unless access requests wait", async () => {
+  // Open on its own tab, never folded (the second pass, 2026-12-02): an owner's grants and controls and a contributor's line
+  // whom to ask stand under its heading, requests waiting or none.
+  it("is open on its tab, its heading and what it holds shown, requests waiting or none", async () => {
     server({ [`GET ${ACCESS}`]: { body: golden.read } });
-    const card = async () => (await screen.findByRole("region", { name: "Access" })).querySelector("details")?.hasAttribute("open");
-    show(owner);
-    expect(await card()).toBe(true);
-    cleanup();
-    show({ ...owner, requests: 0 });
-    expect(await card()).toBe(false);
-    cleanup();
+    for (const access of [owner, { ...owner, requests: 0 }]) {
+      show(access);
+      const card = await screen.findByRole("region", { name: "Access" });
+      expect(card.querySelector("details")).toBeNull();
+      expect(within(card).getByRole("heading", { name: /^Who can open it/ })).toBeDefined();
+      expect(await within(card).findByRole("combobox", { name: "Share with" })).toBeDefined();
+      cleanup();
+    }
     show(contributor);
-    expect(await card()).toBe(false);
+    const card = screen.getByRole("region", { name: "Access" });
+    expect(card.querySelector("details")).toBeNull();
+    expect(within(card).getByRole("heading", { name: "Who can open it" })).toBeDefined();
+    expect(within(card).getByText(/^Shared with/)).toBeDefined();
   });
 
   // A fresh project's page can mount this card before the app's own id is resolved (a route param
@@ -159,8 +164,8 @@ describe("the Access card", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: S.undo })).toBeNull());
   });
 
-  // The card a person is working in stays open (#300): answering the last request, then the page's poll counting none,
-  // never closes it under them; a person's own close stays closed.
+  // The card a person is working in stays as it is (#300): answering the last request, then the page's poll counting none,
+  // never takes the card away under them.
   it("stays open after the last request is answered and the page counts none", async () => {
     server({ [`GET ${ACCESS}`]: { body: golden.read }, [`PUT ${ACCESS}/email/sam%40meridian.example`]: { body: { ...golden.read, requests: [] } } });
     const props = { id: "claims-portal", owners: [dana], groups: [] as string[], org: "Meridian", auth: "oidc" as const };
@@ -168,13 +173,8 @@ describe("the Access card", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add sam@meridian.example as read-only" }));
     expect(await screen.findByText(S.needAdded.replace("<who>", "Sam Ortiz"))).toBeDefined();
     rerender(<Access {...props} access={{ ...owner, requests: 0, people: 1 }} />);
-    const details = screen.getByRole("region", { name: "Access" }).querySelector("details")!;
     await waitFor(() => expect(screen.getByText(S.needAdded.replace("<who>", "Sam Ortiz"))).toBeDefined());
-    expect(details.open).toBe(true);
-    details.open = false; // the person closes it
-    fireEvent(details, new Event("toggle"));
-    rerender(<Access {...props} access={{ ...owner, requests: 0, people: 2 }} />);
-    expect(details.open).toBe(false);
+    expect(screen.getByRole("combobox", { name: "Share with" })).toBeDefined();
   });
 
   it("adds a read-only member to the team with Undo, which gives them back read-only with their roles", async () => {

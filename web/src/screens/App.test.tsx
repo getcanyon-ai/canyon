@@ -99,6 +99,8 @@ const reads = (status: () => Status) => ({
   [TIMELINE]: { body: { rows: [skipped], next: null } },
 });
 const region = (name: string) => within(screen.getByRole("region", { name }));
+// The band is Overview's (the second pass, 2026-12-02): on another tab it stays drawn, hidden, and keeps what it says.
+const stands = () => within(screen.getByRole("region", { name: "Where it stands", hidden: true }));
 // The status moves on to a run that has only just started; the run read answers with that run's own
 // state, so "Reviewing…" is the server's word and not the absence of an answer.
 // History is closed until asked for: a test opens it the way a reader does, by its summary.
@@ -372,10 +374,10 @@ describe("the app page", () => {
   it("says how a restarting preview last exited, on its card and in Versions", async () => {
     const restarting = { restarts: 7, exit_code: 1, said: "lost the queue: exiting" };
     server({ ...reads(() => ({ ...open, envs: { preview: { ...(open.envs.preview as Env), state: "restarting", restarting } } })), [PACKAGES]: { body: pages[0] }, ...NO_RUNS });
-    render(<App tab="history" id="claims-portal" auth="oidc" />);
+    render(<App id="claims-portal" auth="oidc" />);
     const card = await screen.findByRole("region", { name: "Preview" });
     await waitFor(() => expect(card.textContent).toContain("last exited 1 — lost the queue: exiting · canyon logs has the rest"));
-    fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
+    await goTo("history"); // the environments are Overview's (the second pass)
     const versions = within(screen.getByRole("tabpanel", { name: "Versions" }));
     await versions.findAllByText("v1.3");
     expect(versions.getAllByRole("row").slice(1).map((row) => row.lastElementChild?.textContent)[1]).toMatch(/^Preview · keeps restarting: 7 times since it was deployed .* · last exited 1 — lost the queue: exiting$/);
@@ -455,11 +457,11 @@ describe("the app page", () => {
     const at = (stopped: Env["stopped"]): Status => ({ ...open, envs: { preview: { ...(open.envs.preview as Env), state: "stopped", stopped } } });
     for (const [stopped, why] of [[{ exit_code: 1, said }, `exited 1 — ${said}`], [{ exit_code: 137, said: "" }, "exited 137"]] as const) {
       server({ ...reads(() => at(stopped)), [PACKAGES]: { body: pages[0] }, ...NO_RUNS });
-      const { unmount } = render(<App tab="history" id="claims-portal" auth="oidc" />);
+      const { unmount } = render(<App id="claims-portal" auth="oidc" />);
       const card = await screen.findByRole("region", { name: "Preview" });
       await waitFor(() => expect(card.textContent).toContain(`${why} · canyon logs has the rest`));
       expect(document.querySelector("img[src=x]")).toBeNull();
-      fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
+      await goTo("history"); // the environments are Overview's (the second pass)
       const versions = within(screen.getByRole("tabpanel", { name: "Versions" }));
       await versions.findAllByText("v1.3");
       expect(versions.getAllByRole("row").slice(1).map((row) => row.lastElementChild?.textContent)).toEqual(["—", `Preview · stopped: ${why}`]);
@@ -642,7 +644,7 @@ describe("the app page", () => {
     render(<App tab="review" id="claims-portal" auth="oidc" />);
     const review = await screen.findByRole("region", { name: "Review" });
     await waitFor(() => expect(review.textContent).toContain("From a check — not deployed yet"));
-    expect(region("Where it stands").getByRole("heading").textContent).toBe("Nothing uploaded yet");
+    expect(stands().getByRole("heading", { hidden: true }).textContent).toBe("Nothing uploaded yet");
     expect(await within(review).findByRole("article", { name: cardName(first) })).toBeDefined();
     expect(within(review).queryByRole("button", { name: "Approve with a reason" })).toBeNull();
   });
@@ -855,7 +857,7 @@ describe("the app page", () => {
   // in sentence case as every form's is (#102).
   it("opens the first finding's approval from the headline's Approve with a reason", async () => {
     server(reads(() => page.status));
-    render(<App tab="review" id="claims-portal" auth="oidc" />);
+    render(<App id="claims-portal" auth="oidc" />); // the band is Overview's (the second pass); its button goes to the review
     const headed = await screen.findByRole("region", { name: "Where it stands" });
     fireEvent.click(await within(headed).findByRole("button", { name: "Approve with a reason: go to the findings" }));
     const reason = await screen.findByLabelText("Reason");
@@ -1078,10 +1080,10 @@ describe("the app page", () => {
     const PUT = "PUT /api/v1/projects/claims-portal/secrets/STRIPE_KEY";
     const sent = server({ ...reads(() => open), "GET /api/v1/projects/claims-portal/secrets": () => ({ body: { secrets: [row("STRIPE_KEY", "preview"), ...(prodHas ? [row("STRIPE_KEY", "prod")] : [])] } }),
       [PUT]: () => { prodHas = true; return { status: 204, body: null }; } });
-    render(<App tab="secrets" id="claims-portal" auth="oidc" />);
+    render(<App id="claims-portal" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));
     fireEvent.click(await screen.findByRole("button", { name: "Set it for production" }));
-    const form = within(screen.getByRole("form", { name: "Set a secret" }));
+    const form = within(await screen.findByRole("form", { name: "Set a secret" })); // on the Secrets tab, which it goes to
     expect((form.getByLabelText("Name") as HTMLInputElement).value).toBe("STRIPE_KEY");
     expect((form.getByLabelText("Environment") as HTMLSelectElement).value).toBe("prod");
     expect(document.activeElement).toBe(form.getByLabelText("Value"));
@@ -1092,7 +1094,8 @@ describe("the app page", () => {
     await waitFor(() => expect(screen.queryByText(/is set for preview but not production/)).toBeNull()); // read again
     fireEvent.click(back);
     expect(screen.getByText("Promote claims-portal v1.3 to production?")).toBeDefined(); // the question, still open
-    expect(within(screen.getByRole("complementary", { name: "Promote" })).getByRole("button", { name: "Cancel" })).toBe(document.activeElement); // its safe answer, as when it opened
+    // back on Overview, beside the rail: its safe answer, as when it opened
+    await waitFor(() => expect(within(screen.getByRole("complementary", { name: "Promote" })).getByRole("button", { name: "Cancel" })).toBe(document.activeElement));
   });
 
   // Production runs preview's image with its own secrets (#1698): the question names each runtime value set
@@ -1544,10 +1547,10 @@ describe("the app page", () => {
     openDoesntBlock();
     start();
     await vi.advanceTimersByTimeAsync(2000);
-    await vi.waitFor(() => expect(region("Where it stands").getByRole("heading").textContent).toBe("Reviewing v1.4"));
+    await vi.waitFor(() => expect(stands().getByRole("heading", { hidden: true }).textContent).toBe("Reviewing v1.4"));
     expect(region("Review").getAllByRole("article").map((card) => card.getAttribute("aria-label"))).toEqual(shown.map(cardName));
     expect(screen.getByRole("region", { name: "Review" }).getAttribute("aria-busy")).toBe("true");
-    expect(screen.getByRole("region", { name: "Where it stands" }).closest(".opacity-45")).toBeNull();
+    expect(screen.getByRole("region", { name: "Where it stands", hidden: true }).closest(".opacity-45")).toBeNull();
   });
 
   it("a gate that blocks again takes the confirm away with it", async () => {
@@ -1583,10 +1586,10 @@ describe("the app page", () => {
       return projectOr(url);
     }));
     render(<App tab="review" id="claims-portal" auth="oidc" />);
-    await vi.waitFor(() => expect(region("Where it stands").getByText("v1.4 passed review")).toBeDefined());
+    await vi.waitFor(() => expect(stands().getByText("v1.4 passed review")).toBeDefined());
     last = "gr_new";
     await vi.advanceTimersByTimeAsync(2000);
-    await vi.waitFor(() => expect(region("Where it stands").queryByText("v1.4 passed review")).toBeNull());
+    await vi.waitFor(() => expect(stands().queryByText("v1.4 passed review")).toBeNull());
     expect(screen.getByRole("region", { name: "Review" }).getAttribute("aria-busy")).toBe("true");
   });
 
@@ -1608,7 +1611,7 @@ describe("the app page", () => {
     await vi.waitFor(() => expect(region("Review").getAllByRole("article").length).toBeGreaterThan(0));
     start();
     await vi.advanceTimersByTimeAsync(2000);
-    await vi.waitFor(() => expect(region("Where it stands").getByText("v1.4 passed review")).toBeDefined());
+    await vi.waitFor(() => expect(stands().getByText("v1.4 passed review")).toBeDefined());
     expect(region("Review").queryAllByRole("article")).toHaveLength(0);
     expect(region("Review").getByText("nothing blocking · no warnings")).toBeDefined(); // an empty review says so, never reads as missing
     expect(screen.getByRole("region", { name: "Review" }).getAttribute("aria-busy")).toBe("false");
@@ -1675,7 +1678,7 @@ describe("the app page", () => {
     render(<App tab="review" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     // Said once, in the headline: the verdict and "nothing was built" are no longer repeated under Review.
-    expect(region("Where it stands").getByText(new RegExp(S.nothingBuilt))).toBeDefined();
+    expect(stands().getByText(new RegExp(S.nothingBuilt))).toBeDefined();
     expect(region("Review").queryByText(S.verdictBlocked)).toBeNull();
     expect(region("Review").getByText("apps/web/src/lib/payments.ts:14")).toBeDefined();
     expect(region("Review").getByRole("button", { name: /^Warnings/ }).getAttribute("aria-expanded")).toBe("false"); // beside what blocks, behind a click
@@ -1792,7 +1795,7 @@ describe("the app page", () => {
       examples: [{ for: "a static site served from its root", text: "[_]\nschema-version = \"0.2\"\n" }] };
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...run, state: "failed", failure_reason: "detect", builds: [], blocking: 0, findings: [], fix: toml } } } });
     render(<App tab="review" id="claims-portal" auth="oidc" />);
-    await screen.findByRole("heading", { name: "v1.4 is missing a project.toml" });
+    await screen.findByRole("heading", { name: "v1.4 is missing a project.toml", hidden: true }); // the band, Overview's
     expect(screen.queryByText(/can't build this kind of app/)).toBeNull();
     expect(within(screen.getByRole("region", { name: "The app is missing a project.toml" })).getByText("For a static site served from its root:")).toBeTruthy();
   });
@@ -1850,38 +1853,50 @@ describe("the app page", () => {
     await waitFor(() => expect(within(row).getByRole("cell", { name: "Review" }).textContent).toBe("Approved past review"));
   });
 
-  // History is four tabs, none open and none read until one is chosen; each says its rows in plain words.
-  // Who can open it and the history are closed until asked for (the app-page redesign: "Advisories, access and
-  // history follow, closed"); an owner with access requests waiting finds the card open, since they wait on them.
-  // The release view (big move B): the band and the environments above the tabs, each tab with its badge, Overview the
-  // review one line a rule, and the go-live rail beside every tab, standing under the strip on a narrow screen on Overview alone.
-  it("draws the release view: the tabs with their badges, Overview's review by rule, and the rail on every tab", async () => {
+  // The release view (big move B; the second pass, 2026-12-02): on Overview the band, the environments and the versions on
+  // their way above the tabs, each tab with its badge, Overview the review one line a rule, and the go-live rail beside it,
+  // standing under the strip on a narrow screen on Overview alone; on every other tab one strip, the name, its status and
+  // where it runs, and the rail beside Review alone.
+  it("draws the release view: the full head on Overview, one strip elsewhere, and the rail beside Overview and Review", async () => {
     server(reads(() => page.status));
     const { container } = render(<App id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     const bar = within(screen.getByRole("tablist", { name: S.appTabs }));
     expect(bar.getAllByRole("tab").map((one) => one.textContent)).toEqual(["Overview", "Review1 blocking", "Outbound", "Secrets", "Access", "History", "Settings"]);
     expect(bar.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.getByRole("region", { name: "Where it stands" })).toBeDefined(); // above the tabs, on every one
+    expect(screen.getByRole("region", { name: "Where it stands" })).toBeDefined();
     expect(screen.getByRole("region", { name: "Preview" })).toBeDefined();
+    expect(screen.queryByLabelText(S.whereItRuns)).toBeNull();
+    const versions = await screen.findByRole("table", { name: "Versions" });
+    expect(versions.compareDocumentPosition(screen.getByRole("tablist", { name: S.appTabs })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // above the tabs
+    expect(container.querySelector("[data-rail]")!.contains(versions)).toBe(false);
     const summary = within(await screen.findByRole("region", { name: S.reviewSummary }));
     const blocker = findings.find(blocks)!.properties.canyon;
     expect(summary.getAllByRole("listitem").map((one) => one.textContent)).toEqual([
       `${blocker.policy_name ?? blocker.title}· 1 blocking`, "Every route needs sign-in· 2 warnings", "No unbounded refetch on user input· 1 warning"]);
     expect(summary.getByRole("link", { name: S.seeReview }).getAttribute("href")).toBe("#/apps/claims-portal/review");
     const rail = container.querySelector("[data-rail]") as HTMLElement;
+    expect(rail.hidden).toBe(false);
     expect(rail.className).not.toContain("max-[1199px]:hidden");
     await goTo("secrets");
     expect(screen.getByRole("region", { name: "Secrets" })).toBeDefined();
+    expect(screen.queryByRole("region", { name: "Where it stands" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Preview" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Versions" })).toBeNull();
+    expect(screen.getByLabelText(S.whereItRuns).textContent).toMatch(/^Preview: Running v1\.\d · Production: /);
+    expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toContain(S.whoCanOpen);
     expect(container.querySelector("[data-rail]")).toBe(rail); // the same rail, never drawn anew
-    expect(rail.className).toContain("max-[1199px]:hidden"); // narrow, the rail is Overview's alone
+    expect(rail.hidden).toBe(true);
     expect(screen.queryByRole("region", { name: S.reviewSummary })).toBeNull();
+    await goTo("review");
+    expect(rail.hidden).toBe(false);
+    expect(rail.className).toContain("max-[1199px]:hidden"); // narrow, the rail is Overview's alone
   });
 
   // Overview's last five events, with who and when (big move B), as the app's trail answers them: a contributor's and up;
   // a reader it refuses gets nothing drawn.
   it("lists the app's recent activity on Overview for a reader the trail answers, and nothing for one it refuses", async () => {
-    const RECENT = "GET /api/v1/audit?project=claims-portal&limit=5";
+    const RECENT = "GET /api/v1/audit?project=claims-portal&limit=20";
     const five = { ...page.audit[0]!, events: page.audit[0]!.events.slice(0, 5) };
     server({ ...reads(() => page.status), [RECENT]: { body: five } });
     const { unmount } = render(<App id="claims-portal" auth="oidc" />);
@@ -1916,8 +1931,23 @@ describe("the app page", () => {
 
   // Canyon's own work, folded into Overview's recent activity (big move B; #366): its patch and revert rows lead with its mark
   // and its name, in the trail's words; refused, nothing is drawn.
+  // The same row back to back is one row, the newest, with how many (the second pass, 2026-12-02): Canyon's roll of the sign-in
+  // sidecar after an upgrade, five times, in plain words; twenty rows read, so five stand after folding.
+  it("folds back-to-back repeats in the recent activity into one row with how many", async () => {
+    const RECENT = "GET /api/v1/audit?project=claims-portal&limit=20";
+    const canyon = { kind: "canyon" as const, subject: "identity", display: "Canyon" };
+    const sidecar = (at: number) => ({ id: `ev_s${at}`, ts: `2026-12-0${at}T09:00:00Z`, actor: canyon, action: "update sidecar", project: "claims-portal", detail: { env: "preview", image: "ghcr.io/getcanyon-ai/canyon-identity@sha256:fe", roll: "4f1c0b9a" } });
+    const events = [sidecar(6), sidecar(5), sidecar(4), sidecar(3), sidecar(2), ...page.audit[0]!.events.slice(0, 5)];
+    server({ ...reads(() => page.status), [RECENT]: { body: { events, total: events.length, page: 1, next: null } } });
+    render(<App id="claims-portal" auth="oidc" />);
+    const rows = within(await screen.findByRole("region", { name: S.recentActivity })).getAllByRole("listitem");
+    expect(rows).toHaveLength(5);
+    expect(rows[0]!.textContent?.replace(/ · .*$/, "")).toBe("Canyon updated preview's sign-in after a Canyon upgrade. Your app's code didn't change. ×5");
+    expect(rows.slice(1).every((row) => !row.textContent?.includes("×"))).toBe(true);
+  });
+
   it("leads Canyon's own patches and reverts in the recent activity with its mark and its name", async () => {
-    const RECENT = "GET /api/v1/audit?project=claims-portal&limit=5";
+    const RECENT = "GET /api/v1/audit?project=claims-portal&limit=20";
     const canyon = { kind: "canyon" as const, subject: "patch", display: "Canyon" };
     const events = [
       { id: "ev_p3", ts: "2026-12-01T09:00:00Z", actor: canyon, action: "patch prod", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
@@ -1933,7 +1963,7 @@ describe("the app page", () => {
     expect(screen.queryByRole("region", { name: "What Canyon did" })).toBeNull(); // one list, never two
   });
 
-  it("opens history a tab at a time, reads nothing until one is chosen, and says none of the machine's words", async () => {
+  it("opens history on Versions once its tab is shown, reads nothing before, and says none of the machine's words", async () => {
     const sent = server({
       ...reads(() => page.status),
       [PACKAGES]: { body: pages[0] },
@@ -1941,13 +1971,14 @@ describe("the app page", () => {
       "GET /api/v1/projects/claims-portal/secrets": { body: secrets },
       "GET /api/v1/audit?project=claims-portal": { body: page.audit[0] },
     });
-    const { container } = render(<App tab="history" id="claims-portal" auth="oidc" />);
+    const { container } = render(<App id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
-    openHistory();
+    // The run that cleared what preview runs is read for its review; nothing a tab holds is while History is hidden (the
+    // secrets are the Secrets section's).
+    expect(sent().filter((request) => request !== RUN && request !== TIMELINE && request !== "GET /api/v1/gate-runs/gr_6c12" && request.includes("gate-runs")).concat(sent().filter((request) => /packages|audit/.test(request) && !request.includes("&actor=canyon&") && !request.endsWith("&limit=20")))).toEqual([]); // What Canyon did and Overview's recent activity read their own rows (#366, big move B)
+    await goTo("history"); // History opens on Versions (the second pass, 2026-12-02)
     const tabs = within(screen.getByRole("tablist", { name: "Versions, reviews and activity" })).getAllByRole("tab");
-    expect(tabs.map((one) => [one.textContent, one.getAttribute("aria-selected")])).toEqual([["Versions", "false"], ["Reviews", "false"], ["Activity", "false"]]);
-    // The run that cleared what preview runs is read for its review; nothing a tab holds is (the secrets are the Secrets section's).
-    expect(sent().filter((request) => request !== RUN && request !== TIMELINE && request !== "GET /api/v1/gate-runs/gr_6c12" && request.includes("gate-runs")).concat(sent().filter((request) => /packages|audit/.test(request) && !request.includes("&actor=canyon&") && !request.endsWith("&limit=5")))).toEqual([]); // What Canyon did and Overview's recent activity read their own rows (#366, big move B)
+    expect(tabs.map((one) => [one.textContent, one.getAttribute("aria-selected")])).toEqual([["Versions", "true"], ["Reviews", "false"], ["Activity", "false"]]);
     const tab = (name: string) => { fireEvent.click(screen.getByRole("tab", { name })); return within(screen.getByRole("tabpanel", { name })); };
     expect((await tab("Versions").findAllByText("v1.4")).length).toBeGreaterThan(0);
     expect((await tab("Reviews").findAllByText("v1.4")).length).toBeGreaterThan(0);
@@ -2170,7 +2201,7 @@ describe("the app page", () => {
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...run, state: "running", blocking: 0, findings: [] } } }, [TIMELINE]: { body: { rows: going, next: 2 } },
       "GET /api/v1/gate-runs/gr_8f2a/timeline?after=2": { body: { rows: [], next: 2 } } });
     render(<App tab="review" id="claims-portal" auth="oidc" />);
-    expect(await within(await screen.findByRole("region", { name: "Where it stands" })).findByText(/^1 of 2 checks done\. Trivy is waiting its turn on this host\./)).toBeDefined();
+    expect(await within(await screen.findByRole("region", { name: "Where it stands", hidden: true })).findByText(/^1 of 2 checks done\. Trivy is waiting its turn on this host\./)).toBeDefined();
     expect(await screen.findByRole("region", { name: "Progress" })).toBeDefined();
     await goTo(""); // the pipeline is Overview's
     const row = within(await screen.findByRole("table", { name: "Versions" })).getByRole("rowheader", { name: /^v1\.4/ }).closest("[role=row]") as HTMLElement;
@@ -2737,6 +2768,20 @@ describe("renaming the app", () => {
     expect(sent().some((request) => request.startsWith("PUT"))).toBe(false);
   });
 
+  // The Settings tab (the second pass, 2026-12-02): no heading repeats its button. Name shows the name over Rename…, and Delete
+  // stands apart in the Danger zone, red-bordered, its line saying what goes, its button red-outlined.
+  it("heads each setting apart from its button, and keeps Delete in the Danger zone", async () => {
+    server(reads(() => page.status));
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
+    const panel = within(await screen.findByRole("tabpanel", { name: "Settings" }));
+    expect(panel.getAllByRole("heading").map((one) => one.textContent)).toEqual(expect.not.arrayContaining(["Rename…", "Delete app…"]));
+    expect(within(panel.getByRole("region", { name: RENAME_WORDS.name })).getByText(project.name)).toBeDefined();
+    const danger = panel.getByRole("region", { name: S.dangerZone });
+    expect(danger.className).toMatch(/border-critical/);
+    expect(within(danger).getByText(S.deleteLine.replace("<app>", project.name))).toBeDefined();
+    expect(within(danger).getByRole("button", { name: "Delete app…" }).className).toMatch(/border-critical/);
+  });
+
   it("offers Rename only to someone who manages the app", async () => {
     const contributor = { ...project, access: { level: "contributor" as const, everyone: false, people: 2, groups: 0 } };
     server({ ...reads(() => promoted), "GET /api/v1/projects/claims-portal": { body: { project: contributor } } });
@@ -2765,7 +2810,7 @@ describe("taking an environment offline and deleting the app", () => {
   it("confirms inline, sends the undeploy, and production then shows nothing running", async () => {
     let status = promoted;
     const sent = server({ ...reads(() => status), [OFFLINE]: () => { status = open; return { status: 204, body: null }; } });
-    render(<App tab="settings" id="claims-portal" auth="oidc" />);
+    render(<App id="claims-portal" auth="oidc" />); // the environments are Overview's
     await askOffline();
     expect(screen.getByText("Take claims-portal's production offline? The link stops working. Its databases, data and secrets are kept. Promote again to bring it back.")).toBeDefined();
     expect(sent()).not.toContain(OFFLINE);
@@ -3337,7 +3382,7 @@ describe("who can open it, what it calls out to, and who looks after it", () => 
     const card = await screen.findByRole("region", { name: "Access" }); // Share goes to the tab
     expect(window.location.hash).toBe("#/apps/claims-portal/access");
     await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("combobox", { name: "Share with" })));
-    expect((card.querySelector("details") as HTMLDetailsElement).open).toBe(true);
+    expect(card.querySelector("details")).toBeNull(); // open on its tab, never folded (the second pass)
   });
 
   it("offers no Share to a contributor, who reads whom to ask", async () => {

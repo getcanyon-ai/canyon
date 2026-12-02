@@ -31,6 +31,7 @@ journey("approve a blocking finding with a reason", {
       },
       see: async (page) => {
         await expect(page.getByRole("region", { name: "Review" }).getByText(/approved by .* until/).first()).toBeVisible(); // the Review tab's card, never a hidden tab's row
+        await page.getByRole("tab", { name: "Overview" }).click(); // the band is Overview's (the second pass)
         await expect(page.getByRole("status")).toContainText("Approved — 1 blocking finding, approved by");
       },
       changes: { approvals: { added: 1 }, audit_events: { added: 1, actions: [approve] } },
@@ -39,6 +40,7 @@ journey("approve a blocking finding with a reason", {
       name: "reload: the approval stays on the finding with its reason",
       do: async (page) => { await page.reload(); },
       see: async (page) => {
+        await page.getByRole("tab", { name: /^Review/ }).click(); // the findings are the Review tab's
         await expect(page.getByRole("region", { name: "Review" }).getByText(/approved by .* until/).first()).toBeVisible(); // the Review tab's card, never a hidden tab's row
         await expect(page.getByRole("region", { name: "Review" }).getByText("UX journey: the key is a test fixture").first()).toBeVisible();
       },

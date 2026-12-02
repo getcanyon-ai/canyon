@@ -28,3 +28,9 @@ export function freshQuery(query: string): string {
   }
   return kept.toString();
 }
+
+// Your apps or All apps, as the reader last chose (the big-moves design, D16: a per-viewer convenience, never "Saved."): a URL
+// scope= wins, and a browser that refuses storage just shows the role's default again.
+const SCOPE = "canyon.fleet.scope";
+export const keptScope = (): string | null => { try { return localStorage.getItem(SCOPE); } catch { return null; } };
+export const keepScope = (scope: string) => { try { localStorage.setItem(SCOPE, scope); } catch { /* this visit only */ } };

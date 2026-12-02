@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { askForAccess, getFleet, reduced, said, version, waiting, type FleetPage, type FleetRow, type FleetStats, type Need, type Reduced, type TeamAccess, type AppStatus } from "../api";
-import { FLEET, S, STATUS } from "../strings";
-import { Button } from "../ui/Button";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { getFleet, reduced, version, waiting, type FleetPage, type FleetRow, type Need, type Reduced, type AppStatus } from "../api";
+import { FAST, FLEET, S, STATUS } from "../strings";
 import { actorName, anonymous } from "../ui/Actor";
 import { Age } from "../ui/Age";
-import { AppName, labels } from "../ui/AppName";
+import { labels } from "../ui/AppName";
 import { Avatar } from "../ui/Avatar";
 import { checkIn, EnvOpen, EnvVersion, notRunning, shortPending } from "../ui/EnvLink";
 import { Icon } from "../ui/Icon";
@@ -13,56 +12,45 @@ import { StatusPill, statusRed } from "../ui/StatusPill";
 import { useMedia } from "../ui/media";
 import { PAGE_SIZE, Pager } from "../ui/Pager";
 import { Rail } from "../ui/Rail";
-import { CELL, Table, TableWrap, WRAP_CELL } from "../ui/Table";
+import { HEAD } from "../ui/Table";
 import { Patched } from "../ui/Patched";
 import { Assign, Claim } from "./Claim";
 import { POLL_MS, RecentActivity } from "./FleetActivity";
 import { NeedsAttention } from "./FleetAttention";
 import { FleetFilters } from "./FleetFilters";
+import { HealthBar, type Group } from "./FleetHealth";
 import { HoldCell } from "./FleetHold";
+import { GetStartedCard } from "./GetStarted";
 import { HoldDialog, type Acting } from "./HoldDialog";
-import { FleetPanel } from "./FleetPanel";
+import { Asking, FleetPanel, shared } from "./FleetPanel";
 import { OwnerApps, ownerHref, ownerName } from "./Owner";
-import { fleetHref, hashQuery } from "./query";
+import { fleetHref, hashQuery, keptScope } from "./query";
 import { poll } from "../ui/poll";
 
-// Each column answers one question (the redesign): which version, did it pass review, what runs in
-// preview, what runs in production, who owns it, when it last moved. Access only where people sign
-// in, the one place an app can be shared.
-const NARROW_HIDDEN = "max-[1360px]:hidden"; // Updated gives way first: at 1280 the one-line Access column needs its width (the UX review); the pane says it
+// Each column answers one question (the big-moves design, D4), on one line: its status, which app, which version, what runs
+// in preview and in production, who owns it, when it last moved; the last cell is the row's own way into its peek.
+const NARROW_HIDDEN = "max-[1100px]:hidden"; // Version and Changed give way first: the peek says both
 const COLUMNS = [
-  { key: "app", label: "App" },
-  { key: "version", label: "Version" },
-  { key: "review", label: "Status" },
-  { key: "preview", label: "Preview" },
-  { key: "prod", label: "Production" },
-  { key: "owner", label: "Owner" },
-  { key: "updated", label: "Updated", className: NARROW_HIDDEN },
+  { key: "status", label: "Status", width: "w-[190px]" },
+  { key: "app", label: "App", width: "" },
+  { key: "version", label: "Version", width: `w-[96px] ${NARROW_HIDDEN}` },
+  { key: "preview", label: "Preview", width: "w-[150px]" },
+  { key: "prod", label: "Production", width: "w-[150px]" },
+  { key: "owner", label: "Owner", width: "w-[170px]" },
+  { key: "changed", label: FAST.changed, width: `w-[110px] ${NARROW_HIDDEN}` },
+  { key: "details", label: "", width: "w-[40px]" },
 ];
-const ACCESS_COLUMN = { key: "access", label: "Access" };
-// With the side pane open beside it, the table folds away what the pane says for the selected row and
-// keeps what is read down the list (the approved fleet redesign), so it fits beside the pane unscrolled.
-const PEEKED = new Set(["version", "owner", "updated", "access"]); // Updated too: at 1280 the last column was cut off
-// The wordy cells wrap, and under 1360px Updated gives way, so the table fits a laptop's width with
-// Owner and its Claim in view.
-const WRAPS = new Set(["app", "preview", "prod"]); // Access is one line, and the environments a line or two in the short words (the UX review: rows swelled to six)
-// The row's own way into its panel for the keyboard; a click anywhere on the row does the same.
-const DETAILS_COLUMN = { key: "details", label: "" };
-const RESPONDER = new Set(["app", "prod", "owner"]);
+const RESPONDER = new Set(["app", "prod", "owner", "details"]); // a responder off every team: the name, production and its owner
+// A member's All apps is a directory (D1): what each app is, whose, and the one way to ask for more.
+const DIRECTORY = [{ key: "app", label: "App", width: "w-[240px]" }, { key: "summary", label: "Summary", width: "" }, { key: "owner", label: "Owner", width: "w-[170px]" }, { key: "ask", label: "", width: "w-[190px]" }];
 
 const KBD = "rounded border border-b-2 border-border-strong bg-surface px-1.5 font-mono text-sm text-text";
 
 const DASH = <span className="text-text-faint">—</span>;
 
-// The Access column (EXPERIENCE.md D5), one line (the UX review: it wrapped to four): the reader's own place on a
-// team row, then how far it is shared — Owner · shared with 2. An admin sees every row, and a row with no grant of
-// theirs says only how far it is shared.
-const YOU: Partial<Record<TeamAccess["level"], string>> = { owner: FLEET.owner, contributor: FLEET.contributor };
-function shared(access: TeamAccess): string { // the table's Access cell, and a phone card's meta line
-  const n = access.people + access.groups;
-  const you = YOU[access.level];
-  if (you === undefined) return access.everyone ? "Everyone" : n === 0 ? "Private" : FLEET.sharedWithAdmin.replace("<n>", String(n));
-  return `${you} · ${access.everyone ? FLEET.sharedEveryone : n === 0 ? FLEET.private : FLEET.sharedWith.replace("<n>", String(n))}`;
+// An app's name, and its id beside it only where another app the reader sees has the same name (name_shared; D4).
+function Name({ app }: { app: FleetRow | Reduced }) {
+  return <>{app.name}{app.name_shared === true && <span className="ml-1.5 font-mono text-md font-regular text-text-faint">{app.id}</span>}</>;
 }
 
 // The app's status on a row that carries none, as a server before it answers: never one that reads as running.
@@ -93,23 +81,6 @@ function statusLine(app: FleetRow, status: AppStatus): { text: string | null; ne
   return needs.length > 0 ? { text: needShort(needs[0]!), need: needs[0]! } : { text: null };
 }
 
-// A row the reader can't open whole says so once, in its Access cell, with the way to ask (the UX review: a dash in
-// every column said nothing): read-only to a viewer, with Ask to join its team, and no access to anyone else, with Ask
-// for access, the app page's words (the UX review, 2026-12-01). Both send the app's access request, which the server
-// files at the asker's level (contracts/routes.md, the access read's requests[]).
-function Asking({ app }: { app: Reduced }) {
-  const [asked, setAsked] = useState<boolean | string>(false);
-  const ask = app.access.level === "viewer" ? S.askToJoin : S.askForAccess;
-  return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="whitespace-nowrap">{app.access.level === "viewer" ? FLEET.readOnly : FLEET.noAccess}</span>
-      {asked === true ? <span className="text-text-faint">{FLEET.asked}</span>
-        : <Button variant="secondary" size="sm" label={`${ask} ${app.name}`} onClick={() => void askForAccess(app.id).then(() => setAsked(true), (err: unknown) => setAsked(said(err)))}>{ask}</Button>}
-      {typeof asked === "string" && <span role="alert" className="w-full text-critical">{asked}</span>}
-    </span>
-  );
-}
-
 // An org with no apps yet reads how to add the first, either way (the UX review): the CLI, with the panel that connects
 // a coding agent, and GitHub; an admin's links where only an admin can act on them.
 function EmptyFleet({ admin }: { admin: boolean }) {
@@ -119,7 +90,7 @@ function EmptyFleet({ admin }: { admin: boolean }) {
       <h2 className="text-lg font-semibold">{FLEET.emptyTitle}</h2>
       <p className="text-text-dim">{FLEET.emptyLead}</p>
       <ul className="grid list-disc gap-1.5 pl-5">
-        <li>{FLEET.emptyCli.split("`").map((part, i) => (i % 2 === 1 ? <code key={i} className="font-mono text-sm">{part}</code> : part))} <a className={link} href="#/settings/agents">{FLEET.emptyCliLink}</a></li>
+        <li>{FLEET.emptyCli.split("`").map((part, i) => (i % 2 === 1 ? <code key={i} className="font-mono text-sm">{part}</code> : part))} <a className={link} href="#/connect">{FLEET.emptyCliLink}</a></li>
         <li>{admin ? <>{FLEET.emptyGitHubAdmin} <a className={link} href="#/settings/github">{FLEET.emptyGitHubLink}</a></> : FLEET.emptyGitHubMember}</li>
       </ul>
       {admin && <p className="text-text-dim">{FLEET.emptyRules} <a className={link} href="#/guardrails">{FLEET.emptyRulesLink}</a></p>}
@@ -165,30 +136,6 @@ function DemoStrip({ page }: { page: FleetPage }) {
 }
 
 
-// How the fleet is doing, before what to do about it (the approved fleet top): the server's counts,
-// the whole org for an admin and the reader's team apps for everyone else, never a page's rows.
-const count = (n: number) => n.toLocaleString("en-US");
-const plural = (n: number, one: string, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
-function Stats({ stats, admin }: { stats: FleetStats; admin: boolean }) {
-  const cells = [
-    { label: admin ? "Apps" : "Your apps", value: count(stats.apps), more: plural(stats.owners, "owner") },
-    { label: "Deployed to production", value: count(stats.production), more: `${count(stats.preview)} deployed to preview` }, // a stopped one too: what was deployed
-    { label: "Deploys, last 7 days", value: count(stats.deploys_7d), more: `${count(stats.production_7d)} to production` },
-    { label: "Passed their latest review", value: count(stats.passed), of: count(stats.apps), more: "the newest upload of each app" },
-  ];
-  return (
-    <dl className="grid grid-cols-4 rounded-[10px] border border-border bg-surface max-[860px]:grid-cols-2">
-      {cells.map((cell) => (
-        <div key={cell.label} className="grid content-start gap-0.5 border-l border-border px-4 py-3 first:border-l-0 max-[860px]:nth-[3]:border-l-0 max-[860px]:nth-[n+3]:border-t">
-          <dt className="text-md font-medium text-text-dim">{cell.label}</dt>
-          <dd className="tnum font-display text-2xl font-semibold tracking-tight">{cell.value}{cell.of !== undefined && <small className="font-sans text-base font-medium text-text-dim"> of {cell.of}</small>}</dd>
-          <dd className="text-md text-text-dim">{cell.more}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 // Who owns a row, or the two ways it gets an owner: an admin assigns one where people sign in,
 // anyone with access claims it.
 function Owner({ app, page }: { app: FleetRow | Reduced; page: FleetPage }) {
@@ -219,10 +166,8 @@ function Takers({ app, page }: { app: FleetRow | Reduced; page: FleetPage }) {
   );
 }
 
-// Under 700px the table becomes a list of cards, and under 1100px the pane stacks above the table
-// instead of beside it; jsdom has no matchMedia, so tests read the wide table.
+// Under 700px the table becomes a list of cards; jsdom has no matchMedia, so tests read the wide table.
 const NARROW = "(max-width: 700px)";
-const STACKED = "(max-width: 1100px)";
 
 // One app as a phone reads it: the name and its review, then what runs and who owns it.
 function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; act: (acting: Omit<Acting, "asked">) => void }) {
@@ -230,7 +175,7 @@ function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; ac
   if (reduced(app)) {
     return (
       <li className="grid gap-1 border-b border-border px-3.5 py-3 last:border-b-0">
-        <a className="min-w-0 font-semibold wrap-anywhere text-text no-underline" href={"#/apps/" + app.id}><AppName app={app} /></a>
+        <a className="min-w-0 font-semibold wrap-anywhere text-text no-underline" href={"#/apps/" + app.id}><Name app={app} /></a>
         <small className="text-sm text-text-faint">{app.summary || S.noDescription} · {owner}</small>
         {(app.envs?.preview ?? app.envs?.prod) !== undefined && (
           <span className="flex flex-wrap gap-3 text-sm">
@@ -238,7 +183,7 @@ function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; ac
             {app.envs?.prod !== undefined && <EnvOpen env={app.envs.prod} name="production" />}
           </span>
         )}
-        {page.banner === "none" && page.viewer.role !== "responder" && <span className="text-sm text-text-dim"><Asking app={app} /></span>}{/* the reader's level, as the table's Access column says it, where people sign in */}
+        {page.banner === "none" && page.viewer.role !== "responder" && <span className="flex flex-wrap items-center gap-2 text-sm text-text-dim">{app.access.level === "viewer" ? FLEET.readOnly : FLEET.noAccess}<Asking app={app} /></span>}{/* the reader's level, where people sign in */}
         <HoldCell app={app} role={page.viewer.role} act={act}>{null}</HoldCell>{/* a responder's Stop, Hold or Lift, as their table's Production cell; nothing to a member */}
         {app.owners.length === 0 && <span className="flex flex-wrap gap-2"><Takers app={app} page={page} /></span>}
       </li>
@@ -258,7 +203,7 @@ function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; ac
   return (
     <li className="grid gap-1.5 border-b border-border px-3.5 py-3 last:border-b-0">
       <span className="flex items-center justify-between gap-2">
-        <a className="min-w-0 font-semibold wrap-anywhere text-text no-underline" href={"#/apps/" + app.id}><AppName app={app} /></a>
+        <a className="min-w-0 font-semibold wrap-anywhere text-text no-underline" href={"#/apps/" + app.id}><Name app={app} /></a>
         <StatusPill status={app.status ?? UNREAD} needs={app.needs ?? []} stage={app.latest.stage} />
       </span>
       <small className="text-sm text-text-faint">
@@ -270,24 +215,58 @@ function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; ac
   );
 }
 
-// Everything after "#/fleet?" is the fleet read's query, so a link reproduces the view: every
-// filter, search and page is a request, and the screen never narrows or reorders rows itself.
+// One section of the list: under Risk, a group of the health bar (25 rows, then Show all) or the apps shared with a member;
+// otherwise the one flat page the address asks for.
+interface Section { key: Group | "shared" | "all"; rows: (FleetRow | Reduced)[]; total: number }
+type Item = { kind: "head" | "more"; section: Section } | { kind: "row"; section: Section; app: FleetRow | Reduced };
+const SECTION_ROWS = 25;
+const OVERSCAN = 10;
+
+// The rows of a long list that are near the window, drawn with the space of the rest above and below them, so a page of
+// 200 draws a screenful. Every row is one height (D4's one-line rows); with no layout to measure (jsdom), every row.
+function useWindowed(count: number, height: number, body: RefObject<HTMLTableSectionElement | null>): [number, number] {
+  const [range, setRange] = useState<[number, number]>([0, count]);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const box = body.current?.getBoundingClientRect();
+      if (box === undefined || box.height === 0) { setRange([0, count]); return; }
+      const from = Math.max(0, Math.floor(-box.top / height) - OVERSCAN);
+      const to = Math.min(count, Math.ceil((window.innerHeight - box.top) / height) + OVERSCAN);
+      setRange((was) => (was[0] === from && was[1] === to ? was : [from, to]));
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => { window.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
+  }, [count, height, body]);
+  return [Math.min(range[0], count), Math.min(range[1], count)];
+}
+
+// Compact rows, as this reader last chose (D16: a per-viewer convenience, never "Saved.").
+const COMPACT = "canyon.fleet.compact";
+const keptCompact = () => { try { return localStorage.getItem(COMPACT) === "1"; } catch { return false; } };
+
+// Everything after "#/fleet?" is the fleet read's query, so a link reproduces the view: every filter, search and page is a
+// request, and the screen never narrows or reorders rows itself. Under Risk the list is the health bar's sections, one read
+// of them all (sections=true, 25 rows each); a member's Your apps adds the apps shared with them.
 // The heading is the org's name, from the /auth/config read the shell makes before drawing anything.
 export function Fleet({ org }: { org: string | null }) {
   const [query, setQuery] = useState(hashQuery);
-  const [page, setPage] = useState<FleetPage | null>(null);
+  const [view, setView] = useState<{ page: FleetPage; sections: Section[]; split: boolean } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  // Whether people sign in here, kept across queries: the page goes while a new query is asked, and
-  // the Access filter must not go with it.
+  // Whether people sign in here, kept across queries: the page goes while a new query is asked, and the Access filter
+  // must not go with it.
   const [banner, setBanner] = useState<FleetPage["banner"] | null>(null);
-  // The last answer, kept across queries for what no query narrows — the counts and what needs doing —
-  // so a sort or a page never blanks the top of the screen or asks it again.
+  // The last answer, kept across queries for what no query narrows — the counts and what needs doing — so a sort or a
+  // page never blanks the top of the screen or asks it again.
   const [top, setTop] = useState<FleetPage | null>(null);
-  // Which row the panel is looking at. Not in the hash: the hash IS this screen's query, and an
-  // unknown key would be posted to the server — so the panel is not linkable and a link is the app page.
+  // Which row the peek is looking at. Not in the hash: the hash IS this screen's query, and an unknown key would be posted
+  // to the server — so the peek is not linkable and a link is the app page.
   const [selected, setSelected] = useState<string | null>(null);
-  // A stop or a lift being asked, and the button that asked it, where the keyboard goes back after. Each
-  // question is counted, so an answer to one closes that one alone, never a newer one asked meanwhile.
+  const [compact, setCompact] = useState(keptCompact);
+  const [shortcuts, setShortcuts] = useState(false);
+  // A stop or a lift being asked, and the button that asked it, where the keyboard goes back after. Each question is
+  // counted, so an answer to one closes that one alone, never a newer one asked meanwhile.
   const [acting, setActing] = useState<Acting | null>(null);
   const asker = useRef<Element | null>(null);
   const asked = useRef(0);
@@ -297,14 +276,15 @@ export function Fleet({ org }: { org: string | null }) {
     setActing(null);
     (asker.current as HTMLElement | null)?.focus?.();
   };
-  // The button that opened the panel, so closing puts the keyboard back where it was.
-  const opener = useRef<HTMLButtonElement | null>(null);
-  // A page chosen in the footer gives the keyboard to the heading once that page has come, so the
-  // next row read is the new page's first, never the top of the document.
+  const opener = useRef<HTMLElement | null>(null); // what opened the peek, where the keyboard goes back on close
+  // A page chosen in the footer gives the keyboard to the heading once that page has come, so the next row read is the
+  // new page's first, never the top of the document.
   const heading = useRef<HTMLHeadingElement>(null);
   const paged = useRef(false);
+  const role = useRef<FleetPage["viewer"]["role"] | null>(null); // the reader's role, once a read said it: whether Risk splits
+  const body = useRef<HTMLTableSectionElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const narrow = useMedia(NARROW);
-  const stacked = useMedia(STACKED);
 
   useEffect(() => {
     const follow = () => setQuery(hashQuery());
@@ -312,10 +292,18 @@ export function Fleet({ org }: { org: string | null }) {
     return () => window.removeEventListener("hashchange", follow);
   }, []);
 
-  // The current page is read again every ten seconds while the tab shows, one read at a time (poll; #87). An answer to an
-  // older query is dropped, and the page it answered goes with it, so one query's rows are never shown under another.
+  // The current view is read again every ten seconds while the tab shows, one read at a time (poll; #87). An answer to an
+  // older query is dropped, and the view it answered goes with it, so one query's rows are never shown under another.
   useEffect(() => {
-    setPage(null);
+    setView(null);
+    // Your apps or All apps, as this reader last chose: a URL scope= wins.
+    const kept = keptScope();
+    const asked = new URLSearchParams(query);
+    if (!asked.has("scope") && !asked.has("owner") && (kept === "team" || kept === "all")) {
+      window.history.replaceState(null, "", fleetHref(query, { scope: kept }));
+      setQuery(hashQuery());
+      return;
+    }
     let live = true;
     const { stop } = poll(async () => {
       try {
@@ -323,87 +311,187 @@ export function Fleet({ org }: { org: string | null }) {
         const sent = new URLSearchParams(query);
         sent.delete("cursor");
         if (sent.get("scope") === "all") sent.delete("scope"); // All apps, chosen: to the server, all is the key left out
-        const answer = await getFleet(sent.toString());
-        // A member opens on their own apps (the UX review, 2026-12-01: hundreds of rows they can't open), so a view
-        // with no scope of theirs is read again as Your apps, where they have one (stats counts them); All apps stays
-        // theirs to choose, as scope=all.
-        if (live && !sent.has("scope") && !sent.has("owner") && !new URLSearchParams(query).has("scope") && answer.banner === "none" && answer.viewer.role === "member" && answer.stats.apps > 0) {
-          window.history.replaceState(null, "", fleetHref(query, { scope: "team" }));
-          setQuery(hashQuery());
-          return;
+        const split = (r: FleetPage["viewer"]["role"] | null) => r !== null && !sent.has("group") && !sent.has("owner") && (sent.get("sort") ?? "risk") === "risk"
+          && (r === "admin" || sent.get("scope") === "team"); // only where every row is read whole: an admin's, or Your apps
+        let flat: FleetPage | null = null;
+        if (!split(role.current)) {
+          flat = await getFleet(sent.toString());
+          role.current = flat.viewer.role;
+          // A member opens on their own apps (the UX review, 2026-12-01: hundreds of rows they can't open), so a view with no
+          // scope of theirs is read again as Your apps, where they have one (stats counts them); All apps stays theirs to choose.
+          if (live && !sent.has("scope") && !sent.has("owner") && !new URLSearchParams(query).has("scope") && flat.banner === "none" && flat.viewer.role === "member" && flat.stats.apps > 0) {
+            window.history.replaceState(null, "", fleetHref(query, { scope: "team" }));
+            setQuery(hashQuery());
+            return;
+          }
         }
-        if (live) { setPage(answer); setBanner(answer.banner); setTop(answer); setFailure(null); }
+        let next: { page: FleetPage; sections: Section[]; split: boolean };
+        if (split(role.current)) {
+          // The Risk view is one read (contracts/routes.md, the fleet read's sections): each group's first 25 and its count.
+          sent.set("sections", "true");
+          sent.set("limit", String(SECTION_ROWS));
+          sent.delete("page");
+          const answer = await getFleet(sent.toString());
+          role.current = answer.viewer.role;
+          next = { page: answer, split: true, sections: (answer.sections ?? []).map((one) => ({ key: one.group, rows: one.apps, total: one.total })).filter((one) => one.total > 0) };
+        } else {
+          next = { page: flat!, split: false, sections: [{ key: "all", rows: flat!.apps, total: flat!.total }] };
+        }
+        if (live) { setView(next); setBanner(next.page.banner); setTop(next.page); setFailure(null); }
       } catch (err) {
-        if (live) { setPage(null); setFailure((err as Error).message); }
+        if (live) { setView(null); setFailure((err as Error).message); }
       }
     }, POLL_MS);
     return () => { live = false; stop(); };
   }, [query]);
 
   useEffect(() => {
-    if (page === null || !paged.current) return;
+    if (view === null || !paged.current) return;
     paged.current = false;
     heading.current?.focus();
-  }, [page]);
+  }, [view]);
 
+  const page = view?.page ?? null;
+  const apps = view?.sections.flatMap((one) => one.rows) ?? [];
   const params = new URLSearchParams(query);
   // No filter, only how the list is ordered and paged: an empty answer is an empty fleet, not one that matches nothing.
   const unfiltered = [...params.keys()].every((key) => ["page", "limit", "cursor", "sort"].includes(key));
-  // One person's apps is this same read, asked with ?owner=<subject>: the rows are the server's
-  // answer either way, and only the presentation of them changes.
+  // One person's apps is this same read, asked with ?owner=<subject>: the rows are the server's answer either way, and
+  // only the presentation of them changes.
   const owner = params.get("owner");
   // The rows a page holds as the server served them: what the address asks for, past 200 clamped to 200.
   const limit = Math.min(Number(params.get("limit")) || PAGE_SIZE, 200);
-  // Found in the page the server last answered, never a copy taken at click time: a poll that moves
-  // the row moves the panel with it, and an answer without that id leaves no panel.
-  const open = page?.apps.find((app) => app.id === selected);
+  // Found in the view the server last answered, never a copy taken at click time: a poll that moves the row moves the
+  // peek with it, and an answer without that id leaves no peek.
+  const open = apps.find((app) => app.id === selected);
   const signedIn = banner === "none";
-  const peeking = open !== undefined && !reduced(open) && !stacked; // folded only where the pane sits beside the table
   // A responder off every team reads an app's name, owner and production, and stops or lifts it there (the UX review:
   // their fleet was mostly "—"); a page with a team row on it keeps every column.
-  const offTeams = page !== null && page.viewer.role === "responder" && page.apps.length > 0 && page.apps.every(reduced);
-  // An org with no apps: No apps yet comes first, with no tiles of zeros and no empty Needs panel above it (the UX review);
+  const offTeams = page !== null && page.viewer.role === "responder" && apps.length > 0 && apps.every(reduced);
+  // A member's All apps is a directory of what each app is and whose (D1).
+  const directory = page !== null && signedIn && page.viewer.role === "member" && params.get("scope") !== "team" && owner === null;
+  // An org with no apps: No apps yet comes first, with no bar of zeros and no empty Needs panel above it (the UX review);
   // the org's own needs, an admin's, still show.
-  const none = page !== null && unfiltered && page.apps.length === 0;
-  const columns = offTeams ? COLUMNS.filter(({ key }) => RESPONDER.has(key))
-    : (signedIn ? [...COLUMNS, ACCESS_COLUMN, DETAILS_COLUMN] : [...COLUMNS, DETAILS_COLUMN]).filter(({ key }) => !peeking || !PEEKED.has(key));
-  // The fleet as a triage list (the approved redesign, "Clicks and keys"): j and k move the pane down and
-  // up the rows that open one, Space opens or closes it on the row the keys are on, Enter opens that app
-  // and Esc closes. Only while the keyboard is in the table or its pane (WCAG 2.1.4: a one-letter key
-  // works where it is meant), only where the pane sits beside the table, and never while typing; Space
-  // and Enter leave a focused link or button to do its own job.
-  const onRow = useRef<string | null>(null); // the row the keys are on, kept when the pane closes so Space reopens it
+  const none = page !== null && unfiltered && apps.length === 0;
+  const columns = directory ? DIRECTORY : offTeams ? COLUMNS.filter(({ key }) => RESPONDER.has(key)) : COLUMNS;
+  const height = compact ? 32 : 40;
+  const items: Item[] = (view?.sections ?? []).flatMap((section) => [
+    ...(view!.split ? [{ kind: "head" as const, section }] : []),
+    ...section.rows.map((app) => ({ kind: "row" as const, section, app })),
+    ...(view!.split && section.total > section.rows.length ? [{ kind: "more" as const, section }] : []),
+  ]);
+  const [from, to] = useWindowed(items.length, height, body);
+
+  // The fleet as a triage list (the big-moves design, D4): j and k move the peek down and up the rows, Space opens or closes
+  // it on the row the keys are on, Enter opens that app, Esc closes, / searches, [ and ] go to the previous or next
+  // section, ? lists the keys. Only while the keyboard is in the list or its peek (WCAG 2.1.4: a one-letter key works
+  // where it is meant), and never while typing; Space and Enter leave a focused link or button to do its own job.
+  const onRow = useRef<string | null>(null); // the row the keys are on, kept when the peek closes so Space reopens it
   useEffect(() => { if (selected !== null) onRow.current = selected; }, [selected]);
-  const ids = page?.apps.filter((app) => !reduced(app)).map((app) => app.id) ?? [];
-  const keyed = !stacked && owner === null && ids.length > 0;
-  const shown = open !== undefined && !reduced(open);
+  const ids = apps.map((app) => app.id);
+  const keyed = !narrow && owner === null && ids.length > 0;
+  // A row the window hasn't drawn has no element to scroll to: the window is moved to where it would be.
+  const reveal = (id: string) => {
+    const at = items.findIndex((item) => item.kind === "row" && item.app.id === id);
+    const box = body.current?.getBoundingClientRect();
+    if (at === -1 || box === undefined || box.height === 0) return;
+    const y = box.top + at * height;
+    if (y < height || y + height > window.innerHeight) window.scrollBy({ top: y - window.innerHeight / 2 });
+  };
+  const close = () => { setSelected(null); opener.current?.focus(); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!keyed || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.repeat) return;
+    if (!keyed || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+    if (event.shiftKey && event.key !== "?") return;
     const target = event.target as HTMLElement;
     if (target.closest("input, select, textarea, [contenteditable]") !== null) return;
     const control = target.closest("a, button, summary") !== null;
-    const row = (id: string) => [...document.querySelectorAll<HTMLElement>("tr[data-app]")].find((one) => one.dataset.app === id);
     const at = ids.indexOf(selected ?? onRow.current ?? "");
-    const go = (id: string) => {
+    const go = (id: string | undefined) => {
       event.preventDefault();
-      opener.current = row(id)?.querySelector<HTMLButtonElement>("button[aria-label^='Details for']") ?? null; // where the keyboard goes back on close
+      if (id === undefined) return;
+      if (selected === null) opener.current = list.current;
       setSelected(id);
-      row(id)?.scrollIntoView?.({ block: "nearest" });
+      reveal(id);
     };
-    const close = () => { event.preventDefault(); setSelected(null); opener.current?.focus(); };
-    if (event.key === "j") go(ids[Math.min(at + 1, ids.length - 1)]!);
-    else if (event.key === "k") go(ids[Math.max(at - 1, 0)]!);
-    else if (event.key === "Escape" && shown) close();
+    const sections = view?.sections ?? [];
+    const here = sections.findIndex((one) => one.rows.some((app) => app.id === ids[at]));
+    if (event.key === "j") go(ids[Math.min(at + 1, ids.length - 1)]);
+    else if (event.key === "k") go(ids[Math.max(at - 1, 0)]);
+    else if (event.key === "]") go(sections[Math.min(here + 1, sections.length - 1)]?.rows[0]?.id);
+    else if (event.key === "[") go(sections[Math.max(here - 1, 0)]?.rows[0]?.id);
+    else if (event.key === "/") { event.preventDefault(); document.querySelector<HTMLInputElement>("input[aria-label='Search apps']")?.focus(); }
+    else if (event.key === "?") { event.preventDefault(); setShortcuts((was) => !was); }
+    else if (event.key === "Escape" && shortcuts) { event.preventDefault(); setShortcuts(false); }
+    else if (event.key === "Escape" && open !== undefined) { event.preventDefault(); close(); }
     else if (control) return;
-    else if (event.key === " ") { if (shown) close(); else go(ids[Math.max(at, 0)]!); }
-    else if (event.key === "Enter" && shown) { event.preventDefault(); window.location.hash = "#/apps/" + open.id; }
+    else if (event.key === " ") { if (open !== undefined) { event.preventDefault(); close(); } else go(ids[Math.max(at, 0)]); }
+    else if (event.key === "Enter" && open !== undefined) { event.preventDefault(); window.location.hash = "#/apps/" + open.id; }
   };
-  // A click anywhere on a row opens its panel, except on what the row already links or acts on.
-  const peek = (app: FleetRow) => (event: MouseEvent<HTMLTableRowElement>) => {
+  // A click anywhere on a row opens its peek, except on what the row already links or acts on.
+  const peek = (app: FleetRow | Reduced) => (event: MouseEvent<HTMLTableRowElement>) => {
     if ((event.target as HTMLElement).closest("a, button, input, form") !== null) return;
-    opener.current = event.currentTarget.querySelector<HTMLButtonElement>("button[aria-label^='Details for']"); // the row's own way in takes the keyboard back on close
+    opener.current = event.currentTarget.querySelector<HTMLButtonElement>("button[aria-label^='Details for']");
     setSelected(app.id);
   };
+  const toggleCompact = (on: boolean) => { setCompact(on); try { localStorage.setItem(COMPACT, on ? "1" : "0"); } catch { /* this visit only */ } };
+
+  const row = (app: FleetRow | Reduced) => {
+    const needs = app.needs ?? [];
+    const cell = (key: string, content: ReactNode) => (
+      <td key={key} className={`border-b border-border px-2.5 align-middle ${key === "version" || key === "changed" ? NARROW_HIDDEN : ""}`}>
+        <span className="flex items-center overflow-hidden whitespace-nowrap">{content}</span>{/* one line: what doesn't fit is cut, the peek says it whole */}
+      </td>
+    );
+    const link = <a className="font-semibold text-text no-underline hover:underline" href={"#/apps/" + app.id}><Name app={app} /></a>;
+    const details = (
+      <button type="button" className="grid size-7 place-items-center rounded-[7px] text-text-faint hover:bg-surface" aria-label={"Details for " + app.name} onClick={(event) => { opener.current = event.currentTarget; setSelected(app.id); }}>
+        <Icon name="chevron" />
+      </button>
+    );
+    let cells: Record<string, ReactNode>;
+    if (directory) {
+      cells = { app: link, summary: <span className="text-text-dim">{app.summary || S.noDescription}</span>, owner: <Owner app={app} page={page!} />, ask: reduced(app) ? <Asking app={app} /> : null };
+    } else if (reduced(app)) {
+      // An app off the reader's teams is its name, owners and where a read-only member opens it; the peek has the rest.
+      cells = {
+        status: <span className="text-md text-text-dim">{app.access.level === "viewer" ? FLEET.readOnly : FLEET.noAccess}</span>, app: link, version: null, changed: null, details,
+        preview: app.envs?.preview === undefined ? DASH : <EnvOpen env={app.envs.preview} name="preview" />,
+        prod: <HoldCell app={app} role={page!.viewer.role} act={act}>{app.envs?.prod === undefined ? DASH : <EnvOpen env={app.envs.prod} name="production" />}</HoldCell>,
+        owner: <Owner app={app} page={page!} />,
+      };
+    } else {
+      // Beside the name, the line its status gives (D5; the big-moves design, A); red once a row: where the chip is red,
+      // the line is grey (the UX review, 2026-12-01).
+      const status = app.status ?? UNREAD;
+      const line = statusLine(app, status);
+      const said = line.need !== undefined ? <span className={`ml-2 text-md font-medium ${statusRed(status) ? "text-text-dim" : needInk(line.need)}`}>{line.text}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
+        : line.text !== null ? <span className="ml-2 text-md text-text-dim">{line.text}</span> : <span className="ml-2 text-md text-text-faint">{app.summary || S.noDescription}</span>;
+      // An environment's refused calls, in a word beside what it runs, so colour is never the only signal.
+      const refused = (env: "preview" | "prod") => {
+        const refusing = needs.filter((need) => need.kind === "refused" && need.env === env);
+        return refusing.length === 0 ? null : <span className={`ml-1.5 text-md font-medium ${needInk(refusing[0]!)}`}>{S.needEnvRefused.replace("<n>", String(refusing.length))}</span>;
+      };
+      cells = {
+        status: <StatusPill status={status} needs={needs} stage={app.latest.stage} />,
+        app: <>{link}{said}</>,
+        version: <span className="tnum text-text-dim">{app.latest.package === null ? DASH : version(app.latest.package, app.latest.label)}</span>,
+        preview: <><EnvVersion env={app.envs.preview} name="preview" /><Patched env={app.envs.preview} className="ml-1.5" />{refused("preview")}</>,
+        // Held, the mark alone: stopping and lifting are the row's peek's, never every row's (the UX review)
+        prod: app.hold !== undefined ? <span className="inline-flex items-center gap-1 font-medium text-critical"><Icon name="blocked" size={14} />{S.heldMark}</span>
+          : <><EnvVersion env={app.envs.prod} name="production" /><Patched env={app.envs.prod} className="ml-1.5" />{refused("prod")}</>,
+        owner: <Owner app={app} page={page!} />,
+        changed: <Age at={app.latest.since} long />,
+        details,
+      };
+    }
+    return (
+      <tr key={app.id} data-app={app.id} onClick={directory ? undefined : peek(app)} style={{ height }} className={`${directory ? "" : "cursor-pointer hover:bg-surface-2"} ${selected === app.id ? "bg-surface-2" : ""}`}>
+        {columns.map(({ key }) => cell(key, cells[key]))}
+      </tr>
+    );
+  };
+  const groupWord = (key: Section["key"]) => (key === "shared" ? FAST.shared : key === "all" ? "" : FAST.groups[key]);
+  const showAll = (section: Section) => fleetHref(query, section.key === "shared" ? { scope: "shared", page: null } : { group: section.key, page: null });
 
   return (
     <div className="flex min-h-screen items-start max-[860px]:block">
@@ -418,105 +506,72 @@ export function Fleet({ org }: { org: string | null }) {
         )}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="grid gap-1">
-            <h1 ref={heading} tabIndex={-1} className="text-title font-semibold tracking-tight outline-none">{owner === null ? org : ownerName(page?.apps ?? [], owner)}</h1>
+            <h1 ref={heading} tabIndex={-1} className="text-title font-semibold tracking-tight outline-none">{owner === null ? org : ownerName(apps, owner)}</h1>
             {owner === null && <p className="text-md text-text-dim">{params.get("scope") !== "team" ? (page !== null && page.viewer.role !== "admin" && !offTeams && !none ? FLEET.allScopeMember : "Every app in the org") : page?.viewer.role === "admin" ? "The apps you own or work on. The counts are the whole org's." : "The apps you own or work on"}</p>}
           </div>
           {owner === null && !none && <FleetFilters query={query} signedIn={signedIn} scoped={signedIn && !offTeams} />}
         </div>
+        {owner === null && <GetStartedCard />}{/* the reader's checklist while it is open (big move C; #387) */}
         {failure !== null && <p className="text-base text-critical">{failure}</p>}
-        {/* What needs doing is the whole fleet's: org counts no filter narrows would read as this
-            person's over their three apps, so one person's view leaves it out. */}
-        {owner !== null ? (page !== null && <OwnerApps apps={page.apps} />) : (
+        {/* What needs doing is the whole fleet's: org counts no filter narrows would read as this person's over their three
+            apps, so one person's view leaves it out. */}
+        {owner !== null ? (page !== null && <OwnerApps apps={apps} />) : (
           <>
-            {top !== null && !offTeams && !none && <Stats stats={top.stats} admin={top.viewer.role === "admin"} />}{/* a responder off every team has no team counts: zeros help no one */}
-            {page !== null && <DemoStrip page={page} />}
+            {top !== null && !offTeams && !none && !directory && <HealthBar page={top} query={query} />}{/* a responder off every team has no team counts: zeros help no one */}
+            {page !== null && <DemoStrip page={{ ...page, apps }} />}
             {top !== null && !(none && (top.org_needs ?? []).length === 0) && <NeedsAttention page={top} query={query} signedIn={signedIn} lift={(app) => act({ app, kind: "lift" })} />}
-            {page !== null && unfiltered && page.apps.length === 0 && <EmptyFleet admin={page.viewer.role === "admin"} />}
-            {page !== null && narrow && !(unfiltered && page.apps.length === 0) && (
+            {none && <EmptyFleet admin={page.viewer.role === "admin"} />}
+            {page !== null && narrow && !none && (
               <ul aria-label="Apps" className="rounded-[10px] border border-border bg-surface">
-                {page.apps.length === 0 ? <li className="px-3.5 py-3 text-text-faint">{unfiltered ? "No apps yet" : "No apps match"}</li>
-                  : page.apps.map((app) => <Card key={app.id} app={app} page={page} act={act} />)}
+                {apps.length === 0 ? <li className="px-3.5 py-3 text-text-faint">{unfiltered ? "No apps yet" : "No apps match"}</li>
+                  : apps.map((app) => <Card key={app.id} app={app} page={page} act={act} />)}
               </ul>
             )}
-            {page !== null && !narrow && !(unfiltered && page.apps.length === 0) && (
-              <div role="group" aria-label="Apps" aria-describedby={keyed ? "fleet-keys" : undefined} tabIndex={keyed ? 0 : undefined} onKeyDown={keys}
-                className="flex items-start gap-3 rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent max-[1100px]:flex-col-reverse max-[1100px]:items-stretch">
-                <div className="min-w-0 flex-1">
-                  <TableWrap minWidth={peeking ? 620 : 720}>
-                    <Table
-                      columns={columns}
-                      rows={page.apps}
-                      empty={unfiltered ? "No apps yet" : "No apps match"}
-                      renderRow={(app) => {
-                        // Under the name, the line its status gives (D5; the big-moves design, A): the first need's where a need
-                        // decides it, else the state's own, else its summary; red once a row: where the chip is red, the line
-                        // is grey (the UX review, 2026-12-01).
-                        const needs = app.needs ?? [];
-                        const status = reduced(app) ? undefined : app.status ?? UNREAD;
-                        const line = reduced(app) ? null : statusLine(app, status!);
-                        const name = (
-                          <span className="grid leading-snug">
-                            <a className="font-semibold whitespace-nowrap text-text no-underline hover:underline" href={"#/apps/" + app.id}><AppName app={app} /></a>
-                            {line !== null && line.need !== undefined ? (
-                              <span className={`text-md font-medium ${statusRed(status!) ? "text-text-dim" : needInk(line.need)}`}>{line.text}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
-                            ) : line !== null && line.text !== null ? <span className="text-md text-text-dim">{line.text}</span>
-                              : <span className="text-md text-text-faint">{app.summary || S.noDescription}</span>}
-                          </span>
-                        );
-                        // An environment's refused calls, in a word beside what it runs, so colour is never the only signal.
-                        const refused = (env: "preview" | "prod") => {
-                          const refusing = needs.filter((need) => need.kind === "refused" && need.env === env);
-                          return refusing.length === 0 ? null : <span className={`block text-md font-medium ${needInk(refusing[0]!)}`}>{S.needEnvRefused.replace("<n>", String(refusing.length))}</span>;
-                        };
-                        // An app off the viewer's teams is its name, owners and summary, and where a read-only
-                        // member opens it: the team's other columns stay blank.
-                        const cells = (row: Record<string, ReactNode>) => columns.map(({ key }) => <td key={key} className={`${WRAPS.has(key) ? WRAP_CELL : CELL} ${key === "version" ? "tnum text-text-dim" : key === "access" ? "text-md text-text-dim" : key === "updated" ? NARROW_HIDDEN : ""}`}>{row[key]}</td>);
-                        if (reduced(app)) {
-                          return (
-                            <tr key={app.id}>
-                              {cells({
-                                app: name, version: null, review: null, owner: <Owner app={app} page={page} />, updated: null, access: <Asking app={app} />, details: null,
-                                preview: app.envs?.preview === undefined ? DASH : <EnvOpen env={app.envs.preview} name="preview" />,
-                                prod: <HoldCell app={app} role={page.viewer.role} act={act}>{app.envs?.prod === undefined ? DASH : <EnvOpen env={app.envs.prod} name="production" />}</HoldCell>,
-                              })}
-                            </tr>
-                          );
-                        }
-                        return (
-                          <tr key={app.id} data-app={app.id} onClick={peek(app)} className={`cursor-pointer hover:bg-surface-2 ${selected === app.id ? "bg-surface-2" : ""}`}>
-                            {cells({
-                              app: name,
-                              version: app.latest.package === null ? DASH : version(app.latest.package, app.latest.label),
-                              review: <StatusPill status={status!} needs={needs} stage={app.latest.stage} />,
-                              preview: <><EnvVersion env={app.envs.preview} name="preview" /><Patched env={app.envs.preview} />{refused("preview")}</>,
-                              // Held, the mark alone: stopping and lifting are the row's side pane's, never every row's (the UX review)
-                              prod: app.hold !== undefined ? <span className="inline-flex items-center gap-1 font-medium text-critical"><Icon name="blocked" size={14} />{S.heldMark}</span>
-                                : <span><EnvVersion env={app.envs.prod} name="production" /><Patched env={app.envs.prod} />{refused("prod")}</span>,
-                              owner: <Owner app={app} page={page} />,
-                              updated: <Age at={app.latest.since} long />,
-                              access: shared(app.access),
-                              details: (
-                                <button type="button" className="grid size-7 place-items-center rounded-[7px] text-text-faint hover:bg-surface" aria-label={"Details for " + app.name} onClick={(event) => { opener.current = event.currentTarget; setSelected(app.id); }}>
-                                  <Icon name="chevron" />
-                                </button>
-                              ),
-                            })}
-                          </tr>
-                        );
-                      }}
-                    />
-                  </TableWrap>
-                  {keyed && <p id="fleet-keys" className="mt-2 text-md text-text-dim">
-                    <kbd className={KBD}>j</kbd> <kbd className={KBD}>k</kbd> move · <kbd className={KBD}>Space</kbd> peek · <kbd className={KBD}>Enter</kbd> open the app · <kbd className={KBD}>Esc</kbd> close
+            {page !== null && !narrow && !none && (
+              <div ref={list} role="group" aria-label="Apps" aria-describedby={keyed ? "fleet-keys" : undefined} tabIndex={keyed ? 0 : undefined} onKeyDown={keys}
+                className="rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
+                <table className="w-full table-fixed border-separate border-spacing-0 rounded-xl border border-border bg-surface text-base">
+                  <thead className="sticky top-0 z-[5]">
+                    <tr>{columns.map(({ key, label, width }) => <th key={key} scope="col" className={`${HEAD} ${width} first:rounded-tl-xl last:rounded-tr-xl`}>{label}</th>)}</tr>
+                  </thead>
+                  <tbody ref={body}>
+                    {items.length === 0 && <tr><td colSpan={columns.length} className="px-2.5 py-3 text-text-faint">{unfiltered ? "No apps yet" : "No apps match"}</td></tr>}
+                    {from > 0 && <tr aria-hidden="true" style={{ height: from * height }} />}
+                    {items.slice(from, to).map((item) => item.kind === "row" ? row(item.app)
+                      : item.kind === "head" ? (
+                        <tr key={`head-${item.section.key}`} style={{ height }}>
+                          <th colSpan={columns.length} scope="colgroup" className="border-b border-border bg-bg px-2.5 text-left text-md font-semibold text-text">{groupWord(item.section.key)} · <span className="tnum">{item.section.total.toLocaleString("en-US")}</span></th>
+                        </tr>
+                      ) : (
+                        <tr key={`more-${item.section.key}`} style={{ height }}>
+                          <td colSpan={columns.length} className="border-b border-border px-2.5"><a className="text-md font-medium text-link no-underline hover:underline" href={showAll(item.section)}>{FAST.showAll.replace("<n>", item.section.total.toLocaleString("en-US"))}</a></td>
+                        </tr>
+                      ))}
+                    {to < items.length && <tr aria-hidden="true" style={{ height: (items.length - to) * height }} />}
+                  </tbody>
+                </table>
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-md text-text-dim">
+                  {keyed && <p id="fleet-keys">
+                    <kbd className={KBD}>j</kbd> <kbd className={KBD}>k</kbd> move · <kbd className={KBD}>Space</kbd> peek · <kbd className={KBD}>Enter</kbd> open the app · <kbd className={KBD}>Esc</kbd> close · <kbd className={KBD}>/</kbd> search · <kbd className={KBD}>?</kbd> shortcuts
                   </p>}
+                  <label className="ml-auto flex items-center gap-2"><input type="checkbox" role="switch" checked={compact} onChange={(event) => toggleCompact(event.target.checked)} />{FAST.compact}</label>
                 </div>
-                {open !== undefined && !reduced(open) && <FleetPanel key={open.id} app={open} display={page.viewer.display} org={org ?? "Your org"} close={() => { setSelected(null); opener.current?.focus(); }}
+                {shortcuts && (
+                  <div role="dialog" aria-label={FAST.keysTitle} className="fixed top-24 left-1/2 z-30 grid w-[320px] -translate-x-1/2 gap-2 rounded-[10px] border border-border bg-surface p-4 shadow-overlay">
+                    <div className="flex items-center"><h2 className="text-lg font-semibold">{FAST.keysTitle}</h2>
+                      <button type="button" aria-label="Close" className="ml-auto grid size-7 place-items-center rounded-[7px] text-text-dim hover:bg-surface-2" onClick={() => setShortcuts(false)}><Icon name="close" size={14} /></button></div>
+                    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-base">
+                      {FAST.keys.map(([key, does]) => <div key={key} className="contents"><dt><kbd className={KBD}>{key}</kbd></dt><dd className="text-text-dim">{does}</dd></div>)}
+                    </dl>
+                  </div>
+                )}
+                {open !== undefined && <FleetPanel key={open.id} app={open} display={page.viewer.display} close={close}
                   viewer={page.viewer} signedIn={signedIn} lift={(app) => act({ app, kind: "lift" })} act={act} />}
               </div>
             )}
           </>
         )}
-        {page !== null && page.page !== null && (
+        {page !== null && view !== null && !view.split && page.page !== null && (
           <Pager label="Fleet pages" noun={["app", "apps"]} total={page.total} page={page.page} limit={limit}
             go={(to) => {
               const href = fleetHref(hashQuery(), { page: to.page === 1 ? null : String(to.page), limit: to.limit === PAGE_SIZE ? null : String(to.limit), cursor: null });
@@ -525,8 +580,8 @@ export function Fleet({ org }: { org: string | null }) {
               window.location.hash = href;
             }} />
         )}
-        {acting !== null && <HoldDialog key={acting.asked} acting={acting} now={page?.apps.find((app) => app.id === acting.app.id)} close={answered(acting)} />}
-        {owner === null && <RecentActivity org={org ?? "Your org"} names={page === null ? undefined : labels(page.apps)} />}
+        {acting !== null && <HoldDialog key={acting.asked} acting={acting} now={apps.find((app) => app.id === acting.app.id)} close={answered(acting)} />}
+        {owner === null && <RecentActivity org={org ?? "Your org"} names={page === null ? undefined : labels(apps)} />}
       </main>
     </div>
   );

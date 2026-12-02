@@ -3,11 +3,11 @@ import { S } from "../strings";
 import { Icon } from "../ui/Icon";
 import { useInWindow } from "../ui/media";
 import { STAGE_OPTIONS } from "../ui/Stage";
-import { fleetHref, freshQuery, hashQuery } from "./query";
+import { fleetHref, freshQuery, hashQuery, keepScope } from "./query";
 
 // Every key the search and the menu can leave in the query, beside the chips' `tile`. Clear filters
 // takes all of them, the search included, which is what the words say.
-const FILTERS = ["tile", "stage", "running", "stack", "q", "needs_you", "access", "held"];
+const FILTERS = ["tile", "stage", "running", "stack", "q", "needs_you", "access", "held", "status", "group"];
 
 // Where an app is deployed, which is not where its newest upload got to (contracts/routes.md, the
 // fleet read): an app can be blocked and still be deployed to production from an older one. The
@@ -33,7 +33,7 @@ const SORTS = [
 ] as const;
 
 // "Your apps" is the apps the reader owns or works on, by their own grants (scope=team); All apps, chosen, is scope=all,
-// which the screen never sends: to the server, all is the key left out. A member with no scope is shown Your apps.
+// which the screen never sends: to the server, all is the key left out. The choice is kept in this browser (keepScope).
 const SCOPES = [
   ["team", "Your apps"],
   ["all", "All apps"],
@@ -113,7 +113,7 @@ export function FleetFilters({ query, signedIn, scoped }: { query: string; signe
           {SCOPES.map(([value, word]) => {
             const on = (params.get("scope") ?? "all") === value;
             return (
-              <button key={word} type="button" aria-pressed={on} onClick={() => go({ scope: value })}
+              <button key={word} type="button" aria-pressed={on} onClick={() => { keepScope(value); go({ scope: value }); }}
                 className={`rounded-[5px] px-2.5 text-base ${on ? "bg-surface-2 font-semibold text-text shadow-sm" : "font-medium text-text-dim hover:text-text"}`}>
                 {word}
               </button>

@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
 import { getFleet, said, type FleetPage, type FleetRow, type Need, type Reduced } from "../api";
-import { S } from "../strings";
+import { FAST, S } from "../strings";
+import { Icon } from "../ui/Icon";
 import { DoneLine, NeedLine, OrgNeedLine, type Done } from "../ui/Need";
 import { fleetHref, freshQuery } from "./query";
 
 // What needs a person, one line a need (design/EXPERIENCE.md D15; contracts/routes.md, *What needs a person*): the needs
 // of the rows the server's needs_you selects, by the rank each carries, then since. The count is tiles.needs_you; five lines,
 // then the rest on a click. A line acts in place where the reader may, and says what it did with what undoes it. While the
-// read couldn't check whether some deployments run, it says so, and never that nothing needs the reader.
+// read couldn't check whether some deployments run, it says so, and never that nothing needs the reader. Two or more apps
+// carrying one kind (needs_kinds, every page's) read as one line in the place of the first, opening to their lines (the
+// big-moves design, D3); the five are lines so grouped.
 const SHOWN = 5;
 const LISTED = 50; // the rows one read lists: past them, the fleet's own needs_you filter
 
@@ -24,6 +27,7 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
   const [rows, setRows] = useState<{ key: string; apps: App[]; org: Need[] } | { key: string; failed: string } | null>(null);
   const [done, setDone] = useState<Done[]>([]);
   const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<string[]>([]); // the kinds whose lines are open
   const key = `${JSON.stringify(page.tiles)}|${asked}`;
   useEffect(() => {
     if (total === 0) return;
@@ -41,8 +45,19 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
   // the org's own needs (org_needs, an admin's) rank among the apps' by the same rank and since
   const lines = (read === null || "failed" in read ? [] : [...read.org.map((need) => ({ app: null as App | null, need })), ...read.apps.flatMap((app) => (app.needs ?? []).map((need) => ({ app: app as App | null, need })))])
     .sort((a, b) => a.need.rank - b.need.rank || (a.need.since === null ? 1 : 0) - (b.need.since === null ? 1 : 0) || (a.need.since ?? "").localeCompare(b.need.since ?? ""));
-  const shown = all ? lines : lines.slice(0, SHOWN);
-  const more = Math.max(total, lines.length) - shown.length;
+  type Line = (typeof lines)[number];
+  const kinds = page.needs_kinds ?? {};
+  const grouped = (line: Line) => line.app !== null && (kinds[line.need.kind] ?? 0) >= 2 && FAST.kinds[line.need.kind] !== undefined;
+  const items: Line[][] = []; // one line, or a kind's lines under its count
+  const byKind = new Map<string, Line[]>();
+  for (const line of lines) {
+    const at = grouped(line) ? byKind.get(line.need.kind) : undefined;
+    if (at !== undefined) { at.push(line); continue; }
+    items.push([line]);
+    if (grouped(line)) byKind.set(line.need.kind, items.at(-1)!);
+  }
+  const shown = all ? items : items.slice(0, SHOWN);
+  const more = Math.max(total, lines.length) - shown.reduce((n, item) => n + item.length, 0);
   const title = "Needs you"; // everyone's, an admin's too (the UX review, 2026-12-01)
   const did = (what: Done) => { setDone((was) => [what, ...was]); setAsked((n) => n + 1); };
   return (
@@ -65,13 +80,28 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
       ) : (
         <ul>
           {done.map((what, i) => <DoneLine key={`done-${done.length - i}`} what={what} clear={() => { setDone((was) => was.filter((one) => one !== what)); setAsked((n) => n + 1); }} />)}
-          {shown.map(({ app, need }, i) => app === null
-            ? <OrgNeedLine key={`org-${need.kind}-${need.channel_id ?? i}`} need={need} />
-            : <NeedLine key={`${app.id}-${need.kind}-${need.env ?? ""}-${need.destination ?? need.email ?? i}`} app={app} need={need} viewer={page.viewer} signedIn={signedIn} lift={lift} done={did} />)}
+          {shown.map((item) => {
+            const one = ({ app, need }: Line, i: number) => app === null
+              ? <OrgNeedLine key={`org-${need.kind}-${need.channel_id ?? i}`} need={need} />
+              : <NeedLine key={`${app.id}-${need.kind}-${need.env ?? ""}-${need.destination ?? need.email ?? i}`} app={app} need={need} viewer={page.viewer} signedIn={signedIn} lift={lift} done={did} />;
+            const kind = item[0]!.need.kind;
+            if (!grouped(item[0]!)) return one(item[0]!, 0);
+            const open = opened.includes(kind);
+            return (
+              <li key={`kind-${kind}`} className="border-b border-border last:border-b-0">
+                <button type="button" aria-expanded={open} onClick={() => setOpened((was) => (open ? was.filter((k) => k !== kind) : [...was, kind]))}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left text-base font-medium hover:bg-surface-2">
+                  <span className={`text-text-faint transition-transform ${open ? "rotate-90" : ""}`}><Icon name="chevron" size={14} /></span>
+                  {FAST.kinds[kind]!.replace("<n>", count(kinds[kind]!))}
+                </button>
+                {open && <ul className="border-t border-border bg-bg">{item.map(one)}</ul>}
+              </li>
+            );
+          })}
           {more > 0 && (
             <li className="px-4 py-2.5">
               {failed !== null && <p role="alert" className="mb-1 text-md text-critical">{S.needsUnread.replace("<error>", failed)}</p>}
-              {!all && lines.length > SHOWN ? (
+              {!all && items.length > SHOWN ? (
                 <button type="button" className="text-md font-medium text-link hover:underline" onClick={() => setAll(true)}>{S.needsMore.replace("<n>", count(more))}</button>
               ) : (
                 <a className="text-md font-medium text-link no-underline hover:underline" href={fleetHref(freshQuery(query), { needs_you: "true" })}>{S.needsMore.replace("<n>", count(more))}</a>

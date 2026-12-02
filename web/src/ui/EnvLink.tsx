@@ -1,6 +1,6 @@
 import { version, waiting, type Actor as ActorRef, type Env, type Pending as PendingRelease, type ViewerEnv, type Waiting } from "../api";
 import { Actor } from "./Actor";
-import { Age, age, ago } from "./Age";
+import { age, Age, ago, stamp } from "./Age";
 import { Icon } from "./Icon";
 import { S } from "../strings";
 
@@ -37,7 +37,7 @@ export function EnvLink({ url, version, deployedAt, by }: EnvLinkProps) {
 }
 
 // How the screen draws the release an environment waits on (contracts/routes.md, envs.<env>.pending).
-const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const clock = stamp;
 
 export function pendingLine(p: PendingRelease): string {
   if (p.via === "repo") return repoLine(p);
@@ -183,11 +183,8 @@ export function EnvOpen({ env, name }: { env: ViewerEnv; name: "preview" | "prod
 const STALE_MS = 5 * 60_000;
 const NEVER_MS = 10 * 60_000;
 
-// When a check-in that is not fresh was, as the reader's clock says it: the time today, the day too before today.
-function since(at: Date, now: Date): string {
-  const today = at.toDateString() === now.toDateString();
-  return today ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : at.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-}
+// When a check-in that is not fresh was, as every moment is said (#404).
+const since = (at: Date) => stamp(at.toISOString());
 
 // What an environment the org runs says of its pods (EXPERIENCE.md D5): a pod checked in, none since a time, or
 // none at all once a pod should be up — the two last a warning; null for one Canyon runs, within the first ten
@@ -206,7 +203,7 @@ export function checkIn(env: ViewerEnv | Env, now = Date.now()): { line: string;
     const said = (ago: string) => (still ? S.reportedStill : S.reported).replace("<ago>", ago);
     if (now - seen.getTime() < 60_000) return { line: said("just now"), short: null, warn: still, silent: false }; // as canyon status says the first minute
     if (now - seen.getTime() <= STALE_MS) return { line: said(`${age(env.seen_at)} ago`), short: null, warn: still, silent: false };
-    const at = since(seen, new Date(now));
+    const at = since(seen);
     return { line: S.notReportedSince.replace("<version>", full === null ? "it" : version(full.package, full.label)).replace("<time>", at), short: S.notReportedShort.replace("<time>", at), warn: true, silent: true };
   }
   if (full !== null && now - new Date(full.deployed_at).getTime() > NEVER_MS) return { line: S.reportedNotRunning.replace("<version>", version(full.package, full.label)), short: S.notRunningShort, warn: true, silent: true };

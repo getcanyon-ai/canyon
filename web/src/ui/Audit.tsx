@@ -2,7 +2,7 @@ import { version, type Actor as ActorRef, type AuditEvent } from "../api";
 import { tableWords } from "../screens/AuditTable";
 import { ACCESS_WORD, AGENT_ENDED_WHY, AUDIT_ACTIONS, AUDIT_CA_BYO, AUDIT_CHECK, AUDIT_GRACE, AUDIT_HELD_RUNNING, AUDIT_LIFT_STARTED, AUDIT_MORE, AUDIT_STOP, AUDIT_UNDEPLOY, AUDIT_PRODUCTION, AUDIT_RECREATE_FAILED, AUDIT_ROUTE_MOVED, DB_CLOSED_WHY, PATCHING, POLICY_STATE, S } from "../strings";
 import { Actor, actorName } from "./Actor";
-import { Age } from "./Age";
+import { Age, day } from "./Age";
 import { Icon } from "./Icon";
 import { hex12 } from "./Patched";
 
@@ -83,7 +83,7 @@ function more({ action, detail, actor }: AuditEvent): string | undefined {
 }
 
 const CHANNEL: Record<string, string> = { slack: "Slack", teams: "Teams" };
-const onDay = (at: string) => (Number.isNaN(Date.parse(at)) ? at : new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }));
+const onDay = (at: string) => (Number.isNaN(Date.parse(at)) ? at : day(at));
 
 // A policy change, and when it is in force when it waits a grace.
 function policySet(detail: Record<string, unknown>): string {

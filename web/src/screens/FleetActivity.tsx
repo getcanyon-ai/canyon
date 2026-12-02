@@ -4,7 +4,8 @@ import { actorName, anonymous } from "../ui/Actor";
 import { dependency, sentence } from "../ui/Audit";
 import { Avatar } from "../ui/Avatar";
 import { poll } from "../ui/poll";
-import { Icon } from "../ui/Icon";
+import { ago, day as calendarDay, stamp } from "../ui/Age";
+import { Icon, Mark } from "../ui/Icon";
 
 // The fleet's Recent activity (the approved redesign, "what changed in my apps"): one line per run, the
 // production changes, approvals with their reasons, shares, secrets, policy and admin changes (an admin's:
@@ -105,13 +106,13 @@ function oneLine(event: AuditEvent, org: string, here: string | undefined, names
       const until = text(event.detail.expires_at);
       const reason = text(event.detail.reason);
       const n = Array.isArray(event.detail.findings) ? event.detail.findings.length : 0;
-      return { ...base, text: `approved ${n} blocking problems in ${dependency(event.detail)}${app === "" ? "" : ` in ${app}`}.`, note: [reason === "" ? "" : `"${reason}"`, until === "" ? "" : `until ${new Date(until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`].filter(Boolean).join(" · ") };
+      return { ...base, text: `approved ${n} blocking problems in ${dependency(event.detail)}${app === "" ? "" : ` in ${app}`}.`, note: [reason === "" ? "" : `"${reason}"`, until === "" ? "" : `until ${calendarDay(until)}`].filter(Boolean).join(" · ") };
     }
     case APPROVE: {
       const until = text(event.detail.expires_at);
       const reason = text(event.detail.reason);
       // its reason and expiry, never the rule's id, which is all the row names of it (the UX review, 2026-12-01)
-      return { ...base, text: `approved a blocking problem${app === "" ? "" : ` in ${app}`}.`, note: [reason === "" ? "" : `"${reason}"`, until === "" ? "" : `until ${new Date(until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`].filter(Boolean).join(" · ") };
+      return { ...base, text: `approved a blocking problem${app === "" ? "" : ` in ${app}`}.`, note: [reason === "" ? "" : `"${reason}"`, until === "" ? "" : `until ${calendarDay(until)}`].filter(Boolean).join(" · ") };
     }
     case "PUT /api/v1/preferences": {
       const admins = event.detail.admin_emails as { before?: string[] | null; after?: string[] | null } | undefined;
@@ -169,7 +170,6 @@ export function activity(events: AuditEvent[], org: string, now: number, here?: 
   return { pinned, lines: lines.filter((line) => !pinned.includes(line)).slice(0, SHOWN) };
 }
 
-const clock = (at: string) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 function day(at: string, now: number): string {
   const start = (time: number) => new Date(time).setHours(0, 0, 0, 0);
   const days = Math.round((start(now) - start(Date.parse(at))) / DAY_MS);
@@ -186,7 +186,7 @@ export function Row({ line }: { line: Line }) {
   const lead = line.who !== null && !line.red;
   return (
     <li className="grid grid-cols-[28px_minmax(0,1fr)_auto] items-start gap-x-3 py-2.5">
-      {line.red ? <span className="mt-1 text-critical"><Icon name="alert" /></span> : !lead || line.who!.kind === "canyon" || anonymous(line.who!) ? <span /> : <Avatar name={name} size="sm" />}
+      {line.red ? <span className="mt-1 text-critical"><Icon name="alert" /></span> : !lead || anonymous(line.who!) ? <span /> : line.who!.kind === "canyon" ? <span className="text-text"><Mark /></span> : <Avatar name={name} size="sm" />}
       <div className="grid min-w-0 gap-0.5 wrap-anywhere">
         <p className="text-base text-text">{lead ? <><b className="font-semibold">{name}</b> {line.text}</> : line.red ? line.text : capital(line.text)}</p>
         {line.note !== undefined && <p className={`text-md ${line.red ? "text-critical" : "text-text-dim"}`}>{line.note}</p>}
@@ -194,12 +194,12 @@ export function Row({ line }: { line: Line }) {
           <details className="text-md text-text-dim">
             <summary className="cursor-pointer text-link">Show {line.versions.length} versions</summary>
             <ul className="mt-1 grid gap-0.5">
-              {line.versions.map((run) => <li key={run.id} className="flex gap-3"><span className="tnum w-16 shrink-0 text-text">{run.version}</span><span className="min-w-0 flex-1">{run.outcome}</span><span className="tnum">{clock(run.at)}</span></li>)}
+              {line.versions.map((run) => <li key={run.id} className="flex gap-3"><span className="tnum w-16 shrink-0 text-text">{run.version}</span><span className="min-w-0 flex-1">{run.outcome}</span><span className="tnum">{stamp(run.at)}</span></li>)}
             </ul>
           </details>
         )}
       </div>
-      <span className="tnum text-md text-text-dim">{clock(line.at)}</span>
+      <span className="tnum text-md text-text-dim" title={stamp(line.at)}>{ago(line.at)}</span>
     </li>
   );
 }

@@ -6,7 +6,7 @@ import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { Disclosure } from "./Disclosure";
 import { Titled } from "./Markdown";
-import { shortDate } from "./Verdict";
+import { day as calendarDay } from "./Age";
 
 // A producer in the words a person reads, the CLI's words (cli.md §3.1: plain names): the reviewer
 // is the AI review, the custom-rules agent is the custom rules, Canyon's own scanners say so, and a
@@ -23,7 +23,7 @@ const day = (from: number) => new Date(Date.now() + from * 86_400_000).toISOStri
 // An approval ends with the day picked, UTC, as every screen says its date; the server takes one at most 90 days ahead
 // (contracts/routes.md, the approve row), so the last day whose end it takes at any time of day is the 89th.
 const LAST = 89;
-const onDay = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const onDay = (date: string) => calendarDay(`${date}T00:00:00Z`);
 
 export type ApproveBody = { reason: string; expires_at: string };
 // One dependency's blocking findings, approved together (design/specs/screens.md, The approval).
@@ -220,7 +220,7 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
   const head = (
     <div className="flex flex-wrap items-baseline gap-2">
       {approval !== undefined
-        ? <Chip tone="approved">{`approved by ${actorName(approval.approved_by)} until ${shortDate(approval.expires_at)}`}</Chip>
+        ? <Chip tone="approved">{`approved by ${actorName(approval.approved_by)} until ${calendarDay(approval.expires_at)}`}</Chip>
         : unread ? <Chip tone="blocks">couldn't finish</Chip>
         : blocks ? <Chip tone="blocks">blocks</Chip> : atProduction ? <Chip tone="blocks">{S.blocksLive}</Chip> : <Chip tone="advisory">{S.warning}</Chip>}
       {!unread && <Chip tone={quiet ? "advisory" : severity}>{capital(severity)}</Chip>}

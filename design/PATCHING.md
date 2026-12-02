@@ -873,7 +873,7 @@ still has libssl3 3.0.13-0ubuntu3.4. Canyon will ask again when a newer fix is o
   build it again.`, as the promote confirm's `Nothing is rebuilt.` would contradict its proof (decided 2026-11-03,
   #2631).
 - **Fleet: no new column.** The Preview and Production cells gain a second line for contributors and
-  above: `patched by Canyon · 10 Oct` or amber `fix ready for production`. `needs_you` counts an open
+  above: `patched by Canyon · 10 Oct, 09:00` or amber `fix ready for production`. `needs_you` counts an open
   patch approval.
 - **Settings › Patching**, for admins: `patching` as `Canyon doesn't patch apps` · `Canyon patches
   previews and asks before production`; the run image and the apps behind it, by name; paused

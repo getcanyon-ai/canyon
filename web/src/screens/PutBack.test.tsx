@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { App as AppRead, Earlier, Env, Finding, FleetPage, Receipt, RunRead, Status } from "../api";
 import { APPROVAL, S } from "../strings";
-import { shortDate } from "../ui/Verdict";
+import { stamp } from "../ui/Age";
 import { App } from "./App";
 
 const golden = <T,>(path: string) => JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata", path), "utf8")) as T;
@@ -97,9 +97,9 @@ describe("Earlier versions on the production card", () => {
     render(<App id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: "Earlier versions" }));
     expect(card.getAllByRole("listitem").map((row) => row.querySelector("bdi")?.textContent)).toEqual([
-      `v1.3 · ${shortDate(v13.deployed_at)}`,
-      S.patched.replace("<version>", "v1.4").replace("<date>", () => shortDate(v14.deployed_at)), // 30 Sep, as this runtime spells it
-      `v1.2 · ${shortDate(v12.deployed_at)}`,
+      `v1.3 · ${stamp(v13.deployed_at)}`,
+      S.patched.replace("<version>", "v1.4").replace("<date>", () => stamp(v14.deployed_at)), // 30 Sep, as this runtime spells it
+      `v1.2 · ${stamp(v12.deployed_at)}`,
     ]);
     expect(card.getAllByRole("listitem")[1]!.textContent).toContain("promoted by Dana W.");
   });
@@ -341,7 +341,7 @@ describe("after the review", () => {
     const card = await production();
     const promote = await card.findByRole("button", { name: "Promote v1.3" });
     expect(card.getByText(`${S.putBack.replace("<version>", "v1.3")} ${S.putBackReplaces.replace("<version>", "v1.4")}`)).toBeDefined();
-    expect(card.getByText(S.putBackImage.replace("<date>", "2 Oct"))).toBeDefined();
+    expect(card.getByText(S.putBackImage.replace("<date>", () => stamp(v13.deployed_at)))).toBeDefined();
     expect(card.getByText(S.putBackCode.replace("<version>", "v1.3").replace("<version>", "v1.4"))).toBeDefined();
     fireEvent.click(promote);
     const yes = card.getByRole("button", { name: "Promote v1.3" });
@@ -442,7 +442,7 @@ describe("after the review", () => {
     expect(await card.findByText(why)).toBeDefined();
     receipt = rollback.receipt; // a responder approved its blocking finding on the run's page
     await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
-    expect(await card.findByText(S.putBackImage.replace("<date>", "2 Oct"))).toBeDefined();
+    expect(await card.findByText(S.putBackImage.replace("<date>", () => stamp(v13.deployed_at)))).toBeDefined();
     fireEvent.click(card.getByRole("button", { name: "Promote v1.3" }));
     fireEvent.click(card.getByRole("button", { name: "Promote v1.3" }));
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });

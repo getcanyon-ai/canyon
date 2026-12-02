@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import type { EgressSetting, FrontDoorRead, Preferences, ProjectEgress } from "../api";
 import { AUTH, DATABASES, PATCHING, S, SAVE } from "../strings";
 // The yes of the question a change to how apps call out asks first (D16), whichever way it goes.
@@ -1649,7 +1650,7 @@ describe("Settings › Patching", () => {
     unmount();
     patching(admin, { status: 200, body: { identities: [{ ...identity, approved: { by: { kind: "person", subject: "sub-dana", display: "Dana Whitfield" }, at: "2026-10-20T09:00:00Z", reason: "USN-7001" } }], run_image: null } });
     render(<Settings />);
-    expect(await screen.findByText("Approved for every app by Dana Whitfield, 20 Oct: USN-7001")).toBeDefined();
+    expect(await screen.findByText(`Approved for every app by Dana Whitfield, ${stamp("2026-10-20T09:00:00Z")}: USN-7001`)).toBeDefined();
     expect(screen.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
     expect(screen.getByText("Canyon can't tell which system libraries it uses now, or whether apps wait for newer ones.")).toBeDefined();
   });

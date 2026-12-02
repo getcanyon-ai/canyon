@@ -29,7 +29,19 @@
       "neutral":       { "$value": "#625f6e", "$description": "Not checked, never reviewed, nothing uploaded, low severity. 6.21:1 on surface." },
       "neutral-dim":   { "$value": "#efeef4", "$description": "The neutral pill's fill. neutral reads 5.38:1 on it." },
       "beta":          { "$value": "#a21caf", "$description": "The Beta chip (EXPERIENCE.md D5, #2384): a feature that works but isn't complete or fully tested yet. Not a status, so a hue no status uses, and not the indigo accent: the landing's crimson, deepened. 6.32:1 on surface." },
-      "beta-dim":      { "$value": "#fbeefc", "$description": "The Beta chip's fill. beta reads 5.64:1 on it." }
+      "beta-dim":      { "$value": "#fbeefc", "$description": "The Beta chip's fill. beta reads 5.64:1 on it." },
+      "avatar-1":      { "$value": "#f2f4e6", "$description": "A person's avatar, olive: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-1-ink":  { "$value": "#5e6b1f", "$description": "Initials on avatar-1." },
+      "avatar-2":      { "$value": "#e6f5f3", "$description": "A person's avatar, teal: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-2-ink":  { "$value": "#1c6e67", "$description": "Initials on avatar-2." },
+      "avatar-3":      { "$value": "#e5eff5", "$description": "A person's avatar, sky: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-3-ink":  { "$value": "#184c72", "$description": "Initials on avatar-3." },
+      "avatar-4":      { "$value": "#ece7f3", "$description": "A person's avatar, violet: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-4-ink":  { "$value": "#3f2267", "$description": "Initials on avatar-4." },
+      "avatar-5":      { "$value": "#f4e6ed", "$description": "A person's avatar, pink: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-5-ink":  { "$value": "#6b1f45", "$description": "Initials on avatar-5." },
+      "avatar-6":      { "$value": "#f2ece9", "$description": "A person's avatar, brown: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-6-ink":  { "$value": "#5d412d", "$description": "Initials on avatar-6." }
     },
 
     "dark": {
@@ -57,7 +69,19 @@
       "neutral":       { "$value": "#9c98aa", "$description": "6.54:1 on surface." },
       "neutral-dim":   { "$value": "#22202b", "$description": "neutral reads 5.72:1 on it." },
       "beta":          { "$value": "#e48af5", "$description": "8.09:1 on surface." },
-      "beta-dim":      { "$value": "#341a3b", "$description": "beta reads 6.82:1 on it." }
+      "beta-dim":      { "$value": "#341a3b", "$description": "beta reads 6.82:1 on it." },
+      "avatar-1":      { "$value": "#3e4328", "$description": "A person's avatar, olive: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-1-ink":  { "$value": "#d7e0ae", "$description": "Initials on avatar-1." },
+      "avatar-2":      { "$value": "#274442", "$description": "A person's avatar, teal: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-2-ink":  { "$value": "#ace2dd", "$description": "Initials on avatar-2." },
+      "avatar-3":      { "$value": "#263845", "$description": "A person's avatar, sky: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-3-ink":  { "$value": "#aacce4", "$description": "Initials on avatar-3." },
+      "avatar-4":      { "$value": "#342a42", "$description": "A person's avatar, violet: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-4-ink":  { "$value": "#c3b0dd", "$description": "Initials on avatar-4." },
+      "avatar-5":      { "$value": "#432836", "$description": "A person's avatar, pink: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-5-ink":  { "$value": "#e0aec7", "$description": "Initials on avatar-5." },
+      "avatar-6":      { "$value": "#3e342d", "$description": "A person's avatar, brown: one of six tints a person keeps everywhere (#404). No status uses this hue." },
+      "avatar-6-ink":  { "$value": "#d7c4b7", "$description": "Initials on avatar-6." }
     }
   },
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getPromotionApproval, getTimeline, version, type Env, type TimelineRow, type ViewerEnv, type Waiting } from "../api";
 import { PATCHING } from "../strings";
-import { shortDate } from "./Verdict";
+import { stamp } from "./Age";
 
 // A digest's first 12 hex characters, as a person reads an image apart: sha256:4f1c0b9a7e2a…, or a reference by it
 // (registry.example/canyon-builder@sha256:4f1c0b9a7e2a…), is 4f1c0b9a7e2a. A reference by no digest is said whole.
@@ -16,7 +16,7 @@ export function hex12(image: string): string {
 export function Patched({ env, className = "" }: { env: Env | Waiting | ViewerEnv | undefined; className?: string }) {
   const patch = env !== undefined && "package" in env ? env.patch : undefined; // what runs something, read whole
   if (patch?.state === "patched_preview" || patch?.state === "patched") {
-    return <span className={`block text-sm text-text-dim ${className}`}>{PATCHING.patchedBy.replace("<date>", () => shortDate(patch.since))}</span>;
+    return <span className={`block text-sm text-text-dim ${className}`}>{PATCHING.patchedBy.replace("<date>", () => stamp(patch.since))}</span>;
   }
   if (patch?.state === "asked" && patch.approval !== undefined) {
     return <a className={`block text-sm font-medium text-amber no-underline hover:underline ${className}`} href={`#/approve?code=${encodeURIComponent(patch.approval)}`}>{PATCHING.waiting}</a>;

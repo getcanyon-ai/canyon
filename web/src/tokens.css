@@ -35,6 +35,18 @@
   --ds-color-neutral-dim: #efeef4;
   --ds-color-beta: #a21caf;
   --ds-color-beta-dim: #fbeefc;
+  --ds-color-avatar-1: #f2f4e6;
+  --ds-color-avatar-1-ink: #5e6b1f;
+  --ds-color-avatar-2: #e6f5f3;
+  --ds-color-avatar-2-ink: #1c6e67;
+  --ds-color-avatar-3: #e5eff5;
+  --ds-color-avatar-3-ink: #184c72;
+  --ds-color-avatar-4: #ece7f3;
+  --ds-color-avatar-4-ink: #3f2267;
+  --ds-color-avatar-5: #f4e6ed;
+  --ds-color-avatar-5-ink: #6b1f45;
+  --ds-color-avatar-6: #f2ece9;
+  --ds-color-avatar-6-ink: #5d412d;
   --ds-shadow-overlay: 0 8px 30px #0e0c161f;
 
   --ds-font-sans: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -108,6 +120,18 @@
     --ds-color-neutral-dim: #22202b;
     --ds-color-beta: #e48af5;
     --ds-color-beta-dim: #341a3b;
+    --ds-color-avatar-1: #3e4328;
+    --ds-color-avatar-1-ink: #d7e0ae;
+    --ds-color-avatar-2: #274442;
+    --ds-color-avatar-2-ink: #ace2dd;
+    --ds-color-avatar-3: #263845;
+    --ds-color-avatar-3-ink: #aacce4;
+    --ds-color-avatar-4: #342a42;
+    --ds-color-avatar-4-ink: #c3b0dd;
+    --ds-color-avatar-5: #432836;
+    --ds-color-avatar-5-ink: #e0aec7;
+    --ds-color-avatar-6: #3e342d;
+    --ds-color-avatar-6-ink: #d7c4b7;
     --ds-shadow-overlay: 0 8px 30px #00000080;
   }
 }
@@ -136,6 +160,18 @@
   --color-neutral-dim: var(--ds-color-neutral-dim);
   --color-beta: var(--ds-color-beta);
   --color-beta-dim: var(--ds-color-beta-dim);
+  --color-avatar-1: var(--ds-color-avatar-1);
+  --color-avatar-1-ink: var(--ds-color-avatar-1-ink);
+  --color-avatar-2: var(--ds-color-avatar-2);
+  --color-avatar-2-ink: var(--ds-color-avatar-2-ink);
+  --color-avatar-3: var(--ds-color-avatar-3);
+  --color-avatar-3-ink: var(--ds-color-avatar-3-ink);
+  --color-avatar-4: var(--ds-color-avatar-4);
+  --color-avatar-4-ink: var(--ds-color-avatar-4-ink);
+  --color-avatar-5: var(--ds-color-avatar-5);
+  --color-avatar-5-ink: var(--ds-color-avatar-5-ink);
+  --color-avatar-6: var(--ds-color-avatar-6);
+  --color-avatar-6-ink: var(--ds-color-avatar-6-ink);
   --shadow-overlay: var(--ds-shadow-overlay);
   --font-sans: var(--ds-font-sans);
   --font-display: var(--ds-font-display);

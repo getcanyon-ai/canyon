@@ -7,7 +7,7 @@ import { S } from "../strings";
 import { actorName } from "../ui/Actor";
 import { Button } from "../ui/Button";
 import { Chip } from "../ui/Chip";
-import { shortDate } from "../ui/Verdict";
+import { stamp } from "../ui/Age";
 import { Markdown } from "../ui/Markdown";
 import { lineDiff } from "./lineDiff";
 import { skillOf } from "./skillFile";
@@ -75,7 +75,7 @@ export function Playbooks({ admin = true }: { admin?: boolean }) {
               <Chip tone="advisory">{entry.kind === "skill" ? S.playbookSkill : S.playbookNote}</Chip>
             </span>
             <p className="mt-1 text-md">{entry.when}</p>
-            <p className="mt-1 text-sm text-text-dim">{`${entry.slug} · version ${entry.version} · ${actorName(entry.updated_by)} · ${shortDate(entry.updated_at)}`}</p>
+            <p className="mt-1 text-sm text-text-dim">{`${entry.slug} · version ${entry.version} · ${actorName(entry.updated_by)} · ${stamp(entry.updated_at)}`}</p>
             <p className="mt-0.5 text-sm text-text-dim">
               {[S.playbookReads.replace("<n>", entry.reads.toLocaleString("en")), entry.machines !== undefined ? S.playbookMachines.replace("<n>", entry.machines.toLocaleString("en")) : ""].filter(Boolean).join(" · ")}
             </p>
@@ -291,7 +291,7 @@ function History({ entry, done, close }: { entry: PlaybookEntry; done: () => voi
           <ol aria-label="Versions" className="mt-2 text-md">
             {versions.map((one, i) => (
               <li key={one.version} className="flex flex-wrap items-center gap-2 py-0.5">
-                <span>{`Version ${one.version} · ${actorName(one.set_by)} · ${shortDate(one.set_at)}${i === 0 ? " · what agents read" : ""}`}</span>
+                <span>{`Version ${one.version} · ${actorName(one.set_by)} · ${stamp(one.set_at)}${i === 0 ? " · what agents read" : ""}`}</span>
                 {i > 0 && <button type="button" className="text-link" aria-label={`Restore version ${one.version}`} onClick={() => void restore(one.version)}>{S.playbookRestore}</button>}
               </li>
             ))}

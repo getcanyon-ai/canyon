@@ -790,7 +790,7 @@ This is the single highest-stakes component in the product. Design:
 - **The explanation is always visible, never a tooltip.** A tooltip on the most important sentence in the product is a design failure. It sits directly beneath the button, always rendered.
 - **It names the policy, not the software.** `Meridian requires a passing review to reach production.` — not "Canyon blocked this." The org made this rule; Canyon is enforcing it. That is a completely different emotional register and it's the one that makes the tool adoptable.
 - **It lists the checks that passed.** Three green, one red. This is the difference between a gate and a wall, and it takes four rows.
-- Each policy line is a link to that rule's row on Guardrails › Rules. The seam into governance is right here, at the moment of maximum motivation. For a member it is the policy's name as plain text (amended 2026-10-07; since 2026-12-02 every member reads Guardrails, A4b, so a link for them too is the app page's to add).
+- Each policy line is a link to that rule's row on Guardrails › Rules. The seam into governance is right here, at the moment of maximum motivation. Every member gets the link, since every member reads Guardrails, A4b (amended 2026-12-02, #396; from 2026-10-07 a member read the policy's name as plain text).
 
 Exact copy of the receipt block:
 

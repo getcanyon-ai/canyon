@@ -511,7 +511,7 @@ the drafts below:
   (that read's last section), and their
   All apps a directory (App, Summary, Owner, the way to ask); Name and Recently changed one flat, paged list. Rows are one
   line, 40px or 32px compact, under a header that stays in view, only those near the window drawn; the columns
-  `Status · App · Version · Preview · Production · Owner · Changed`, Version and Changed giving way below 1100px, the id
+  `Status · App · Version · Preview · Production · Owner · Changed`, Version and Changed giving way below 1280px and Owner below 1000px, the columns in shares of the table so it never scrolls sideways, the id
   beside a name only where `name_shared`. A row click, the chevron at its end, or `Space` opens the peek, a drawer on the
   right (D5's blocks: Needs, Environments, Latest review, Go-live and its actions; read-only and no-access peeks of their
   own); `j` `k` `Enter` `Esc` as before, `/` search, `[` `]` previous or next section, `?` the shortcuts.

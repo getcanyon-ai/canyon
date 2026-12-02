@@ -29,20 +29,25 @@ import { poll } from "../ui/poll";
 
 // Each column answers one question (the big-moves design, D4), on one line: its status, which app, which version, what runs
 // in preview and in production, who owns it, when it last moved; the last cell is the row's own way into its peek.
-const NARROW_HIDDEN = "max-[1100px]:hidden"; // Version and Changed give way first: the peek says both
+// Widths in shares of the table, never pixels, so the table is never wider than the page at any width, and a cell cuts
+// what doesn't fit on its line; Version and Changed give way below 1280px and Owner below 1000px (the rail takes 224px),
+// all three said by the peek.
 const COLUMNS = [
-  { key: "status", label: "Status", width: "w-[190px]" },
-  { key: "app", label: "App", width: "" },
-  { key: "version", label: "Version", width: `w-[96px] ${NARROW_HIDDEN}` },
-  { key: "preview", label: "Preview", width: "w-[150px]" },
-  { key: "prod", label: "Production", width: "w-[150px]" },
-  { key: "owner", label: "Owner", width: "w-[170px]" },
-  { key: "changed", label: FAST.changed, width: `w-[110px] ${NARROW_HIDDEN}` },
-  { key: "details", label: "", width: "w-[40px]" },
+  { key: "status", label: "Status", width: "w-[22%]", hide: "" },
+  { key: "app", label: "App", width: "", hide: "" },
+  { key: "version", label: "Version", width: "w-[8%]", hide: "max-[1280px]:hidden" },
+  { key: "preview", label: "Preview", width: "w-[15%]", hide: "" },
+  { key: "prod", label: "Production", width: "w-[15%]", hide: "" },
+  { key: "owner", label: "Owner", width: "w-[15%]", hide: "max-[1000px]:hidden" },
+  { key: "changed", label: FAST.changed, width: "w-[10%]", hide: "max-[1280px]:hidden" },
+  { key: "details", label: "", width: "w-[40px]", hide: "" },
 ];
 const RESPONDER = new Set(["app", "prod", "owner", "details"]); // a responder off every team: the name, production and its owner
 // A member's All apps is a directory (D1): what each app is, whose, and the one way to ask for more.
-const DIRECTORY = [{ key: "app", label: "App", width: "w-[240px]" }, { key: "summary", label: "Summary", width: "" }, { key: "owner", label: "Owner", width: "w-[170px]" }, { key: "ask", label: "", width: "w-[190px]" }];
+const DIRECTORY = [
+  { key: "app", label: "App", width: "w-[30%]", hide: "" }, { key: "summary", label: "Summary", width: "", hide: "max-[1000px]:hidden" },
+  { key: "owner", label: "Owner", width: "w-[24%]", hide: "" }, { key: "ask", label: "", width: "w-[180px]", hide: "" },
+];
 
 const KBD = "rounded border border-b-2 border-border-strong bg-surface px-1.5 font-mono text-sm text-text";
 
@@ -439,7 +444,7 @@ export function Fleet({ org }: { org: string | null }) {
   const row = (app: FleetRow | Reduced) => {
     const needs = app.needs ?? [];
     const cell = (key: string, content: ReactNode) => (
-      <td key={key} className={`border-b border-border px-2.5 align-middle ${key === "version" || key === "changed" ? NARROW_HIDDEN : ""}`}>
+      <td key={key} className={`border-b border-border px-2.5 align-middle ${columns.find((one) => one.key === key)?.hide ?? ""}`}>
         <span className="flex items-center overflow-hidden whitespace-nowrap">{content}</span>{/* one line: what doesn't fit is cut, the peek says it whole */}
       </td>
     );
@@ -533,7 +538,7 @@ export function Fleet({ org }: { org: string | null }) {
                 className="rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
                 <table className="w-full table-fixed border-separate border-spacing-0 rounded-xl border border-border bg-surface text-base">
                   <thead className="sticky top-0 z-[5]">
-                    <tr>{columns.map(({ key, label, width }) => <th key={key} scope="col" className={`${HEAD} ${width} first:rounded-tl-xl last:rounded-tr-xl`}>{label}</th>)}</tr>
+                    <tr>{columns.map(({ key, label, width, hide }) => <th key={key} scope="col" className={`${HEAD} ${width} ${hide} first:rounded-tl-xl last:rounded-tr-xl`}>{label}</th>)}</tr>
                   </thead>
                   <tbody ref={body}>
                     {items.length === 0 && <tr><td colSpan={columns.length} className="px-2.5 py-3 text-text-faint">{unfiltered ? "No apps yet" : "No apps match"}</td></tr>}

@@ -81,6 +81,16 @@ for (const [width, height] of WINDOWS) {
       await opensOnScreen(page, page.getByRole("region", { name: "Rename this app" }));
     });
 
+    // From a button at the window's bottom edge, its panel comes up clear of the edge, every control whole on screen.
+    test("Rename opens on screen from a button at the window's bottom edge", async ({ page }) => {
+      await page.goto("/#/apps/premium-ledger/settings");
+      const opener = page.getByRole("button", { name: /^Rename/ });
+      await opener.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await opener.click();
+      const box = page.getByRole("region", { name: "Rename this app" });
+      for (const control of await box.locator("button, input").all()) await expect(control, "a control of the box, as it opens").toBeInViewport({ ratio: 1 });
+    });
+
     for (const length of [30, 48]) {
       test(`an app's name of ${length} unbroken letters leaves the page its width, and its ⋯ on screen`, async ({ page }) => {
         await page.goto(`/#/apps/${unbroken(length)}`);

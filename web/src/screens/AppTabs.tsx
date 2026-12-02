@@ -119,7 +119,7 @@ export function AppSettings({ id, project, live, changed }: { id: string; projec
   const rename = useRef<HTMLButtonElement>(null);
   const remove = useRef<HTMLButtonElement>(null);
   const back = useRef<"rename" | "delete" | null>(null);
-  // Rename's panel takes its button's place, and comes into view there once, as it opens.
+  // Rename's panel takes its button's place, and comes into view there once, as it opens, clear of the window's edges.
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => { if (renaming) panel.current?.scrollIntoView?.({ block: "nearest" }); }, [renaming]);
   useEffect(() => {
@@ -138,7 +138,7 @@ export function AppSettings({ id, project, live, changed }: { id: string; projec
       <section aria-label={RENAME.title} className="grid gap-2">
         <h2 className="text-lg font-semibold">{RENAME.title}</h2>
         {renaming
-          ? <div ref={panel} className="max-w-[420px]" onKeyDown={(event) => { if (event.key === "Escape") { back.current = "rename"; setRenaming(false); } }}><RenameApp id={id} name={project.name} done={async () => { await changed(); back.current = "rename"; setRenaming(false); }} cancel={() => { back.current = "rename"; setRenaming(false); }} /></div>
+          ? <div ref={panel} className="max-w-[420px] scroll-my-6" onKeyDown={(event) => { if (event.key === "Escape") { back.current = "rename"; setRenaming(false); } }}><RenameApp id={id} name={project.name} done={async () => { await changed(); back.current = "rename"; setRenaming(false); }} cancel={() => { back.current = "rename"; setRenaming(false); }} /></div>
           : <div><Button ref={rename} size="sm" onClick={() => setRenaming(true)}>{RENAME.title}</Button></div>}
       </section>
       <section aria-label={TEARDOWN.deleteTitle} className="grid gap-2">

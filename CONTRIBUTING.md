@@ -83,9 +83,9 @@ Working on Canyon itself? Set DO_NOT_TRACK=1 (or CANYON_TELEMETRY=0) so your loc
   check comments with a link, and you reply with the sentence it gives. Each person a commit names
   in a `Co-authored-by:` trailer signs too, from the GitHub account that has that email, except an
   AI coding tool's account (Claude's, so far): the tool can't sign, and you submit its work. You keep
-  the copyright in your work. The agreement lets PlatCo GmbH, which publishes Canyon, license your
+  the copyright in your work. The agreement lets PlatEng Holding Berlin GmbH, which publishes Canyon, license your
   contribution under Canyon's open-source licences and under its commercial ones, such as the enterprise
-  edition's. It is the Apache Software Foundation's standard individual CLA, with PlatCo as the
+  edition's. It is the Apache Software Foundation's standard individual CLA, with PlatEng as the
   party. If your employer has rights in your work, it signs the corporate one, [CCLA.md](CCLA.md),
   first. The sign-off and the CLA are both needed.
 - **New dependencies** are MIT, Apache-2.0, BSD, MPL-2.0, ISC or 0BSD, and the pull request names
@@ -143,4 +143,4 @@ AGPL-3.0-only for most of Canyon, Apache-2.0 for `cli/`, `contracts/` and the ot
 with an Apache-2.0 LICENSE (the packages the CLI is built from), 0BSD for
 `deploy/gitops/`, and the Elastic License 2.0 for `ee/` directories. No package outside
 `ee/` imports one inside it; a feature reaches `ee/` through a hook the core declares (design/ARCHITECTURE.md §8). The
-[CLA](CLA.md) also lets PlatCo GmbH license it under other terms.
+[CLA](CLA.md) also lets PlatEng Holding Berlin GmbH license it under other terms.

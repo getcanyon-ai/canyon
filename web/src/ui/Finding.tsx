@@ -1,4 +1,4 @@
-import { useContext, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { said, type Finding as FindingRead, type PlaybookRef } from "../api";
 import { S } from "../strings";
 import { actorName } from "./Actor";
@@ -6,7 +6,6 @@ import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { Disclosure } from "./Disclosure";
 import { Titled } from "./Markdown";
-import { RailContext } from "./Rail";
 import { shortDate } from "./Verdict";
 
 // A producer in the words a person reads, the CLI's words (cli.md §3.1: plain names): the reviewer
@@ -162,15 +161,13 @@ export const AFTER = "Then run: canyon check\n" +
 
 // Why a finding doesn't block, in the words of the rule that decides it (#366; gate/finding's Blocks): only a High or
 // Critical finding of a blocking rule blocks, and never one of checkov's Dockerfile checks, since Canyon builds from none.
-// So a Medium or Low one never blocks, and a High or Critical one that doesn't is its rule's choice, set on Rules: an admin
-// reads the way there, anyone else the words.
+// So a Medium or Low one never blocks, and a High or Critical one that doesn't is its rule's choice, set on Rules, linked
+// for every member, who reads Guardrails (#396).
 const DOCKERFILE = ["iac.misconfig.checkov.CKV_DOCKER_", "iac.misconfig.checkov.CKV2_DOCKER_"];
 export function WarnsOnly({ ruleId, policy, severity }: { ruleId: string; policy: string; severity: string }) {
-  const { admin } = useContext(RailContext);
   const why = severity !== "high" && severity !== "critical" ? <>{S.warnsLow}</>
     : DOCKERFILE.some((prefix) => ruleId.startsWith(prefix)) ? <>{S.warnsDockerfile}</>
-    : admin ? <>{S.warnsRule}<a className="text-link no-underline hover:underline" href={`#/guardrails/rules?rule=${encodeURIComponent(policy)}`}>{S.warnsRuleLink}</a></>
-    : <>{S.warnsRule}{S.warnsRuleLink}</>;
+    : <>{S.warnsRule}<a className="text-link no-underline hover:underline" href={`#/guardrails/rules?rule=${encodeURIComponent(policy)}`}>{S.warnsRuleLink}</a></>;
   return <p className="mt-1.5 text-md text-text-dim">{why}</p>;
 }
 

@@ -1,4 +1,4 @@
-import { useContext, useState } from "react";
+import { useState } from "react";
 import { BETA, type BuiltAppPackage, type EnvPatch, type KnownVulnClass, type KnownVulnPackage, type Need, type Receipt as ReceiptRead } from "../api";
 import { KNOWN_VULN, LIBRARIES, S } from "../strings";
 import { Button } from "./Button";
@@ -6,7 +6,6 @@ import { Chip } from "./Chip";
 import { Disclosure } from "./Disclosure";
 import { ApproveForm, type ApproveBody } from "./Finding";
 import { Icon } from "./Icon";
-import { RailContext } from "./Rail";
 import { refusing } from "../screens/Promote";
 
 // Approving a package only the built app holds (#2610): the org, for the form's who-sees-it line, and what files it,
@@ -30,7 +29,6 @@ const passedById = (receipt: ReceiptRead) => Object.fromEntries(receipt.rules.ma
 // refuses is the status read's will_refuse need: production's egress row says its destinations, host names apart from what
 // only a change to the code fixes, never the rule's own line (D15); a read with no such need (the approval page) keeps it.
 export function Receipt({ receipt, framed = false, patch, approveBuiltApp, refuses }: { receipt: ReceiptRead; framed?: boolean; patch?: EnvPatch; approveBuiltApp?: ApproveBuiltApp; refuses?: Need }) {
-  const { admin } = useContext(RailContext);
   const [was, setWas] = useState(() => passedById(receipt));
   const [flipped, setFlipped] = useState<string[]>([]);
 
@@ -71,10 +69,8 @@ export function Receipt({ receipt, framed = false, patch, approveBuiltApp, refus
               <span className="sr-only">{rule.passed ? "Met" : rule.unset ? "Nothing to check" : "Not met" /* the advisory chip beside it says the rest */}</span>
             </span>
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              {/* The rule's row under Policies, to an admin; Guardrails is an admin's screen (design/specs/screens.md, the blocked promote button). */}
-              {admin
-                ? <a className={`font-medium no-underline hover:text-link hover:underline ${rule.unset ? "text-text-dim" : "text-text"}`} href={`#/guardrails/rules?rule=${encodeURIComponent(rule.id)}`}>{rule.name}</a>
-                : <span className={`font-medium ${rule.unset ? "text-text-dim" : "text-text"}`}>{rule.name}</span>}
+              {/* The rule's row under Rules, to every member, who reads Guardrails (design/specs/screens.md, the blocked promote button). */}
+              <a className={`font-medium no-underline hover:text-link hover:underline ${rule.unset ? "text-text-dim" : "text-text"}`} href={`#/guardrails/rules?rule=${encodeURIComponent(rule.id)}`}>{rule.name}</a>
               {BETA.includes(rule.id) && <Chip tone="beta">{S.beta}</Chip>}
               <span className="basis-full text-text-dim">{rule.id === "prod.egress-allowed" && !rule.passed && refusing(refuses, S.needWillRefuseAllowable).length > 0 ? refusing(refuses, S.needWillRefuseAllowable).join(" ") : rule.why}</span>
               {rule.id === "platform.known-vuln" && (rule.packages !== undefined || (rule.notes ?? 0) > 0) && <span className="basis-full text-text-dim">{KNOWN_VULN.where}</span>}

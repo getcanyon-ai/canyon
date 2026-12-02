@@ -102,7 +102,10 @@ const region = (name: string) => within(screen.getByRole("region", { name }));
 // The status moves on to a run that has only just started; the run read answers with that run's own
 // state, so "Reviewing…" is the server's word and not the absence of an answer.
 // History is closed until asked for: a test opens it the way a reader does, by its summary.
-const openHistory = () => fireEvent.click(screen.getByRole("region", { name: "History" }).querySelector("summary") as HTMLElement);
+// History is its own tab (big move B): a test renders the page at it, so there is nothing more to open.
+const openHistory = () => {};
+// What doesn't block waits behind its Disclosure beside what blocks: a test opens it as a reader does.
+const openDoesntBlock = () => fireEvent.click(within(screen.getByRole("region", { name: "Review" })).getByRole("button", { name: /^Warnings/ }));
 
 const reviewing = (next: RunRead) => {
   let last = page.status.last_run;
@@ -119,7 +122,18 @@ const reviewing = (next: RunRead) => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  if (window.location.hash !== "") window.location.hash = ""; // a tab a test went to is never the next test's address
+  try { window.localStorage.clear(); } catch { /* no storage to clear: nothing a Disclosure kept leaks to the next test */ } // nor a Disclosure a test opened
 });
+
+// Going to a tab is going to its address (big move B): the page follows the hashchange, as a reader's click on the tab does.
+const goTo = async (tab: string) => {
+  const to = tab === "" ? "#/apps/claims-portal" : `#/apps/claims-portal/${tab}`;
+  if (window.location.hash === to) { window.location.hash = "#/"; await new Promise((done) => setTimeout(done, 0)); } // the same address again moves nothing
+  window.location.hash = to;
+  const name = new RegExp(`^${tab === "" ? "Overview" : tab[0]!.toUpperCase() + tab.slice(1)}(?!s)`);
+  await waitFor(() => expect(within(screen.getByRole("tablist", { name: S.appTabs })).getByRole("tab", { name }).getAttribute("aria-selected")).toBe("true"));
+};
 
 describe("the app page", () => {
   it("renders the server's receipt verbatim, and none of the machine's words", async () => {
@@ -241,7 +255,7 @@ describe("the app page", () => {
   it("shows the pinned run's verdict and links back to the newest run", async () => {
     const older: RunRead = { id: "gr_6c12", package: "pkg_7a1c", state: "clean", blocking: 0, warnings: 0, findings: [] };
     const sent = server({ ...reads(() => page.status), "GET /api/v1/gate-runs/gr_6c12": { body: { run: older } } });
-    render(<App id="claims-portal" run="gr_6c12" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" run="gr_6c12" auth="oidc" />);
     expect(await within(await screen.findByRole("region", { name: "Review" })).findByText("✓ v1.3 passed review")).toBeDefined(); // the run names its version, as preview names it
     expect(region("Review").getByRole("link", { name: "the newest run →" }).getAttribute("href")).toBe("#/apps/claims-portal");
     expect(sent()).not.toContain(RUN);
@@ -251,7 +265,7 @@ describe("the app page", () => {
   it("never calls a run clean when its review names something it did not check", async () => {
     const older: RunRead = { id: "gr_6c12", package: "pkg_7a1c", state: "clean", not_checked: true, blocking: 0, warnings: 0, findings: [] };
     server({ ...reads(() => page.status), "GET /api/v1/gate-runs/gr_6c12": { body: { run: older } } });
-    render(<App id="claims-portal" run="gr_6c12" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" run="gr_6c12" auth="oidc" />);
     expect(await within(await screen.findByRole("region", { name: "Review" })).findByText(S.verdictNotChecked)).toBeDefined();
   });
 
@@ -263,7 +277,7 @@ describe("the app page", () => {
     const pinned = { "GET /api/v1/gate-runs/gr_6c12": { body: { run: older } } };
     const onOlder = `POST /api/v1/gate-runs/gr_6c12/findings/${first.partialFingerprints["canyon/v1"]}/approve`;
     const approving = server({ ...reads(() => page.status), ...pinned, [onOlder]: { body: page.approved } });
-    render(<App id="claims-portal" run="gr_6c12" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" run="gr_6c12" auth="oidc" />);
     expect(await within(await screen.findByRole("region", { name: "Review" })).findByText(S.verdictBlocked)).toBeDefined();
     expect(screen.queryByText(S.approvers)).toBeNull();
     fireEvent.click(await approveOn(first));
@@ -272,7 +286,7 @@ describe("the app page", () => {
     expect(approving().filter((request) => request.startsWith("POST"))).toEqual([`${onOlder} ${JSON.stringify(approveSent)}`]);
     cleanup();
     const sent = server({ ...reads(() => open), ...pinned, [PROMOTE]: { body: page.promotion } });
-    render(<App id="claims-portal" run="gr_6c12" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" run="gr_6c12" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));
     await confirmPromote();
     await waitFor(() => expect(sent().some((request) => request.startsWith(PROMOTE))).toBe(true));
@@ -283,7 +297,7 @@ describe("the app page", () => {
   it("says who approves on a pinned run the reader may not approve", async () => {
     const { approvable: _, ...at } = run;
     server({ ...reads(() => page.status), "GET /api/v1/gate-runs/gr_6c12": { body: { run: { ...at, id: "gr_6c12", package: "pkg_7a1c" } } } });
-    render(<App id="claims-portal" run="gr_6c12" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" run="gr_6c12" auth="oidc" />);
     expect(await within(await screen.findByRole("region", { name: "Review" })).findByText(S.approvers)).toBeDefined();
     expect(within(await screen.findByRole("article", { name: cardName(first) })).queryByRole("button", { name: "Approve with a reason" })).toBeNull();
   });
@@ -292,7 +306,7 @@ describe("the app page", () => {
   it("tells an approver of a push to link GitHub first, and links to linking", async () => {
     const { approvable: _, ...at } = run;
     server({ ...reads(() => page.status), "GET /api/v1/gate-runs/gr_6c12": { body: { run: { ...at, id: "gr_6c12", package: "pkg_7a1c", link_github: true } } } });
-    render(<RailContext value={{ org: null, viewer: { display: "Dana Whitfield", role: "admin", github_logins: [], github_link: true }, admin: true }}><App id="claims-portal" run="gr_6c12" auth="oidc" /></RailContext>);
+    render(<RailContext value={{ org: null, viewer: { display: "Dana Whitfield", role: "admin", github_logins: [], github_link: true }, admin: true }}><App tab="review" id="claims-portal" run="gr_6c12" auth="oidc" /></RailContext>);
     const review = within(await screen.findByRole("region", { name: "Review" }));
     expect(await review.findByText(S.pushApproversLink.replace("<org>", page.status.receipt.org), { exact: false })).toBeDefined();
     expect(review.getByRole("link", { name: AUTH.githubLink }).getAttribute("href")).toBe("/api/v1/github/link");
@@ -305,7 +319,7 @@ describe("the app page", () => {
     const { approvable: _, ...at } = run;
     for (const role of ["admin", "responder"] as const) {
       server({ ...reads(() => page.status), "GET /api/v1/gate-runs/gr_6c12": { body: { run: { ...at, id: "gr_6c12", package: "pkg_7a1c", link_github: true } } } });
-      const { unmount } = render(<RailContext value={{ org: null, viewer: { display: "Dana Whitfield", role, github_logins: [], github_link: false }, admin: role === "admin" }}><App id="claims-portal" run="gr_6c12" auth="oidc" /></RailContext>);
+      const { unmount } = render(<RailContext value={{ org: null, viewer: { display: "Dana Whitfield", role, github_logins: [], github_link: false }, admin: role === "admin" }}><App tab="review" id="claims-portal" run="gr_6c12" auth="oidc" /></RailContext>);
       const review = within(await screen.findByRole("region", { name: "Review" }));
       const line = await review.findByText(S.pushApproversLink.replace("<org>", page.status.receipt.org), { exact: false });
       expect(line.textContent).toContain(S.pushApproversCantLink.replace("<settings>", "Settings › GitHub"));
@@ -344,6 +358,7 @@ describe("the app page", () => {
       const preview = () => within(within(table).getByRole("rowheader", { name: /^v1\.3/ }).closest("[role=row]") as HTMLElement).getByRole("cell", { name: "Preview" });
       await waitFor(() => expect(preview().textContent).toBe(want));
       expect(screen.queryByRole("link", { name: "Open preview" }) !== null).toBe(opens); // the header's way into the app, gone with the app
+      await goTo("history");
       fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
       const versions = within(screen.getByRole("tabpanel", { name: "Versions" }));
       await versions.findAllByText("v1.3");
@@ -357,7 +372,7 @@ describe("the app page", () => {
   it("says how a restarting preview last exited, on its card and in Versions", async () => {
     const restarting = { restarts: 7, exit_code: 1, said: "lost the queue: exiting" };
     server({ ...reads(() => ({ ...open, envs: { preview: { ...(open.envs.preview as Env), state: "restarting", restarting } } })), [PACKAGES]: { body: pages[0] }, ...NO_RUNS });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     const card = await screen.findByRole("region", { name: "Preview" });
     await waitFor(() => expect(card.textContent).toContain("last exited 1 — lost the queue: exiting · canyon logs has the rest"));
     fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
@@ -440,7 +455,7 @@ describe("the app page", () => {
     const at = (stopped: Env["stopped"]): Status => ({ ...open, envs: { preview: { ...(open.envs.preview as Env), state: "stopped", stopped } } });
     for (const [stopped, why] of [[{ exit_code: 1, said }, `exited 1 — ${said}`], [{ exit_code: 137, said: "" }, "exited 137"]] as const) {
       server({ ...reads(() => at(stopped)), [PACKAGES]: { body: pages[0] }, ...NO_RUNS });
-      const { unmount } = render(<App id="claims-portal" auth="oidc" />);
+      const { unmount } = render(<App tab="history" id="claims-portal" auth="oidc" />);
       const card = await screen.findByRole("region", { name: "Preview" });
       await waitFor(() => expect(card.textContent).toContain(`${why} · canyon logs has the rest`));
       expect(document.querySelector("img[src=x]")).toBeNull();
@@ -563,7 +578,7 @@ describe("the app page", () => {
     const answered = stub.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
     let release: (value: Response) => void = () => {};
     stub.mockImplementation((url, init) => (`${init?.method} ${String(url)}` === RUN ? new Promise<Response>((resolve) => { release = resolve; }) : answered(String(url), init)));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const review = within(await screen.findByRole("region", { name: "Review" }));
     expect(await review.findByText(S.reviewReading)).toBeDefined();
     await act(async () => { release(answer({ run })); });
@@ -624,7 +639,7 @@ describe("the app page", () => {
     const row = { id: run.id, package: run.package, check: true, state: run.state, blocking: run.blocking, warnings: run.warnings, started_by: null, started_at: "2026-09-02T09:31:04Z", ended_at: "2026-09-02T09:31:40Z" };
     server({ ...reads(() => ({ ...page.status, envs: {}, last_run: null, promote_run: null })), "GET /api/v1/projects/claims-portal": { body: { project: unshipped } },
       "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [row], next: null } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const review = await screen.findByRole("region", { name: "Review" });
     await waitFor(() => expect(review.textContent).toContain("From a check — not deployed yet"));
     expect(region("Where it stands").getByRole("heading").textContent).toBe("Nothing uploaded yet");
@@ -641,7 +656,7 @@ describe("the app page", () => {
     let app: AppRead = unshipped, last: string | null = null;
     server({ ...reads(() => ({ ...page.status, envs: {}, last_run: last, promote_run: null })), "GET /api/v1/projects/claims-portal": () => ({ body: { project: app } }),
       "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [row], next: null } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await vi.waitFor(() => expect(region("Review").getByRole("article", { name: cardName(first) })).toBeDefined());
     app = { ...unshipped, latest: { package: "pkg_7a1c", stage: "awaiting_review", since: "2026-09-02T09:40:00Z" } };
     await vi.advanceTimersByTimeAsync(2000);
@@ -840,7 +855,7 @@ describe("the app page", () => {
   // in sentence case as every form's is (#102).
   it("opens the first finding's approval from the headline's Approve with a reason", async () => {
     server(reads(() => page.status));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const headed = await screen.findByRole("region", { name: "Where it stands" });
     fireEvent.click(await within(headed).findByRole("button", { name: "Approve with a reason: go to the findings" }));
     const reason = await screen.findByLabelText("Reason");
@@ -865,8 +880,9 @@ describe("the app page", () => {
       const sent = server({ ...reads(() => status), "GET /api/v1/projects/claims-portal": { body: { project: row } },
         "GET /api/v1/preferences": { body: { viewer: { email: "rhea@meridian.example", role: "responder" } } },
         [`GET /api/v1/gate-runs/${status.promote_run}`]: { body: { run: { ...run, id: status.promote_run, approvable } } }, [BUILT]: { body: { approvals: [] } } });
-      render(<App id="claims-portal" auth="oidc" />);
+      render(<App tab="review" id="claims-portal" auth="oidc" />);
       expect(await screen.findByText("lodash 4.17.20")).toBeDefined();
+      fireEvent.click(within(screen.getByRole("complementary", { name: "Promote" })).getByRole("button", { name: S.knownVulnPackage })); // its list opens on a click
       if (!approvable) {
         await flush();
         expect(within(screen.getByRole("complementary", { name: "Promote" })).queryByRole("button", { name: "Approve with a reason" })).toBeNull();
@@ -887,7 +903,7 @@ describe("the app page", () => {
   it("sends a person with no access to the no-access screen, showing nothing of the app first", async () => {
     window.location.hash = "#/apps/pricing-lab";
     const sent = server({ "GET /api/v1/projects/pricing-lab": { body: { project: { id: "pricing-lab", name: "pricing-lab", owners: [], summary: "Tries new premium curves", access: { level: "none" } } } } });
-    render(<App id="pricing-lab" auth="oidc" />);
+    render(<App tab="review" id="pricing-lab" auth="oidc" />);
     await waitFor(() => expect(window.location.hash).toBe("#/no-access/pricing-lab"));
     expect(screen.queryByText("Tries new premium curves")).toBeNull();
     expect(screen.queryByText(`${S.readOnly} ${S.readOnlyUse}`)).toBeNull();
@@ -1062,7 +1078,7 @@ describe("the app page", () => {
     const PUT = "PUT /api/v1/projects/claims-portal/secrets/STRIPE_KEY";
     const sent = server({ ...reads(() => open), "GET /api/v1/projects/claims-portal/secrets": () => ({ body: { secrets: [row("STRIPE_KEY", "preview"), ...(prodHas ? [row("STRIPE_KEY", "prod")] : [])] } }),
       [PUT]: () => { prodHas = true; return { status: 204, body: null }; } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="secrets" id="claims-portal" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3 to production" }));
     fireEvent.click(await screen.findByRole("button", { name: "Set it for production" }));
     const form = within(screen.getByRole("form", { name: "Set a secret" }));
@@ -1337,7 +1353,7 @@ describe("the app page", () => {
 
   it("an empty reason never reaches the server", async () => {
     const sent = server(reads(() => page.status));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     fireEvent.click(await approveOn(first));
     override("   ", page.approve.expires_at.slice(0, 10));
     expect(sent().filter((request) => request.includes("/approve")).length).toBe(0);
@@ -1346,7 +1362,7 @@ describe("the app page", () => {
 
   it("approve sends the golden body to the golden fingerprint, and promotes nothing", async () => {
     const sent = server({ ...reads(() => page.status), [APPROVE(first)]: { body: page.approved } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     fireEvent.click(await approveOn(first));
     override(page.approve.reason, page.approve.expires_at.slice(0, 10));
     await waitFor(() => expect(screen.queryByLabelText("Reason")).toBeNull());
@@ -1364,7 +1380,7 @@ describe("the app page", () => {
       properties: { canyon: { ...first.properties.canyon, secret_name: undefined, title: "SQL injection in the claims search" } } });
     const [one, two] = [sqli("sql.injection.opengrep.tainted-sql", `f_${"a".repeat(64)}`), sqli("sql.injection.opengrep.express-sqli", `f_${"b".repeat(64)}`)];
     const sent = server({ ...reads(() => blocked), [RUN]: { body: { run: { ...run, blocking: 1, warnings: 0, findings: [one, two] } } }, [APPROVE(one)]: { body: page.approved }, [APPROVE(two)]: { body: page.approved } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const review = within(await screen.findByRole("region", { name: "Review" }));
     const cards = await review.findAllByRole("article", { name: "SQL injection in the claims search" });
     expect(cards).toHaveLength(1);
@@ -1385,7 +1401,7 @@ describe("the app page", () => {
 
   it("draws one dependency's blocking findings as one card, in trivy's fields, never its message", async () => {
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...lodash.run.run, approvable: true, id: run.id, package: run.package } } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("article", { name: HEAD }));
     for (const one of lodashBlocking) expect(screen.queryByRole("article", { name: cardName(one) })).toBeNull(); // no card of its own
     expect(card.getByText("Critical")).toBeDefined(); // the highest severity among them
@@ -1420,7 +1436,7 @@ describe("the app page", () => {
   it("approves one dependency's blocking findings together, from its card", async () => {
     const ALL = "POST /api/v1/gate-runs/gr_8f2a/findings/approve";
     const sent = server({ ...reads(() => page.status), [RUN]: { body: { run: { ...lodash.run.run, approvable: true, id: run.id, package: run.package } } }, [ALL]: { body: { approvals: [] } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("article", { name: HEAD }));
     fireEvent.click(card.getByRole("button", { name: "Approve all 5 for lodash 4.17.4" }));
     expect(card.getByText("Approves these 5 blocking findings of lodash 4.17.4, found by Trivy:")).toBeDefined();
@@ -1439,7 +1455,7 @@ describe("the app page", () => {
     const SINGLE = `POST /api/v1/gate-runs/gr_8f2a/findings/${two.partialFingerprints["canyon/v1"]}/approve`;
     const approval = { reason: "fixture", expires_at: "2099-01-01T00:00:00Z", approved_by: { kind: "person" as const, subject: "dana", display: "Dana" } };
     server({ ...reads(() => page.status), [RUN]: () => ({ body: { run: its } }), [SINGLE]: () => { its = { ...its, findings: [one, { ...two, approval }] }; return { body: {} }; } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("article", { name: "lodash 4.17.4: 2 known vulnerabilities" }));
     expect(card.getByRole("button", { name: "Approve all 2 for lodash 4.17.4" })).toBeDefined();
     const row = within(card.getAllByRole("listitem")[1]!);
@@ -1459,7 +1475,7 @@ describe("the app page", () => {
     const advisory = lodash.run.run.findings.find((one) => one.dependency !== undefined && !blocks(one))!;
     const its = { ...lodash.run.run, approvable: true, id: run.id, package: run.package, findings: [lodashBlocking[0]!, unfixed, advisory] };
     server({ ...reads(() => page.status), [RUN]: { body: { run: its } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("article", { name: "lodash 4.17.4: 2 known vulnerabilities" }));
     expect(card.getByText("Upgrade lodash to 4.18.0 (fixes 1 of 2; 1 with no fixed version yet) and commit package-lock.json.")).toBeDefined();
     expect(card.getAllByRole("listitem")[1]!.textContent).toContain("· no fixed version yet");
@@ -1476,7 +1492,7 @@ describe("the app page", () => {
     const misconfig = lodash.run.run.findings.find((one) => one.ruleId.startsWith("iac."))!;
     const its = { ...lodash.run.run, approvable: true, id: run.id, package: run.package, findings: [lodashBlocking[0]!, { ...misconfig, properties: { ...misconfig.properties, canyon: { ...misconfig.properties.canyon, blocks: true } } }] };
     server({ ...reads(() => page.status), [RUN]: { body: { run: its } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("article", { name: "lodash 4.17.4: 1 known vulnerability" }));
     expect(card.getByText("Upgrade lodash to 4.18.0 and commit package-lock.json.")).toBeDefined();
     expect(screen.getByRole("article", { name: cardName(misconfig) })).toBeDefined();
@@ -1488,7 +1504,7 @@ describe("the app page", () => {
     const blocking = { ...run, findings: findings.map((one, at) => (at < 2 ? { ...one, properties: { ...one.properties, canyon: { ...one.properties.canyon, blocks: true } } } : one)) };
     const refused = { status: 400, body: { error: "invalid_expires_at", message: "expires_at is at most 90 days from now" } };
     const sent = server({ ...reads(() => page.status), [RUN]: { body: { run: blocking } }, [APPROVE(findings[0] as Finding)]: refused });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     fireEvent.click(await approveOn(findings[0] as Finding));
     override(page.approve.reason, page.approve.expires_at.slice(0, 10));
     expect(await screen.findByText(refused.body.message)).toBeDefined();
@@ -1498,7 +1514,7 @@ describe("the app page", () => {
   it("approves once per click, trimmed, and the card then says who approved it", async () => {
     let at = run;
     const sent = server({ ...reads(() => page.status), [RUN]: () => ({ body: { run: at } }), [APPROVE(first)]: () => { at = approved.run_approved.run; return { body: page.approved }; } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     fireEvent.click(await approveOn(first));
     fireEvent.change(screen.getByLabelText("Reason"), { target: { value: `  ${page.approve.reason}  ` } });
     pick(screen.getByLabelText("Approval expires"), page.approve.expires_at.slice(0, 10));
@@ -1514,7 +1530,7 @@ describe("the app page", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-25T12:00:00Z")); // 30 days on: 2026-10-25
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...run, findings } } }, [APPROVE(first)]: { body: page.approved } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     fireEvent.click(await approveOn(first));
     expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("");
     expect((screen.getByLabelText("Approval expires") as HTMLInputElement).value).toBe("2026-10-25");
@@ -1523,8 +1539,9 @@ describe("the app page", () => {
   it("a new review dims the findings of the one before it", async () => {
     vi.useFakeTimers();
     const start = reviewing({ ...run, id: "gr_new", state: "running", blocking: 0, warnings: 0, findings: [] });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await vi.waitFor(() => expect(region("Review").getAllByRole("article").length).toBeGreaterThan(0));
+    openDoesntBlock();
     start();
     await vi.advanceTimersByTimeAsync(2000);
     await vi.waitFor(() => expect(region("Where it stands").getByRole("heading").textContent).toBe("Reviewing v1.4"));
@@ -1565,7 +1582,7 @@ describe("the app page", () => {
       if (url.endsWith("/status")) return Promise.resolve(answer({ ...page.status, last_run: last }));
       return projectOr(url);
     }));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await vi.waitFor(() => expect(region("Where it stands").getByText("v1.4 passed review")).toBeDefined());
     last = "gr_new";
     await vi.advanceTimersByTimeAsync(2000);
@@ -1576,7 +1593,7 @@ describe("the app page", () => {
   it("the findings kept while a new review goes are named by the version they belong to", async () => {
     vi.useFakeTimers();
     const start = reviewing({ ...run, id: "gr_new", package: "pkg_new", state: "running", blocking: 0, warnings: 0, findings: [] });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await vi.waitFor(() => expect(region("Review").getByRole("heading", { name: /^What blocks v1\.4/ })).toBeDefined());
     start();
     await vi.advanceTimersByTimeAsync(2000);
@@ -1587,7 +1604,7 @@ describe("the app page", () => {
   it("the new review's findings replace the old ones when it lands", async () => {
     vi.useFakeTimers();
     const start = reviewing({ ...run, id: "gr_new", state: "clean", blocking: 0, warnings: 0, findings: [] });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await vi.waitFor(() => expect(region("Review").getAllByRole("article").length).toBeGreaterThan(0));
     start();
     await vi.advanceTimersByTimeAsync(2000);
@@ -1603,7 +1620,7 @@ describe("the app page", () => {
     const advisory = findings.filter((one) => !blocks(one));
     const placed: RunRead = { ...run, state: "clean", blocking: 0, findings: advisory.map((one, at) => (at === 0 ? { ...one, blocks_production: true as const } : one)) };
     server({ ...reads(() => open), [RUN]: { body: { run: placed } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const others = new Set(advisory.slice(1).map((one) => one.entry)).size;
     await screen.findByRole("region", { name: "Review" });
     // Beside what blocks production, "no advisories" is no news: the count follows only when there are some.
@@ -1614,7 +1631,7 @@ describe("the app page", () => {
     const approval = { reason: "a test fixture", expires_at: "2099-01-01T00:00:00Z", approved_by: { kind: "person" as const, subject: "dana", display: "Dana" } };
     const cleared: RunRead = { ...placed, findings: placed.findings.map((one, at) => (at === 0 ? { ...one, approval } : one)) };
     server({ ...reads(() => open), [RUN]: { body: { run: cleared } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await screen.findByRole("region", { name: "Review" });
     const all = new Set(advisory.map((one) => one.entry)).size;
     expect(await region("Review").findByText(`nothing blocking · ${all} warnings`)).toBeDefined();
@@ -1622,7 +1639,7 @@ describe("the app page", () => {
     cleanup();
     // One that blocks production alone says so, and no "no advisories" after it (#2754's review).
     server({ ...reads(() => open), [RUN]: { body: { run: { ...placed, findings: [placed.findings[0]!] } } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await screen.findByRole("region", { name: "Review" });
     expect(await region("Review").findByText("nothing blocking preview · 1 blocking production")).toBeDefined();
   });
@@ -1636,7 +1653,7 @@ describe("the app page", () => {
       return projectOr(url);
     });
     vi.stubGlobal("fetch", fetched);
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await vi.waitFor(() => expect(region("Review").getAllByRole("article").length).toBeGreaterThan(0));
     const reads = () => fetched.mock.calls.map(([url]) => url).filter((url) => url.includes("/gate-runs/"));
     // Every run the page shows is read once, whenever its read starts: on a slow runner production's
@@ -1649,22 +1666,23 @@ describe("the app page", () => {
   it("a finding whose column runs past its line still renders", async () => {
     const wide = { ...run, findings: [{ ...first, locations: [{ physicalLocation: { ...first.locations[0].physicalLocation, region: { ...first.locations[0].physicalLocation.region, startColumn: 999_999_999 } } }] }] };
     server({ ...reads(() => page.status), [RUN]: { body: { run: wide } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     expect(await screen.findByRole("article", { name: cardName(first) })).toBeDefined();
   });
 
   it("findings render from the run read", async () => {
     server(reads(() => page.status));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     // Said once, in the headline: the verdict and "nothing was built" are no longer repeated under Review.
     expect(region("Where it stands").getByText(new RegExp(S.nothingBuilt))).toBeDefined();
     expect(region("Review").queryByText(S.verdictBlocked)).toBeNull();
     expect(region("Review").getByText("apps/web/src/lib/payments.ts:14")).toBeDefined();
+    expect(region("Review").getByRole("button", { name: /^Warnings/ }).getAttribute("aria-expanded")).toBe("false"); // beside what blocks, behind a click
+    openDoesntBlock();
     // What blocks first, under its own heading, then the rest: the run's order within each (the test cluster audit's sqli-blocked case).
     expect(region("Review").getAllByRole("article").map((card) => card.getAttribute("aria-label"))).toEqual(shown.map(cardName));
     expect([/^What blocks v1\.4/, /^Warnings/].map((name) => region("Review").getByRole("heading", { name }).tagName)).toEqual(["H3", "H3"]);
-    expect(region("Review").getByRole("heading", { name: /^Warnings/ }).closest("details")?.hasAttribute("open")).toBe(false); // beside what blocks, behind a click
     // What doesn't block, by policy with its count, so many advisories of one kind read as one group.
     expect(region("Review").getAllByRole("heading", { level: 4 }).map((one) => one.textContent)).toEqual(["Every route needs sign-in · 2", "No unbounded refetch on user input · 1"]);
     for (const one of findings) {
@@ -1764,7 +1782,7 @@ describe("the app page", () => {
     const procfile = { file: "Procfile", why: "The build gave the app no start command, so Python started with nothing to run and exited.",
       examples: [{ for: "FastAPI, with uvicorn in requirements.txt (fastapi[standard] brings it)", text: "web: uvicorn main:app --host 0.0.0.0 --port $PORT\n" }, { for: "Flask, with gunicorn in requirements.txt", text: "web: gunicorn app:app --bind 0.0.0.0:$PORT\n" }] };
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...run, state: "failed", failure_reason: "start", blocking: 0, findings: [], fix: procfile } } }, [TIMELINE]: { body: { rows: [], next: null } } });
-    const { unmount } = render(<App id="claims-portal" auth="oidc" />);
+    const { unmount } = render(<App tab="review" id="claims-portal" auth="oidc" />);
     const missing = within(await screen.findByRole("region", { name: "The app is missing a Procfile" }));
     expect(missing.getAllByText(/./).map((one) => one.textContent)).toEqual(["The app is missing a Procfile", procfile.why,
       "Add a file named Procfile at the app's root, holding the lines for this app.", "For FastAPI, with uvicorn in requirements.txt (fastapi[standard] brings it):", "web: uvicorn main:app --host 0.0.0.0 --port $PORT\n",
@@ -1773,7 +1791,7 @@ describe("the app page", () => {
     const toml = { file: "project.toml", why: "No buildpack recognised the package: a static site needs a project.toml at its root that has nginx serve its files.",
       examples: [{ for: "a static site served from its root", text: "[_]\nschema-version = \"0.2\"\n" }] };
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...run, state: "failed", failure_reason: "detect", builds: [], blocking: 0, findings: [], fix: toml } } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await screen.findByRole("heading", { name: "v1.4 is missing a project.toml" });
     expect(screen.queryByText(/can't build this kind of app/)).toBeNull();
     expect(within(screen.getByRole("region", { name: "The app is missing a project.toml" })).getByText("For a static site served from its root:")).toBeTruthy();
@@ -1835,35 +1853,84 @@ describe("the app page", () => {
   // History is four tabs, none open and none read until one is chosen; each says its rows in plain words.
   // Who can open it and the history are closed until asked for (the app-page redesign: "Advisories, access and
   // history follow, closed"); an owner with access requests waiting finds the card open, since they wait on them.
-  it("keeps the history closed until asked for", async () => {
+  // The release view (big move B): the band and the environments above the tabs, each tab with its badge, Overview the
+  // review one line a rule, and the go-live rail beside every tab, standing under the strip on a narrow screen on Overview alone.
+  it("draws the release view: the tabs with their badges, Overview's review by rule, and the rail on every tab", async () => {
     server(reads(() => page.status));
-    const { unmount } = render(<App id="claims-portal" auth="oidc" />);
-    const history = await screen.findByRole("region", { name: "History" });
-    expect(history.querySelector("details")?.hasAttribute("open")).toBe(false);
-    openHistory();
-    expect(history.querySelector("details")?.hasAttribute("open")).toBe(true);
-    unmount();
+    const { container } = render(<App id="claims-portal" auth="oidc" />);
+    await screen.findByText(BLOCKED);
+    const bar = within(screen.getByRole("tablist", { name: S.appTabs }));
+    expect(bar.getAllByRole("tab").map((one) => one.textContent)).toEqual(["Overview", "Review1 blocking", "Outbound", "Secrets", "Access", "History", "Settings"]);
+    expect(bar.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("region", { name: "Where it stands" })).toBeDefined(); // above the tabs, on every one
+    expect(screen.getByRole("region", { name: "Preview" })).toBeDefined();
+    const summary = within(await screen.findByRole("region", { name: S.reviewSummary }));
+    const blocker = findings.find(blocks)!.properties.canyon;
+    expect(summary.getAllByRole("listitem").map((one) => one.textContent)).toEqual([
+      `${blocker.policy_name ?? blocker.title}· 1 blocking`, "Every route needs sign-in· 2 warnings", "No unbounded refetch on user input· 1 warning"]);
+    expect(summary.getByRole("link", { name: S.seeReview }).getAttribute("href")).toBe("#/apps/claims-portal/review");
+    const rail = container.querySelector("[data-rail]") as HTMLElement;
+    expect(rail.className).not.toContain("max-[1199px]:hidden");
+    await goTo("secrets");
+    expect(screen.getByRole("region", { name: "Secrets" })).toBeDefined();
+    expect(container.querySelector("[data-rail]")).toBe(rail); // the same rail, never drawn anew
+    expect(rail.className).toContain("max-[1199px]:hidden"); // narrow, the rail is Overview's alone
+    expect(screen.queryByRole("region", { name: S.reviewSummary })).toBeNull();
   });
 
-  // Canyon's own work beside the environments it changed (#366): its patches, reverts and promotions of its patch, each with
-  // when, from the app's trail, which answers the app's contributors and up; refused, or with none, nothing is drawn.
-  it("says what Canyon did to the app under its environments, for a reader the trail answers", async () => {
-    const CANYON = "GET /api/v1/audit?project=claims-portal&actor=canyon&action=patch%20preview%2Cpatch%20prod%2Crevert%20patch%20preview%2Crevert%20patch%20prod&limit=3";
-    const canyon = { kind: "canyon" as const, subject: "patch", display: "Canyon" };
-    const events = [
-      { id: "ev_p2", ts: "2026-11-30T09:00:00Z", actor: canyon, action: "revert patch preview", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
-      { id: "ev_p1", ts: "2026-11-29T09:00:00Z", actor: canyon, action: "patch preview", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
-    ];
-    server({ ...reads(() => page.status), [CANYON]: { body: { events, total: 2, page: 1, next: null } } });
+  // Overview's last five events, with who and when (big move B), as the app's trail answers them: a contributor's and up;
+  // a reader it refuses gets nothing drawn.
+  it("lists the app's recent activity on Overview for a reader the trail answers, and nothing for one it refuses", async () => {
+    const RECENT = "GET /api/v1/audit?project=claims-portal&limit=5";
+    const five = { ...page.audit[0]!, events: page.audit[0]!.events.slice(0, 5) };
+    server({ ...reads(() => page.status), [RECENT]: { body: five } });
     const { unmount } = render(<App id="claims-portal" auth="oidc" />);
-    const did = within(await screen.findByRole("region", { name: "What Canyon did" }));
-    expect(did.getAllByRole("listitem").map((row) => row.textContent?.replace(/ · .*$/, ""))).toEqual(["Canyon reverted its patch of v1.3 in preview", "Canyon patched v1.3 in preview"]);
+    const recent = within(await screen.findByRole("region", { name: S.recentActivity }));
+    expect(recent.getAllByRole("listitem")).toHaveLength(five.events.length);
+    expect(recent.getAllByRole("listitem")[0]!.textContent).toMatch(/·/);
     unmount();
-    server({ ...reads(() => page.status), [CANYON]: { status: 403, body: { error: "team_required" } } });
+    server({ ...reads(() => page.status), [RECENT]: { status: 403, body: { error: "team_required" } } });
     render(<App id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     await flush();
-    expect(screen.queryByRole("region", { name: "What Canyon did" })).toBeNull();
+    expect(screen.queryByRole("region", { name: S.recentActivity })).toBeNull();
+  });
+
+  // Each tab is its own address (big move B): the page opens at the tab it is handed, every other tab's panel hidden, and a
+  // tab followed is a hashchange the page follows without drawing itself anew.
+  it("opens at the tab its address names, and follows the address to another", async () => {
+    server(reads(() => page.status));
+    const { unmount } = render(<App tab="history" id="claims-portal" auth="oidc" />);
+    expect((await screen.findByRole("tab", { name: "History" })).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("region", { name: "History" })).toBeDefined();
+    expect(screen.queryByRole("region", { name: "Review" })).toBeNull();
+    expect(screen.getByRole("tab", { name: /^Review(?!s)/ }).getAttribute("href")).toBe("#/apps/claims-portal/review");
+    expect(screen.getByRole("tab", { name: "Overview" }).getAttribute("href")).toBe("#/apps/claims-portal");
+    window.location.hash = "#/apps/claims-portal/review";
+    await waitFor(() => expect(screen.getByRole("tab", { name: /^Review(?!s)/ }).getAttribute("aria-selected")).toBe("true"));
+    expect(screen.getByRole("region", { name: "Review" })).toBeDefined();
+    expect(screen.queryByRole("region", { name: "History" })).toBeNull();
+    window.location.hash = "";
+    unmount();
+  });
+
+  // Canyon's own work, folded into Overview's recent activity (big move B; #366): its patch and revert rows lead with its mark
+  // and its name, in the trail's words; refused, nothing is drawn.
+  it("leads Canyon's own patches and reverts in the recent activity with its mark and its name", async () => {
+    const RECENT = "GET /api/v1/audit?project=claims-portal&limit=5";
+    const canyon = { kind: "canyon" as const, subject: "patch", display: "Canyon" };
+    const events = [
+      { id: "ev_p3", ts: "2026-12-01T09:00:00Z", actor: canyon, action: "patch prod", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
+      { id: "ev_p2", ts: "2026-11-30T09:00:00Z", actor: canyon, action: "revert patch preview", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
+      { id: "ev_p1", ts: "2026-11-29T09:00:00Z", actor: canyon, action: "patch preview", project: "claims-portal", detail: { package: "pkg_7a1c", label: "v1.3" } },
+    ];
+    server({ ...reads(() => page.status), [RECENT]: { body: { events, total: 3, page: 1, next: null } } });
+    render(<App id="claims-portal" auth="oidc" />);
+    const recent = within(await screen.findByRole("region", { name: S.recentActivity }));
+    const rows = recent.getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent?.replace(/ · .*$/, ""))).toEqual(["Canyon promoted its patch of v1.3 to production", "Canyon reverted its patch of v1.3 in preview", "Canyon patched v1.3 in preview"]);
+    expect(rows.every((row) => row.querySelector("svg") !== null)).toBe(true); // Canyon's mark beside its name
+    expect(screen.queryByRole("region", { name: "What Canyon did" })).toBeNull(); // one list, never two
   });
 
   it("opens history a tab at a time, reads nothing until one is chosen, and says none of the machine's words", async () => {
@@ -1874,13 +1941,13 @@ describe("the app page", () => {
       "GET /api/v1/projects/claims-portal/secrets": { body: secrets },
       "GET /api/v1/audit?project=claims-portal": { body: page.audit[0] },
     });
-    const { container } = render(<App id="claims-portal" auth="oidc" />);
+    const { container } = render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     const tabs = within(screen.getByRole("tablist", { name: "Versions, reviews and activity" })).getAllByRole("tab");
     expect(tabs.map((one) => [one.textContent, one.getAttribute("aria-selected")])).toEqual([["Versions", "false"], ["Reviews", "false"], ["Activity", "false"]]);
     // The run that cleared what preview runs is read for its review; nothing a tab holds is (the secrets are the Secrets section's).
-    expect(sent().filter((request) => request !== RUN && request !== TIMELINE && request !== "GET /api/v1/gate-runs/gr_6c12" && request.includes("gate-runs")).concat(sent().filter((request) => /packages|audit/.test(request) && !request.includes("&actor=canyon&")))).toEqual([]); // What Canyon did reads its own rows (#366)
+    expect(sent().filter((request) => request !== RUN && request !== TIMELINE && request !== "GET /api/v1/gate-runs/gr_6c12" && request.includes("gate-runs")).concat(sent().filter((request) => /packages|audit/.test(request) && !request.includes("&actor=canyon&") && !request.endsWith("&limit=5")))).toEqual([]); // What Canyon did and Overview's recent activity read their own rows (#366, big move B)
     const tab = (name: string) => { fireEvent.click(screen.getByRole("tab", { name })); return within(screen.getByRole("tabpanel", { name })); };
     expect((await tab("Versions").findAllByText("v1.4")).length).toBeGreaterThan(0);
     expect((await tab("Reviews").findAllByText("v1.4")).length).toBeGreaterThan(0);
@@ -1894,7 +1961,7 @@ describe("the app page", () => {
   // A failed run's reason reads in words, never the reason's own name (contracts/routes.md, *A failure reason in words*).
   it("says why a run failed in words on the Reviews tab", async () => {
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/gate-runs": { body: golden<{ gate_runs: unknown[] }>("app-page/claims-portal.json").gate_runs[1] } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -1906,7 +1973,7 @@ describe("the app page", () => {
     const runs = golden<{ gate_runs: { runs: { failure_reason?: string }[] }[] }>("app-page/claims-portal.json").gate_runs[1]!;
     const detect = { ...runs, runs: runs.runs.map((row) => (row.failure_reason === "build" ? { ...row, failure_reason: "detect" } : row)) };
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/gate-runs": { body: detect } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -1922,7 +1989,7 @@ describe("the app page", () => {
     const reasons: [string, string][] = [["not_platform_only", "the patch changed more than the system libraries"], ["not_same_inputs", "the rebuild's code, settings or dependencies changed"],
       ["patch_regressed", "the patch brought a new high-severity finding"], ["patch_ineffective", "the patch fixed nothing"], ["reverted", "the patched app restarted, so Canyon reverted it"]];
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [row("gr_p0"), ...reasons.map(([reason], i) => row(`gr_p${i + 1}`, reason))], next: null } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -1942,7 +2009,7 @@ describe("the app page", () => {
       "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [row("gr_new", "pkg_pr12", "clean", 12), row("gr_old", "pkg_pr12", "clean", 12), row("gr_b", "pkg_pr13", "blocked", 13)], next: null } },
       "POST /api/v1/projects/claims-portal/deploys": { status: 409, body: { error: "review_not_passed", message: "Canyon's review of this pull request hasn't passed" } },
     });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -1963,7 +2030,7 @@ describe("the app page", () => {
     const at = "2026-10-09T10:00:00Z";
     const row = (id: string, pkg: string, number: number, approved?: true) => ({ id, package: pkg, state: "blocked", blocking: 1, warnings: 0, approved, started_by: null, started_at: at, ended_at: at, pull_request: { number, branch: `b${number}` } });
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [row("gr_a", "pkg_pr14", 14, true), row("gr_b", "pkg_pr15", 15)], next: null } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -1987,7 +2054,7 @@ describe("the app page", () => {
       "POST /api/v1/projects/claims-portal/deploys": () => { posts++; return { status: 202, body: { run: { id: "gr_dep", state: "pending" } } }; },
       "GET /api/v1/gate-runs/gr_dep": () => { polled++; return { body: { run: { id: "gr_dep", package: "pkg_pr12", state: polled < 2 ? "running" : "clean", blocking: 0, warnings: 0, findings: [] } } }; },
     });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -2024,7 +2091,7 @@ describe("the app page", () => {
   // A check's run reviewed a tree that is no version of the app: its row says so, never a package's id.
   it("lists a check's review as from a check", async () => {
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/gate-runs": { body: golden<{ gate_runs: unknown[] }>("app-page/claims-portal.json").gate_runs[1] } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -2042,7 +2109,7 @@ describe("the app page", () => {
       // each version's review, read alongside its page (#2696)
       "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [], next: null } },
     });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
@@ -2102,10 +2169,11 @@ describe("the app page", () => {
     ];
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...run, state: "running", blocking: 0, findings: [] } } }, [TIMELINE]: { body: { rows: going, next: 2 } },
       "GET /api/v1/gate-runs/gr_8f2a/timeline?after=2": { body: { rows: [], next: 2 } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     expect(await within(await screen.findByRole("region", { name: "Where it stands" })).findByText(/^1 of 2 checks done\. Trivy is waiting its turn on this host\./)).toBeDefined();
     expect(await screen.findByRole("region", { name: "Progress" })).toBeDefined();
-    const row = within(screen.getByRole("table", { name: "Versions" })).getByRole("rowheader", { name: /^v1\.4/ }).closest("[role=row]") as HTMLElement;
+    await goTo(""); // the pipeline is Overview's
+    const row = within(await screen.findByRole("table", { name: "Versions" })).getByRole("rowheader", { name: /^v1\.4/ }).closest("[role=row]") as HTMLElement;
     expect(within(row).getByRole("cell", { name: "Review" }).textContent).toMatch(/1 of 2$/);
   });
 
@@ -2142,7 +2210,7 @@ describe("the app page", () => {
   it("an approved finding says who approved it, until when and why, where its blocks chip was", async () => {
     const { run: at } = approved.run_approved;
     server({ ...reads(() => approved.status_approved), [RUN]: { body: { run: at } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const approval = signed.approval as NonNullable<Finding["approval"]>;
     const one = await card(cardName(signed));
     expect(one.getByText(`approved by ${approval.approved_by.display} until ${new Date(approval.expires_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}`)).toBeTruthy();
@@ -2155,7 +2223,7 @@ describe("the app page", () => {
   // "does not block" above the go-live refusal (the test cluster's case-sqli-blocked), and offers its approval (#2206).
   it("a finding that blocks before production says so on its card, and is approved there", async () => {
     server({ ...reads(() => approved.status_approved), [RUN]: { body: approved.run_placed } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const one = await card(other.properties.canyon.title);
     expect(one.getByText("A warning in preview. Blocks going live until it's fixed or approved.")).toBeTruthy();
     expect(one.queryByText("Warning")).toBeNull();
@@ -2173,7 +2241,7 @@ describe("the app page", () => {
   // What stops production alone is never listed under "Warnings": it has a heading of its own (#102).
   it("lists what stops production alone under its own heading, never under Warnings", async () => {
     server({ ...reads(() => approved.status_approved), [RUN]: { body: approved.run_placed } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const stops = within(await screen.findByRole("region", { name: "Blocks going live" }));
     expect(stops.getByRole("article", { name: other.properties.canyon.title })).toBeDefined();
     const doesnt = screen.queryByRole("heading", { name: /^Warnings/ })?.closest("details");
@@ -2187,7 +2255,7 @@ describe("the app page", () => {
     const placed = { id: "auth.unauthenticated-route", name: other.properties.canyon.policy_name!, blocks: true, passed: true, why: "v1.4 passed review: no blocking finding" };
     const status: Status = { ...approved.status_approved, receipt: { ...approved.status_approved.receipt, rules: [...approved.status_approved.receipt.rules, placed] } };
     server({ ...reads(() => status), [RUN]: { body: { run: at } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const one = await card(other.properties.canyon.title);
     expect(one.getByText("Warning")).toBeTruthy();
     expect(one.queryByRole("button", { name: "Approve with a reason" })).toBeNull();
@@ -2199,7 +2267,7 @@ describe("the app page", () => {
     const { approvable: _, ...at } = run;
     const lodash = golden<{ run: { run: RunRead } }>("app-page/birthday-list-dependency-approval.json").run.run.findings.filter(blocks);
     server({ ...reads(() => page.status), [RUN]: { body: { run: { ...at, findings: [...at.findings, ...lodash.map((one, i) => ({ ...one, entry: at.findings.length + i }))] } } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     await card(cardName(first));
     expect(screen.getAllByText(S.approvers)).toHaveLength(1); // once, above the findings: never on each card, a dependency's included
     expect(screen.queryByRole("button", { name: "Approve with a reason" })).toBeNull();
@@ -2211,7 +2279,9 @@ describe("the app page", () => {
     const at: RunRead = { ...approved.run_approved.run, blocking: 2, findings: approved.run_approved.run.findings.map((one) => (one === other ? both : one)) };
     const status: Status = { ...approved.status_approved, receipt: { ...approved.status_approved.receipt, rules: approved.status_approved.receipt.rules.map((rule) => (rule.id === "prod.clean-gate" ? { ...rule, why: "gr_8f2a ended blocked: 1 blocking finding(s), no approval" } : rule)) } };
     server({ ...reads(() => status), [RUN]: { body: { run: at } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
+    await card(cardName(both));
+    openDoesntBlock(); // the approved one stands with what doesn't block
     const one = await card(cardName(signed));
     expect(one.getByText(/^approved by /)).toBeTruthy();
     expect(one.queryByText("blocks")).toBeNull();
@@ -2231,7 +2301,7 @@ describe("the app's history", () => {
       "GET /api/v1/projects/claims-portal/secrets": { body: { secrets: [] } },
       "GET /api/v1/audit?project=claims-portal": { body: { events: [], next: null } },
     });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     for (const [name, text] of [["Versions", "Nothing uploaded yet. Upload with canyon deploy."], ["Reviews", "Not reviewed yet."], ["Activity", "Nothing recorded for this app yet."]] as const) {
@@ -2244,7 +2314,7 @@ describe("the app's history", () => {
   it("says a list couldn't be read without the route's words, and tries again", async () => {
     let fail = true;
     server({ ...reads(() => page.status), [PACKAGES]: () => (fail ? { status: 500, body: null } : { body: pages[0] }), "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [], next: null } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
@@ -2259,11 +2329,12 @@ describe("the app's history", () => {
   // One Tab stop for the tabs; the arrow keys move between them and choose.
   it("moves between tabs with the arrow keys", async () => {
     server({ ...reads(() => page.status), [PACKAGES]: { body: { packages: [], next: null } }, "GET /api/v1/projects/claims-portal/gate-runs": { body: { runs: [], next: null } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     const versions = screen.getByRole("tab", { name: "Versions" });
-    expect(screen.getAllByRole("tab").map((one) => one.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
+    const history = within(screen.getByRole("tablist", { name: "Versions, reviews and activity" }));
+    expect(history.getAllByRole("tab").map((one) => one.getAttribute("tabindex"))).toEqual(["0", "-1", "-1"]);
     fireEvent.click(versions);
     fireEvent.keyDown(versions, { key: "ArrowRight" });
     expect(screen.getByRole("tab", { name: "Reviews" }).getAttribute("aria-selected")).toBe("true");
@@ -2329,7 +2400,7 @@ describe("the blocked-then-fixed story", () => {
   // The tour's own case: ef49, the first deploy, was blocked; d295, uploaded just after it, passed without its finding.
   it("tells the tour's story: the version before was blocked, and this one fixed it", async () => {
     server(story());
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     const review = await reviewOn();
     expect(await review.findByText("Blocked earlier, fixed in d295")).toBeDefined();
     expect(review.getByText("ef49 had 1 blocking finding, and it isn't in d295's review.")).toBeDefined();
@@ -2340,14 +2411,14 @@ describe("the blocked-then-fixed story", () => {
   it("tells the story past a patch run of the version before", async () => {
     const patched = listed("gr_ef4p", "pkg_ef49", "clean", 0, { kind: "patch", started_by: null as unknown as typeof anonymous });
     server(story({ runs: [tour[0]!, tour[1]!, patched, ...tour.slice(2)] }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     expect(await (await reviewOn()).findByText("Blocked earlier, fixed in d295")).toBeDefined();
   });
 
   it("says none of several blocking findings is in the newest review", async () => {
     const second: Finding = { ...blocker, entry: 9, partialFingerprints: { "canyon/v1": "f".repeat(64) } };
     server(story({ before: stoppedBy(blocker, second), runs: tour.map((row) => (row.package === "pkg_ef49" ? { ...row, blocking: 2 } : row)) }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     const review = await reviewOn();
     expect(await review.findByText("Blocked earlier, fixed in d295")).toBeDefined();
     expect(review.getByText("ef49 had 2 blocking findings, and d295's review has none of them.")).toBeDefined();
@@ -2362,7 +2433,7 @@ describe("the blocked-then-fixed story", () => {
   ])("never says fixed when the earlier blocking finding is %s", async (_, ruleId, tool, toolRule) => {
     const policies = { body: { policies: [RULE, { id: ruleId.split(`.${tool.slice("sarif/".length)}.`)[0], name: "its policy", state: "blocking" }, toolRule] } };
     server(story({ before: stoppedBy({ ...blocker, ruleId, tool }), policies }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     const review = await reviewOn();
     expect(await review.findByText("Blocked earlier, passed in d295")).toBeDefined();
     expect(review.getByText("ef49 had 1 blocking finding. d295 passed review.")).toBeDefined();
@@ -2371,7 +2442,7 @@ describe("the blocked-then-fixed story", () => {
   it("says fixed when the earlier blocking finding is a tool's Canyon runs on every review", async () => {
     const policies = { body: { policies: [{ id: "sql.string-concat", name: "No hand-built SQL from user input", state: "blocking" }, { id: "sarif.opengrep", name: "Opengrep's findings", state: "advisory", run: true }] } };
     server(story({ before: stoppedBy({ ...blocker, ruleId: "sql.string-concat.opengrep.sql-injection", tool: "sarif/opengrep" }), policies }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     expect(await (await reviewOn()).findByText("Blocked earlier, fixed in d295")).toBeDefined();
   });
 
@@ -2379,7 +2450,7 @@ describe("the blocked-then-fixed story", () => {
   it("says passed, never fixed, while the earlier blocking finding is still in the newest review", async () => {
     const still: RunRead = { ...clean, warnings: 1, findings: [{ ...blocker, properties: { canyon: { ...blocker.properties.canyon, blocks: false } } }] };
     server(story({ newest: still }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     const review = await reviewOn();
     expect(await review.findByText("Blocked earlier, passed in d295")).toBeDefined();
     expect(review.getByText("ef49 had 1 blocking finding. d295 passed review.")).toBeDefined();
@@ -2389,7 +2460,7 @@ describe("the blocked-then-fixed story", () => {
   // A review that names something it did not check is never called passed, nor a fix (D5: never Passed).
   it("says nothing blocking in what was checked, never fixed or passed, when the newest review left something unchecked", async () => {
     server(story({ newest: { ...clean, not_checked: true } }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     const review = await reviewOn();
     expect(await review.findByText("Blocked earlier, nothing blocking in d295")).toBeDefined();
     expect(review.getByText("ef49 had 1 blocking finding. d295 had nothing blocking in what was checked.")).toBeDefined();
@@ -2405,7 +2476,7 @@ describe("the blocked-then-fixed story", () => {
   ])("never says fixed when an earlier blocking finding is %s", async (_, ruleId, tool) => {
     const policies = { body: { policies: [RULE, { id: ruleId, name: ruleId, state: "blocking" }] } };
     server(story({ before: stoppedBy({ ...blocker, ruleId, tool }), policies }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     const review = await reviewOn();
     expect(await review.findByText("Blocked earlier, passed in d295")).toBeDefined();
     expect(review.getByText("ef49 had 1 blocking finding. d295 passed review.")).toBeDefined();
@@ -2418,7 +2489,7 @@ describe("the blocked-then-fixed story", () => {
     ["not in the read", { body: { policies: [] } }],
   ])("never says fixed when the earlier blocking rule's state is %s", async (_, policies) => {
     server(story({ policies }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     expect(await (await reviewOn()).findByText("Blocked earlier, passed in d295")).toBeDefined();
   });
 
@@ -2426,7 +2497,7 @@ describe("the blocked-then-fixed story", () => {
   it("reads the rule's state for this app, the stricter of the org's and the app's own", async () => {
     const policies = { body: { policies: [{ ...RULE, state: "advisory", additions: [{ project: "claims-portal", state: "blocking", set_by: anonymous, set_at: at }] }] } };
     server(story({ policies }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     expect(await (await reviewOn()).findByText("Blocked earlier, fixed in d295")).toBeDefined();
   });
 
@@ -2436,7 +2507,7 @@ describe("the blocked-then-fixed story", () => {
     ["a pull request's", listed("gr_pr7", "pkg_pr7", "blocked", 1, { pull_request: { number: 7, branch: "fix-sql" } })],
   ])("skips %s run between the two versions", async (_, between) => {
     const sent = server(story({ runs: [tour[0]!, tour[1]!, between, ...tour.slice(2)] }));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     expect(await (await reviewOn()).findByText("Blocked earlier, fixed in d295")).toBeDefined();
     expect(sent()).not.toContain(`GET /api/v1/gate-runs/${between.id}`);
   });
@@ -2452,7 +2523,7 @@ describe("the blocked-then-fixed story", () => {
     ["the host says nothing of what production ran", { earlier: undefined }],
   ])("says nothing of an earlier block when %s", async (_, change) => {
     const sent = server(story(change));
-    render(<App id="claims-portal" auth="off" />);
+    render(<App tab="review" id="claims-portal" auth="off" />);
     const review = await reviewOn();
     await waitFor(() => expect(sent()).toContain(PACKAGES));
     await flush();
@@ -2463,7 +2534,7 @@ describe("the blocked-then-fixed story", () => {
   // The link from the story, or from the audit's view →, lands on the blocked run: its heading is that run's version.
   it("heads a pinned run's review with the version it shows", async () => {
     server(story());
-    render(<App id="claims-portal" run="gr_ef49" auth="off" />);
+    render(<App tab="review" id="claims-portal" run="gr_ef49" auth="off" />);
     const review = await reviewOn();
     expect(await review.findByRole("heading", { level: 3, name: /^What blocks ef49/ })).toBeDefined();
     expect(review.getByRole("heading", { level: 2 }).textContent).toBe("Review of ef49");
@@ -2477,22 +2548,25 @@ describe("the blocked-then-fixed story", () => {
   ])("names a pinned run's version %s", async (_, row, heading) => {
     const read: RunRead = { ...stoppedBy(blocker), id: row.id, package: row.package };
     server(story({ runs: [...tour, row], pinned: { [`GET /api/v1/gate-runs/${row.id}`]: { body: { run: read } }, [`GET /api/v1/gate-runs/${row.id}/timeline?after=0`]: { body: { rows: [skipped], next: null } } } }));
-    render(<App id="claims-portal" run={row.id} auth="off" />);
+    render(<App tab="review" id="claims-portal" run={row.id} auth="off" />);
     const review = await reviewOn();
     await waitFor(() => expect(review.getByRole("heading", { level: 2 }).textContent).toBe(heading));
   });
 
   // A review that found nothing has its heading alone: what Canyon checked is its content, under it,
   // never an empty column beside the go-live checks.
-  it("puts what Canyon checked under a review that found nothing", async () => {
+  // What Canyon checked is the rail's, on every tab (big move B): beside a review that found nothing too, never in it twice.
+  it("puts what Canyon checked in the rail, beside a review that found nothing", async () => {
     server(story());
-    render(<App id="claims-portal" auth="off" />);
-    expect(await (await reviewOn()).findByRole("region", { name: "What Canyon checked" })).toBeDefined();
+    const { container } = render(<App tab="review" id="claims-portal" auth="off" />);
+    const checked = await screen.findByRole("region", { name: "What Canyon checked" });
+    expect(container.querySelector("[data-rail]")!.contains(checked)).toBe(true);
+    expect(screen.getAllByRole("region", { name: "What Canyon checked" })).toHaveLength(1);
   });
 
   it("links each review in History to its run", async () => {
     server({ ...reads(() => page.status), [RUNS]: { body: runPages[0] } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Reviews" }));
@@ -2503,7 +2577,7 @@ describe("the blocked-then-fixed story", () => {
 
   const versionsTab = async (routes: Record<string, Answer>) => {
     const sent = server({ ...reads(() => page.status), [PACKAGES]: { body: pages[0] }, ...routes });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="history" id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     openHistory();
     fireEvent.click(screen.getByRole("tab", { name: "Versions" }));
@@ -2571,7 +2645,7 @@ describe("the blocked-then-fixed story", () => {
     const preview = { ...(page.status.envs.preview as Env), deployed_by: anonymous };
     const prod = { ...page.promotion.promotion, deployed_by: anonymous, promoted_by: anonymous };
     server(reads(() => ({ ...page.status, envs: { preview, prod } })));
-    const { container } = render(<App id="claims-portal" auth="off" />);
+    const { container } = render(<App tab="review" id="claims-portal" auth="off" />);
     await waitFor(() => expect(container.textContent).toContain("promoted by someone not signed in"));
     expect(container.textContent).toContain("· someone not signed in ·");
     expect(container.textContent).not.toMatch(/anonymous/);
@@ -2618,8 +2692,7 @@ describe("copying an app's link", () => {
 describe("renaming the app", () => {
   const RENAME = "PUT /api/v1/projects/claims-portal/name";
   const askRename = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Rename…" })); // the Settings tab's (big move B)
     return within(screen.getByRole("region", { name: "Rename this app" })).getByLabelText("Name") as HTMLInputElement;
   };
 
@@ -2627,7 +2700,7 @@ describe("renaming the app", () => {
     let current = project;
     const sent = server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal": () => ({ body: { project: current } }),
       [RENAME]: () => { current = { ...project, name: "Motor claims" }; return { body: { project: current } }; } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     const field = await askRename();
     expect(field.value).toBe(project.name);
     expect(screen.getByText("Only the name changes. Its address, canyon.toml and the CLI keep claims-portal.")).toBeDefined();
@@ -2641,7 +2714,7 @@ describe("renaming the app", () => {
 
   it("Enter saves, and a refusal stays in the panel with the name as typed", async () => {
     const sent = server({ ...reads(() => page.status), [RENAME]: { status: 400, body: { error: "invalid_name", message: "an app's name is one line of plain text, at most 100 characters" } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     const field = await askRename();
     fireEvent.change(field, { target: { value: "   " } });
     fireEvent.keyDown(field, { key: "Enter" });
@@ -2652,7 +2725,7 @@ describe("renaming the app", () => {
 
   it("Cancel closes it unsent, and Escape from the field it focuses does too", async () => {
     const sent = server(reads(() => page.status));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askRename();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("region", { name: "Rename this app" })).toBeNull();
@@ -2660,16 +2733,17 @@ describe("renaming the app", () => {
     await waitFor(() => expect(document.activeElement).toBe(field));
     fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Rename this app" })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "More actions" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rename…" }));
     expect(sent().some((request) => request.startsWith("PUT"))).toBe(false);
   });
 
   it("offers Rename only to someone who manages the app", async () => {
     const contributor = { ...project, access: { level: "contributor" as const, everyone: false, people: 2, groups: 0 } };
     server({ ...reads(() => promoted), "GET /api/v1/projects/claims-portal": { body: { project: contributor } } });
-    render(<App id="claims-portal" auth="oidc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
-    expect(screen.queryByRole("menuitem", { name: "Rename…" })).toBeNull();
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
+    await screen.findByRole("tab", { name: "Overview" });
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull(); // no Settings tab, so no Rename
+    expect(screen.queryByRole("button", { name: "Rename…" })).toBeNull();
   });
 });
 
@@ -2683,8 +2757,7 @@ describe("taking an environment offline and deleting the app", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Take production offline" }));
   };
   const askDelete = async () => {
-    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete app…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete app…" })); // the Settings tab's (big move B)
     await screen.findByLabelText("Type claims-portal to enable this button.");
   };
   const type = (name: string) => fireEvent.change(screen.getByLabelText("Type claims-portal to enable this button."), { target: { value: name } });
@@ -2692,7 +2765,7 @@ describe("taking an environment offline and deleting the app", () => {
   it("confirms inline, sends the undeploy, and production then shows nothing running", async () => {
     let status = promoted;
     const sent = server({ ...reads(() => status), [OFFLINE]: () => { status = open; return { status: 204, body: null }; } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askOffline();
     expect(screen.getByText("Take claims-portal's production offline? The link stops working. Its databases, data and secrets are kept. Promote again to bring it back.")).toBeDefined();
     expect(sent()).not.toContain(OFFLINE);
@@ -2703,7 +2776,7 @@ describe("taking an environment offline and deleting the app", () => {
 
   it("Escape closes the question, sends nothing, and gives the keyboard back to ⋯", async () => {
     const sent = server(reads(() => promoted));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askOffline();
     fireEvent.keyDown(screen.getByRole("button", { name: "Take production offline" }), { key: "Escape" });
     expect(screen.queryByRole("button", { name: "Take production offline" })).toBeNull();
@@ -2713,7 +2786,7 @@ describe("taking an environment offline and deleting the app", () => {
 
   it("sends nothing when the question is cancelled", async () => {
     const sent = server(reads(() => promoted));
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askOffline();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("button", { name: "Take production offline" })).toBeNull();
@@ -2726,7 +2799,7 @@ describe("taking an environment offline and deleting the app", () => {
     let status = promoted;
     const PREVIEW = "DELETE /api/v1/projects/claims-portal/envs/preview";
     server({ ...reads(() => status), [PREVIEW]: () => { status = { ...promoted, envs: { prod: promoted.envs.prod } }; return { status: 202, body: { stopping: { run: { id: "gr_switch", state: "running" } } } }; } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Take preview offline" }));
     fireEvent.click(screen.getByRole("button", { name: "Take preview offline" }));
@@ -2738,23 +2811,23 @@ describe("taking an environment offline and deleting the app", () => {
   it("offers Delete only to someone who manages the app", async () => {
     const contributor = { ...project, access: { level: "contributor" as const, everyone: false, people: 2, groups: 0 } };
     server({ ...reads(() => promoted), "GET /api/v1/projects/claims-portal": { body: { project: contributor } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
     expect(screen.getByRole("menuitem", { name: "Take production offline" })).toBeDefined();
     expect(screen.queryByRole("menuitem", { name: "Delete app…" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Settings" })).toBeNull(); // nor a Settings tab with Delete in it
   });
 
   it("an owner with no requests waiting is still offered Delete", async () => {
     const owner = { ...project, access: { level: "owner" as const, everyone: false, people: 1, groups: 0, requests: 0 } };
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal": { body: { project: owner } } });
-    render(<App id="claims-portal" auth="oidc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
-    expect(screen.getByRole("menuitem", { name: "Delete app…" })).toBeDefined();
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
+    expect(await screen.findByRole("button", { name: "Delete app…" })).toBeDefined();
   });
 
   it("Cancel closes the delete question, sends no delete, and gives the keyboard back", async () => {
     const sent = server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources: [] } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
     expect(screen.getByText("This permanently deletes claims-portal: every version, its review history and its secrets. It can't be undone.")).toBeDefined();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Type claims-portal to enable this button.")));
@@ -2762,14 +2835,13 @@ describe("taking an environment offline and deleting the app", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText("Type claims-portal to enable this button.")).toBeNull();
     expect(sent()).not.toContain(CONFIRMED);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "More actions" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Delete app…" }));
   });
 
   it("a listing that fails offers no delete, and Cancel still closes it", async () => {
     server({ ...reads(() => page.status), [DELETE]: { status: 500, body: { message: "the list could not be read" } } });
-    render(<App id="claims-portal" auth="oidc" />);
-    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete app…" }));
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete app…" })); // the Settings tab's (big move B)
     expect(await screen.findByText("the list could not be read")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Delete claims-portal" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -2780,7 +2852,7 @@ describe("taking an environment offline and deleting the app", () => {
   // and taking production offline names the other way down, stopping it.
   it("asks to delete over the page, saying production goes offline with it, and offline names Stop production", async () => {
     server({ ...reads(() => promoted), [DELETE]: { status: 409, body: { error: "confirm_required", resources } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
     const ask = screen.getByRole("dialog", { name: "Delete claims-portal" });
     expect(ask.getAttribute("aria-modal")).toBe("true");
@@ -2796,7 +2868,7 @@ describe("taking an environment offline and deleting the app", () => {
 
   it("lists what the delete destroys and enables it only on the exact name", async () => {
     const sent = server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
     expect(screen.getByText("This permanently deletes claims-portal: the production Postgres database (db), the preview Postgres database (reports), its preview and production, every version, its review history and its secrets. It can't be undone.")).toBeDefined();
     const button = () => screen.getByRole("button", { name: "Delete claims-portal" }) as HTMLButtonElement;
@@ -2812,15 +2884,15 @@ describe("taking an environment offline and deleting the app", () => {
   // What the org's platform provided is listed as the platform's: the delete asks it to delete it (#2432).
   it("lists what the platform provided as the platform's to delete", async () => {
     server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources: [resources[1], { name: "files", type: "s3", env: "preview", state: "provided" }] } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
     expect(screen.getByText("This permanently deletes claims-portal: the preview Postgres database (reports), the preview s3 (files) (your platform deletes it), its preview and production, every version, its review history and its secrets. It can't be undone.")).toBeDefined();
   });
 
   it("sends the confirmed delete and goes to the fleet when it is done", async () => {
-    window.location.hash = "#/apps/claims-portal";
+    window.location.hash = "#/apps/claims-portal/settings";
     const sent = server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources } }, [CONFIRMED]: { status: 204, body: null } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
     type("claims-portal");
     fireEvent.click(screen.getByRole("button", { name: "Delete claims-portal" }));
@@ -2831,7 +2903,7 @@ describe("taking an environment offline and deleting the app", () => {
 
   it("names what is still deleting and sends the same delete again", async () => {
     const sent = server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources } }, [CONFIRMED]: { status: 202, body: { pending: [resources[0]] } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
     type("claims-portal");
     fireEvent.click(screen.getByRole("button", { name: "Delete claims-portal" }));
@@ -2843,17 +2915,16 @@ describe("taking an environment offline and deleting the app", () => {
   // An app is named by its display name (design/specs/screens.md, Shared vocabulary; #300): a renamed app's offline
   // question and delete dialog say its name, the name is what a person types, and the delete still sends the id.
   it("names a renamed app by its name, and deletes it by its id once the name is typed", async () => {
-    window.location.hash = "#/apps/claims-portal";
+    window.location.hash = "#/apps/claims-portal/settings";
     const renamed = { ...project, name: "Claims Portal" };
     let status = promoted;
     const sent = server({ ...reads(() => status), "GET /api/v1/projects/claims-portal": { body: { project: renamed } },
       [DELETE]: { status: 409, body: { error: "confirm_required", resources } }, [CONFIRMED]: { status: 204, body: null }, [OFFLINE]: () => { status = open; return { status: 204, body: null }; } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askOffline();
     expect(screen.getByText("Take Claims Portal's production offline? The link stops working. Its databases, data and secrets are kept. Promote again to bring it back.")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Delete app…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete app…" })); // the Settings tab's (big move B)
     const ask = await screen.findByRole("dialog", { name: "Delete Claims Portal" });
     const field = await within(ask).findByLabelText("Type Claims Portal to enable this button.");
     expect(within(ask).getByText(/^This permanently deletes Claims Portal: /)).toBeDefined();
@@ -2870,7 +2941,7 @@ describe("taking an environment offline and deleting the app", () => {
   it("a teardown failure says the server's sentence", async () => {
     const message = "the postgres db in prod could not be deleted: its data is kept, and deleting again resumes";
     server({ ...reads(() => page.status), [DELETE]: { status: 409, body: { error: "confirm_required", resources } }, [CONFIRMED]: { status: 502, body: { error: "teardown_failed", message } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="settings" id="claims-portal" auth="oidc" />);
     await askDelete();
     type("claims-portal");
     fireEvent.click(screen.getByRole("button", { name: "Delete claims-portal" }));
@@ -2888,14 +2959,14 @@ describe("the app page's Outbound", () => {
   for (const [who, level] of [["an owner", "owner"], ["a contributor", "contributor"], ["an admin with no grant", "none"]] as const) {
     it(`is drawn for ${who}`, async () => {
       server({ ...reads(() => page.status), ...outbound, ...reader(level) });
-      render(<App id="claims-portal" auth="oidc" />);
+      render(<App tab="outbound" id="claims-portal" auth="oidc" />);
       expect(within(await screen.findByRole("region", { name: "Outbound" })).getByRole("region", { name: "Preview outbound" })).toBeDefined();
     });
   }
 
   it("is neither read nor drawn for a read-only member", async () => {
     const sent = server({ ...outbound, "GET /api/v1/projects/claims-portal": { body: { project: { id: "claims-portal", name: "claims-portal", owners: [], owner_groups: [], summary: "x", claimable: false, access: { level: "viewer" } } } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="outbound" id="claims-portal" auth="oidc" />);
     await screen.findByText(`${S.readOnly} ${S.readOnlyUse}`);
     await flush();
     expect(screen.queryByRole("region", { name: "Outbound" })).toBeNull();
@@ -2906,7 +2977,7 @@ describe("the app page's Outbound", () => {
     const row = { id: "claims-portal", name: "claims-portal", owners: [], owner_groups: [], summary: "x", claimable: false, access: { level: "none" } };
     const sent = server({ ...reads(() => page.status), ...outbound, "GET /api/v1/projects/claims-portal": { body: { project: row } },
       "GET /api/v1/preferences": { body: { viewer: { email: "rhea@meridian.example", role: "responder" } } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="outbound" id="claims-portal" auth="oidc" />);
     await screen.findByText(S.responderAccess);
     await flush();
     expect(screen.queryByRole("region", { name: "Outbound" })).toBeNull();
@@ -2926,11 +2997,13 @@ describe("the app page's System libraries", () => {
   it("draws each environment's read for a contributor: the packages where they are, the notes and Canyon's fixes", async () => {
     server({ ...reads(() => promoted), "GET /api/v1/projects/claims-portal": { body: { project: { ...project, access: { ...project.access, level: "contributor" } } } },
       [IMAGE]: { body: platform }, [PROD_IMAGE]: { body: { ...patched, env: "prod" } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: LIBRARIES.title }));
     const preview = within(card.getByRole("region", { name: "Preview system libraries" }));
     expect(preview.getByText("3 packages Canyon adds have a known vulnerability with a published fix, all High or Critical.")).toBeDefined(); // no mark where it found something: never a stray "· " (#326)
     expect(preview.getByText(/^Packages listed .* · checked against vulnerability data from /)).toBeDefined();
+    fireEvent.click(preview.getByRole("button", { name: LIBRARIES.list }));
+    fireEvent.click(preview.getByRole("button", { name: /^\d+ notes?:/ }));
     const libssl = within(preview.getByRole("article", { name: "libssl3 3.0.13-0ubuntu3.4: 1 known vulnerability" }));
     expect(libssl.getByText(LIBRARIES.inOs)).toBeDefined();
     expect(libssl.getByText("CVE-2024-6119 · fixed in 3.0.13-0ubuntu3.5")).toBeDefined();
@@ -2951,10 +3024,12 @@ describe("the app page's System libraries", () => {
   it("lists a package two layers hold once, each vulnerability once, folded, in plain words", async () => {
     const twice = platform.findings.flatMap((one) => one.dependency.name === "stdlib" ? [one, { ...one, dependency: { ...one.dependency, layer: "sha256:8888888888888888888888888888888888888888888888888888888888888888" } }] : [one]);
     server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, findings: twice } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const preview = within(await screen.findByRole("region", { name: "Preview system libraries" }));
-    const fold = preview.getByText(LIBRARIES.list).closest("details")!;
-    expect(fold.open).toBe(false);
+    const toggle = preview.getByRole("button", { name: LIBRARIES.list });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    const fold = document.getElementById(toggle.getAttribute("aria-controls")!)!;
     const stdlib = within(preview.getByRole("article", { name: "stdlib v1.22.5: 2 known vulnerabilities" }));
     expect(fold.contains(stdlib.getByText("CVE-2024-34155 · fixed in 1.22.7, 1.23.1"))).toBe(true);
     expect(stdlib.getAllByText(/^CVE-2024-3415[56] · /).map((one) => one.textContent)).toEqual(["CVE-2024-34156 · fixed in 1.22.7, 1.23.1", "CVE-2024-34155 · fixed in 1.22.7, 1.23.1"]);
@@ -2971,27 +3046,27 @@ describe("the app page's System libraries", () => {
     const low = { ...platform.findings[0]!, properties: { canyon: { ...platform.findings[0]!.properties.canyon, severity: "low" as const } }, dependency: { ...platform.findings[0]!.dependency, name: "zlib1g", version: "1.3", vulnerability: "CVE-2026-9" } };
     const PREFS = "GET /api/v1/preferences";
     server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, findings: [...platform.findings, low] } }, [PREFS]: { body: { patching: "ask" } } });
-    const { unmount } = render(<App id="claims-portal" auth="oidc" />);
+    const { unmount } = render(<App tab="review" id="claims-portal" auth="oidc" />);
     const preview = within(await screen.findByRole("region", { name: "Preview system libraries" }));
     expect(preview.getByText("4 packages Canyon adds have a known vulnerability with a published fix, 3 of them High or Critical.")).toBeDefined();
     expect(await preview.findByText("Canyon patches these, not your app's code: nothing for you to do.")).toBeDefined();
-    expect(preview.getByText("List them").closest("details")!.open).toBe(false);
+    expect(preview.getByRole("button", { name: "List them" }).getAttribute("aria-expanded")).toBe("false");
     expect(preview.getByText("4 notes: no fix published, or Canyon can't tell what put it there")).toBeDefined();
     expect(preview.queryByText(platform.why)).toBeNull(); // the server's High count is in the sentence, never a second number beside it
     unmount();
     // Patching off: who turns it on, linked for an admin; never "nothing for you to do" while it's off, nor while it's unread.
     server({ ...reads(() => page.status), [IMAGE]: { body: platform }, [PREFS]: { body: { patching: "off" } } });
-    const off = render(<App id="claims-portal" auth="oidc" />);
+    const off = render(<App tab="review" id="claims-portal" auth="oidc" />);
     const admin = within(await screen.findByRole("region", { name: "Preview system libraries" }));
     expect((await admin.findByRole("link", { name: "Settings › Patching" })).getAttribute("href")).toBe("#/settings/patching");
     expect(admin.getByRole("link", { name: "Settings › Patching" }).parentElement!.textContent).toBe("Canyon patches these once an admin turns on patching in Settings › Patching.");
     off.unmount();
     server({ ...reads(() => page.status), [IMAGE]: { body: platform }, [PREFS]: { body: { patching: "off" } } });
-    const member = render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><App id="claims-portal" auth="oidc" /></RailContext.Provider>);
+    const member = render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><App tab="review" id="claims-portal" auth="oidc" /></RailContext.Provider>);
     expect(await within(await screen.findByRole("region", { name: "Preview system libraries" })).findByText("Canyon patches these once an admin turns on patching.")).toBeDefined();
     member.unmount();
     server({ ...reads(() => page.status), [IMAGE]: { body: platform }, [PREFS]: { status: 500, body: { error: "internal" } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const unread = within(await screen.findByRole("region", { name: "Preview system libraries" }));
     await flush();
     expect(unread.queryByText(/^Canyon patches these/)).toBeNull();
@@ -3003,7 +3078,7 @@ describe("the app page's System libraries", () => {
     const tar = { name: "tar", from: "7.5.11", to: "7.5.20", class: "runtime" as const, run: "gr_r3b1d0", at: "2026-10-25T09:02:28Z" };
     server({ ...reads(() => promoted), "GET /api/v1/projects/claims-portal": { body: { project: { ...project, access: { ...project.access, level: "contributor" } } } },
       [IMAGE]: { body: platform }, [PROD_IMAGE]: { body: { ...patched, env: "prod", patched: [{ ...tar, vulnerability: "CVE-2026-1" }, { ...tar, vulnerability: "CVE-2026-3" }] } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const prod = within(await screen.findByRole("region", { name: "Production system libraries" }));
     expect(prod.getAllByText(/^Fixed by Canyon/).map((one) => one.textContent)).toEqual(["Fixed by Canyon · tar 7.5.11 → 7.5.20 · CVE-2026-1, CVE-2026-3 · build tools"]);
   });
@@ -3013,7 +3088,7 @@ describe("the app page's System libraries", () => {
   it("says an imported result Canyon can't place in the image", async () => {
     const unplaced = { name: "zlib1g", version: "1.3", layer: null, class: "unknown" as const, why: "unplaced" as const };
     server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, notes: [...platform.notes, unplaced] } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: LIBRARIES.title }));
     expect(card.getByText("zlib1g 1.3 · Canyon can't tell which part of the image it's in")).toBeDefined();
   });
@@ -3021,20 +3096,20 @@ describe("the app page's System libraries", () => {
   it("says a read that could not check with the cross mark, never as nothing found", async () => {
     const why = "could not check: its last rescan did not finish";
     server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, state: "could_not_check", why, findings: [], notes: [] } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: LIBRARIES.title }));
     expect(card.getByText(`✗ ${why}`).className).toContain("text-critical");
   });
 
   it("draws no card while nothing is scanned, and says a read it can't read", async () => {
     server({ ...reads(() => page.status), [IMAGE]: { body: { ...platform, state: "not_scanned", why: "no image scan recorded", scanned_at: null, db_built_at: null, findings: [], notes: [] } } });
-    const { unmount } = render(<App id="claims-portal" auth="oidc" />);
+    const { unmount } = render(<App tab="review" id="claims-portal" auth="oidc" />);
     await screen.findByRole("region", { name: "Go-live checklist" });
     await flush();
     expect(screen.queryByRole("region", { name: LIBRARIES.title })).toBeNull();
     unmount();
     server({ ...reads(() => page.status), [IMAGE]: { body: { state: "checked" } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="review" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: LIBRARIES.title }));
     expect(card.getByText(`Canyon couldn't read what runs in preview: ${LIBRARIES.notWhole}`)).toBeDefined();
   });
@@ -3058,7 +3133,7 @@ describe("the app page's provided resources", () => {
 
   it("draws each provided resource and its endpoint as text, never a link", async () => {
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal": { body: { project: { ...project, resources: listed } } } });
-    render(<App id="claims-portal" auth="oidc" />);
+    render(<App tab="outbound" id="claims-portal" auth="oidc" />);
     const card = within(await screen.findByRole("region", { name: "Provided by your platform" }));
     expect(provided.length).toBeGreaterThan(0);
     for (const one of provided) {
@@ -3256,9 +3331,11 @@ describe("who can open it, what it calls out to, and who looks after it", () => 
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/access": { body: access } });
     render(<App id="claims-portal" auth="oidc" />);
     const who = await screen.findByRole("button", { name: S.whoCanOpen });
-    const card = await screen.findByRole("region", { name: "Access" });
     expect(who.closest("p")!.textContent).toMatch(/^(Shared with .*\.|Private: .*) · Who can open it · Share$/);
+    expect(screen.queryByRole("region", { name: "Access" })).toBeNull(); // the Access tab's (big move B)
     fireEvent.click(screen.getByRole("button", { name: `${S.share} claims-portal` }));
+    const card = await screen.findByRole("region", { name: "Access" }); // Share goes to the tab
+    expect(window.location.hash).toBe("#/apps/claims-portal/access");
     await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("combobox", { name: "Share with" })));
     expect((card.querySelector("details") as HTMLDetailsElement).open).toBe(true);
   });
@@ -3365,7 +3442,7 @@ describe("who can open it, what it calls out to, and who looks after it", () => 
     const through = { ...base, floor: "enforced" as const, envs: { preview: { ...base.envs.preview, via: "canyon" as const }, prod: { ...base.envs.prod, via: "canyon" as const } } };
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal": { body: { project: owned } },
       "GET /api/v1/projects/claims-portal/egress": { body: through }, "GET /api/v1/egress": { body: { via: "canyon", mode: "observe" } } });
-    render(<RailContext value={{ org: null, viewer: { display: "Erin", role: "member", github_logins: [], github_link: false }, admin: false }}><App id="claims-portal" auth="oidc" /></RailContext>);
+    render(<RailContext value={{ org: null, viewer: { display: "Erin", role: "member", github_logins: [], github_link: false }, admin: false }}><App tab="outbound" id="claims-portal" auth="oidc" /></RailContext>);
     expect(await within(await screen.findByRole("region", { name: "Outbound" })).findByText(`${S.modeOwner} Ask a member of the claims-team group, which owns it.`)).toBeDefined();
   });
 });

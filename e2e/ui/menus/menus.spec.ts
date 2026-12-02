@@ -31,6 +31,11 @@ async function opensOnScreen(page: Page, box: Locator) {
 }
 
 const dialog = (page: Page) => page.getByRole("dialog");
+// Rename and Delete are the Settings tab's (big move B): opened from their own buttons there, as an owner or an admin does.
+const settings = async (page: Page, app: string, button: RegExp) => {
+  await page.goto(`/#/apps/${app}/settings`);
+  await page.getByRole("button", { name: button }).click();
+};
 const more = async (page: Page, app: string, item: RegExp) => {
   await page.goto(`/#/apps/${app}`);
   await page.getByRole("button", { name: "More actions" }).click();
@@ -40,9 +45,9 @@ const more = async (page: Page, app: string, item: RegExp) => {
 const OPEN: Record<string, (page: Page) => Promise<Locator>> = {
   "Stop production": async (page) => { await more(page, "premium-ledger", /^Stop production/); return dialog(page); },
   "Hold production": async (page) => { await more(page, "endorsement-hub", /^Hold production/); return dialog(page); },
-  "Rename": async (page) => { await more(page, "premium-ledger", /^Rename/); return page.locator("form, div").filter({ has: page.getByRole("textbox") }).filter({ has: page.getByRole("button", { name: "Cancel" }) }).last(); },
+  "Rename": async (page) => { await settings(page, "premium-ledger", /^Rename/); return page.getByRole("region", { name: "Rename this app" }); },
   "Take production offline": async (page) => { await more(page, "premium-ledger", /^Take production offline/); return dialog(page); },
-  "Delete app": async (page) => { await more(page, "premium-ledger", /^Delete/); await expect(dialog(page).getByRole("textbox")).toBeVisible(); return dialog(page); },
+  "Delete app": async (page) => { await settings(page, "premium-ledger", /^Delete app/); await expect(dialog(page).getByRole("textbox")).toBeVisible(); return dialog(page); },
   "Lift the hold": async (page) => { await page.goto("/#/apps/held"); await page.getByRole("button", { name: /^Lift the hold/ }).first().click(); return dialog(page); },
   "the fleet's Filter": async (page) => { await page.goto("/#/fleet"); await page.getByRole("button", { name: /^Filter/ }).click(); return page.locator("#fleet-filter"); },
   "the hand-off's one-time values": async (page) => {
@@ -61,17 +66,29 @@ for (const [width, height] of WINDOWS) {
       test(`${name} opens on screen`, async ({ page }) => { await opensOnScreen(page, await open(page)); });
     }
 
-    test("Rename opens under its button on a scrolled page", async ({ page }) => {
-      await page.goto("/#/apps/blocked");
-      const opener = page.getByRole("button", { name: "More actions" });
-      await expect(page.getByText(/apps\/web\/src\/app\/api\/admin\/policies\/route\.ts/).first()).toBeVisible();
+    // On the Settings tab (big move B) Rename's panel opens where its button was, on a page scrolled too.
+    test("Rename opens where its button was on a scrolled page", async ({ page }) => {
+      await page.goto("/#/apps/blocked/settings");
+      const opener = page.getByRole("button", { name: /^Rename/ });
+      await expect(opener).toBeVisible();
       await page.evaluate(() => scrollTo(0, 60));
-      expect(await page.evaluate(() => scrollY), "the page scrolls").toBe(60);
+      // where each is on the page, never in the window: clicking scrolls a button that is off screen into it first
+      const onPage = async (at: Locator) => (await at.boundingBox())!.y + await page.evaluate(() => scrollY);
+      const button = await onPage(opener);
       await opener.click();
-      await page.getByRole("menuitem", { name: /^Rename/ }).click();
-      const [button, box] = [(await opener.boundingBox())!, (await page.getByRole("button", { name: "Cancel" }).locator("xpath=ancestor::*[contains(@class,'shadow-overlay')]").boundingBox())!];
-      expect(box.y - button.y - button.height, "from its button down to it").toBeGreaterThanOrEqual(0);
-      expect(box.y - button.y - button.height, "from its button down to it").toBeLessThanOrEqual(30);
+      const box = await onPage(page.getByRole("region", { name: "Rename this app" }));
+      expect(Math.abs(box - button), "from where its button was to it").toBeLessThanOrEqual(30);
+      await opensOnScreen(page, page.getByRole("region", { name: "Rename this app" }));
+    });
+
+    // From a button at the window's bottom edge, its panel comes up clear of the edge, every control whole on screen.
+    test("Rename opens on screen from a button at the window's bottom edge", async ({ page }) => {
+      await page.goto("/#/apps/premium-ledger/settings");
+      const opener = page.getByRole("button", { name: /^Rename/ });
+      await opener.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await opener.click();
+      const box = page.getByRole("region", { name: "Rename this app" });
+      for (const control of await box.locator("button, input").all()) await expect(control, "a control of the box, as it opens").toBeInViewport({ ratio: 1 });
     });
 
     for (const length of [30, 48]) {
@@ -104,7 +121,8 @@ for (const [width, height] of WINDOWS) {
     }
 
     test("a finding's long path leaves the page its width", async ({ page }) => {
-      await page.goto("/#/apps/blocked");
+      await page.goto("/#/apps/blocked/review"); // the findings are the Review tab's (big move B)
+      await page.getByRole("button", { name: /^Warnings/ }).click(); // the warnings wait behind their fold beside what blocks
       await expect(page.getByText(/apps\/web\/src\/app\/api\/admin\/policies\/route\.ts/).first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(width);
     });
@@ -129,7 +147,7 @@ for (const [width, height] of WINDOWS) {
 
     // What acts on a grant or an organization is on screen where its row is: never past the edge of a table that scrolls.
     test("who can open an app: its selects and Remove are on screen", async ({ page }) => {
-      await page.goto("/#/apps/claims-portal");
+      await page.goto("/#/apps/claims-portal/access"); // the Access tab (big move B)
       const card = page.getByRole("region", { name: "Access" });
       await card.locator("summary").click();
       await expect(card.getByRole("button", { name: /^Remove / }).first()).toBeVisible();

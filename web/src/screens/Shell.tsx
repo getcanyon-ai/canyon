@@ -4,6 +4,7 @@ import { S } from "../strings";
 import { RailContext } from "../ui/Rail";
 import { discarded, DiscardQuestion, guardUnload, unsaved } from "../ui/Unsaved";
 import { App } from "./App";
+import { tabOf } from "./AppTabs";
 import { Approve } from "./Approve";
 import { AuditTrail } from "./AuditTrail";
 import { Connect } from "./ConnectAgents";
@@ -127,9 +128,12 @@ function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "
   if (hash.startsWith("#/apps/")) {
     // #/apps/<id>/outbound is the link an egress refusal carries (contracts/routes.md, The check): the app's page,
     // at its Outbound card; #/apps/<id>/secrets?name=&env= canyon_secret_link's, at its Secrets form. An app id never holds a slash.
+    // Each tab is its own address, #/apps/<id>/<tab> (big move B): the page is keyed on the app, the run and the secret a link
+    // names, never on the tab, so going to a tab never draws the page anew nor reads it all again.
     const [id = "", section] = hash.slice("#/apps/".length).split("?")[0]!.split("/");
     const q = new URLSearchParams(hashQuery());
-    if (id !== "") return <App key={hash} id={id} run={q.get("run")} auth={auth} outbound={section === "outbound"} secret={section === "secrets" ? { name: q.get("name"), env: q.get("env") } : undefined} />;
+    const secret = section === "secrets" && (q.has("name") || q.has("env")) ? { name: q.get("name"), env: q.get("env") } : undefined;
+    if (id !== "") return <App key={`${id}?run=${q.get("run") ?? ""}&name=${secret?.name ?? ""}&env=${secret?.env ?? ""}`} id={id} run={q.get("run")} auth={auth} outbound={section === "outbound"} secret={secret} tab={tabOf(section, q.get("run"))} />;
   }
   if (hash.startsWith("#/guardrails")) return <Guardrails />;
   if (hash.startsWith("#/audit")) return <AuditTrail key={hash} query={hashQuery()} />;

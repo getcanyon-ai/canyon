@@ -117,9 +117,9 @@ export function AppSections({ project, envs, refreshed }: { project: AppRead; en
   const where = (pkg: string) => [at("Preview", envs.preview, pkg), at("Production", envs.prod, pkg)].filter(Boolean).join(" · ") || "—";
   return (
     <section aria-label="History">
-      {/* Closed until asked for (the app-page redesign): its tabs read nothing until one is chosen anyway. */}
-      <details className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      <summary className="cursor-pointer"><h2 className="inline text-lg font-semibold">History<span className="ml-2 text-md font-regular text-text-faint">Versions, reviews, activity</span></h2></summary>
+      {/* The History tab's own (big move B): its tabs read nothing until one is chosen. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <h2 className="text-lg font-semibold">History<span className="ml-2 text-md font-regular text-text-faint">Versions, reviews, activity</span></h2>
       <div role="tablist" aria-label="Versions, reviews and activity" className="flex gap-5 overflow-x-auto border-b border-border">
         {TABS.map((name, at) => (
           <button key={name} id={`history-tab-${name}`} type="button" role="tab" aria-selected={tab === name} aria-controls="history-panel"
@@ -198,7 +198,7 @@ export function AppSections({ project, envs, refreshed }: { project: AppRead; en
           />
         )}
       </div>}
-      </details>
+      </div>
     </section>
   );
 }

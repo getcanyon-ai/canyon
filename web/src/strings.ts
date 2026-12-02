@@ -824,7 +824,12 @@ export const S = {
   blocksLive: "Blocks going live",
   warnings: "Warnings",
   warning: "Warning",
-  canyonDid: "What Canyon did", // its patches, reverts and promotions of its patch, under the environments (#366)
+  // The app page as a release view (big move B): its tabs' bar, Overview's sections and the Settings tab's first.
+  appTabs: "This app's sections",
+  reviewSummary: "Review summary",
+  seeReview: "See the review",
+  recentActivity: "Recent activity",
+  settingsSource: "Where its code comes from",
   // Why a finding doesn't block, under its head (#366): its severity, a Dockerfile check, or its rule, set on Rules.
   warnsLow: "Warns only: only High and Critical findings block",
   warnsDockerfile: "Warns only: Canyon builds without a Dockerfile, so this check doesn't apply",
@@ -1506,6 +1511,11 @@ export const RULES = {
 // Taking an environment offline and deleting the app (design plan F1): not D5's, so not in S.
 // `<env>` is "preview" or "production"; a resource is named "<type> <name> in <env>".
 // The ⋯ menu's Rename (design/specs/screens.md, Renaming it; #1909).
+// The app page's tabs (big move B), each its own address, #/apps/<id>/<tab>; Settings an owner's and an admin's alone.
+export const APP_TAB: Record<"overview" | "review" | "outbound" | "secrets" | "access" | "history" | "settings", string> = {
+  overview: "Overview", review: "Review", outbound: "Outbound", secrets: "Secrets", access: "Access", history: "History", settings: "Settings",
+};
+
 export const RENAME = {
   title: "Rename…",
   name: "Name",

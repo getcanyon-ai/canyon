@@ -21,7 +21,7 @@ journey("open an app's versions, runs, secrets, owners and audit", {
     {
       // The app page's Secrets section: the secrets by name, never a value.
       name: "read the secrets section",
-      do: async (page) => { await page.getByRole("region", { name: "Secrets" }).scrollIntoViewIfNeeded(); },
+      do: async (page) => { await page.getByRole("tab", { name: /^Secrets/ }).click(); }, // its own tab (big move B)
       see: async (page) => {
         // by its name as a person reads it, a table's cell or, on a phone, a card's first line (#102)
         await expect(page.getByRole("region", { name: "Secrets" }).getByText("API_TOKEN", { exact: true })).toBeVisible();
@@ -30,9 +30,9 @@ journey("open an app's versions, runs, secrets, owners and audit", {
     },
     {
       name: "open the activity tab",
-      do: async (page) => { await page.getByRole("region", { name: "History" }).locator("summary").click(); await page.getByRole("tab", { name: "Activity" }).click(); }, // history is closed until asked for
+      do: async (page) => { await page.getByRole("tab", { name: "History" }).click(); await page.getByRole("tab", { name: "Activity" }).click(); }, // History is its own tab (big move B)
       see: async (page) => {
-        await expect(page.getByText("started a review of", { exact: false }).first()).toBeVisible();
+        await expect(page.getByRole("tabpanel", { name: "Activity" }).getByText("started a review of", { exact: false }).first()).toBeVisible(); // the History tab's, never Overview's hidden list
         await expect(page.locator("body")).not.toContainText(value);
       },
     },

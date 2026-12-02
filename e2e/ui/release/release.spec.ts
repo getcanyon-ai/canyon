@@ -64,7 +64,7 @@ async function picker(page: Page) {
 
 // The app page's finding whose rule points at the playbook: technical detail, contributor and above (and an admin).
 async function finding(page: Page, who: string) {
-  await page.goto(`/#/apps/${env("RELEASE_APP")}`);
+  await page.goto(`/#/apps/${env("RELEASE_APP")}/review`); // the findings are the Review tab's (big move B)
   const step = page.getByText(`Read the playbook ${env("RELEASE_PLAYBOOK")}: canyon playbook ${env("RELEASE_SLUG")}`);
   if (who === "none") {
     await expect(page).toHaveURL(/#\/no-access\//);
@@ -74,8 +74,8 @@ async function finding(page: Page, who: string) {
     await expect(page.getByText(/^Every app carries RELEASE-WALK\.md/)).toHaveCount(0); // no finding: technical detail is contributor and above
     await expect(step).toHaveCount(0);
   } else {
-    // A finding that doesn't block is one line until it's opened (#366): open it by its summary, as a reader does, then its step shows.
-    await page.getByRole("article").filter({ has: step }).locator("summary").first().click();
+    // A finding that doesn't block is one line until it's opened (#366): open it by its head, as a reader does, then its step shows.
+    await page.getByRole("article").filter({ has: step }).getByRole("button", { expanded: false }).first().click();
     await expect(step).toBeVisible();
     // With production's approval asked, the page offers its one step, Review and approve, never a second Promote.
     await expect(page.getByText("Review and approve", { exact: true })).toBeVisible();
@@ -188,8 +188,8 @@ async function secretLink(page: Page, who: string) {
     await expect(form.getByLabel("Environment")).toHaveValue("prod");
     await expect(form.getByLabel("Value")).toBeFocused();
     await expect(form.getByLabel("Value")).toHaveValue("");
-    // the review beside it read and said, never a heading over white space (the v0.11.0 role walk)
-    await expect(page.getByRole("region", { name: "Review" }).getByText(/^nothing blocking/)).toBeVisible();
+    // the review read, its tab beside Secrets with nothing to badge, never "Reading the review…" (the v0.11.0 role walk; big move B)
+    await expect(page.getByRole("tab", { name: /^Review/ })).toBeVisible();
     await expect(page.getByText("Reading the review…")).toHaveCount(0);
   }
   expect(await page.content()).not.toContain(LINKED);

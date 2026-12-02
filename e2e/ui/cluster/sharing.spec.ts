@@ -147,7 +147,7 @@ test("S4 the reduced read and the access request", async ({ page, browser }) => 
     await bobPage.goto(noAccess);
     await bobPage.getByRole("button", { name: "Ask for access" }).click();
     await expect(bobPage.getByRole("status")).toHaveText(`Asked. ${owner} will see your request.`);
-    await page.goto(`/#/apps/${app}`);
+    await page.goto(`/#/apps/${app}/access`); // the Access tab (big move B)
     const access = page.getByRole("region", { name: "Access" });
     await expect(access.getByRole("heading", { name: "Requests" })).toBeVisible();
     await expect(access).toContainText(email("bob"));

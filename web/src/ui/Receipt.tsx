@@ -3,6 +3,7 @@ import { BETA, type BuiltAppPackage, type EnvPatch, type KnownVulnClass, type Kn
 import { KNOWN_VULN, LIBRARIES, S } from "../strings";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
+import { Disclosure } from "./Disclosure";
 import { ApproveForm, type ApproveBody } from "./Finding";
 import { Icon } from "./Icon";
 import { RailContext } from "./Rail";
@@ -129,8 +130,7 @@ function groupPackages(packages: KnownVulnPackage[]): Group[] {
 function Packages({ packages, patching }: { packages: KnownVulnPackage[]; patching: boolean }) {
   const groups = groupPackages(packages);
   return (
-    <details className="basis-full text-md">
-      <summary className="cursor-pointer text-text-dim">{packages.length === 1 ? S.knownVulnPackage : S.knownVulnPackages.replace("<n>", String(packages.length))}</summary>
+    <Disclosure className="basis-full text-md" summaryClass="text-text-dim" summary={packages.length === 1 ? S.knownVulnPackage : S.knownVulnPackages.replace("<n>", String(packages.length))}>
       {[...FIXES, undefined].map((fix) => {
         const mine = groups.filter((group) => group.fix === fix);
         if (mine.length === 0) return null;
@@ -151,7 +151,7 @@ function Packages({ packages, patching }: { packages: KnownVulnPackage[]; patchi
           </div>
         );
       })}
-    </details>
+    </Disclosure>
   );
 }
 
@@ -162,8 +162,7 @@ function Packages({ packages, patching }: { packages: KnownVulnPackage[]; patchi
 function BuiltApp({ packages, approve }: { packages: BuiltAppPackage[]; approve?: ApproveBuiltApp }) {
   const [approving, setApproving] = useState<string | null>(null);
   return (
-    <details className="basis-full text-md">
-      <summary className="cursor-pointer text-text-dim">{packages.length === 1 ? S.knownVulnPackage : S.knownVulnPackages.replace("<n>", String(packages.length))}</summary>
+    <Disclosure className="basis-full text-md" summaryClass="text-text-dim" summary={packages.length === 1 ? S.knownVulnPackage : S.knownVulnPackages.replace("<n>", String(packages.length))}>
       <ul className="mt-1.5 grid gap-1.5">
         {packages.map((one) => {
           const key = `${one.name} ${one.version}`;
@@ -188,6 +187,6 @@ function BuiltApp({ packages, approve }: { packages: BuiltAppPackage[]; approve?
           );
         })}
       </ul>
-    </details>
+    </Disclosure>
   );
 }

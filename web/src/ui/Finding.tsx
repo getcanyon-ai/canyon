@@ -4,6 +4,7 @@ import { S } from "../strings";
 import { actorName } from "./Actor";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
+import { Disclosure } from "./Disclosure";
 import { Titled } from "./Markdown";
 import { RailContext } from "./Rail";
 import { shortDate } from "./Verdict";
@@ -176,12 +177,7 @@ export function WarnsOnly({ ruleId, policy, severity }: { ruleId: string; policy
 // A card that doesn't block folds to its head, one line, and opens on a click (#366); one that blocks stays open.
 export function Folded({ quiet, head, children }: { quiet: boolean; head: ReactNode; children: ReactNode }) {
   if (!quiet) return <>{head}{children}</>;
-  return (
-    <details className="group">
-      <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">{head}</summary>
-      {children}
-    </details>
-  );
+  return <Disclosure summary={head}>{children}</Disclosure>;
 }
 
 // The rule a finding is judged by, as Rules names it: a tool's result its policy, an imported one sarif.<tool>.
@@ -261,10 +257,9 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
         {finding.properties.canyon.playbook !== undefined && <><dt className="text-text-faint">Then</dt><dd className="text-text-dim">{playbookStep(finding.properties.canyon.playbook)}</dd></>}
       </dl>
       {unread && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-md text-text-faint">Details</summary>
+        <Disclosure className="mt-2" summaryClass="text-md text-text-faint" summary="Details">
           <p className="mt-1 font-mono text-sm break-all text-text-faint">{`${artifactLocation.uri} · ${region.snippet.text}`}</p>
-        </details>
+        </Disclosure>
       )}
       <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
         {copies && <Button size="sm" onClick={copy}>Copy for your agent</Button>}

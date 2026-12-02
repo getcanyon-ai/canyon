@@ -71,9 +71,12 @@ if [ "$1" = calico ]; then
 fi
 kubectl wait --for=condition=Ready node --all --timeout=5m
 
-# kpack, whose Builds the executor watches from its start; its controller only where a job builds.
-fetch https://github.com/buildpacks-community/kpack/releases/download/v0.18.0/release-0.18.0.yaml \
-  cde8b7df8d31d6a5758ec4880eec45009f17811baf3df5a29b76a144fe200e69 "$work/kpack.yaml"
+# kpack, whose Builds the executor watches from its start; its controller only where a job builds. Its v0.18.0
+# release.yaml as the Helm chart holds it, split by kind, the same 38 objects: nothing to download, so a GitHub
+# release outage can't leave the cluster without kpack (#374: seven 500s on the release download).
+for f in crds/kpack-0.18.0-crds.yaml files/kpack-0.18.0.yaml files/kpack-0.18.0-lifecycle.yaml; do
+  cat "$root/deploy/helm/canyon/$f" && echo --- # each part ends without one: its last object would take the next part's first
+done >"$work/kpack.yaml"
 retry() { for i in 1 2 3 4 5 6; do "$@" && return; sleep 10; done; return 1; }
 kubectl apply -f "$work/kpack.yaml" >/dev/null 2>&1 || true # its own objects need its CRDs and webhook first
 kubectl wait --for=condition=Established crd --all --timeout=2m

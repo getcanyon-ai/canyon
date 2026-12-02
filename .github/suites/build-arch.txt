@@ -9,3 +9,8 @@ internal/subjecthash/**
 deploy/k8s/builds.yaml
 .github/kind/up.sh
 .github/kind/build-arch.sh
+.github/fetch.sh
+# kpack, which up.sh applies from the chart's copy
+deploy/helm/canyon/crds/kpack-0.18.0-crds.yaml
+deploy/helm/canyon/files/kpack-0.18.0.yaml
+deploy/helm/canyon/files/kpack-0.18.0-lifecycle.yaml

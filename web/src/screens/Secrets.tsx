@@ -31,8 +31,13 @@ const SECRET_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 // environment there is are taken; a value never comes from a link.
 // back is the way back to what sent the reader here, offered once the secret is set (#102: promote's missing secret);
 // saved is told each time one is set. live: production runs, so a value it had is the one it keeps until a promotion (#145).
-export function Secrets({ id, asked, back, saved, live = false }: { id: string; asked?: { name: string | null; env: string | null }; back?: { label: string; go: () => void }; saved?: () => void; live?: boolean }) {
+export function Secrets({ id, asked, back, saved, live = false, counted }: { id: string; asked?: { name: string | null; env: string | null }; back?: { label: string; go: () => void }; saved?: () => void; live?: boolean;
+  counted?: (names: number) => void; // how many secrets it holds by name, for its tab's badge (big move B)
+}) {
   const [rows, setRows] = useState<Secret[] | null>(null);
+  const count = useRef(counted);
+  count.current = counted;
+  useEffect(() => { if (rows !== null) count.current?.(new Set(rows.map((row) => row.name)).size); }, [rows]);
   const [unread, setUnread] = useState<string | null>(null);
   const [reads, setReads] = useState(0);
   useEffect(() => {

@@ -16,6 +16,7 @@ Dockerfile
 Dockerfile.executor-kube
 Dockerfile.identity
 .github/kind/**
+.github/fetch.sh
 deploy/k8s/**
 deploy/egress/**
 deploy/helm/canyon/**

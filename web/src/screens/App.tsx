@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { ApiError, approve, approveFindings, askForAccess, cancelRun, getPolicies, getPreferences, getProject, getRun, getStatus, listPackages, listRuns, promote, pullRequestName, redeploy, reduced, said, startReview, version, waiting, type App as AppRead, type Earlier, type Env, type FleetRow, type Need, type Policy, type ProjectEgress, type PolicyState, type Receipt as ReceiptRead, type Reduced, type Finding as FindingRead, type RunRead, type RunRow, type Status, type ViewerEnv, type Waiting } from "../api";
-import { AUTH, RENAME, S, STATUS, TEARDOWN } from "../strings";
+import { AUTH, S, STATUS, TEARDOWN } from "../strings";
 import { Actor, actorName } from "../ui/Actor";
 import { Age } from "../ui/Age";
 import { AppName } from "../ui/AppName";
@@ -10,9 +10,8 @@ import { EnvCard } from "../ui/EnvCards";
 import { Logs } from "../ui/Logs";
 import { down } from "../ui/EnvLink";
 import { DependencyCard } from "../ui/DependencyCard";
-import { CanyonDid } from "../ui/CanyonDid";
 import { CopyFix, Finding, highest, type ApproveBody } from "../ui/Finding";
-import { useInWindow } from "../ui/media";
+import { Disclosure } from "../ui/Disclosure";
 import { Modal } from "../ui/Modal";
 import { goLive, Headline, headline, heldBand, LastLines, leads, tally, viewerBand, type Act } from "../ui/Headline";
 import { NeedsBand } from "../ui/Need";
@@ -27,7 +26,8 @@ import { Access, sharedLine, type Asked } from "./Access";
 import { empty, HoldDialog, lifts, stops, type Acting } from "./HoldDialog";
 import { allows, Outbound, prodPending } from "./Outbound";
 import { Provided } from "./Provided";
-import { SystemLibraries } from "./SystemLibraries";
+import { SystemLibraries, useImages } from "./SystemLibraries";
+import { AppSettings, goTab, RecentActivity, ReviewSummary, TAB_IDS, tabOf, TabPanel, Tabs, type Tab, type TabId } from "./AppTabs";
 import { AppSections } from "./AppSections";
 import { useAdmins } from "./NoAccess";
 import { Secrets } from "./Secrets";
@@ -38,8 +38,7 @@ import { ownerHref } from "./Owner";
 import { Promote, promoteReason } from "./Promote";
 import { EarlierVersions } from "./PutBack";
 import { ReviewGate } from "./ReviewGate";
-import { RenameApp } from "./Rename";
-import { DeleteApp, TakeOffline } from "./Teardown";
+import { TakeOffline } from "./Teardown";
 import { Versions, type Cell, type Version } from "./Versions";
 
 const POLL_MS = 2000;
@@ -135,7 +134,9 @@ function headerLabel(status: Status): string | undefined {
   return receipt.waiting === undefined && receipt.held === undefined && receipt.blocked_by.length === 0 && receipt.rules.every((rule) => rule.passed || !rule.blocks) ? STATUS.ready : undefined;
 }
 
-export function App({ id, run: pinned = null, auth, outbound = false, secret }: { id: string; run?: string | null; auth: "oidc" | "off" | null; outbound?: boolean; secret?: { name: string | null; env: string | null } }) {
+export function App({ id, run: pinned = null, auth, outbound = false, secret, tab: addressed = "overview" }: { id: string; run?: string | null; auth: "oidc" | "off" | null; outbound?: boolean; secret?: { name: string | null; env: string | null };
+  tab?: TabId; // the tab its address names (big move B)
+}) {
   const { viewer, admin } = useContext(RailContext);
   const [project, setProject] = useState<AppRead | Reduced | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
@@ -218,6 +219,21 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
   // A reader below contributor reads nothing of the app but its project row, a pinned run included — but a
   // responder, who reads its runs to approve them (the status read answered them).
   const team = project !== null && !reduced(project);
+  // The tab its address names, followed as the address moves: the router hands it on a hashchange, and so does the page itself
+  // where nothing routes it (big move B).
+  const [shownTab, setShownTab] = useState<TabId>(addressed);
+  useEffect(() => setShownTab(addressed), [addressed]);
+  useEffect(() => {
+    const follow = () => {
+      const [at = "", section] = window.location.hash.slice("#/apps/".length).split("?")[0]!.split("/");
+      if (window.location.hash.startsWith("#/apps/") && decodeURIComponent(at) === id) setShownTab(tabOf(section, new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("run")));
+    };
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, [id]);
+  // What the images each environment runs hold of Canyon's, read once for Overview's line and Review's card (big move B).
+  const images = useImages(id, status?.envs ?? {}, team && status !== null);
+  const [secretCount, setSecretCount] = useState<number | null>(null);
   const reads = team || status !== null;
   useEffect(() => {
     if (lastRun === null || !reads) return;
@@ -548,6 +564,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
   // Approving is on each finding's card: the headline's button opens the first one's form, and the keyboard lands on its
   // reason (#102: it only scrolled there, and a second click opened it).
   const toApprove = () => {
+    if (tab !== "review") { goTab(id, "review", pinned); setTimeout(toApprove, 0); return; } // its findings are the Review tab's (big move B)
     const button = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Review"] button')].find((one) => one.textContent === "Approve with a reason");
     const card = button?.closest("article");
     button?.click();
@@ -646,7 +663,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
     const now = read!.requests.some((one) => one.state === "pending" && one.refusing === true);
     const line = (rows.length === 1 ? S.callsOutOne : S.callsOut.replace("<n>", () => String(rows.length)))
       + (refused > 0 ? S.callsOutRefused.replace("<n>", () => String(refused)) : S.callsOutNoneRefused);
-    return <button type="button" className={`text-left hover:underline ${now ? "text-critical" : "text-link"}`} onClick={() => document.querySelector<HTMLElement>('section[aria-label="Outbound"]')?.scrollIntoView?.({ block: "start" })}>{line}</button>;
+    return <button type="button" className={`text-left hover:underline ${now ? "text-critical" : "text-link"}`} onClick={() => goTab(id, "outbound", pinned)}>{line}</button>;
   };
   const me = viewer ?? { display: "", role: admin ? "admin" as const : "member" as const, github_logins: [], github_link: false };
   // The link a refusal carries (#/apps/<app>/outbound) opens on the band with its Allow ready, where there is one to press.
@@ -654,8 +671,31 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
   // What Canyon checked: beside the go-live checks while the review has findings to show, and under the review's
   // heading when it has none — there it is the review's content, never an empty column beside the checks (#2696).
   const gate = settled && reading !== null ? <ReviewGate run={reading.id} findings={reading.findings} /> : null;
-  const quiet = cards.length === 0;
-  const beside = preview !== null || (gate !== null && !quiet);
+  // The go-live rail, on every tab (big move B): what preview runs and its checks, and What Canyon checked of the newest review.
+  const rail = preview !== null || gate !== null;
+  // Settings is managing the app, its owners' and admins' (design/PERMISSIONS.md): the read answers `requests` to them alone.
+  const manage = project !== null && !reduced(project) && project.access.requests !== undefined;
+  const tab: TabId = shownTab === "settings" && !manage ? "overview" : shownTab;
+  // Overview's review, one line a rule, counted as the Review tab shows them: what blocks first, then what stops production,
+  // then the rest, each rule where its first card stands.
+  const ruleLines = (list: FindingRead[], blocks: boolean) => [...new Set(shown(list).map(policyOf))].map((name) => ({ name, n: shown(list).filter((one) => policyOf(one) === name).length, blocks }));
+  const summary = settled ? [...ruleLines(fix, true), ...ruleLines(stopsProd, true), ...ruleLines(advisory, false)] : [];
+  const blockingCount = shown(fix).length + shown(stopsProd).length;
+  const warningCount = shown(advisory).filter((one) => !one.properties.canyon.blocks).length;
+  const warnWords = (n: number) => `${n} ${n === 1 ? "warning" : "warnings"}`;
+  const summaryNote = !settled ? null : blockingCount > 0 ? `${blockingCount} blocking` : `nothing blocking · ${warningCount === 0 ? "no warnings" : warnWords(warningCount)}`;
+  const requests = project !== null && !reduced(project) ? project.access.requests ?? 0 : 0;
+  const tabs: Tab[] = TAB_IDS.filter((one) => one !== "settings" || manage).map((one) => {
+    switch (one) {
+      case "review": return blockingCount > 0 ? { id: one, badge: `${blockingCount} blocking`, tone: "critical" } : warningCount > 0 ? { id: one, badge: warnWords(warningCount) } : { id: one };
+      case "outbound": return refused.length > 0 ? { id: one, badge: `${refused.length} refused`, tone: "critical" } : { id: one };
+      case "secrets": return secretCount !== null && secretCount > 0 ? { id: one, badge: String(secretCount) } : { id: one };
+      case "access": return requests > 0 ? { id: one, badge: `${requests} ${requests === 1 ? "request" : "requests"}`, tone: "amber" } : { id: one };
+      default: return { id: one };
+    }
+  });
+  // Overview's recent activity reads again when what it would list may have moved.
+  const activityAfter = status === null ? "" : [status.last_run ?? "", ...[status.envs.preview, status.envs.prod].map((env) => (env === undefined || waiting(env) ? "" : `${env.deployed_at} ${env.patch?.state ?? ""} ${env.patch?.since ?? ""}`))].join(" ");
   // The go-live box's Promote, drawn for what preview runs when it isn't the newest version or production is held, but
   // for the version a hold stopped; a waiting receipt's line is then its disabled reason, said once (#2774).
   const boxPromote = preview !== null && status !== null && project !== null && !reduced(project) && preview.pull_request === undefined
@@ -698,19 +738,19 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
               {project !== null && !reduced(project) && auth === "oidc" && status !== null && (
                 <p className="text-md text-text-dim">
                   {sharedLine(project.access, status.receipt.org)}{" · "}
-                  <button type="button" className="text-link hover:underline" onClick={() => setAccessAsked({ at: Date.now(), share: false })}>{S.whoCanOpen}</button>
-                  {project.access.requests !== undefined && <>{" · "}<button type="button" className="text-link hover:underline" aria-label={`${S.share} ${project.name}`} onClick={() => setAccessAsked({ at: Date.now(), share: true })}>{S.share}</button></>}
+                  <button type="button" className="text-link hover:underline" onClick={() => { goTab(id, "access", pinned); setAccessAsked({ at: Date.now(), share: false }); }}>{S.whoCanOpen}</button>
+                  {project.access.requests !== undefined && <>{" · "}<button type="button" className="text-link hover:underline" aria-label={`${S.share} ${project.name}`} onClick={() => { goTab(id, "access", pinned); setAccessAsked({ at: Date.now(), share: true }); }}>{S.share}</button></>}
                 </p>
               )}
-              {project !== null && !reduced(project) && project.repository !== undefined && <AppSource id={id} link={project.repository} autoDeploy={project.auto_deploy ?? false} owner={project.access.level === "owner"} team={project.access.level === "owner" || project.access.level === "contributor"} changed={() => tick.current()} />}
+              {project !== null && !reduced(project) && project.repository !== undefined && !manage && <AppSource id={id} link={project.repository} autoDeploy={project.auto_deploy ?? false} owner={project.access.level === "owner"} team={project.access.level === "owner" || project.access.level === "contributor"} changed={() => tick.current()} />}
             </div>
-            {project !== null && reduced(project) && <More id={id} name={project.name} preview={false} prod={false} manage={false} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} done={() => tick.current()} />}
+            {project !== null && reduced(project) && <More id={id} name={project.name} preview={false} prod={false} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} done={() => tick.current()} />}
             {project !== null && !reduced(project) && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">
                 {preview !== null && !down(preview) && <a className="inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-border-strong bg-surface px-3 text-base font-medium text-text no-underline hover:bg-surface-2" href={preview.url} target="_blank" rel="noreferrer">Open preview<Icon name="external" size={14} /></a>}
                 {/* Delete is managing the app, its owners' and admins' (PERMISSIONS.md): the read answers
                     `requests` to them alone, so its presence is what says the reader may. */}
-                <More id={id} name={project.name} preview={preview !== null} prod={prod !== null} manage={project.access.requests !== undefined} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} live={prod !== null && !down(prod) ? prod.url : undefined} done={() => tick.current()} />
+                <More id={id} name={project.name} preview={preview !== null} prod={prod !== null} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} done={() => tick.current()} />
               </div>
             )}
           </div>
@@ -779,7 +819,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
           <>
             {(() => {
               const headed = top.band === null ? null : (
-                <Headline key="headline" band={top.band} app={top.band.tail !== undefined && mayRead(top.band.tail) ? id : undefined}>
+                <Headline key="headline" band={top.band} app={top.band.tail !== undefined && mayRead(top.band.tail) ? id : undefined} review={() => goTab(id, "review", pinned)}>
                   {top.band.primary === undefined && top.band.secondary === undefined && headStop === null && putBack === null && (lift === null || status.receipt.held === undefined) ? undefined
                     : <>{status.receipt.held !== undefined && lift}{headStop}{act(top.band.secondary, false)}{act(top.band.primary, true)}{putBack}{fixing}</>}
                 </Headline>
@@ -807,11 +847,18 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
                 {status.earlier !== undefined && status.earlier.length > 0 && <EarlierVersions id={id} name={project.name} earlier={status.earlier} prod={prod} hold={status.hold} ended={() => void tick.current()} />}
               </EnvCard>
             </div>
-            {team && <CanyonDid id={id} after={[status.envs.preview, status.envs.prod].map((env) => (env === undefined || waiting(env) ? "" : `${env.deployed_at} ${env.patch?.state ?? ""} ${env.patch?.since ?? ""}`)).join(" ")} />}
-            {rows(project, status).length > 0 && <Versions rows={rows(project, status)} />}
-            {/* Why the newest version stopped, beside what it takes to ship what preview runs: the
-                builder sees what to fix and the approver whether it can ship, together (spec A2). */}
-            <div className={`grid items-start gap-7 max-[1100px]:grid-cols-[minmax(0,1fr)] ${beside ? "grid-cols-[minmax(0,1fr)_360px]" : "grid-cols-[minmax(0,1fr)]"}`}>
+            {/* The tabs, and beside them on every tab the go-live rail with Promote (big move B): on a narrow screen the rail
+                stands under the strip, on Overview alone, so promoting never needs a scroll where it fits beside. */}
+            <div className={`grid items-start gap-7 ${rail ? "min-[1200px]:grid-cols-[minmax(0,1fr)_360px]" : ""}`}>
+              <div className="grid min-w-0 content-start gap-4">
+                <Tabs id={id} tab={tab} tabs={tabs} pinned={pinned} />
+                <TabPanel id="overview" tab={tab}>
+    {rows(project, status).length > 0 && <Versions rows={rows(project, status)} />}
+                  <ReviewSummary id={id} pinned={pinned} titled={titled} lines={summary} verdict={summaryNote} />
+                  <SystemLibraries images={images} summary />
+                  <RecentActivity id={id} after={activityAfter} />
+                </TabPanel>
+                <TabPanel id="review" tab={tab}>
             <section aria-label="Review" aria-busy={dimmed} className="grid min-w-0 gap-2.5">
               {!(stopped && fix.length > 0) && (
                 <h2 className={H2}>
@@ -878,17 +925,38 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
                     </section>
                   ));
                   return (fix.length > 0 || stopsProd.length > 0) && advisory.length > 0 ? (
-                    <details className="mt-2 grid gap-3">
-                      <summary className="cursor-pointer"><h3 className={`${H3} inline`}>{S.warnings}<span className="ml-2 text-md font-regular text-text-faint">{`${shown(advisory).length} ${shown(advisory).length === 1 ? "finding" : "findings"}`}</span></h3></summary>
-                      {advisories}
-                    </details>
+                    <Disclosure className="mt-2" persist={`doesnt-block`} summary={<h3 className={`${H3} inline`}>{S.warnings}<span className="ml-2 text-md font-regular text-text-faint">{`${shown(advisory).length} ${shown(advisory).length === 1 ? "finding" : "findings"}`}</span></h3>}>
+                      <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3">{advisories}</div>
+                    </Disclosure>
                   ) : advisories;
                 })()}
               </div>
-              {quiet && gate}
             </section>
-              {/* The rail stays in view beside a long review, where the two sit side by side (#366). */}
-              {beside && <div data-rail className="grid content-start gap-4 self-start min-[1101px]:sticky min-[1101px]:top-4 min-[1101px]:max-h-[calc(100vh-2rem)] min-[1101px]:overflow-y-auto">
+                  <SystemLibraries images={images} />
+                </TabPanel>
+                <TabPanel id="outbound" tab={tab}>
+            <Outbound id={id} envs={status.envs} level={admin ? "admin" : project.access.level === "owner" ? "owner" : "contributor"} shown={outbound && !allowHere}
+              owner={project.owners[0] !== undefined ? { name: actorName(project.owners[0]) } : project.owner_groups?.[0] !== undefined ? { group: project.owner_groups[0] } : undefined}
+              told={(read) => { const now = prodPending(read); setRefused((was) => (was.join(" ") === now.join(" ") ? was : now)); setEgress(read); }} />
+            <Provided resources={project.resources} />
+                </TabPanel>
+                <TabPanel id="secrets" tab={tab}>
+            <Secrets id={id} live={prod !== null} asked={secret ?? settingFor ?? undefined} saved={() => setSecretsSet((n) => n + 1)} counted={setSecretCount}
+              back={settingFor === null || preview === null ? undefined : { label: S.backToPromote.replace("<version>", () => version(preview.package, preview.label)), go: backToPromote }} />
+                </TabPanel>
+                <TabPanel id="access" tab={tab}>
+            <Access id={id} access={project.access} owners={project.owners} groups={project.owner_groups} org={status.receipt.org} auth={auth} asked={accessAsked} />
+                </TabPanel>
+                <TabPanel id="history" tab={tab}>
+            <AppSections project={project} envs={status.envs} refreshed={() => void tick.current()} />
+                </TabPanel>
+                {manage && (
+                  <TabPanel id="settings" tab={tab}>
+                    <AppSettings id={id} project={project} live={prod !== null && !down(prod) ? prod.url : undefined} changed={() => void tick.current()} />
+                  </TabPanel>
+                )}
+              </div>
+              {rail && <div data-rail className={`grid content-start gap-4 self-start min-[1200px]:sticky min-[1200px]:top-4 min-[1200px]:max-h-[calc(100vh-2rem)] min-[1200px]:overflow-y-auto max-[1199px]:order-first ${tab === "overview" ? "" : "max-[1199px]:hidden"}`}>
                 {/* The go-live checks while preview runs something: a promotion that lands keeps its lines here to the end. */}
                 {preview !== null && (
                   <aside id="promote" tabIndex={-1} aria-label="Promote" className="grid gap-2.5 rounded-[10px] border border-border bg-surface p-4">
@@ -908,22 +976,9 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
                     )}
                   </aside>
                 )}
-                {!quiet && gate}
+                {gate}
               </div>}
             </div>
-            <Access id={id} access={project.access} owners={project.owners} groups={project.owner_groups} org={status.receipt.org} auth={auth} asked={accessAsked} />
-            {/* What the org's platform provided: the single read's resources[], a team member's alone (#2432). */}
-            <Provided resources={project.resources} />
-            {/* What the app calls out to: a full read is a contributor's and up (design/PERMISSIONS.md, Outbound). */}
-            <Outbound id={id} envs={status.envs} level={admin ? "admin" : project.access.level === "owner" ? "owner" : "contributor"} shown={outbound && !allowHere}
-              owner={project.owners[0] !== undefined ? { name: actorName(project.owners[0]) } : project.owner_groups?.[0] !== undefined ? { group: project.owner_groups[0] } : undefined}
-              told={(read) => { const now = prodPending(read); setRefused((was) => (was.join(" ") === now.join(" ") ? was : now)); setEgress(read); }} />
-            {/* What Canyon adds under the app, as its known-vulnerable check reads it: a contributor's and up (design/PERMISSIONS.md). */}
-            <SystemLibraries id={id} envs={status.envs} />
-            {/* The app's secrets by name, and the form that sets one: a contributor's and up (design/specs/mcp.md §10.1). */}
-            <Secrets id={id} live={prod !== null} asked={secret ?? settingFor ?? undefined} saved={() => setSecretsSet((n) => n + 1)}
-              back={settingFor === null || preview === null ? undefined : { label: S.backToPromote.replace("<version>", () => version(preview.package, preview.label)), go: backToPromote }} />
-            <AppSections project={project} envs={status.envs} refreshed={() => void tick.current()} />
           </>
         )}
       </main>
@@ -933,20 +988,18 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret }: 
 
 // The ⋯ in the header: taking an environment offline is rare and risky, so it is not in the reading
 // flow (the redesign: "Take offline and Delete live in the ⋯ menu"). Each item asks before it acts.
-// Renaming and deleting are managing the app, its owners' and admins' (manage). Copy link is everyone's who opens the
-// page, made from the host's public URL once it is known (#193).
-function More({ id, name, preview, prod, manage, stop, live, done }: { id: string; name: string; preview: boolean; prod: boolean; manage: boolean; stop?: { word: string; act: (from: HTMLElement | null) => void }; live?: string; done: () => Promise<void> }) {
+// Renaming and deleting are the Settings tab's (big move B). Copy link is everyone's who opens the page, made from the
+// host's public URL once it is known (#193).
+function More({ id, name, preview, prod, stop, done }: { id: string; name: string; preview: boolean; prod: boolean; stop?: { word: string; act: (from: HTMLElement | null) => void }; done: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
-  const [env, setEnv] = useState<"preview" | "prod" | "rename" | "delete" | null>(null);
+  const [env, setEnv] = useState<"preview" | "prod" | null>(null);
   const [linked, setLinked] = useState<boolean | null>(null); // the link copied, or the browser refused
   const { publicURL } = useContext(RailContext);
   const link = typeof publicURL === "string" ? `${publicURL.replace(/\/+$/, "")}/#/apps/${encodeURIComponent(id)}` : null;
   const button = useRef<HTMLButtonElement>(null);
-  const renaming = useRef<HTMLDivElement>(null);
-  useInWindow(renaming, env === "rename");
   // An environment gone from under an open question takes the question with it.
-  if ((env === "preview" && !preview) || (env === "prod" && !prod) || ((env === "rename" || env === "delete") && !manage)) setEnv(null);
-  if (!preview && !prod && !manage && stop === undefined && link === null) return null;
+  if ((env === "preview" && !preview) || (env === "prod" && !prod)) setEnv(null);
+  if (!preview && !prod && stop === undefined && link === null) return null;
   const close = () => { setOpen(false); setEnv(null); button.current?.focus(); };
   // navigator.clipboard is absent outside a secure context, a plain-http host: that is a refusal too.
   const copyLink = (to: string) => { setOpen(false); Promise.resolve().then(() => navigator.clipboard.writeText(to)).then(() => setLinked(true), () => setLinked(false)); button.current?.focus(); };
@@ -961,26 +1014,16 @@ function More({ id, name, preview, prod, manage, stop, live, done }: { id: strin
       {open && (
         <div role="menu" className="absolute top-full right-0 z-10 mt-1.5 grid w-[220px] rounded-[10px] border border-border-strong bg-surface p-1.5 shadow-overlay">
           {link !== null && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => copyLink(link)}>{S.copyLink}</button>}
-          {link !== null && (preview || prod || stop !== undefined || manage) && <div role="separator" className="my-1 h-px bg-border" />}
+          {link !== null && (preview || prod || stop !== undefined) && <div role="separator" className="my-1 h-px bg-border" />}
           {preview &&<button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("preview"); setOpen(false); }}>Take preview offline</button>}
           {prod && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("prod"); setOpen(false); }}>Take production offline</button>}
           {stop !== undefined && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base text-critical hover:bg-surface-2" onClick={() => { setOpen(false); stop.act(button.current); }}>{`${stop.word}…`}</button>}
-          {(preview || prod || stop !== undefined) && manage && <div role="separator" className="my-1 h-px bg-border" />}
-          {manage && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("rename"); setOpen(false); }}>{RENAME.title}</button>}
-          {manage && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base text-critical hover:bg-surface-2" onClick={() => { setEnv("delete"); setOpen(false); }}>{TEARDOWN.deleteTitle}</button>}
         </div>
       )}
-      {/* Deleting is over the page, the page dimmed and the keyboard kept in it (#102) */}
-      {env === "delete" && <Modal label={TEARDOWN.deleteButton.replace("<app>", () => name)} close={close}><DeleteApp id={id} name={name} live={live} cancel={close} /></Modal>}
       {(env === "preview" || env === "prod") && (
         <Modal label={TEARDOWN.takeOffline.replace("<env>", env === "prod" ? "production" : "preview")} close={close}>
           <TakeOffline key={env} id={id} name={name} env={env} done={async () => { await done(); setEnv(null); }} cancel={close} />
         </Modal>
-      )}
-      {env === "rename" && (
-        <div ref={renaming} className="absolute top-full right-0 z-10 mt-1.5 w-[360px] overflow-y-auto rounded-[10px] border border-border-strong bg-surface p-3.5 shadow-overlay max-[520px]:w-[calc(100vw-2rem)]">
-          <RenameApp id={id} name={name} done={async () => { await done(); close(); }} cancel={close} />
-        </div>
       )}
     </div>
   );

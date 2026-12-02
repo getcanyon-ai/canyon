@@ -14,7 +14,7 @@ journey("approve a blocking finding with a reason", {
   steps: [
     {
       name: "open the blocked app",
-      do: async (page, { app }) => { await page.goto(`/#/apps/${app}`); },
+      do: async (page, { app }) => { await page.goto(`/#/apps/${app}/review`); }, // the findings are the Review tab's (big move B)
       see: async (page) => {
         await expect(page.getByRole("main")).toContainText("Blocked");
         await expect(page.getByRole("button", { name: "Approve with a reason", exact: true })).toBeVisible(); // on the finding's own card (#581)
@@ -30,7 +30,7 @@ journey("approve a blocking finding with a reason", {
         await page.getByRole("button", { name: "Approve", exact: true }).click();
       },
       see: async (page) => {
-        await expect(page.getByText(/approved by .* until/).first()).toBeVisible();
+        await expect(page.getByRole("region", { name: "Review" }).getByText(/approved by .* until/).first()).toBeVisible(); // the Review tab's card, never a hidden tab's row
         await expect(page.getByRole("status")).toContainText("Approved — 1 blocking finding, approved by");
       },
       changes: { approvals: { added: 1 }, audit_events: { added: 1, actions: [approve] } },
@@ -39,8 +39,8 @@ journey("approve a blocking finding with a reason", {
       name: "reload: the approval stays on the finding with its reason",
       do: async (page) => { await page.reload(); },
       see: async (page) => {
-        await expect(page.getByText(/approved by .* until/).first()).toBeVisible();
-        await expect(page.getByText("UX journey: the key is a test fixture").first()).toBeVisible();
+        await expect(page.getByRole("region", { name: "Review" }).getByText(/approved by .* until/).first()).toBeVisible(); // the Review tab's card, never a hidden tab's row
+        await expect(page.getByRole("region", { name: "Review" }).getByText("UX journey: the key is a test fixture").first()).toBeVisible();
       },
     },
   ],

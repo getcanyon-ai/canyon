@@ -30,12 +30,13 @@ describe("Finding", () => {
   it("folds a finding that doesn't block to one line, with a neutral severity and why it only warns", () => {
     const [high, , medium] = golden[1].results;
     const { container } = render(<RailContext.Provider value={{ org: null, viewer: null, admin: true }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
-    const fold = container.querySelector("details")!;
-    expect(fold.open).toBe(false);
-    expect(fold.querySelector("summary")!.textContent).toBe(`${S.warning}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
+    const fold = container.querySelector("[data-disclosure]")!;
+    expect(fold.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    expect(fold.querySelector("button")!.textContent).toBe(`${S.warning}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
     expect(screen.getByText("High").className).not.toMatch(/critical/);
+    fireEvent.click(fold.querySelector("button")!); // its body, the reason line among it, opens on a click
     expect(screen.getByRole("link", { name: "Rules" }).getAttribute("href")).toBe("#/guardrails/rules?rule=auth.unauthenticated-route");
-    expect(fold.querySelector("p")!.textContent).toBe("Warns only: set on Rules");
+    expect(fold.querySelector(":scope > div p")!.textContent).toBe("Warns only: set on Rules");
     cleanup();
     render(<RailContext.Provider value={{ org: null, viewer: null, admin: false }}><Finding finding={high} app="claims-portal" /></RailContext.Provider>);
     expect(screen.getByText("Warns only: set on Rules")).toBeDefined();
@@ -58,8 +59,8 @@ describe("Finding", () => {
   it("draws a title's backticked code as code", () => {
     const titled = { ...advisory, properties: { canyon: { ...advisory.properties.canyon, title: "Unpatched `path-to-regexp` ReDoS in __proto__ *paths*" } } };
     const { container } = render(<Finding finding={titled} app="claims-portal" />);
-    expect(container.querySelector("summary code")!.textContent).toBe("path-to-regexp");
-    expect(container.querySelector("summary")!.textContent).toContain("Unpatched path-to-regexp ReDoS in __proto__ *paths*");
+    expect(container.querySelector("[data-disclosure] > button code")!.textContent).toBe("path-to-regexp");
+    expect(container.querySelector("[data-disclosure] > button")!.textContent).toContain("Unpatched path-to-regexp ReDoS in __proto__ *paths*");
   });
 
   // Approving a secret's finding lets the version run with the key in its code: said above its Approve, never on another (#102).
@@ -143,7 +144,7 @@ describe("Finding", () => {
     expect(screen.queryByText("High")).toBeNull();
     expect(container.querySelector("pre")).toBeNull();
     expect(screen.getByText("trivy did not finish in time.")).toBeDefined();
-    expect(screen.getByText("Details").closest("details")?.textContent).toContain("Gemfile · tree sha256:f832eb");
+    expect(screen.getByText("Details").closest("[data-disclosure]")?.textContent).toContain("Gemfile · tree sha256:f832eb");
     expect(screen.getByRole("button", { name: "Approve with a reason" })).toBeDefined();
   });
 
@@ -221,6 +222,7 @@ stop and show the user the remaining findings. Do not keep looping.
     const writeText = vi.fn(async () => {});
     clipboard(writeText);
     render(<Finding finding={advisory} app="claims-portal" />);
+    fireEvent.click(screen.getByRole("button", { expanded: false })); // it doesn't block: open its fold first
     copy();
     await screen.findByRole("status");
     expect(writeText).toHaveBeenCalledWith(

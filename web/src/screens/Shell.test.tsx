@@ -164,6 +164,32 @@ describe("the shell", () => {
     }
   });
 
+  // Each tab is its own address (big move B): going from one to another is a hashchange the page follows without being
+  // drawn anew, so nothing is read again for it.
+  it("follows #/apps/<id>/<tab> to another tab without drawing the page anew", async () => {
+    window.location.hash = "#/apps/claims-portal";
+    const project = {
+      id: "claims-portal", name: "claims-portal", owners: [],
+      access: { level: "owner", everyone: false, people: 0, groups: 0, requests: 0 },
+      gate_state: "clean", envs: {}, latest: { package: "pkg_1", stage: "created", since: new Date().toISOString() },
+    };
+    const status = { project: project.id, envs: {}, last_run: null, receipt: { org: "Meridian", blocked_by: [], rules: [] }, earlier: [] };
+    const sent: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      sent.push(url);
+      if (url === "/api/v1/projects/claims-portal") return Promise.resolve(answer(200, { project }));
+      if (url === "/api/v1/projects/claims-portal/status") return Promise.resolve(answer(200, status));
+      return Promise.resolve(answer(404, null));
+    }));
+    render(<Shell />);
+    await screen.findByRole("heading", { level: 1, name: "claims-portal" });
+    const reads = sent.filter((url) => url === "/api/v1/projects/claims-portal").length;
+    window.location.hash = "#/apps/claims-portal/history";
+    await waitFor(() => expect(screen.getByRole("tab", { name: "History" }).getAttribute("aria-selected")).toBe("true"));
+    expect(sent.filter((url) => url === "/api/v1/projects/claims-portal").length).toBe(reads);
+    window.location.hash = "";
+  });
+
   // A failed /auth/config read must never be read as "oidc" — that guess asks, and 404s, on a host
   // with no sign-in: `auth` stays null, so the app page's Access card asks nothing, exactly as it
   // would while the read is merely still in flight (canyonv2-028b).

@@ -604,10 +604,13 @@ export interface LicenceState {
   customer?: string; seats?: number; issued?: string; expires?: string; grace_until?: string; features?: string[]; problem?: "unreadable" | "unsigned";
 }
 export const getLicence = () => call<LicenceState>("GET", "/licence");
-// Each person's checklist (contracts/schema/getting-started.schema.json, read; contracts/routes.md, Getting started): the
-// shape alone until its route is served.
+// Each person's checklist (contracts/schema/getting-started.schema.json, read; contracts/routes.md, Getting started; big
+// move C): the reader's steps in order, each done by what the server holds, and whether they dismissed it. dismissed is
+// anyone's for themselves; rules_checked an admin's for the org.
 export type StartStep = "add_team" | "front_door" | "ai_review" | "connect_agent" | "first_app" | "rules" | "notifications" | "github" | "responders" | "cli" | "agents" | "deploy" | "production" | "share";
 export interface GettingStarted { steps: { id: StartStep; done: boolean }[]; dismissed: boolean }
+export const getGettingStarted = () => call<GettingStarted>("GET", "/getting-started");
+export const putGettingStarted = (edit: { dismissed?: boolean; rules_checked?: boolean }) => call<GettingStarted>("PUT", "/getting-started", edit);
 export const putLicence = (licence: string) => call<LicenceState>("PUT", "/licence", { licence });
 export const putFrontDoor = (body: FrontDoorEdit) => call<FrontDoorRead>("PUT", "/front-door", body);
 // The conversation goes back whole every turn: the server stores none of it. Never streamed, and

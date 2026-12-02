@@ -665,6 +665,7 @@ func serve(ctx context.Context, ln net.Listener, logOut io.Writer, a *app) error
 	routesDBRelay(api, a)
 	routesTelemetry(api, a)
 	routesLicence(api, a)
+	routesGettingStarted(api, a)
 	if a.model != nil { // unrouted without one, so the catch-all answers the contract's 404 and the screen is told setup_available: false
 		routesSetup(api, a)
 	}

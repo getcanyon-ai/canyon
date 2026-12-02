@@ -15,13 +15,14 @@ import { Icon, Mark, Wordmark } from "./Icon";
 // (design/specs/screens.md, A4b): the shell answers false until it knows, so a member is never offered
 // it; the default is only a tree rendered without the shell's.
 // publicURL is the host's (/auth/config's public), unknown until read: an app's link is made from it, never the page's address.
-// start is whether the rail offers Get started (big move C): declared, not yet read.
+// start is whether the rail offers Get started: the reader's checklist incomplete and not dismissed (big move C).
 export const RailContext = createContext<{ org: string | null; viewer: Viewer | null; admin: boolean; needs?: number | "?" | "unread"; publicURL?: string | null; start?: boolean }>({ org: null, viewer: null, admin: true });
 
 // Canyon's source: the AGPL-3.0's offer to the people who use it over a network (LICENSE, section 13), on every host.
 export const SOURCE = "https://github.com/getcanyon-ai/canyon";
 
 const VIEWS = [
+  ["start", "Get started"], // while the reader's checklist is incomplete and not dismissed (big move C)
   ["fleet", "Fleet"],
   ["guardrails", "Guardrails"],
   ["audit", "Audit"],
@@ -32,7 +33,7 @@ const VIEWS = [
 
 // Under 860px the rail is a bar across the top, and the views and the foot fold behind a menu button.
 export function Rail({ current }: { current: (typeof VIEWS)[number][0] }) {
-  const { org, viewer, admin, needs = 0 } = useContext(RailContext);
+  const { org, viewer, admin, needs = 0, start = false } = useContext(RailContext);
   const [open, setOpen] = useState(false);
   const [unsigned, setUnsigned] = useState(false); // a sign-out the server could not make (#153)
   return (
@@ -52,7 +53,7 @@ export function Rail({ current }: { current: (typeof VIEWS)[number][0] }) {
           </div>
         )}
         <div className="grid gap-0.5">
-          {VIEWS.filter(([view]) => admin || view !== "guardrails").map(([view, label]) => (
+          {VIEWS.filter(([view]) => (admin || view !== "guardrails") && (start || view !== "start")).map(([view, label]) => (
             <a
               key={view}
               href={`#/${view}`}

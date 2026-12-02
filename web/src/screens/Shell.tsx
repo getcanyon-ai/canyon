@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getAuthConfig, getFleet, getPreferences, UNAUTHENTICATED, type Preferences, type Viewer } from "../api";
+import { getAuthConfig, getFleet, getGettingStarted, getPreferences, UNAUTHENTICATED, type Preferences, type Viewer } from "../api";
 import { S } from "../strings";
 import { RailContext } from "../ui/Rail";
 import { discarded, DiscardQuestion, guardUnload, unsaved } from "../ui/Unsaved";
@@ -7,6 +7,7 @@ import { App } from "./App";
 import { Approve } from "./Approve";
 import { AuditTrail } from "./AuditTrail";
 import { Connect } from "./ConnectAgents";
+import { GetStarted, incomplete, STARTED } from "./GetStarted";
 import { Consent } from "./Consent";
 import { Device } from "./Device";
 import { Fleet } from "./Fleet";
@@ -44,7 +45,7 @@ function Dashboard({ hash, answered }: { hash: string; answered: () => void }) {
   // The reader's role as the setup gate's preferences read names it, which answers before the fleet's: the rail offers an
   // admin Guardrails on its first paint (the v0.11.0 role walk). The fleet's viewer, once read, is the one that counts.
   const [role, setRole] = useState<string | null>(null);
-  const fleet = !["#/apps/", "#/guardrails", "#/audit", "#/connect", "#/settings", "#/device", "#/approve", "#/oauth", "#/no-access/"].some((screen) => hash.startsWith(screen));
+  const fleet = !["#/apps/", "#/guardrails", "#/audit", "#/connect", "#/start", "#/settings", "#/device", "#/approve", "#/oauth", "#/no-access/"].some((screen) => hash.startsWith(screen));
   const away = useRef(false);
   // The name is read again on each return to the fleet: a rename under Guardrails is the heading on
   // the way back. The first read is the setup gate's, below.
@@ -97,6 +98,17 @@ function Dashboard({ hash, answered }: { hash: string; answered: () => void }) {
     read();
     return () => { live = false; clearTimeout(timer); };
   }, [setup, railed, auth]);
+  // Whether the rail offers Get started (big move C): the reader's checklist incomplete and not dismissed, read on each
+  // page shown and again when the page changes it. Never offered while unread or when the read fails.
+  const [start, setStart] = useState(false);
+  useEffect(() => {
+    if (setup !== null || !railed) return;
+    let live = true;
+    const read = () => { getGettingStarted().then((got) => { if (live) setStart(incomplete(got) && !got.dismissed); }, () => { if (live) setStart(false); }); };
+    read();
+    window.addEventListener(STARTED, read);
+    return () => { live = false; window.removeEventListener(STARTED, read); };
+  }, [setup, railed, hash]);
   useEffect(() => {
     const name = org ?? "Canyon";
     document.title = needs !== 0 ? S.needsTab.replace("<n>", needs === "unread" ? "?" : String(needs)).replace("<org>", name) : org === null ? "Canyon" : `${name} · Canyon`;
@@ -105,7 +117,7 @@ function Dashboard({ hash, answered }: { hash: string; answered: () => void }) {
   // Finishing writes the row, so the host has left the setup state and the fleet is served.
   if (setup !== null) return <Onboarding record={setup} done={() => setSetup(null)} />;
   // Guardrails is offered once the reader is known to be an admin: everyone is, on a host with sign-in off.
-  return <RailContext value={{ org, viewer, admin: auth === "off" || (viewer?.role ?? role) === "admin", needs, publicURL }}><Screen hash={hash} org={org} auth={auth} /></RailContext>;
+  return <RailContext value={{ org, viewer, admin: auth === "off" || (viewer?.role ?? role) === "admin", needs, publicURL, start }}><Screen hash={hash} org={org} auth={auth} /></RailContext>;
 }
 
 function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "oidc" | "off" | null }) {
@@ -123,6 +135,7 @@ function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "
   if (hash.startsWith("#/audit")) return <AuditTrail key={hash} query={hashQuery()} />;
   if (hash.startsWith("#/settings")) return <Settings />;
   if (hash.startsWith("#/connect")) return <Connect auth={auth} />;
+  if (hash.startsWith("#/start")) return <GetStarted />;
   if (hash.startsWith("#/no-access/")) {
     const id = hash.slice("#/no-access/".length);
     if (id !== "") return <NoAccess key={hash} id={id} auth={auth} />;

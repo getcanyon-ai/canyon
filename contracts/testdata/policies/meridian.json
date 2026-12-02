@@ -1,12 +1,12 @@
 {
   "policies": {
     "policies": [
-      { "id": "secrets.client-bundle",      "name": "No secrets in the code",        "state": "blocking" },
-      { "id": "sql.string-concat",          "name": "No hand-built SQL from user input", "state": "blocking" },
+      { "id": "secrets.client-bundle",      "name": "No secrets in the code", "risk": "secrets", "sources": ["gitleaks"],        "state": "blocking" },
+      { "id": "sql.string-concat",          "name": "No hand-built SQL from user input", "risk": "sql", "sources": ["opengrep"], "state": "blocking" },
       { "id": "prod.clean-gate",            "name": "Production needs a passing review", "state": "blocking" },
       { "id": "prod.human-approval",        "name": "A person promotes",                 "state": "blocking" },
-      { "id": "auth.unauthenticated-route", "name": "Every route needs sign-in",         "state": "advisory" },
-      { "id": "deps.known-vuln",            "name": "No known-vulnerable dependencies",  "state": "advisory", "grace_days": 14,
+      { "id": "auth.unauthenticated-route", "name": "Every route needs sign-in", "sources": ["ai"],         "state": "advisory" },
+      { "id": "deps.known-vuln",            "name": "No known-vulnerable dependencies", "sources": ["trivy"],  "state": "advisory", "grace_days": 14,
         "scheduled": { "state": "blocking", "effective_at": "2026-10-07T08:30:00Z" },
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-09-23T08:30:00Z" },
@@ -14,17 +14,17 @@
       { "id": "owner.required",             "name": "Every app has an owner",            "state": "blocking", "grace_days": 0,
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-09-22T09:14:03Z" },
-      { "id": "perf.unbounded-refetch",     "name": "No unbounded refetch on user input","state": "advisory" },
+      { "id": "perf.unbounded-refetch",     "name": "No unbounded refetch on user input", "sources": ["ai"],"state": "advisory" },
       { "id": "design.org-system",          "name": "Apps use the org's design system",  "state": "advisory" },
-      { "id": "code.injection", "name": "No user input reaching commands, files, pages or URLs", "state": "advisory" },
-      { "id": "iac.misconfig", "name": "Infrastructure config passes its benchmark checks", "state": "advisory" },
-      { "id": "ai.sql-string-concat", "name": "No hand-built SQL from user input (AI review)", "state": "advisory" },
-      { "id": "ai.code-injection", "name": "No user input reaching commands, files, pages or URLs (AI review)", "state": "advisory" },
-      { "id": "sarif.checkov", "name": "Checkov's findings", "state": "advisory", "run": true },
-      { "id": "sarif.eslint", "name": "ESLint's findings", "state": "advisory", "run": true },
-      { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "state": "advisory" },
-      { "id": "sarif.opengrep", "name": "Opengrep's findings", "state": "advisory", "run": true },
-      { "id": "sarif.trivy", "name": "Trivy's findings", "state": "advisory", "run": true },
+      { "id": "code.injection", "name": "No user input reaching commands, files, pages or URLs", "risk": "injection", "sources": ["opengrep", "eslint"], "state": "advisory" },
+      { "id": "iac.misconfig", "name": "Infrastructure config passes its benchmark checks", "risk": "iac", "sources": ["checkov", "trivy"], "state": "advisory" },
+      { "id": "ai.sql-string-concat", "name": "No hand-built SQL from user input (AI review)", "risk": "sql", "sources": ["ai"], "state": "advisory" },
+      { "id": "ai.code-injection", "name": "No user input reaching commands, files, pages or URLs (AI review)", "risk": "injection", "sources": ["ai"], "state": "advisory" },
+      { "id": "sarif.checkov", "name": "Checkov's findings", "risk": "iac", "sources": ["checkov"], "state": "advisory", "run": true },
+      { "id": "sarif.eslint", "name": "ESLint's findings", "sources": ["eslint"], "state": "advisory", "run": true },
+      { "id": "sarif.gitleaks", "name": "Gitleaks' findings", "risk": "secrets", "sources": ["gitleaks"], "state": "advisory" },
+      { "id": "sarif.opengrep", "name": "Opengrep's findings", "sources": ["opengrep"], "state": "advisory", "run": true },
+      { "id": "sarif.trivy", "name": "Trivy's findings", "sources": ["trivy"], "state": "advisory", "run": true },
       { "id": "stack.runtime-supported", "name": "No runtime past its support date", "state": "advisory" },
       { "id": "platform.known-vuln", "name": "No known-vulnerable system libraries or build tools", "state": "off" },
       { "id": "prod.egress-allowed", "name": "Production allows everything preview connects to", "state": "off" }
@@ -39,7 +39,7 @@
     "rule": "auth.unauthenticated-route",
     "request": { "state": "blocking" },
     "response": {
-      "policy": { "id": "auth.unauthenticated-route", "name": "Every route needs sign-in", "state": "blocking", "grace_days": 0,
+      "policy": { "id": "auth.unauthenticated-route", "name": "Every route needs sign-in", "sources": ["ai"], "state": "blocking", "grace_days": 0,
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-09-23T09:02:41Z" },
       "would_block": [ { "project": "claims-portal", "findings": 2 }, { "project": "quote-engine", "findings": 1 } ]
@@ -50,7 +50,7 @@
     "rule": "sarif.trivy",
     "request": { "state": "blocking", "run": true, "settings": { "scanners": ["vuln", "secret"] } },
     "response": {
-      "policy": { "id": "sarif.trivy", "name": "Trivy's findings", "state": "blocking", "grace_days": 0,
+      "policy": { "id": "sarif.trivy", "name": "Trivy's findings", "sources": ["trivy"], "state": "blocking", "grace_days": 0,
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-09-25T08:00:00Z", "run": true, "settings": { "scanners": ["vuln", "secret"] } },
       "would_block": []
@@ -64,7 +64,7 @@
     "rule": "deps.known-vuln",
     "request": { "production": "blocking" },
     "response": {
-      "policy": { "id": "deps.known-vuln", "name": "No known-vulnerable dependencies", "state": "advisory", "production": "blocking", "grace_days": 0,
+      "policy": { "id": "deps.known-vuln", "name": "No known-vulnerable dependencies", "sources": ["trivy"], "state": "advisory", "production": "blocking", "grace_days": 0,
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-10-02T09:00:00Z" },
       "would_block": [ { "project": "quote-engine", "findings": 1 } ]
@@ -75,7 +75,7 @@
     "rule": "deps.known-vuln",
     "request": { "production": "blocking", "grace_days": 14 },
     "response": {
-      "policy": { "id": "deps.known-vuln", "name": "No known-vulnerable dependencies", "state": "advisory", "grace_days": 14,
+      "policy": { "id": "deps.known-vuln", "name": "No known-vulnerable dependencies", "sources": ["trivy"], "state": "advisory", "grace_days": 14,
         "scheduled_production": { "state": "blocking", "effective_at": "2026-10-16T09:00:00Z" },
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-10-02T09:00:00Z" },
@@ -97,7 +97,7 @@
     "rule": "auth.unauthenticated-route",
     "request": { "production": "blocking" },
     "response": {
-      "policy": { "id": "auth.unauthenticated-route", "name": "Every route needs sign-in", "state": "advisory",
+      "policy": { "id": "auth.unauthenticated-route", "name": "Every route needs sign-in", "sources": ["ai"], "state": "advisory",
         "additions": [ { "project": "claims-portal", "production": "blocking",
           "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
           "set_at": "2026-10-02T09:10:00Z" } ] },

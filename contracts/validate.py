@@ -2494,6 +2494,15 @@ def seam3_policies(snap):
         mutate(probe)
         if not unchecked_problems(probe):
             errors.append(f"selftest: the preview with {name} was not refused")
+    # risk and sources are display only (routes.md, the policies row; 2026-12-02): a risk is shared, so each named appears
+    # on two rows or more, and a sarif.<tool> rule reads its own tool alone.
+    rows = doc["policies"]["policies"]
+    named = [p["risk"] for p in rows if "risk" in p]
+    if any(named.count(risk) < 2 for risk in named):
+        errors.append("policies: a risk is one that two rules or more share")
+    for p in rows:
+        if p["id"].startswith("sarif.") and p.get("sources") != [p["id"].split(".", 1)[1]]:
+            errors.append(f"policies: {p['id']} reads its own tool alone, got {p.get('sources')}")
     states = load(CONTRACTS / "schema" / "snapshot.schema.json")["properties"]["rules"]["items"]["properties"]["state"]["enum"]
     if sorted(states) != sorted(load(schema)["definitions"]["state"]["enum"]):
         errors.append(f"policies: the schema's states are not the snapshot's {sorted(states)}; one vocabulary")

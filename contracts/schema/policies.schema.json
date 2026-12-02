@@ -234,6 +234,8 @@
         },
         "set_by": { "$ref": "#/definitions/actor" },
         "set_at": { "$ref": "#/definitions/ts" },
+        "risk": { "description": "Display only (routes.md, the policies row; added 2026-12-02): the risk this rule shares with another, which Guardrails › Rules draws as one row. Not in the snapshot.", "enum": ["secrets", "sql", "injection", "iac"] },
+        "sources": { "description": "Display only: the tools whose results the rule reads, in the policy table's order, ai for a shipped rule the AI review decides, a sarif rule's own tool. Not in the snapshot.", "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" } },
         "run": { "const": true },
         "settings": { "type": "object", "minProperties": 1 }
       },

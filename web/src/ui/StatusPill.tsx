@@ -50,12 +50,16 @@ export function statusLabel({ status, needs = [], stage }: StatusOf): string {
 // Red, the states the people using the app hit or a version stuck: the line under the name is grey beside it (red once).
 export const statusRed = (status: AppStatus) => (LOOK[status.state] ?? UNKNOWN).tone === "critical";
 
-export function StatusPill({ label, ...of }: StatusOf & { label?: string }) {
-  const look = LOOK[of.status.state] ?? UNKNOWN;
+// The pill's look on its own, for a word that is no app's status: a finding's Warning (the second pass, 2026-12-02).
+export function Pill({ icon, tone, children }: Look & { children: string }) {
   return (
-    <span className={`inline-flex h-6 items-center gap-1.5 rounded-full border pr-2.5 pl-2 text-sm font-medium whitespace-nowrap ${INK[look.tone]}`}>
-      <Icon name={look.icon} size={14} />
-      {label ?? statusLabel(of)}
+    <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border pr-2.5 pl-2 text-sm font-medium whitespace-nowrap ${INK[tone]}`}>
+      <Icon name={icon} size={14} />
+      {children}
     </span>
   );
+}
+
+export function StatusPill({ label, ...of }: StatusOf & { label?: string }) {
+  return <Pill {...(LOOK[of.status.state] ?? UNKNOWN)}>{label ?? statusLabel(of)}</Pill>;
 }

@@ -35,15 +35,13 @@ const sharedWith = (access: TeamAccess, org: string) => {
 };
 // The shared line, as the card's summary and the page's head say it.
 export const sharedLine = (access: TeamAccess, org: string) => { const words = sharedWith(access, org); return words === "" ? S.private : `Shared with ${words}.`; };
-// A reader asking for the card from the page's head (asked: when, and whether to share): it opens, comes into view, and
-// to whoever manages it, puts the keyboard in Share with.
+// A reader asking for the card from the page's head (asked: when, and whether to share): it comes into view, and to
+// whoever manages it, puts the keyboard in Share with.
 export type Asked = { at: number; share: boolean } | null;
 const useAsked = (asked: Asked, box?: React.RefObject<HTMLInputElement | null>) => {
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
     if (asked === null || section.current === null) return;
-    const details = section.current.querySelector("details");
-    if (details !== null) details.open = true;
     section.current.scrollIntoView?.({ block: "start" });
     if (asked.share) box?.current?.focus();
   }, [asked, box]);
@@ -75,10 +73,8 @@ export function Access({ id, access, owners, groups, org, auth, asked = null }: 
   const line = owner !== undefined ? S.sharedAsk.replace("<owner>", () => owner) : group !== undefined ? S.sharedAskGroup.replace("<group>", () => group) : S.sharedAskNoOwner;
   return (
     <section ref={section} aria-label="Access">
-      <details>
-        <summary className="cursor-pointer"><h2 className={`${H2} inline`}>Who can open it</h2></summary>
-        <p className={LINE}>{line.replace("…", () => sharedWith(access, org))}</p>
-      </details>
+      <h2 className={H2}>Who can open it</h2>
+      <p className={LINE}>{line.replace("…", () => sharedWith(access, org))}</p>
     </section>
   );
 }
@@ -106,10 +102,6 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
   // What the card's last act did: a share's "Saved.", or an answered request's line with Undo beside it (D16, D15).
   const [did, setDid] = useState<{ line: string; undo?: () => Promise<unknown> } | "saved" | null>(null);
   const [undoing, setUndoing] = useState(false);
-  // Open while access requests wait; once open, only the person closes it, so an answered last request leaves it open.
-  const waiting = (access.requests ?? 0) > 0;
-  const [open, setOpen] = useState(waiting);
-  useEffect(() => { if (waiting) setOpen(true); }, [waiting]);
   useUnsaved(who.trim() !== ""); // someone typed to share with and not shared: leaving asks first (D16)
   // The page's poll carries the counts; when one moves, a grant or a request changed elsewhere.
   const moved = `${access.everyone} ${access.people} ${access.groups} ${access.requests}`;
@@ -198,10 +190,8 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
       danger: RANK[asking.level] < RANK[asking.row.level], go: () => change(() => share(id, asking.row.kind, asking.row.grantee, { level: asking.level!, roles: asking.row.roles })) };
   return (
     <section ref={section} aria-label="Access">
-      {/* Closed until asked for, its line on the summary; opened while access requests wait on its owners, and never
-          closed under the person once they're answered (#300): only the person closes it. */}
-      <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer"><h2 className={`${H2} inline`}>Who can open it<span className="ml-2 text-md font-regular text-text-faint">{words === "" ? S.private : `Shared with ${words}.`}</span></h2></summary>
+      {/* Open on its own tab (the second pass, 2026-12-02): the tab is the fold. */}
+      <h2 className={H2}>Who can open it<span className="ml-2 text-md font-regular text-text-faint">{words === "" ? S.private : `Shared with ${words}.`}</span></h2>
       {failure !== null && <p className="mt-2 text-base text-critical">{failure}</p>}
       {read !== null && (
         <>
@@ -298,7 +288,6 @@ function Manage({ id, access, org, asked }: { id: string; access: TeamAccess; or
           )}
         </>
       )}
-      </details>
     </section>
   );
 }

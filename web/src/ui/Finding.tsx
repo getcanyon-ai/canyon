@@ -5,7 +5,9 @@ import { actorName } from "./Actor";
 import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { Disclosure } from "./Disclosure";
+import { Icon } from "./Icon";
 import { Titled } from "./Markdown";
+import { Pill } from "./StatusPill";
 import { shortDate } from "./Verdict";
 
 // A producer in the words a person reads, the CLI's words (cli.md §3.1: plain names): the reviewer
@@ -161,20 +163,41 @@ export const AFTER = "Then run: canyon check\n" +
 
 // Why a finding doesn't block, in the words of the rule that decides it (#366; gate/finding's Blocks): only a High or
 // Critical finding of a blocking rule blocks, and never one of checkov's Dockerfile checks, since Canyon builds from none.
-// So a Medium or Low one never blocks, and a High or Critical one that doesn't is its rule's choice, set on Rules, linked
-// for every member, who reads Guardrails (#396).
+// So a Medium or Low one never blocks, and a High or Critical one that doesn't is its rule's choice: the org set the rule to
+// Warn, the rule named and linked to its row on Rules for every member, who reads Guardrails (#396; the second pass).
 const DOCKERFILE = ["iac.misconfig.checkov.CKV_DOCKER_", "iac.misconfig.checkov.CKV2_DOCKER_"];
-export function WarnsOnly({ ruleId, policy, severity }: { ruleId: string; policy: string; severity: string }) {
+export function WarnsOnly({ ruleId, policy, name, severity }: { ruleId: string; policy: string; name?: string; severity: string }) {
+  const link = (words: string) => <a className="text-link no-underline hover:underline" href={`#/guardrails/rules?rule=${encodeURIComponent(policy)}`}>{words}</a>;
+  const [before, after] = name === undefined ? S.warnsSetThis.split("this rule") : S.warnsSet.split("<rule>");
   const why = severity !== "high" && severity !== "critical" ? <>{S.warnsLow}</>
     : DOCKERFILE.some((prefix) => ruleId.startsWith(prefix)) ? <>{S.warnsDockerfile}</>
-    : <>{S.warnsRule}<a className="text-link no-underline hover:underline" href={`#/guardrails/rules?rule=${encodeURIComponent(policy)}`}>{S.warnsRuleLink}</a></>;
-  return <p className="mt-1.5 text-md text-text-dim">{why}</p>;
+    : <>{before}{link(name ?? "this rule")}{after}</>;
+  return <p className="mt-1 pl-5 text-md text-text-dim">{why}</p>;
 }
 
-// A card that doesn't block folds to its head, one line, and opens on a click (#366); one that blocks stays open.
-export function Folded({ quiet, head, children }: { quiet: boolean; head: ReactNode; children: ReactNode }) {
+// A finding's severity on a folded card: bars and the word, quiet, since a warning's severity decides nothing (the second pass).
+export function Severity({ of }: { of: string }) {
+  return <span className="inline-flex shrink-0 items-center gap-1 text-md text-text-dim">{(["critical", "high", "medium", "low"] as const).includes(of as "low") && <Icon name={of as "low"} size={14} />}{capital(of)}</span>;
+}
+
+// A folded card's head (the second pass, 2026-12-02): Warning as an amber pill, the severity quiet, then the title on one
+// line, cut short with the whole of it on hover, and where it is.
+export function QuietHead({ severity, title, where: at }: { severity: string; title: ReactNode; where: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2">
+      <Pill icon="alert" tone="amber">{S.warning}</Pill>
+      <Severity of={severity} />
+      <span className="min-w-0 flex-1 truncate text-base font-semibold">{title}</span>
+      <span className="max-w-[30%] shrink-0 truncate font-mono text-sm text-text-faint" title={at}>{at}</span>
+    </div>
+  );
+}
+
+// A card that doesn't block folds to its head, one line, its reason under it, and opens on a click (#366); one that blocks
+// stays open.
+export function Folded({ quiet, head, reason, children }: { quiet: boolean; head: ReactNode; reason?: ReactNode; children: ReactNode }) {
   if (!quiet) return <>{head}{children}</>;
-  return <Disclosure summary={head}>{children}</Disclosure>;
+  return <Disclosure summary={head} lead={reason}>{children}</Disclosure>;
 }
 
 // The rule a finding is judged by, as Rules names it: a tool's result its policy, an imported one sarif.<tool>.
@@ -217,22 +240,20 @@ export function Finding({ finding, also = [], app, approve, atProduction = false
   const unread = finding.ruleId === "gate.unreadable";
   // What doesn't block, nobody approved and stops nothing: folded to its head, its severity neutral, and why it warns (#366).
   const quiet = approval === undefined && !unread && !blocks && !atProduction;
-  const head = (
+  const head = quiet ? <QuietHead severity={severity} title={<span title={heading}>{secret ? heading : <Titled text={heading} />}</span>} where={`${artifactLocation.uri}:${region.startLine}`} /> : (
     <div className="flex flex-wrap items-baseline gap-2">
       {approval !== undefined
         ? <Chip tone="approved">{`approved by ${actorName(approval.approved_by)} until ${shortDate(approval.expires_at)}`}</Chip>
         : unread ? <Chip tone="blocks">couldn't finish</Chip>
         : blocks ? <Chip tone="blocks">blocks</Chip> : atProduction ? <Chip tone="blocks">{S.blocksLive}</Chip> : <Chip tone="advisory">{S.warning}</Chip>}
-      {!unread && <Chip tone={quiet ? "advisory" : severity}>{capital(severity)}</Chip>}
+      {!unread && <Chip tone={severity}>{capital(severity)}</Chip>}
       {carried_from !== undefined && <Chip tone="advisory">{CARRIED}</Chip>}
       <span className="text-lg font-semibold wrap-anywhere">{secret ? heading : <Titled text={heading} />}</span>
-      {quiet && <span className="font-mono text-sm wrap-anywhere text-text-faint">{`${artifactLocation.uri}:${region.startLine}`}</span>}
     </div>
   );
   return (
     <article aria-label={heading} className={`mt-2.5 min-w-0 rounded-xl border border-border bg-surface px-3.5 py-3 ${unread ? "border-l-[3px] border-l-critical" : ""}`}>
-      <Folded quiet={quiet} head={head}>
-      {quiet && <WarnsOnly ruleId={finding.ruleId} policy={policyOf(finding)} severity={severity} />}
+      <Folded quiet={quiet} head={head} reason={<WarnsOnly ruleId={finding.ruleId} policy={policyOf(finding)} name={finding.properties.canyon.policy_name} severity={severity} />}>
       {/* the short chip, the sentence under it: a chip that can't wrap stretched a phone's page (#102) */}
       {approval === undefined && !unread && !blocks && atProduction && <p className="mt-1.5 text-md text-text-dim">{S.blocksAtProduction}</p>}
       {approval !== undefined && <p className="mt-1.5 text-base text-text-dim">{approval.reason}</p>}

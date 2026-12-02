@@ -5,6 +5,17 @@ import { checkIn, down, exited, lastExited, notRunning, pendingLine, PullLink, r
 import { Icon } from "./Icon";
 import { Patched, PatchLine } from "./Patched";
 
+// One environment in a few words, as its card's state line says it: the strip that stands for the header on every tab
+// but Overview reads it (the second pass, 2026-12-02).
+export function envNow(env: Env | Waiting | ViewerEnv | undefined, blank = "Nothing running"): string {
+  if (env === undefined) return blank;
+  if ("pending" in env && waiting(env as Env)) return "Waiting on your platform";
+  const at = env as ViewerEnv;
+  const full = "package" in env ? (env as Env) : null;
+  const shown = full === null ? null : full.pull_request ? pullRequestName(full.pull_request) : version(full.package, full.label);
+  return [notRunning(at) ?? (at.state === "running" ? "Running" : "Deployed"), shown].filter(Boolean).join(" ");
+}
+
 // What one environment runs right now, at a glance (the app-page redesign, block 2): its state, the
 // version, where it answers, who put it there and when. An empty one is dashed and says so; a stopped
 // one is red and says why. Only a running app, or one Canyon couldn't check, has an Open link.

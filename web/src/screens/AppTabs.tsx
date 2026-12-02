@@ -81,13 +81,24 @@ export function ReviewSummary({ id, pinned, titled, lines, verdict }: { id: stri
 
 // The app's newest five rows on its trail, with who and when (big move B), Canyon's own patches, reverts and promotions of
 // its patch among them, each led by Canyon's mark and name: its contributors' and up, as the trail answers
-// them (contracts/routes.md, the audit read); a reader it refuses, or an app with none, gets nothing here.
+// them (contracts/routes.md, the audit read); a reader it refuses, or an app with none, gets nothing here. The same row
+// back to back, the same actor saying the same sentence, is one row, the newest, with how many (the second pass): twenty
+// read, so five stand after folding.
+const READ = 20;
+const SHOWN = 5;
+type Repeated = { event: AuditEvent; times: number };
+export const foldRepeats = (events: AuditEvent[]) => events.reduce<Repeated[]>((rows, event) => {
+  const last = rows.at(-1);
+  if (last !== undefined && last.event.actor.kind === event.actor.kind && last.event.actor.subject === event.actor.subject && sentence(last.event) === sentence(event)) last.times += 1;
+  else rows.push({ event, times: 1 });
+  return rows;
+}, []);
 export function RecentActivity({ id, after }: { id: string; after: string }) {
   const [rows, setRows] = useState<{ key: string; events: AuditEvent[] } | null>(null);
   const key = `${id} ${after}`;
   useEffect(() => {
     let live = true;
-    listAudit(`project=${encodeURIComponent(id)}&limit=5`).then(
+    listAudit(`project=${encodeURIComponent(id)}&limit=${READ}`).then(
       (page) => { if (live) setRows({ key, events: Array.isArray(page?.events) ? page.events : [] }); },
       () => { if (live) setRows({ key, events: [] }); }); // an answer it can't read draws nothing
     return () => { live = false; };
@@ -97,11 +108,11 @@ export function RecentActivity({ id, after }: { id: string; after: string }) {
     <section aria-label={S.recentActivity} className="grid gap-1.5">
       <h2 className="text-lg font-semibold">{S.recentActivity}</h2>
       <ul className="grid gap-1 text-md">
-        {rows.events.map((event) => (
+        {foldRepeats(rows.events).slice(0, SHOWN).map(({ event, times }) => (
           <li key={event.id} className="flex flex-wrap items-baseline gap-x-1.5 text-text-dim">
             {/* Canyon's own work leads with its mark and its name (what Canyon did, folded in here) */}
             {event.actor.kind === "canyon" ? <span className="inline-flex items-center gap-1 self-center font-medium text-text"><Mark size={16} />Canyon</span> : <Actor actor={event.actor} />}
-            {" "}<span>{sentence(event)}</span>{" "}<span>·</span>{" "}<Age at={event.ts} long />
+            {" "}<span>{sentence(event)}{times > 1 && <span className="tnum">{` ×${times}`}</span>}</span>{" "}<span>·</span>{" "}<Age at={event.ts} long />
           </li>
         ))}
       </ul>
@@ -110,7 +121,7 @@ export function RecentActivity({ id, after }: { id: string; after: string }) {
 }
 
 // The Settings tab, its owners' and admins' (design/PERMISSIONS.md): where its code comes from and whether pushes deploy,
-// its name, and deleting it, each control keeping its own rule (D16): rename's named Save, auto-deploy and the hand-over
+// its name, and deleting it, in the Danger zone, each control keeping its own rule (D16): rename's named Save, auto-deploy and the hand-over
 // asking first, delete asking first with its typed confirm.
 export function AppSettings({ id, project, live, changed }: { id: string; project: AppRead; live?: string; changed: () => Promise<void> | void }) {
   const [deleting, setDeleting] = useState(false);
@@ -135,15 +146,18 @@ export function AppSettings({ id, project, live, changed }: { id: string; projec
           <AppSource id={id} link={project.repository} autoDeploy={project.auto_deploy ?? false} owner={project.access.level === "owner"} team changed={() => void changed()} />
         </section>
       )}
-      <section aria-label={RENAME.title} className="grid gap-2">
-        <h2 className="text-lg font-semibold">{RENAME.title}</h2>
+      <section aria-label={RENAME.name} className="grid gap-2">
+        <h2 className="text-lg font-semibold">{RENAME.name}</h2>
+        {!renaming && <p className="text-base"><bdi>{project.name}</bdi></p>}
         {renaming
           ? <div ref={panel} className="max-w-[420px] scroll-my-6" onKeyDown={(event) => { if (event.key === "Escape") { back.current = "rename"; setRenaming(false); } }}><RenameApp id={id} name={project.name} done={async () => { await changed(); back.current = "rename"; setRenaming(false); }} cancel={() => { back.current = "rename"; setRenaming(false); }} /></div>
           : <div><Button ref={rename} size="sm" onClick={() => setRenaming(true)}>{RENAME.title}</Button></div>}
       </section>
-      <section aria-label={TEARDOWN.deleteTitle} className="grid gap-2">
-        <h2 className="text-lg font-semibold">{TEARDOWN.deleteTitle}</h2>
-        <div><Button ref={remove} size="sm" variant="secondary" onClick={() => setDeleting(true)}>{TEARDOWN.deleteTitle}</Button></div>
+      {/* Delete apart from the rest, in its own red-bordered card (the second pass, 2026-12-02) */}
+      <section aria-label={S.dangerZone} className="grid gap-2 rounded-[10px] border border-critical/40 p-4">
+        <h2 className="text-lg font-semibold">{S.dangerZone}</h2>
+        <p className="text-base text-text-dim">{S.deleteLine.replace("<app>", () => project.name)}</p>
+        <div><Button ref={remove} size="sm" variant="danger" onClick={() => setDeleting(true)}>{TEARDOWN.deleteTitle}</Button></div>
         {deleting && <Modal label={TEARDOWN.deleteButton.replace("<app>", () => project.name)} close={() => { back.current = "delete"; setDeleting(false); }}><DeleteApp id={id} name={project.name} live={live} cancel={() => { back.current = "delete"; setDeleting(false); }} /></Modal>}
       </section>
     </>

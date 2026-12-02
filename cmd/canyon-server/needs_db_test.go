@@ -532,6 +532,7 @@ func TestTheAppsStatusIsOneOnEveryRead(t *testing.T) {
 	for _, q := range []string{
 		`DELETE FROM deploys WHERE project_id = 'app-0002'`,
 		`UPDATE runs SET state = 'failed', failure_reason = 'build' WHERE project_id = 'app-0002'`,
+		`DELETE FROM timeline_rows WHERE project_id = 'app-0002'`, // a failed run has no verdict: no secret need ranks above its failed one
 		`DELETE FROM egress_requests WHERE project_id = 'app-0003'`, `DELETE FROM egress_destinations WHERE app = 'app-0003'`,
 		`DELETE FROM promotion_approvals WHERE project_id = 'app-0003'`,
 	} {
@@ -565,7 +566,7 @@ func TestTheAppsStatusIsOneOnEveryRead(t *testing.T) {
 		t.Fatalf("the status read: %d %s", code, lastBody)
 	}
 	validJSON(t, contractSchema(t, "app-page.schema.json#/definitions/status"), lastBody)
-	if !reflect.DeepEqual(status["status"], want["app-0002"]) {
-		t.Errorf("the status read's status %v, the row's %v", status["status"], want["app-0002"])
+	if !reflect.DeepEqual(status["status"], got["app-0002"]) || !reflect.DeepEqual(status["status"], want["app-0002"]) {
+		t.Errorf("the status read's status %v, the fleet row's %v, want %v", status["status"], got["app-0002"], want["app-0002"])
 	}
 }

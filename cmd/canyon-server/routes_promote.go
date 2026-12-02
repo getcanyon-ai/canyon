@@ -55,18 +55,21 @@ func (a *app) status(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rec := evaluate(in)
-	needs, err := a.statusNeeds(ctx, read) // what needs a person (contracts/routes.md, *What needs a person*): a responder's, the hold alone
+	needs, status, err := a.statusNeeds(ctx, read) // what needs a person (contracts/routes.md, *What needs a person*): a responder's, the hold alone
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
 		return
 	}
-	out := map[string]any{"project": id, "envs": p.Envs, "last_run": runID(read.newest), "promote_run": runID(in.run), "receipt": rec, "earlier": earlier, "needs": needs}
+	out := map[string]any{"project": id, "envs": p.Envs, "last_run": runID(read.newest), "promote_run": runID(in.run), "receipt": rec, "earlier": earlier, "needs": needs, "status": status}
 	if !p.team && roleOf(ctx) == "responder" { // a responder with no grant reads what approving needs and nothing more (contracts/routes.md, the status row; #2204)
 		envs := map[string]any{}
 		if prod := viewerEnvOf(p.Envs["prod"]); prod != nil {
 			envs["prod"] = prod
 		}
 		out = map[string]any{"project": id, "envs": envs, "last_run": out["last_run"], "promote_run": out["promote_run"], "receipt": rec.forResponder(), "needs": needs}
+		if status.State == "held" { // its status only while held (contracts/routes.md, The app's status)
+			out["status"] = status
+		}
 	}
 	if p.Hold != nil {
 		out["hold"] = p.Hold

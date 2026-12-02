@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Review, Stage, type StageKey } from "./Stage";
+import { reviewOf, Stage, type StageKey } from "./Stage";
 
 // One colour per status (the redesign): red blocked, amber waiting or an exception, green passed or live,
 // grey not checked. Every stage is a word with an icon, never a bare glyph.
@@ -32,14 +32,12 @@ describe("Stage", () => {
     expect(container.textContent).toBe("v1.2Blocked");
   });
 
-  // The fleet's Review column: once a version builds or runs, the newest run says what its review
-  // said; a deploy is never a pass.
+  // What a review said, once a version builds or runs: the newest run's word; a deploy is never a pass.
   it.each([
     ["preview", "clean", "Passed"], ["production", "blocked", "Blocked"], ["building", "running", "Reviewing"],
     ["preview", "failed", "Failed"], ["awaiting_review", "clean", "Awaiting review"], ["approved", "blocked", "Approved"],
     ["production", "never_reviewed", "Never reviewed"],
-  ] as const)("Review of a %s version whose newest run is %s reads %s", (stage, gate, word) => {
-    const { container } = render(<Review stage={stage} gate={gate} />);
-    expect(container.textContent).toBe(word);
+  ] as const)("the review of a %s version whose newest run is %s reads %s", (stage, gate, word) => {
+    expect(reviewOf(stage, gate).word).toBe(word);
   });
 });

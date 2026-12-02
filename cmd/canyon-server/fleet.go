@@ -227,16 +227,17 @@ FROM fleet WHERE team`
 
 type fleetRow struct {
 	project
-	LastRun  *string `json:"last_run"`
-	Warnings int     `json:"warnings"` // the last run's advisory findings, its verdict's count; 0 before a verdict (contracts/routes.md, the fleet read)
-	Needs    []need  `json:"needs"`    // what needs a person (needs.go), in order
+	LastRun  *string    `json:"last_run"`
+	Warnings int        `json:"warnings"` // the last run's advisory findings, its verdict's count; 0 before a verdict (contracts/routes.md, the fleet read)
+	Needs    []need     `json:"needs"`    // what needs a person (needs.go), in order
+	Status   *appStatus `json:"status"`   // the app's one status (status.go), on a row read whole
 }
 
-// read is the fleet row as the caller may read it: whole from contributor with its needs, else the reduced row, with
-// no last_run, and a responder's its held need alone.
-func (f fleetRow) read(responder bool, needs []need) any {
+// read is the fleet row as the caller may read it: whole from contributor with its needs and status, else the reduced
+// row, with no last_run, and a responder's its held need alone, and its status only while held.
+func (f fleetRow) read(responder bool, needs []need, status appStatus) any {
 	if f.team {
-		f.Needs = needs
+		f.Needs, f.Status = needs, &status
 		if f.Needs == nil {
 			f.Needs = []need{}
 		}
@@ -245,6 +246,9 @@ func (f fleetRow) read(responder bool, needs []need) any {
 	r := f.reduced(responder)
 	if responder {
 		r.Needs = needs
+		if len(needs) > 0 && needs[0].kind == "held" {
+			r.Status = &heldStatus
+		}
 	}
 	return r
 }

@@ -6,6 +6,7 @@ host: http://localhost:7777
 preview: nothing running
 production: not promoted yet
 access: private · you are an owner
+status: Didn't deploy
 review: failed · didn't start: it needs a Procfile · run gr_51a7 (2026-09-02T10:04:10Z)
 fleet url: http://localhost:7777/#/apps/starter-site
 

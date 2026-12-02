@@ -502,12 +502,11 @@ the drafts below:
 - The demo strip: `Start here: claims-portal v1.4 is blocked.` and `Open claims-portal →`, with a
   Dismiss icon button.
 - The tiles as one row of filter chips in D4's words, a zero grey, no sub-lines.
-- The table: `App · Version · Review · Preview · Production · Owner · Updated`, plus `Access` on a
-  host with sign-in. App carries the summary under the name, or the app's first need, in that need's colour except
-  where the Review chip is already red, when it is grey: red once a row (**amended 2026-12-01**, the UX review); Review is the newest version's review
-  (`Never reviewed` when no run has ever looked at the app; once that version builds or runs, the
-  app's newest run says it — a deploy is never a pass, and a block is never hidden behind where a
-  version runs); Preview and Production the version each runs, linking to it, or `—`;
+- The table: `App · Version · Status · Preview · Production · Owner · Updated`, plus `Access` on a
+  host with sign-in. Status is the app's one status (contracts/routes.md, *The app's status*; **amended 2026-12-01**,
+  the big-moves design, A, in place of the Review chip): its chip, an icon, a colour and D5's label, never filled,
+  and the line under the name D5's for that state, grey where the chip is red: red once a row; Preview and Production
+  the version each runs, linking to it, or `—`;
   Owner the person, or `No owner` with `Assign` (admins, sign-in hosts) and `Claim` where the row says
   `claimable` (amended 2026-10-12: never on an app the server would refuse the claim on). Updated gives
   way below 1360px and while the details panel is open, which says it (amended 2026-11-23). A row click
@@ -648,6 +647,11 @@ a removal of someone's access, an allowlist entry or a credential, Unlink, auto-
 outbound mode each ask first, saying what changes or stops; an Allow, and adding a person who asked, act on one
 click with Undo beside them, which takes back all of it; typed forms (share, secrets, credentials, rename, link)
 have their own Save, and leaving with typing not saved asks `Discard your changes?`.
+
+Beside the app's name, its one status, the status read's (contracts/routes.md, *The app's status*; **amended
+2026-12-01**, the big-moves design, A): the fleet row's chip in D5's words, never filled, where `In preview` reads
+`Ready to promote` while every go-live rule is met and `Can't go to production yet` while a placed rule or production's
+outbound blocks it. A read-only member's page carries none.
 
 ### Layout
 

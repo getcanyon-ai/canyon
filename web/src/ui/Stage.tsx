@@ -48,13 +48,3 @@ export function reviewOf(stage: StageKey, gate: GateState): { icon: IconName; wo
   if (gate === "never_reviewed") return { icon: "never", word: "Never reviewed", tone: "amber" };
   return STAGES[PLACED.includes(stage) ? RUN[gate] : stage];
 }
-// warnings is the last run's advisory count where the read carries it (the fleet's): a passed review with
-// advisories says so beside its pill, so it never looks like a clean one.
-// failed is the word a failed need gives the chip in place of Failed (#367): Didn't build, Didn't start.
-export function Review({ stage, gate, warnings = 0, failed }: { stage: StageKey; gate: GateState; warnings?: number; failed?: string }) {
-  const review = reviewOf(stage, gate);
-  const { icon, tone } = review;
-  const word = failed !== undefined && review.word === STAGES.failed.word ? failed : review.word;
-  if (tone !== "ok" || warnings === 0) return <Pill tone={tone} icon={icon}>{word}</Pill>;
-  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><Pill tone={tone} icon={icon}>{word}</Pill><span className="text-md text-amber">{`${warnings} ${warnings === 1 ? "warning" : "warnings"}`}</span></span>;
-}

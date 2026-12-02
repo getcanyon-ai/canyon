@@ -99,5 +99,5 @@
       "ask": [],
       "version": "v1.4"
     }
-  ]
+  ], "status": {"state": "down", "env": "prod"}
 }

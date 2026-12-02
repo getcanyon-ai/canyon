@@ -399,8 +399,17 @@ func TestAMembersFleetCountsAndFiltersTheirTeamApps(t *testing.T) {
 	  ('ev_m1', now(), 'person', 'sub-olive', 'deploy preview', 'zed'), ('ev_m2', now(), 'person', 'sub-nora', 'deploy prod', 'alpha')`); err != nil {
 		t.Fatal(err)
 	}
-	if _, page, _ := do(t, carl, http.MethodGet, base+"/api/v1/fleet", ""); string(mustJSON(page["stats"])) != `{"apps":1,"deploys_7d":1,"owners":1,"passed":0,"preview":0,"production":0,"production_7d":0}` {
-		t.Errorf("carl's stats count his team app alone: %s", mustJSON(page["stats"]))
+	if _, page, _ := do(t, carl, http.MethodGet, base+"/api/v1/fleet", ""); page != nil {
+		stats := page["stats"].(map[string]any)
+		byState, _ := stats["status"].(map[string]any)
+		delete(stats, "status")
+		sum := 0.0
+		for _, n := range byState {
+			sum += n.(float64)
+		}
+		if string(mustJSON(stats)) != `{"apps":1,"deploys_7d":1,"owners":1,"passed":0,"preview":0,"production":0,"production_7d":0}` || sum != 1 {
+			t.Errorf("carl's stats count his team app alone: %s, by status %v", mustJSON(stats), byState)
+		}
 	}
 	for who, want := range map[*http.Client]string{carl: `{"approved":0,"blocked":0,"failed":0,"needs_you":1,"never_reviewed":1,"refused":0,"secrets_exposed":0,"unowned":0}`, dana: `{"approved":0,"blocked":0,"failed":0,"needs_you":5,"never_reviewed":4,"refused":0,"secrets_exposed":0,"unowned":1}`} {
 		if _, page, _ := do(t, who, http.MethodGet, base+"/api/v1/fleet?q=zed", ""); string(mustJSON(page["tiles"])) != want {

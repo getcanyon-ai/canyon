@@ -80,7 +80,7 @@ func TestTheAccessLineIsTheProjectReadAndTheReadersPlace(t *testing.T) {
 		{&teamAccess{Level: "owner"}, true, "  access       private · you are an owner\n"},
 	} {
 		s.Access, s.Admin = c.team, c.admin
-		if out := rendered(t, s, latest); !strings.Contains(out, "not promoted yet\n"+c.want+"  review ") {
+		if out := rendered(t, s, latest); !strings.Contains(out, "not promoted yet\n"+c.want+"  status ") {
 			t.Errorf("%+v, admin %v: want %q after the environments in\n%s", c.team, c.admin, c.want, out)
 		}
 	}
@@ -1542,5 +1542,51 @@ func TestStatusSaysWhyAReviewFailed(t *testing.T) {
 		if !strings.Contains(out.String(), "✗ failed   "+c.said+"   1h ago\n") {
 			t.Errorf("a %q failure rendered\n%s", c.reason, out.String())
 		}
+	}
+}
+
+// The status row is the dashboard's chip in its words (D5; the big-moves design, A): an agent reads the status people see,
+// each of the sixteen states, refined by its down need and its stage as the chip is; a state this CLI doesn't know
+// reads Couldn't check.
+func TestStatusSaysTheDashboardsWords(t *testing.T) {
+	prod, preview := "prod", "preview"
+	for _, c := range []struct {
+		state string
+		env   *string
+		needs []statusNeed
+		stage string
+		want  string
+	}{
+		{"held", &prod, nil, "", "Production held"},
+		{"down", &prod, []statusNeed{{Kind: "down", Env: "prod", State: "stopped"}}, "", "Down in production"},
+		{"down", &prod, []statusNeed{{Kind: "down", Env: "prod", State: "restarting"}}, "", "Restarting in production"},
+		{"refused", &prod, nil, "", "Calls refused in production"},
+		{"blocked", nil, nil, "", "Blocked"},
+		{"waiting", nil, nil, "", "Waiting for approval"},
+		{"didnt_deploy", nil, nil, "", "Didn't deploy"},
+		{"preview_trouble", &preview, []statusNeed{{Kind: "down", Env: "preview", State: "stopped"}}, "", "Down in preview"},
+		{"preview_trouble", &preview, []statusNeed{{Kind: "down", Env: "preview", State: "restarting"}}, "", "Restarting in preview"},
+		{"preview_trouble", &preview, []statusNeed{{Kind: "refused", Env: "preview"}}, "", "Calls refused in preview"},
+		{"unchecked_env", nil, nil, "", "Couldn't check"},
+		{"live", nil, nil, "", "Live"},
+		{"working", nil, nil, "awaiting_review", "Waiting for review"},
+		{"working", nil, nil, "reviewing", "Reviewing"},
+		{"working", nil, nil, "building", "Building"},
+		{"approved", nil, nil, "", "Approved to deploy"},
+		{"in_preview", nil, nil, "", "In preview"},
+		{"platform_pending", nil, nil, "", "Waiting for your platform"},
+		{"checked", nil, nil, "", "Reviewed, not deployed"},
+		{"never_reviewed", nil, nil, "", "Not reviewed yet"},
+		{"empty", nil, nil, "", "No version yet"},
+		{"brand_new", nil, nil, "", "Couldn't check"},
+	} {
+		if got := statusWords(&appStatus{State: c.state, Env: c.env}, c.needs, c.stage); got != c.want {
+			t.Errorf("%s (%s): %q, want %q", c.state, c.stage, got, c.want)
+		}
+	}
+	s, latest := reads(t, page(t), "status")
+	s.Status = nil // a host before it: no row
+	if out := rendered(t, s, latest); strings.Contains(out, "  status ") {
+		t.Errorf("a read with no status printed a row:\n%s", out)
 	}
 }

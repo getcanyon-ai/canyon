@@ -55,8 +55,8 @@ func TestTheStatusReceiptIsTheGoldenShape(t *testing.T) {
 	if wantJSON := strings.ReplaceAll(string(mustJSON(doc["status"].(map[string]any)["receipt"])), "gr_6c12", deploy); code != 200 || string(mustJSON(got["receipt"])) != wantJSON {
 		t.Fatalf("the golden receipt:\n got %s\nwant %s", mustJSON(got["receipt"]), wantJSON)
 	}
-	if got["project"] != "claims-portal" || got["last_run"] != run || got["promote_run"] != deploy || len(got) != 7 || len(got["earlier"].([]any)) != 0 || got["needs"] == nil {
-		t.Fatalf("{project, envs, last_run, promote_run, receipt, earlier, needs}: %s", lastBody)
+	if got["project"] != "claims-portal" || got["last_run"] != run || got["promote_run"] != deploy || len(got) != 8 || len(got["earlier"].([]any)) != 0 || got["needs"] == nil || got["status"] == nil {
+		t.Fatalf("{project, envs, last_run, promote_run, receipt, earlier, needs, status}: %s", lastBody)
 	}
 	if code, body, _ := do(t, c, http.MethodGet, base+"/api/v1/projects/nothing/status", ""); code != 404 || body["error"] != "not_found" {
 		t.Fatalf("unknown project: %d %s", code, lastBody)

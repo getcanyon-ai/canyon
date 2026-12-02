@@ -52,11 +52,56 @@ type statusRead struct {
 	// Needs is what needs a person (contracts/routes.md, *What needs a person*): the review row reads the failed need's
 	// why (#367); nil from a host before it.
 	Needs []statusNeed `json:"needs"`
+	// Status is the app's one status (contracts/routes.md, *The app's status*), the dashboard's chip: nil from a host
+	// before it, and then no line says it. Stage is the project read's latest.stage, which words a working app.
+	Status *appStatus `json:"status"`
+	Stage  string     `json:"-"`
+}
+
+// appStatus is the status read's status: its state, and the environment that state is of where it is one's.
+type appStatus struct {
+	State string  `json:"state"`
+	Env   *string `json:"env"`
+}
+
+// statusWords is the app's status in the dashboard's words (D5; the big-moves design, A): the chip people see, so an
+// agent reads the same. A state this CLI doesn't know reads Couldn't check, as the dashboard says it.
+func statusWords(s *appStatus, needs []statusNeed, stage string) string {
+	restarting := func(env string) bool {
+		for _, n := range needs {
+			if n.Kind == "down" && n.Env == env {
+				return n.State == "restarting"
+			}
+		}
+		return false
+	}
+	switch s.State {
+	case "down":
+		if restarting("prod") {
+			return "Restarting in production"
+		}
+		return "Down in production"
+	case "preview_trouble":
+		for _, n := range needs {
+			if n.Kind == "down" && n.Env == "preview" {
+				return map[bool]string{true: "Restarting in preview", false: "Down in preview"}[restarting("preview")]
+			}
+		}
+		return "Calls refused in preview"
+	case "working":
+		return cmp.Or(map[string]string{"building": "Building", "reviewing": "Reviewing"}[stage], "Waiting for review")
+	}
+	words := map[string]string{"held": "Production held", "refused": "Calls refused in production", "blocked": "Blocked", "waiting": "Waiting for approval",
+		"didnt_deploy": "Didn't deploy", "unchecked_env": "Couldn't check", "live": "Live", "approved": "Approved to deploy", "in_preview": "In preview",
+		"platform_pending": "Waiting for your platform", "checked": "Reviewed, not deployed", "never_reviewed": "Not reviewed yet", "empty": "No version yet"}
+	return cmp.Or(words[s.State], "Couldn't check")
 }
 
 // statusNeed is one need as the review row reads it: a failed run's reason and the file a failed start is missing.
 type statusNeed struct {
 	Kind   string `json:"kind"`
+	Env    string `json:"env,omitempty"`
+	State  string `json:"state,omitempty"` // a down need's: stopped or restarting
 	Reason string `json:"reason,omitempty"`
 	File   string `json:"file,omitempty"`
 }
@@ -448,6 +493,7 @@ func runStatus(ctx context.Context, a *app, args []string) int {
 	read.HostWarning, read.DiscoveryNote, read.Kube = door.Warning, door.DiscoveryNote, door.Runtime == "kubernetes"
 	// D1: the newest run is the approved package's, so it reads approved, never blocked
 	read.Approved = latest != nil && latest.State == "blocked" && project.Project.Latest.Stage == "approved" && project.Project.Latest.Package == latest.Package
+	read.Stage = project.Project.Latest.Stage
 	// Below contributor only an admin reads a status, and the host's warnings are an admin's to act on (cli.md §6.1):
 	// the scanners' data among them, whose read refuses anyone else and audits each refusal, so only an admin asks it.
 	below := read.Access != nil && read.Access.Level != "owner" && read.Access.Level != "contributor"
@@ -623,6 +669,9 @@ func (a *app) renderStatus(name, host string, s statusRead, latest *runRow, now 
 	a.platformRow(s.Platform)
 	a.providedRows(s.Provided)
 	a.accessRow(s)
+	if s.Status != nil { // the dashboard's chip (the big-moves design, A): what people see, said once
+		a.row("status", statusWords(s.Status, s.Needs, s.Stage))
+	}
 	a.reviewRow(latest, s.Approved, failedWords(s.Needs), now)
 	a.outboundRow(s, now)
 	a.checklist(s.Receipt.withPatch(s.Envs["preview"]))
@@ -1027,6 +1076,9 @@ func (a *app) aiStatus(name, host string, s statusRead, latest *runRow, now time
 		if when := cmp.Or(latest.EndedAt, latest.StartedAt); when != "" {
 			review += " (" + cell(when) + ")"
 		}
+	}
+	if s.Status != nil { // the dashboard's chip (the big-moves design, A): an agent reads what people see
+		a.printf("status: %s\n", statusWords(s.Status, s.Needs, s.Stage))
 	}
 	a.printf("review: %s\nfleet url: %s\n\n", review, cell(host+"/#/apps/"+name))
 	a.aiOutbound(name, host, s)

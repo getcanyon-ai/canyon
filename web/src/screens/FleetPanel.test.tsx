@@ -422,9 +422,9 @@ describe("the fleet's side panel", () => {
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("premium-ledger");
     const heads = () => screen.getAllByRole("columnheader").map((one) => one.textContent);
-    expect(heads()).toEqual(["App", "Version", "Review", "Preview", "Production", "Owner", "Updated", "Access", ""]);
+    expect(heads()).toEqual(["App", "Version", "Status", "Preview", "Production", "Owner", "Updated", "Access", ""]);
     openPanel("claims-portal");
-    expect(heads()).toEqual(["App", "Review", "Preview", "Production", ""]); // Updated too: at 1280 the row's way into its pane was cut off (the UX review)
+    expect(heads()).toEqual(["App", "Status", "Preview", "Production", ""]); // Updated too: at 1280 the row's way into its pane was cut off (the UX review)
     fireEvent.click(inPanel("claims-portal").getByRole("button", { name: "Close" }));
     expect(heads()).toHaveLength(9);
   });

@@ -129,6 +129,8 @@ type needFacts struct {
 	open                      []openFinding        // the package's run's blocking findings no unexpired approval covers, while it is blocked
 	failure                   *string              // why the package's run failed, while it did; nil where it recorded none
 	buildpacks                []string             // the buildpacks a failed start ran, which name the file it is missing
+	pending                   map[string]bool      // env → the org's release of it is open (envs.<env>.pending)
+	seen                      map[string]bool      // env → the org runs it and a pod of its live release checked in (envs.<env>.seen_at)
 }
 
 // openFinding is one of those findings: its rule and, for gate.unreadable, why it could not check.
@@ -142,7 +144,9 @@ var needFactsSQL = fleetDerivation + `SELECT id, level, team, claimable, secrets
   (hold->>'at')::timestamptz,
   CASE WHEN preview_pending <> 'null'::jsonb THEN 'org' WHEN preview_package IS NOT NULL THEN preview_run_by END,
   CASE WHEN prod_package IS NOT NULL OR prod_pending <> 'null'::jsonb THEN CASE WHEN prod_pending <> 'null'::jsonb THEN 'org' ELSE prod_run_by END END,
-  open_blocking, preview_at, prod_at, run_failure, run_buildpacks
+  open_blocking, preview_at, prod_at, run_failure, run_buildpacks,
+  preview_pending <> 'null'::jsonb, prod_pending <> 'null'::jsonb,
+  preview_run_by = 'org' AND ` + seenOf("preview", "preview_at") + ` IS NOT NULL, prod_run_by = 'org' AND ` + seenOf("prod", "prod_at") + ` IS NOT NULL
 FROM fleet WHERE $5::text = '' OR id = $5 ORDER BY id`
 
 // needFactsOf reads the facts of every app the caller sees, or of id alone.
@@ -155,11 +159,15 @@ func needFactsOf(ctx context.Context, q querier, id string) ([]needFacts, error)
 	var preview, prod *string
 	var previewAt, prodAt *time.Time
 	var open []byte
+	var previewPending, prodPending bool
+	var previewSeen, prodSeen *bool // null where the env is no org's
 	var out []needFacts
 	_, err = pgx.ForEachRow(rows, []any{&f.id, &f.level, &f.team, &f.claimable, &f.secrets, &f.secretsOpen, &f.ownersN, &f.gateState, &f.stage, &f.version, &f.since, &f.created,
-		&f.heldAt, &preview, &prod, &open, &previewAt, &prodAt, &f.failure, &f.buildpacks}, func() error {
+		&f.heldAt, &preview, &prod, &open, &previewAt, &prodAt, &f.failure, &f.buildpacks, &previewPending, &prodPending, &previewSeen, &prodSeen}, func() error {
 		g := f
 		g.runs, g.deployed, g.open = map[string]string{}, map[string]time.Time{}, nil
+		g.pending = map[string]bool{"preview": previewPending, "prod": prodPending}
+		g.seen = map[string]bool{"preview": previewSeen != nil && *previewSeen, "prod": prodSeen != nil && *prodSeen}
 		if previewAt != nil {
 			g.deployed["preview"] = *previewAt
 		}

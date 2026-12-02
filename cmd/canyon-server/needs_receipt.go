@@ -10,12 +10,12 @@ import (
 
 // statusNeeds is the app's needs on the status read (contracts/routes.md, the status row): what needsFrom reads of it,
 // from the states its read asked the executor, and to its team the receipt's two kinds, read from the receipt's own
-// input, so no screen parses a row's why.
-func (a *app) statusNeeds(ctx context.Context, read receiptRead) ([]need, error) {
+// input, so no screen parses a row's why; and its status, the fleet row's (status.go), derived before the receipt's two.
+func (a *app) statusNeeds(ctx context.Context, read receiptRead) ([]need, appStatus, error) {
 	p := read.project
 	facts, err := needFactsOf(ctx, a.pool, p.ID)
 	if err != nil {
-		return nil, err
+		return nil, appStatus{}, err
 	}
 	states := map[string]map[string]string{p.ID: {}}
 	for env, e := range p.Envs {
@@ -25,13 +25,19 @@ func (a *app) statusNeeds(ctx context.Context, read receiptRead) ([]need, error)
 	}
 	byApp, err := a.needsFrom(ctx, a.pool, facts, states)
 	if err != nil {
-		return nil, err
+		return nil, appStatus{}, err
 	}
 	needs := byApp[p.ID]
+	status := appStatus{State: "unchecked_env"} // an app the facts don't name: fail closed
+	for _, f := range facts {
+		if f.id == p.ID {
+			status = statusOf(f, needs, states[p.ID])
+		}
+	}
 	if p.team {
 		admins, err := a.adminNames(ctx, a.pool)
 		if err != nil {
-			return nil, err
+			return nil, appStatus{}, err
 		}
 		needs = append(needs, receiptNeeds(read.in, admins)...)
 		sortNeeds(needs)
@@ -39,7 +45,7 @@ func (a *app) statusNeeds(ctx context.Context, read receiptRead) ([]need, error)
 	if needs == nil {
 		needs = []need{}
 	}
-	return needs, nil
+	return needs, status, nil
 }
 
 // receiptNeeds is the receipt's two kinds (contracts/routes.md, *What needs a person*): blocked_prod while

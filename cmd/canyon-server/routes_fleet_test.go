@@ -552,8 +552,15 @@ func TestFleetCountsStatsAFailedTileAndItsTotal(t *testing.T) {
 	want := map[string]any{"apps": 7.0, "owners": 4.0, "production": 2.0, "preview": 2.0, "passed": 4.0, "deploys_7d": 4.0, "production_7d": 2.0}
 	for _, query := range []string{"", "?tile=blocked", "?scope=team", "?sort=name&limit=1"} {
 		_, page, _ := do(t, c, http.MethodGet, base+"/api/v1/fleet"+query, "")
-		if !reflect.DeepEqual(page["stats"], want) {
-			t.Errorf("%s: stats %v, want %v", query, page["stats"], want)
+		stats, _ := page["stats"].(map[string]any)
+		byState, _ := stats["status"].(map[string]any) // the same apps by their status (#367's big move A): every one counted once
+		delete(stats, "status")
+		sum := 0.0
+		for _, n := range byState {
+			sum += n.(float64)
+		}
+		if !reflect.DeepEqual(stats, want) || len(byState) != 16 || sum != 7 {
+			t.Errorf("%s: stats %v by status %v, want %v, every app counted by its status once", query, stats, byState, want)
 		}
 	}
 	// scope=team is the reader's own grants: this host's anonymous admin holds none

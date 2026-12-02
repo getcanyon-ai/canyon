@@ -183,7 +183,7 @@
       }
     },
     "status": {
-      "type": "object", "additionalProperties": false, "required": ["project", "envs", "last_run", "promote_run", "receipt", "earlier", "needs"],
+      "type": "object", "additionalProperties": false, "required": ["project", "envs", "last_run", "promote_run", "receipt", "earlier", "needs", "status"],
       "properties": {
         "project": { "$ref": "#/definitions/projectId" },
         "envs": {
@@ -198,6 +198,7 @@
         "receipt": { "$ref": "#/definitions/receipt" },
         "earlier": { "$ref": "#/definitions/earlier" },
         "needs": { "description": "The app's needs (routes.md, *What needs a person*), the receipt's two among them.", "$ref": "fleet.schema.json#/definitions/needs" },
+        "status": { "description": "Added 2026-12-01: the app's status, the fleet row's (routes.md, *The app's status*).", "$ref": "fleet.schema.json#/definitions/status" },
         "hold": {
           "description": "Production held by a responder or an admin (routes.md, *The hold*), as the fleet row carries it: who, when, why, and the version it ran then, null when it ran nothing.",
           "allOf": [{ "$ref": "#/definitions/held" }], "required": ["version"]
@@ -214,6 +215,7 @@
         "promote_run": { "$ref": "#/definitions/status/properties/promote_run" },
         "receipt": { "$ref": "#/definitions/receipt" },
         "needs": { "$ref": "fleet.schema.json#/definitions/heldNeeds" },
+        "status": { "$ref": "fleet.schema.json#/definitions/heldStatus" },
         "hold": { "$ref": "#/definitions/status/properties/hold" }
       }
     },

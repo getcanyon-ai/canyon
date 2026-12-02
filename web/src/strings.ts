@@ -1709,3 +1709,37 @@ export const AUDIT_PRODUCTION = {
   removed: "took <it> out of before production",
   set: "set <it> before production to <state>",
 };
+
+// The app's one status (contracts/routes.md, *The app's status*; the big-moves design, A; D5): its chip's label by its
+// state, and the line under the app's name where no need says it.
+export const STATUS = {
+  held: "Production held",
+  down: "Down in production",
+  restarting: "Restarting in production",
+  refused: "Calls refused in production",
+  blocked: "Blocked",
+  waiting: "Waiting for approval",
+  didnt_deploy: "Didn't deploy",
+  previewDown: "Down in preview",
+  previewRestarting: "Restarting in preview",
+  previewRefused: "Calls refused in preview",
+  unchecked_env: "Couldn't check",
+  uncheckedLine: "Canyon couldn't tell whether it's running",
+  live: "Live",
+  newerInPreview: "<version> in preview, not promoted",
+  reviewingNewer: "Reviewing <version>",
+  awaitingReview: "Waiting for review",
+  reviewing: "Reviewing",
+  building: "Building",
+  approved: "Approved to deploy",
+  in_preview: "In preview",
+  platform_pending: "Waiting for your platform",
+  checked: "Reviewed, not deployed",
+  never_reviewed: "Not reviewed yet",
+  empty: "No version yet",
+  unknown: "Needs a person",
+  running: "Running",
+  notRunning: "Not running",
+  ready: "Ready to promote",
+  notYet: "Can't go to production yet",
+} as const;

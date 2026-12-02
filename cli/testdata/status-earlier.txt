@@ -3,6 +3,7 @@
 
   preview      v1.3   http://claims-portal.preview.localhost:7777   1d ago
   production   v1.4   http://claims-portal.prod.localhost:7777   just now
+  status       Blocked
   review       · never reviewed
 
   ✓ Production needs a passing review

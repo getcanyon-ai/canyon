@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import { askForAccess, getFleet, reduced, said, version, waiting, type FleetPage, type FleetRow, type FleetStats, type Need, type Reduced, type TeamAccess } from "../api";
-import { FLEET, S } from "../strings";
+import { askForAccess, getFleet, reduced, said, version, waiting, type FleetPage, type FleetRow, type FleetStats, type Need, type Reduced, type TeamAccess, type AppStatus } from "../api";
+import { FLEET, S, STATUS } from "../strings";
 import { Button } from "../ui/Button";
 import { actorName, anonymous } from "../ui/Actor";
 import { Age } from "../ui/Age";
@@ -8,11 +8,11 @@ import { AppName, labels } from "../ui/AppName";
 import { Avatar } from "../ui/Avatar";
 import { checkIn, EnvOpen, EnvVersion, notRunning, shortPending } from "../ui/EnvLink";
 import { Icon } from "../ui/Icon";
-import { failedStep, needInk, needShort } from "../ui/Need";
+import { needInk, needShort } from "../ui/Need";
+import { StatusPill, statusRed } from "../ui/StatusPill";
 import { useMedia } from "../ui/media";
 import { PAGE_SIZE, Pager } from "../ui/Pager";
 import { Rail } from "../ui/Rail";
-import { Review, reviewOf } from "../ui/Stage";
 import { CELL, Table, TableWrap, WRAP_CELL } from "../ui/Table";
 import { Patched } from "../ui/Patched";
 import { Assign, Claim } from "./Claim";
@@ -33,7 +33,7 @@ const NARROW_HIDDEN = "max-[1360px]:hidden"; // Updated gives way first: at 1280
 const COLUMNS = [
   { key: "app", label: "App" },
   { key: "version", label: "Version" },
-  { key: "review", label: "Review" },
+  { key: "review", label: "Status" },
   { key: "preview", label: "Preview" },
   { key: "prod", label: "Production" },
   { key: "owner", label: "Owner" },
@@ -65,8 +65,33 @@ function shared(access: TeamAccess): string { // the table's Access cell, and a 
   return `${you} · ${access.everyone ? FLEET.sharedEveryone : n === 0 ? FLEET.private : FLEET.sharedWith.replace("<n>", String(n))}`;
 }
 
-// A failed version's chip says why where its need does, Didn't build or Didn't start (#367); else Failed stands.
-const failedChip = (needs: Need[]) => { const failed = needs.find((need) => need.kind === "failed"); return failed === undefined ? undefined : failedStep(failed); };
+// The app's status on a row that carries none, as a server before it answers: never one that reads as running.
+const UNREAD: AppStatus = { state: "unchecked_env", env: null };
+const DECIDED = new Set(["down", "refused", "blocked", "waiting", "didnt_deploy", "preview_trouble"]); // a need says the line
+const withWarnings = (said: string, n: number) => (n === 0 ? said : `${said} · ${n} ${n === 1 ? "warning" : "warnings"}`);
+// The line under an app's name, by its status (D5; the big-moves design, A): the first need's short line where a need
+// decides the state, the state's own line where it has one, null where its summary says it.
+function statusLine(app: FleetRow, status: AppStatus): { text: string | null; need?: Need } {
+  const needs = app.needs ?? [];
+  if (DECIDED.has(status.state) && needs.length > 0) return { text: needShort(needs[0]!), need: needs[0]! };
+  const { preview, prod } = app.envs;
+  const latest = app.latest.package === null ? null : version(app.latest.package, app.latest.label);
+  const at = (env: typeof preview) => (env === undefined || waiting(env) ? null : env);
+  switch (status.state) {
+    case "unchecked_env": return { text: STATUS.uncheckedLine };
+    case "live": {
+      const live = at(prod), next = at(preview);
+      if (next !== null && live !== null && next.package !== live.package) return { text: STATUS.newerInPreview.replace("<version>", () => version(next.package, next.label)) };
+      if (latest !== null && live !== null && app.latest.package !== live.package && ["awaiting_review", "reviewing", "building"].includes(app.latest.stage)) return { text: STATUS.reviewingNewer.replace("<version>", () => latest) };
+      return { text: live === null ? null : withWarnings(version(live.package, live.label), live.package === app.latest.package ? app.warnings ?? 0 : 0) };
+    }
+    case "working":
+    case "approved": return { text: latest };
+    case "in_preview": { const next = at(preview); return { text: next === null ? null : withWarnings(version(next.package, next.label), next.package === app.latest.package ? app.warnings ?? 0 : 0) }; }
+  }
+  // a need ranked 9 to 11, which decides no state, still says itself; else the summary
+  return needs.length > 0 ? { text: needShort(needs[0]!), need: needs[0]! } : { text: null };
+}
 
 // A row the reader can't open whole says so once, in its Access cell, with the way to ask (the UX review: a dash in
 // every column said nothing): read-only to a viewer, with Ask to join its team, and no access to anyone else, with Ask
@@ -234,7 +259,7 @@ function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; ac
     <li className="grid gap-1.5 border-b border-border px-3.5 py-3 last:border-b-0">
       <span className="flex items-center justify-between gap-2">
         <a className="min-w-0 font-semibold wrap-anywhere text-text no-underline" href={"#/apps/" + app.id}><AppName app={app} /></a>
-        <Review stage={app.latest.stage} gate={app.gate_state} warnings={app.warnings} />
+        <StatusPill status={app.status ?? UNREAD} needs={app.needs ?? []} stage={app.latest.stage} />
       </span>
       <small className="text-sm text-text-faint">
         {app.latest.package !== null && `${version(app.latest.package, app.latest.label)} · `}{where} · {owner}{page.banner === "none" && ` · ${shared(app.access)}`}
@@ -423,16 +448,19 @@ export function Fleet({ org }: { org: string | null }) {
                       rows={page.apps}
                       empty={unfiltered ? "No apps yet" : "No apps match"}
                       renderRow={(app) => {
-                        // Under the name, the app's first need where it has one, in place of its summary (D15); red once a
-                        // row (the UX review, 2026-12-01): where its Review chip is red, the line under its name is not.
+                        // Under the name, the line its status gives (D5; the big-moves design, A): the first need's where a need
+                        // decides it, else the state's own, else its summary; red once a row: where the chip is red, the line
+                        // is grey (the UX review, 2026-12-01).
                         const needs = app.needs ?? [];
-                        const chipRed = !reduced(app) && reviewOf(app.latest.stage, app.gate_state).tone === "critical";
+                        const status = reduced(app) ? undefined : app.status ?? UNREAD;
+                        const line = reduced(app) ? null : statusLine(app, status!);
                         const name = (
                           <span className="grid leading-snug">
                             <a className="font-semibold whitespace-nowrap text-text no-underline hover:underline" href={"#/apps/" + app.id}><AppName app={app} /></a>
-                            {needs.length > 0 ? (
-                              <span className={`text-md font-medium ${chipRed ? "text-text-dim" : needInk(needs[0]!)}`}>{needShort(needs[0]!)}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
-                            ) : <span className="text-md text-text-faint">{app.summary || S.noDescription}</span>}
+                            {line !== null && line.need !== undefined ? (
+                              <span className={`text-md font-medium ${statusRed(status!) ? "text-text-dim" : needInk(line.need)}`}>{line.text}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
+                            ) : line !== null && line.text !== null ? <span className="text-md text-text-dim">{line.text}</span>
+                              : <span className="text-md text-text-faint">{app.summary || S.noDescription}</span>}
                           </span>
                         );
                         // An environment's refused calls, in a word beside what it runs, so colour is never the only signal.
@@ -459,7 +487,7 @@ export function Fleet({ org }: { org: string | null }) {
                             {cells({
                               app: name,
                               version: app.latest.package === null ? DASH : version(app.latest.package, app.latest.label),
-                              review: <Review stage={app.latest.stage} gate={app.gate_state} warnings={app.warnings} failed={failedChip(needs)} />,
+                              review: <StatusPill status={status!} needs={needs} stage={app.latest.stage} />,
                               preview: <><EnvVersion env={app.envs.preview} name="preview" /><Patched env={app.envs.preview} />{refused("preview")}</>,
                               // Held, the mark alone: stopping and lifting are the row's side pane's, never every row's (the UX review)
                               prod: app.hold !== undefined ? <span className="inline-flex items-center gap-1 font-medium text-critical"><Icon name="blocked" size={14} />{S.heldMark}</span>

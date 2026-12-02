@@ -966,6 +966,142 @@ def seam3():
     return set(doc["tiles"]) - {"needs_you"}  # needs_you counts needs, beside the seven: no tiles.updated row carries it
 
 
+# ---------------------------------------------------------------- seam 3 — the app's status
+# routes.md, *The app's status*: its sixteen states in the table's order, and the state each need ranked 1 to 8 decides.
+STATUS_STATES = ["held", "down", "refused", "blocked", "waiting", "didnt_deploy", "preview_trouble", "unchecked_env", "live", "working",
+                 "approved", "in_preview", "platform_pending", "checked", "never_reviewed", "empty"]
+
+
+def status_by_need(n):
+    """The status a need ranked 1 to 8 decides, or None for one that decides none (blocked_prod and will_refuse)."""
+    prod = n["env"] == "prod"
+    return {"held": ("held", "prod"), "down": ("down", "prod") if prod else ("preview_trouble", "preview"),
+            "refused": ("refused", "prod") if prod else ("preview_trouble", "preview"),
+            "refused_code": ("refused", "prod") if prod else ("preview_trouble", "preview"),
+            "secret": ("blocked", None), "blocked": ("blocked", None), "unchecked": ("blocked", None),
+            "approval": ("waiting", None), "patch": ("waiting", None), "failed": ("didnt_deploy", None)}.get(n["kind"])
+
+
+def env_runs(e):
+    """routes.md, *The app's status*, line 9: an environment runs — Canyon's running or starting, the org's checked in with nothing pending."""
+    if not e:
+        return False
+    if e.get("run_by") == "org":
+        return "seen_at" in e and "pending" not in e
+    return e.get("state") in ("running", "starting")
+
+
+def status_of(row):
+    """The app's status from what its row carries, by the table's first line that matches (routes.md, *The app's status*)."""
+    for n in row.get("needs") or []:
+        if need_rank(n) <= 8 and (decided := status_by_need(n)) is not None:
+            return {"state": decided[0], "env": decided[1]}
+    envs = row.get("envs") or {}
+    stage, gate = row["latest"]["stage"], row["gate_state"]
+    if any(e.get("run_by") == "canyon" and e.get("state") == "unknown" for e in envs.values()):
+        return {"state": "unchecked_env", "env": None}
+    for state, hit in (("live", env_runs(envs.get("prod"))),
+                       ("working", stage in ("reviewing", "building") or (stage == "awaiting_review" and gate != "never_reviewed")),
+                       ("approved", stage == "approved"),
+                       ("in_preview", env_runs(envs.get("preview")) and not env_runs(envs.get("prod"))),
+                       ("platform_pending", any(e.get("run_by") == "org" and ("pending" in e or "seen_at" not in e) for e in envs.values())),
+                       ("checked", stage == "passed"),
+                       ("never_reviewed", gate == "never_reviewed" and stage != "created"),
+                       ("empty", stage == "created")):
+        if hit:
+            return {"state": state, "env": None}
+    return {"state": "unchecked_env", "env": None}  # fail closed: never one that reads as running
+
+
+def status_problems(label, doc):
+    """A fleet page's statuses (routes.md, *The app's status*): a row read whole carries the one its table derives, a
+    responder's reduced row {held, prod} while held and none otherwise, no other reduced row any; stats.status counts
+    the rows read whole by state on a complete page."""
+    out = []
+    for a in doc["apps"]:
+        if "gate_state" in a:
+            if a.get("status") != status_of(a):
+                out.append(f"{label}: {a['id']}'s status is {a.get('status')}, but its row derives {status_of(a)}")
+        elif doc["viewer"]["role"] == "responder" and a.get("hold") is not None:
+            if a.get("status") != {"state": "held", "env": "prod"}:
+                out.append(f"{label}: {a['id']} is held, so a responder's reduced row carries {{held, prod}}, not {a.get('status')}")
+        elif "status" in a:
+            out.append(f"{label}: {a['id']}, a reduced row, carries a status; only a responder's held row does")
+    if doc["next"] is None:
+        counted = {s: sum(1 for a in doc["apps"] if "gate_state" in a and a.get("status", {}).get("state") == s) for s in STATUS_STATES}
+        if doc["stats"]["status"] != counted:
+            out.append(f"{label}: stats.status is {doc['stats']['status']}, but the rows read whole count {counted}")
+    return out
+
+
+def seam3_status():
+    """The app's status (routes.md, *The app's status*; the big-moves design, A): one per app, derived in the table's
+    order, on every row read whole, the status read and the counts."""
+    fleet_schema, ap_path = CONTRACTS / "schema" / "fleet.schema.json", CONTRACTS / "schema" / "app-page.schema.json"
+    if (declared := load(fleet_schema)["definitions"]["status"]["properties"]["state"]["enum"]) != STATUS_STATES:
+        errors.append(f"status: the schema's states {declared} are not routes.md's, in its order: {STATUS_STATES}")
+        return
+    if "### The app's status" not in (CONTRACTS / "routes.md").read_text():
+        errors.append("routes: no *The app's status* section, which the fleet read and the status read name")
+    for name in ("page", "member", "responder"):
+        doc = load(CONTRACTS / "testdata" / "fleet" / f"{name}.json")
+        if doc is not None and accepts(fleet_schema, doc):
+            errors.extend(status_problems(f"fleet: {name}.json", doc))
+    # the status read: its status is the row's; what its needs decide, they decide here too
+    for name, key in (("claims-portal.json", "status"), ("claims-portal.json", "status_approved"), ("claims-portal-held-status.json", None),
+                      ("claims-portal-prod-stopped-status.json", None), ("claims-portal-rollback-status.json", None),
+                      ("broker-portal-status.json", None), ("claims-archive-handoff-status.json", None), ("starter-site-failed-status.json", None)):
+        doc = load(CONTRACTS / "testdata" / "app-page" / name)
+        st = doc[key] if key else doc
+        decided = next((d for n in st["needs"] if need_rank(n) <= 8 and (d := status_by_need(n)) is not None), None)
+        if decided is not None and st["status"] != {"state": decided[0], "env": decided[1]}:
+            errors.append(f"app-page: {name}{' ' + key if key else ''}: status {st['status']}, but its needs decide {decided}")
+    ap = load(CONTRACTS / "testdata" / "app-page" / "claims-portal.json")
+    if "status" in ap["status_responder"]:
+        errors.append("app-page: a responder's trimmed status read of a production nobody held carries a status")
+    page = load(CONTRACTS / "testdata" / "fleet" / "page.json")
+    row = next(a for a in page["apps"] if a["id"] == "premium-ledger")
+    with_status = lambda s: {**page, "apps": [{**row, "status": s}]}
+    for name, probe, ok in (("a live row", with_status({"state": "live", "env": None}), True),
+                            ("a state routes.md does not name", with_status({"state": "fine", "env": None}), False),
+                            ("a status with no env", with_status({"state": "live"}), False),
+                            ("a held status of preview", with_status({"state": "held", "env": "preview"}), False),
+                            ("preview trouble of production", with_status({"state": "preview_trouble", "env": "prod"}), False),
+                            ("a live status of production", with_status({"state": "live", "env": "prod"}), False),
+                            ("a row read whole with no status", {**page, "apps": [{k: v for k, v in row.items() if k != "status"}]}, False),
+                            ("stats saying no status", {**page, "stats": {k: v for k, v in page["stats"].items() if k != "status"}}, False),
+                            ("stats.status leaving a state out", {**page, "stats": {**page["stats"], "status": {k: v for k, v in page["stats"]["status"].items() if k != "empty"}}}, False)):
+        if accepts(fleet_schema, probe) != ok:
+            errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'}")
+    responder = load(CONTRACTS / "testdata" / "fleet" / "responder.json")
+    held = next(a for a in responder["apps"] if a.get("hold"))
+    for name, probe, ok in (("a responder's held row with its status", {**responder, "apps": [{**held, "status": {"state": "held", "env": "prod"}}]}, True),
+                            ("a responder's reduced row saying live", {**responder, "apps": [{**held, "status": {"state": "live", "env": None}}]}, False)):
+        if accepts(fleet_schema, probe) != ok:
+            errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'}")
+    if takes(ap_path, "status", {k: v for k, v in ap["status"].items() if k != "status"}):
+        errors.append("selftest: a status read with no status was accepted")
+    # the derivation itself, line by line: each first match wins
+    base = {"needs": [], "envs": {}, "latest": {"stage": "passed"}, "gate_state": "clean"}
+    canyon = lambda state: {"run_by": "canyon", "state": state, "url": "http://x", "package": "pkg_aaaa"}
+    for name, row, want in (
+            ("a held production over everything", {**base, "needs": [{"kind": "held", "env": "prod", "rank": 1, "since": None}, {"kind": "secret", "env": None, "rank": 4, "since": None}]}, "held"),
+            ("a need ranked 9 to 11 decides nothing", {**base, "needs": [{"kind": "unowned", "env": None, "rank": 10, "since": None}]}, "checked"),
+            ("a preview down", {**base, "needs": [{"kind": "down", "env": "preview", "rank": 7, "since": None, "state": "stopped"}]}, "preview_trouble"),
+            ("the receipt's blocked_prod decides nothing", {**base, "needs": [{"kind": "blocked_prod", "env": "prod", "rank": 6, "since": None}], "envs": {"preview": canyon("running")}}, "in_preview"),
+            ("an environment Canyon couldn't check", {**base, "envs": {"prod": canyon("unknown")}}, "unchecked_env"),
+            ("production starting reads live", {**base, "envs": {"prod": canyon("starting")}}, "live"),
+            ("a never-reviewed app is never working", {**base, "latest": {"stage": "awaiting_review"}, "gate_state": "never_reviewed"}, "never_reviewed"),
+            ("a newer version waiting for review", {**base, "latest": {"stage": "awaiting_review"}}, "working"),
+            ("an org's env with no check-in", {**base, "envs": {"preview": {"run_by": "org", "url": "http://x"}}}, "platform_pending"),
+            ("an org's env checked in", {**base, "envs": {"prod": {"run_by": "org", "url": "http://x", "seen_at": "2026-09-01T00:00:00Z"}}}, "live"),
+            ("a version nobody reviewed", {**base, "latest": {"stage": "awaiting_review"}, "gate_state": "never_reviewed"}, "never_reviewed"),
+            ("nothing uploaded", {**base, "latest": {"stage": "created"}, "gate_state": "never_reviewed"}, "empty"),
+            ("a row nothing matches", {**base, "latest": {"stage": "preview"}, "envs": {"preview": canyon("stopped")}}, "unchecked_env")):
+        if status_of(row)["state"] != want:
+            errors.append(f"selftest: {name} derives {status_of(row)['state']}, not {want}")
+
+
 # ---------------------------------------------------------------- seam 3 — what needs a person
 def needs_problems(label, needs, row):
     """One app's needs against the facts its read carries (routes.md, *What needs a person*): in the list's order,
@@ -6063,6 +6199,7 @@ fleet_tiles = seam3()          # the fleet read owns the tile vocabulary; seam 2
 seam3_access()
 seam3_hold()
 seam3_needs()
+seam3_status()
 if finding:
     fixture_app(finding[0])
     seam2(snapshot, *finding, fleet_tiles)

@@ -1,6 +1,6 @@
 {
   "tiles": { "secrets_exposed": 2, "blocked": 2, "approved": 0, "never_reviewed": 1, "unowned": 1, "failed": 0, "refused": 0, "needs_you": 5 },
-  "stats": { "apps": 7, "owners": 4, "production": 2, "preview": 2, "passed": 4, "deploys_7d": 0, "production_7d": 0 },
+  "stats": { "apps": 7, "owners": 4, "production": 2, "preview": 2, "passed": 4, "deploys_7d": 0, "production_7d": 0, "status": {"held": 0, "down": 1, "refused": 0, "blocked": 2, "waiting": 0, "didnt_deploy": 0, "preview_trouble": 0, "unchecked_env": 0, "live": 1, "working": 0, "approved": 0, "in_preview": 1, "platform_pending": 0, "checked": 1, "never_reviewed": 1, "empty": 0} },
   "apps": [
     {
       "id": "claims-archive",
@@ -28,7 +28,7 @@
       "last_run": "gr_2e88", "warnings": 0,
       "needs": [
         { "kind": "down", "env": "prod", "rank": 2, "since": "2026-08-24T13:55:02Z", "you": true, "ask": [], "state": "stopped" }
-      ]
+      ], "status": {"state": "down", "env": "prod"}
     },
     {
       "id": "claims-portal",
@@ -55,7 +55,7 @@
       "last_run": "gr_8f2a", "warnings": 0,
       "needs": [
         { "kind": "secret", "env": null, "rank": 4, "since": null, "you": true, "ask": [], "version": "v1.4" }
-      ]
+      ], "status": {"state": "blocked", "env": null}
     },
     {
       "id": "commission-calc",
@@ -70,7 +70,7 @@
       "last_run": "gr_3a07", "warnings": 0,
       "needs": [
         { "kind": "secret", "env": null, "rank": 4, "since": null, "you": true, "ask": [], "version": "v0.9" }
-      ]
+      ], "status": {"state": "blocked", "env": null}
     },
     {
       "id": "quote-engine",
@@ -86,7 +86,7 @@
       "needs": [
         { "kind": "never_reviewed", "env": null, "rank": 10, "since": "2026-08-20T00:00:00Z", "you": true, "ask": [] },
         { "kind": "unowned", "env": null, "rank": 10, "since": null, "you": true, "ask": [] }
-      ]
+      ], "status": {"state": "never_reviewed", "env": null}
     },
     {
       "id": "fnol-intake",
@@ -99,7 +99,7 @@
       "envs": {},
       "latest": { "package": "pkg_4c8e", "label": "v2.1", "stage": "passed", "since": "2026-08-31T16:41:55Z" },
       "last_run": "gr_5d19", "warnings": 0,
-      "needs": []
+      "needs": [], "status": {"state": "checked", "env": null}
     },
     {
       "id": "endorsement-hub",
@@ -124,7 +124,7 @@
       },
       "latest": { "package": "pkg_c7f2", "label": "v1.0", "stage": "preview", "since": "2026-09-02T08:14:36Z" },
       "last_run": "gr_7e31", "warnings": 0,
-      "needs": []
+      "needs": [], "status": {"state": "in_preview", "env": null}
     },
     {
       "id": "premium-ledger",
@@ -150,7 +150,7 @@
       },
       "latest": { "package": "pkg_6f05", "label": "v5.0", "stage": "production", "since": "2026-08-28T10:03:17Z" },
       "last_run": "gr_4b60", "warnings": 0,
-      "needs": []
+      "needs": [], "status": {"state": "live", "env": null}
     }
   ],
   "total": 7,

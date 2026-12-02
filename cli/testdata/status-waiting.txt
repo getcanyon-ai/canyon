@@ -4,6 +4,7 @@
   preview      —   sent to your platform at 10:00, not running yet
   production   —   not promoted yet
   access       shared with 1 person · you are an owner
+  status       Waiting for review
   review       · reviewing   0 blocking findings, 0 warnings   2h ago
 
   · Deploy a new version to preview to promote it.

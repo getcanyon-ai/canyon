@@ -8,6 +8,7 @@ production: v1.3 · stopped · canyon logs --env prod says why
 not set for production: ORDERS_TOKEN
   The names on the not set for production line are set for preview only. If the app needs one, ask the user to run canyon secret set NAME --env prod in their own terminal. Never ask for the value in the chat.
 access: shared with 1 person · you are an owner
+status: Down in production
 review: passed · 0 blocking findings, 0 warnings · run gr_8f2a (2026-09-02T09:57:41Z)
 fleet url: http://localhost:7777/#/apps/claims-portal
 

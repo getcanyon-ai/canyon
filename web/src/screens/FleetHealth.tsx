@@ -12,7 +12,7 @@ export const GROUPS = {
 export type Group = keyof typeof GROUPS;
 export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
 
-const TONE: Record<Group, string> = { needs_person: "bg-critical", in_progress: "bg-accent", live: "bg-ok", not_deployed: "bg-border-strong" };
+const TONE: Record<Group, string> = { needs_person: "bg-critical", in_progress: "bg-info", live: "bg-ok", not_deployed: "bg-border-strong" };
 const count = (n: number) => n.toLocaleString("en-US");
 export const groupCount = (status: Record<string, number> | undefined, group: Group) => GROUPS[group].reduce((n, state) => n + (status?.[state] ?? 0), 0);
 

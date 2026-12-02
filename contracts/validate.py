@@ -6255,8 +6255,28 @@ def seam_getting_started():
         errors.append("getting-started: an edit names dismissed or rules_checked, booleans, and nothing else")
 
 
+def seam_people():
+    """GET /api/v1/people (routes.md, People): the sample is the schema's, each address once and in order, and a name or a
+    sign-in only where the address has signed in."""
+    golden = load(CONTRACTS / "testdata" / "people" / "meridian.json")
+    schema = CONTRACTS / "schema" / "people.schema.json"
+    if golden is None or not takes(schema, "read", golden["read"]):
+        errors.append("people: the golden read is not the read shape")
+        return
+    emails = [one["email"] for one in golden["read"]["people"]]
+    if emails != sorted(set(emails)):
+        errors.append("people: each address once, by email")
+    if any(("display" in one) != ("last_signed_in_at" in one) for one in golden["read"]["people"]):
+        errors.append("people: a name and a sign-in come together, from the address's newest sign-in")
+    if takes(schema, "read", {"people": [{"email": "Dana@meridian.example", "role": "member"}]}):
+        errors.append("people: an address is lower-cased")
+    if any("domain" in one and one["email"].split("@")[1] != one["domain"] for one in golden["read"]["people"]):
+        errors.append("people: a domain is the one that lets the address in")
+
+
 seam3_licence()
 seam_getting_started()
+seam_people()
 access_lines()
 
 if errors:

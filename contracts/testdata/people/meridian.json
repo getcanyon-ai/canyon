@@ -1,0 +1,10 @@
+{
+  "read": {
+    "people": [
+      { "email": "carol@meridian.example", "display": "Carol Ng", "role": "member", "last_signed_in_at": "2026-11-28T09:12:44Z", "domain": "meridian.example" },
+      { "email": "dana@meridian.example", "display": "Dana Whitfield", "role": "admin", "last_signed_in_at": "2026-12-01T08:02:10Z", "domain": "meridian.example" },
+      { "email": "rhea@meridian.example", "role": "responder", "domain": "meridian.example" },
+      { "email": "sam@elsewhere.example", "role": "member" }
+    ]
+  }
+}

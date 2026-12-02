@@ -1933,6 +1933,20 @@ optional steps last (which are optional is the screen's, design/specs/screens.md
 | `GET /api/v1/getting-started` | any signed-in member, about themselves | `200 {steps: [{id, done}], dismissed}` — `steps` the reader's list in the order above; `dismissed` whether the caller dismissed it (PUT, below), `false` until they do |
 | `PUT /api/v1/getting-started` `{dismissed?, rules_checked?}` | any signed-in member for `dismissed`; admin for `rules_checked` | `200` the GET's shape after it · `dismissed` the caller's own, per person (by subject; with sign-in off, the one anonymous caller's), `true` hides the checklist for them alone, `false` shows it again · `rules_checked` the org's `These are fine` on its rules, `true` or `false` (the screen's Undo) · `400 {error:"invalid_body"}` for a body naming neither, any other key, or a value that is not a boolean · `403 admin_required` for a member naming `rules_checked`, before anything is written, with one `denied` row · one audit row `getting-started.rules_checked` `detail{before, after}` when `rules_checked` changes, none for `dismissed` (a person's own view) or for a PUT that changes nothing |
 
+## People
+
+Who may sign in, as Settings › People's table draws them (big move C, the owner's approval 2026-12-01; design/PERMISSIONS.md,
+*Settings*): everyone the org names by address and everyone who has signed in and still may. Canyon keeps one row per address
+signed in with (`people`, migration 0151): written at each sign-in — the browser's, a CLI's device approval and an MCP
+client's consent, each where its `sign in` audit row is written — never at a token's refresh, and filled at the
+release's first start from the sessions then live, so an address whose sessions had all expired reads as never signed in
+until it signs in again. The schema is `contracts/schema/people.schema.json`; the samples are
+`contracts/testdata/people/meridian.json`.
+
+| Route | Who | Answers |
+|---|---|---|
+| `GET /api/v1/people` | admin | `200 {people: [{email, display?, role, last_signed_in_at?, domain?}]}`, by `email` — every address on `allowed_emails`, `admin_emails`, `bootstrap_admins` or `responder_emails` as the preferences read answers them (the environment's over the row's), and every address recorded signing in that may still sign in (an allowed domain's), each once, lower-cased · `display` the name its newest sign-in carried, absent for an address never signed in with · `role` `admin`, `responder` or `member`, computed as a session's is (design/AUTH.md §4.4): the lists, and the admin and responder claims its newest sign-in carried · `last_signed_in_at` its newest sign-in, RFC 3339 at whole seconds UTC, absent for none · `domain` the address's domain while it is allowed, as membership matches it (exactly, the part after the `@`), absent otherwise: an address on `allowed_emails` whose domain is allowed still signs in once taken off the list, which the screen says before a removal · `403 admin_required` for a member, before anything is read, with one `denied` row; the screen never asks it for a member · a read: no audit row |
+
 ## Platform
 
 | Route | Response |

@@ -390,6 +390,7 @@ outbound calls, database sessions, the licence and telemetry have sections of th
 | `PUT /api/v1/platform-webhook`, `POST …/token`, `POST …/secret`, `POST …/ping` | admin | `403 admin_required` |
 | `GET /api/v1/scanners/data`: how old the scanners' vulnerability databases are, shown on Guardrails › Scanners | admin | `403 admin_required`: a member's page never asks |
 | `GET /api/v1/github/app/new`: registering Canyon's GitHub App on a GitHub organization | admin | `403 admin_required` |
+| `GET /api/v1/people`: who may sign in, each with their name, role and newest sign-in, for Settings › People's table | admin | `403 admin_required`: a member's page never asks, and reads who may sign in from the preferences read as before |
 
 ## Get started — each person's checklist
 

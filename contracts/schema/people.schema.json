@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://docs.getcanyon.ai/contracts/schema/people.schema.json",
+  "title": "Canyon people",
+  "description": "GET /api/v1/people (contracts/routes.md, People; big move C): who may sign in, an admin's read, each address once with its name and newest sign-in when it has signed in, and its role as a session's is computed.",
+  "definitions": {
+    "person": {
+      "type": "object", "additionalProperties": false, "required": ["email", "role"],
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 254, "pattern": "^[^A-Z@\\s]+@[^A-Z@\\s]+$" },
+        "display": { "type": "string", "minLength": 1 },
+        "role": { "enum": ["admin", "responder", "member"] },
+        "last_signed_in_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+        "domain": { "description": "The allowed domain that lets the address in, absent when none does: taking such an address off allowed_emails doesn't stop it signing in.", "type": "string", "minLength": 1 }
+      }
+    },
+    "read": {
+      "type": "object", "additionalProperties": false, "required": ["people"],
+      "properties": { "people": { "type": "array", "items": { "$ref": "#/definitions/person" } } }
+    }
+  }
+}

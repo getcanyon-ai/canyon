@@ -137,7 +137,7 @@ describe("the audit screen", () => {
     server({ ...pages[0]!, events: [done] });
     render(<AuditTrail query="" />);
     await screen.findByText("Started a deploy of");
-    expect(rows()[0]).toMatch(/Dana's agent, via CLI \| Started a deploy of v1.4/);
+    expect(rows()[0]).toMatch(/Dana's agent, via · CLI \| Started a deploy of v1.4/);
     fireEvent.click(screen.getByText("Started a deploy of").closest("button")!);
     const record = within(screen.getByRole("region", { name: "Record" }));
     const field = (name: string) => record.getByText(name).nextElementSibling?.textContent;

@@ -357,14 +357,14 @@ export function AuditTable({ events, now, admin, names }: { events: AuditEvent[]
                 <Fragment key={event.id}>
                   <tr className={`max-[700px]:block max-[700px]:border-b max-[700px]:border-border max-[700px]:py-2 ${opened ? "bg-surface-2" : "hover:bg-surface-2"}`}>
                     <td className={`${CELL} tnum text-text-dim`}><time dateTime={event.ts} title={event.ts.replace("T", " ").replace("Z", " UTC")}>{clock(event.ts)}</time></td>
-                    <td className={CELL}><span className="flex items-center gap-2">{event.actor.kind === "canyon" || anonymous(event.actor) ? <span className="size-6 flex-none" /> : <Avatar name={name} size="sm" />}<span className="grid leading-snug"><Actor actor={event.actor} />{event.via !== undefined && event.via !== "canyon" && <span className="text-sm text-text-faint"><span className="sr-only">, via </span>{VIA_WORD[event.via]}</span>}</span></span></td>
+                    <td className={CELL}><span className="flex items-center gap-2">{event.actor.kind === "canyon" || anonymous(event.actor) ? <span className="size-6 flex-none" /> : <Avatar name={name} size="sm" />}<span className="leading-snug"><Actor actor={event.actor} />{event.via !== undefined && event.via !== "canyon" && <span className="text-sm text-text-faint"><span className="sr-only">, via</span><span aria-hidden="true"> · </span>{VIA_WORD[event.via]}</span>}</span></span></td>
                     <td className={CELL}>
                       <button type="button" aria-expanded={opened} aria-controls={opened ? `detail-${event.id}` : undefined} onClick={() => setOpen(opened ? null : event.id)} className="flex w-full items-start gap-1.5 text-left">
                         <span className={`mt-0.5 text-text-faint transition-transform ${opened ? "rotate-90" : ""}`}><Icon name="chevron" size={14} /></span>
                         <span className="min-w-0"><span className="font-medium text-text">{said.verb}</span>{said.rest !== undefined && said.rest !== "" && <span className="text-text-dim"> {said.rest}</span>}</span>
                       </button>
                     </td>
-                    <td className={CELL}>{!event.project ? <span className="text-text-dim">{event.action === "policy.set" ? "Every app" : "Org"}</span> : <a className="text-link no-underline hover:underline" href={`#/apps/${event.project}`}>{names?.get(event.project) ?? event.project}</a>}</td>
+                    <td className={CELL}>{!event.project ? <span className="text-text-dim">{event.action === "policy.set" ? "Every app" : "—"}</span> : <a className="text-link no-underline hover:underline" href={`#/apps/${event.project}`}>{names?.get(event.project) ?? event.project}</a>}</td>
                     <td className={CELL}>{outcome !== null && <Pill tone={outcome.tone}>{outcome.word}</Pill>}</td>
                   </tr>
                   {opened && (

@@ -31,6 +31,8 @@
   --ds-color-amber-dim: #fcf2e1;
   --ds-color-ok: #15803d;
   --ds-color-ok-dim: #eef8f1;
+  --ds-color-info: #0e6a96;
+  --ds-color-info-dim: #e7f2f9;
   --ds-color-neutral: #625f6e;
   --ds-color-neutral-dim: #efeef4;
   --ds-color-beta: #a21caf;
@@ -103,6 +105,8 @@
   --ds-color-amber-dim: #33270f;
   --ds-color-ok: #5bc98a;
   --ds-color-ok-dim: #142c1d;
+  --ds-color-info: #74bde8;
+  --ds-color-info-dim: #14293a;
   --ds-color-neutral: #9c98aa;
   --ds-color-neutral-dim: #22202b;
   --ds-color-beta: #e48af5;

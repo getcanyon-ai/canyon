@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { AskFirst } from "../ui/AskFirst";
 import { Saved } from "../ui/Saved";
 import { approveIdentity, getIdentities, putPreferences, resumeIdentity, said, type ApiError, type Identities, type Identity, type PlanSaid, type Preferences } from "../api";
-import { PATCHING, S } from "../strings";
+import { PATCHING } from "../strings";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
-import { Chip } from "../ui/Chip";
 import { ago } from "../ui/Age";
 import { hex12 } from "../ui/Patched";
 import { shortDate } from "../ui/Verdict";
@@ -87,7 +87,7 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
   const beside = plan !== null && plan.why === undefined && identities!.identities.some((identity) => identity.id === plan.identity && shown(identity)) ? plan.identity : null;
   return (
     <section aria-labelledby="patching" className="mt-2">
-      <h2 id="patching" className="flex items-center gap-2 text-lg font-semibold">{PATCHING.title}<Chip tone="beta">{S.beta}</Chip></h2>
+      <h2 id="patching" className="text-lg font-semibold">{PATCHING.title}</h2>
       <fieldset className="mt-2">
         <legend className="sr-only">{PATCHING.title}</legend>
         {([["off", PATCHING.off], ["ask", PATCHING.ask]] as const).filter(offered(record.patching)).map(([value, word]) => (
@@ -139,13 +139,13 @@ function RunImage({ read }: { read: Identities }) {
   return (
     <div className={NOTE}>
       {run.behind === 0 ? <p>{PATCHING.current}</p> : (
-        <p className="text-amber">
+        <Callout>
           {before}
           {run.projects.map((project, i) => (
             <span key={project}>{i > 0 && ", "}<a className="text-link no-underline hover:underline" href={`#/apps/${encodeURIComponent(project)}`}>{project}</a></span>
           ))}
           {after}
-        </p>
+        </Callout>
       )}
     </div>
   );
@@ -215,10 +215,10 @@ function IdentityCard({ identity, newest, plan, off, reload }: { identity: Ident
       <Reference label={PATCHING.imageHex.replace("<hex>", () => hex12(identity.id))} image={identity.builder ?? identity.run_image} />
       <p className={NOTE}>{counts.length === 0 ? (identity.kind === "rebuild" ? PATCHING.noRebuildApps : PATCHING.noApps) : [wave, ...counts].filter(Boolean).join(" · ")}</p>
       {identity.paused !== undefined && (
-        <p role="note" className="mt-1 text-md text-amber">{plural(reverted, PATCHING.pausedOne, PATCHING.paused).replace("<image>", () => image)}</p>
+        <Callout className="mt-1">{plural(reverted, PATCHING.pausedOne, PATCHING.paused).replace("<image>", () => image)}</Callout>
       )}
       {identity.paused === undefined && identity.stalled !== undefined && (
-        <p role="note" className="mt-1 text-md text-amber">{PATCHING.stalled.replace("<image>", () => image).replace("<app>", () => identity.stalled!.projects.join(", "))}</p>
+        <Callout className="mt-1">{PATCHING.stalled.replace("<image>", () => image).replace("<app>", () => identity.stalled!.projects.join(", "))}</Callout>
       )}
       {identity.approved !== undefined && (
         <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => shortDate(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>

@@ -1860,7 +1860,7 @@ describe("the app page", () => {
     const { container } = render(<App id="claims-portal" auth="oidc" />);
     await screen.findByText(BLOCKED);
     const bar = within(screen.getByRole("tablist", { name: S.appTabs }));
-    expect(bar.getAllByRole("tab").map((one) => one.textContent)).toEqual(["Overview", "Review1 blocking", "Outbound", "Secrets", "Access", "History", "Settings"]);
+    expect(bar.getAllByRole("tab").map((one) => one.textContent)).toEqual(["Overview", "Review1 blocking", `Outbound Beta${S.betaWhy}`, "Secrets", "Access", "History", "Settings"]);
     expect(bar.getByRole("tab", { name: "Overview" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("region", { name: "Where it stands" })).toBeDefined(); // above the tabs, on every one
     expect(screen.getByRole("region", { name: "Preview" })).toBeDefined();

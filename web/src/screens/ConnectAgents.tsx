@@ -9,7 +9,8 @@ const H3 = "text-base font-semibold";
 const SUB = "mt-1 text-md text-text-dim";
 const CARD = "mt-4 rounded-xl border border-border bg-surface px-4 py-3.5";
 // A line to run scrolls inside itself, never the page (#99: on a phone the install line widened every Settings tab).
-const CODE = "block min-w-0 flex-1 overflow-x-auto rounded-lg border border-border bg-surface-2 px-2.5 py-1.5 font-mono text-sm whitespace-pre";
+// A line longer than its box scrolls, its end fading so the cut shows (the visual review); its own end clears the fade.
+const CODE = "block min-w-0 flex-1 overflow-x-auto rounded-lg border border-border bg-surface-2 py-1.5 pr-8 pl-2.5 font-mono text-sm whitespace-pre [mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)]";
 
 // The CLI's install line, as the README and the docs give it.
 const INSTALL = "curl -fsSL https://github.com/getcanyon-ai/canyon-releases/releases/latest/download/install.sh -o install.sh && sh install.sh";

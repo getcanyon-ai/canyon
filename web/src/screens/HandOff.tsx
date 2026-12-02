@@ -7,6 +7,7 @@ import { S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { Age, ago } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
 import { Saved } from "../ui/Saved";
 import { SaveSection } from "../ui/SaveSection";
@@ -319,11 +320,11 @@ export function HandOff({ read, record, admin, adopt, reload, toFrontDoor }: {
             <li aria-current={current === 2 ? "step" : undefined} className={CARD}>
               <h3 className="text-base font-semibold">{steps[2] ? "✓ " : "3. "}{S.gateway}</h3>
               {steps[2]
-                ? read.probe_note !== "" && <p role="note" className="mt-1 text-md text-amber">{read.probe_note}</p>
+                ? read.probe_note !== "" && <Callout className="mt-1">{read.probe_note}</Callout>
                 : (
                   <>
                     {read.front_door?.choice === 1
-                      ? <p role="note" className="mt-1 text-md text-amber">{read.probe_note}</p>
+                      ? <Callout className="mt-1">{read.probe_note}</Callout>
                       : <p className={NOTE}>{read.front_door === null ? S.stepDoorNone : S.stepDoorProxy}</p>}
                     <span className="mt-2 flex"><Button variant="secondary" onClick={toFrontDoor}>{S.toFrontDoor}</Button></span>
                   </>

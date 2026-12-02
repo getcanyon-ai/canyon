@@ -25,7 +25,7 @@ import { TelemetrySettings } from "./Telemetry";
 import { LicenceSettings } from "./Licence";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 
-const LABEL = "mt-3 mb-1 block text-xs tracking-caps text-text-faint uppercase";
+const LABEL = "mt-3 mb-1 block text-md font-medium text-text-dim";
 const FIELD = "w-full max-w-[520px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const NOTE = "mt-1 text-md text-text-dim wrap-anywhere"; // a note can name an address longer than a narrow window is wide (#129)
 const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
@@ -618,9 +618,9 @@ function OutboundSettings() {
       {refusal !== null && held === null && refusal !== read?.canyon_refused && <p role="alert" className="text-base text-critical">{refusal}</p>}
       {read !== null && (
         <fieldset disabled={busy !== null} className="min-w-0">
-          <fieldset aria-describedby="egress-via-beta">
-            <legend className="text-lg font-semibold">{S.via} <Chip tone="beta" why="egress-via-beta">{S.beta}</Chip></legend>
-            {refused && <p role={refusal === read.canyon_refused ? "alert" : "note"} className="text-md text-amber">{read.canyon_refused}</p>}
+          <fieldset>
+            <legend className="text-lg font-semibold">{S.via}</legend>
+            {refused && (refusal === read.canyon_refused ? <p role="alert" className="text-md text-amber">{read.canyon_refused}</p> : <Callout>{read.canyon_refused}</Callout>)}
             {VIA.map(([value, word, note]) => (
               <div key={value} className="mt-2">
                 <label className="flex items-center gap-2 text-base font-semibold has-disabled:text-text-faint">
@@ -631,13 +631,13 @@ function OutboundSettings() {
                 {/* Off while apps on their old network still go through Canyon: named, as the list below names them (#2723), and
                     once the map is read, one Canyon can't tell the network of said so, never that it goes through Canyon (D15);
                     while it is read, every listed app as the list says it, never "Apps call out directly." alone. */}
-                {value === "off" && read.via === "off" && Array.isArray(listed) && listed.length > 0 && networks === null && <p role="note" className="ml-6 text-md text-amber">{S.networksUnread.replace("<apps>", () => joined(listed))}</p>}
-                {value === "off" && read.via === "off" && Array.isArray(listed) && networks !== null && listed.some((app) => networks?.[app] !== "unknown") && <p role="note" className="ml-6 text-md text-amber">{stillThrough(listed.filter((app) => networks?.[app] !== "unknown"))}</p>}
+                {value === "off" && read.via === "off" && Array.isArray(listed) && listed.length > 0 && networks === null && <Callout className="ml-6">{S.networksUnread.replace("<apps>", () => joined(listed))}</Callout>}
+                {value === "off" && read.via === "off" && Array.isArray(listed) && networks !== null && listed.some((app) => networks?.[app] !== "unknown") && <Callout className="ml-6">{stillThrough(listed.filter((app) => networks?.[app] !== "unknown"))}</Callout>}
                 {value === "off" && read.via === "off" && Array.isArray(listed) && networks !== null && listed.filter((app) => networks?.[app] === "unknown").map((app) => (
-                  <p key={app} role="note" className="ml-6 text-md text-amber">{`${S.needRecreateUnknown.replace("<app>", () => app)} ${S.needRecreateUnknownStopped}`}</p>
+                  <Callout key={app} className="ml-6">{`${S.needRecreateUnknown.replace("<app>", () => app)} ${S.needRecreateUnknownStopped}`}</Callout>
                 ))}
                 {/* On Kubernetes (networks_to_recreate null) an app keeps the policy it was deployed under until its next deploy. */}
-                {value === "off" && read.via === "off" && listed === null && <p role="note" className="ml-6 text-md text-amber">{S.viaOffKube}</p>}
+                {value === "off" && read.via === "off" && listed === null && <Callout className="ml-6">{S.viaOffKube}</Callout>}
               </div>
             ))}
           </fieldset>
@@ -657,8 +657,8 @@ function OutboundSettings() {
             </AskFirst>
           )}
           {!known(read.mode) ? <p className="mt-6 text-md text-critical">What apps may call couldn't be read.</p> : (<>
-            <fieldset aria-describedby="egress-mode-beta" disabled={!through} className="mt-6">
-              <legend className="text-lg font-semibold">{S.mode} <Chip tone="beta" why="egress-mode-beta">{S.beta}</Chip></legend>
+            <fieldset disabled={!through} className="mt-6">
+              <legend className="text-lg font-semibold">{S.mode}</legend>
               {!through && <p role="note" className={NOTE}>{S.modeViaOff}</p>}
               {MODES.map(([value, word, note]) => (
                 <div key={value} className="mt-2">
@@ -685,8 +685,8 @@ function OutboundSettings() {
             {modeSaved && mode === read.mode && <Saved then={S.modeSavedThen} pending={modePending} />}
           </>)}
           {typeof read.credential_routes !== "boolean" ? <p className="mt-6 text-md text-critical">{S.routesUnread}</p> : (<>
-            <fieldset aria-describedby="egress-routes-beta" className="mt-6">
-              <legend className="text-lg font-semibold">{S.routes} <Chip tone="beta" why="egress-routes-beta">{S.beta}</Chip></legend>
+            <fieldset className="mt-6">
+              <legend className="text-lg font-semibold">{S.routes}</legend>
               {!read.credential_routes && !unlocks(licence, "outbound_keys") ? licence !== null && <div className="mt-2"><EnterpriseLine feature="outbound_keys" /></div> : <label className="mt-2 flex items-center gap-2 text-base font-semibold">
                 <input type="checkbox" checked={routes} aria-describedby="egress-routes-note" onChange={(e) => { setRoutes(e.target.checked); setRoutesSaved(false); setRoutesPending(null); }} />
                 {S.routesAdd}
@@ -761,7 +761,7 @@ function OutboundSettings() {
             {proxiesShown(read) && (<>
               <h2 className="mt-6 text-base font-semibold">{S.replicasHeading}</h2>
               <p className={NOTE}>{S.replicasNote}</p>
-              {noneLive(read) && <p className="mt-2 text-md text-amber">{S.replicasNoneLive}</p>}
+              {noneLive(read) && <Callout className="mt-2">{S.replicasNoneLive}</Callout>}
               <ul className="mt-2 grid gap-1">
                 {read.replicas?.map((one, i) => {
                   const line = policyAge(one.current_at, landed);
@@ -821,8 +821,8 @@ function OutboundRead({ record }: { record: Preferences }) {
   const routes = ROUTES.find(([value]) => value === read?.credential_routes);
   const unread = read !== null && (via === undefined || mode === undefined || routes === undefined);
   const shown = (id: string, legend: string, [, word, note]: readonly [unknown, string, string]) => (
-    <div role="group" aria-labelledby={`${id}-legend`} aria-describedby={`${id}-beta`} className="mt-4">
-      <p id={`${id}-legend`} className="text-lg font-semibold">{legend} <Chip tone="beta" why={`${id}-beta`}>{S.beta}</Chip></p>
+    <div role="group" aria-labelledby={`${id}-legend`} className="mt-4">
+      <p id={`${id}-legend`} className="text-lg font-semibold">{legend}</p>
       <p className="mt-1.5 text-base font-medium">{word}</p>
       <p className={NOTE}>{note}</p>
     </div>

@@ -5,6 +5,7 @@ import { Actor } from "../ui/Actor";
 import { Age } from "../ui/Age";
 import { sentence } from "../ui/Audit";
 import { Button } from "../ui/Button";
+import { Chip } from "../ui/Chip";
 import { Mark } from "../ui/Icon";
 import { Modal } from "../ui/Modal";
 import { AppSource } from "./AppSource";
@@ -36,10 +37,11 @@ export function Tabs({ id, tab, tabs, pinned }: { id: string; tab: TabId; tabs: 
   return (
     <div ref={bar} role="tablist" aria-label={S.appTabs} className="flex gap-5 overflow-x-auto border-b border-border">
       {tabs.map((one, at) => (
-        <a key={one.id} id={`app-tab-${one.id}`} role="tab" href={tabHref(id, one.id, pinned)} aria-selected={tab === one.id} aria-controls={`app-panel-${one.id}`} tabIndex={tab === one.id ? 0 : -1}
+        <a key={one.id} id={`app-tab-${one.id}`} role="tab" href={tabHref(id, one.id, pinned)} aria-selected={tab === one.id} aria-describedby={one.id === "outbound" ? "app-tab-outbound-beta" : undefined} aria-controls={`app-panel-${one.id}`} tabIndex={tab === one.id ? 0 : -1}
           onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); step(at, 1); } else if (event.key === "ArrowLeft") { event.preventDefault(); step(at, -1); } }}
           className={`-mb-px inline-flex items-baseline gap-1.5 py-2 text-base font-medium whitespace-nowrap no-underline ${tab === one.id ? "text-text shadow-[inset_0_-2px_0_var(--color-accent)]" : "text-text-dim hover:text-text"}`}>
           {APP_TAB[one.id]}
+          {one.id === "outbound" && <>{" "}<Chip tone="beta" why="app-tab-outbound-beta">{S.beta}</Chip></>}
           {one.badge !== undefined && <span className={`rounded-full px-1.5 text-sm font-medium ${one.tone === "critical" ? "bg-critical-dim text-critical" : one.tone === "amber" ? "bg-amber-dim text-amber" : "bg-surface-2 text-text-dim"}`}>{one.badge}</span>}
         </a>
       ))}

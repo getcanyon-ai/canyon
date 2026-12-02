@@ -2388,7 +2388,7 @@ resolve the name (design/EGRESS.md §4.4) and a refused call never does.
 
 **Amended 2026-10-19** (#2384, EXPERIENCE.md D5): outbound is beta in v0.2.0, so the row's first line,
 the failed read's included, ends ` (beta)`, plain and a space after its words, as `platform.known-vuln`'s
-name does in the checklist; the dashboard's Outbound card carries the Beta chip.
+name does in the checklist; the dashboard's Outbound tab carries the Beta chip.
 
 #### 6.1.5 After an Allow
 

@@ -507,7 +507,7 @@ describe("Settings › Hosting", () => {
     type("Client ID", "canyon-apps");
     type("Client secret", "redacted");
     fireEvent.click(save());
-    const note = await screen.findByText(OTHER_ISSUER);
+    const note = (await screen.findByText(OTHER_ISSUER)).closest('[role="note"]')!;
     expect(note.getAttribute("role")).toBe("note");
     expect(note.className).toContain("text-amber");
     expect(screen.getByRole("status").textContent).toBe(`${SAVE.saved} ${S.frontDoorSavedThen}`);
@@ -534,7 +534,7 @@ describe("Settings › Hosting", () => {
     type("Client ID", "canyon-apps");
     type("Client secret", "redacted");
     fireEvent.click(save());
-    const note = await screen.findByText(GATEWAY_NOTE);
+    const note = (await screen.findByText(GATEWAY_NOTE)).closest('[role="note"]')!;
     expect(note.getAttribute("role")).toBe("note");
     expect(note.className).toContain("text-amber");
     expect(screen.getByRole("status").textContent).toBe(`${SAVE.saved} ${S.frontDoorSavedThen}`);
@@ -551,7 +551,7 @@ describe("Settings › Hosting", () => {
     type("Client ID", "canyon-apps");
     type("Client secret", "redacted");
     fireEvent.click(save());
-    const note = await screen.findByText(DISCOVERY_NOTE);
+    const note = (await screen.findByText(DISCOVERY_NOTE)).closest('[role="note"]')!;
     expect(note.getAttribute("role")).toBe("note");
     expect(note.className).toContain("text-amber");
     cleanup();
@@ -946,7 +946,7 @@ describe("Settings › Outbound calls", () => {
   it("says above the choice that routed apps can't reach a sign-in behind the cluster's gateway, on a host already through Canyon", async () => {
     const { sent } = host([{ body: { ...admin, via: "canyon", canyon_refused: GATEWAY_REFUSED, networks_to_recreate: null } }]);
     const page = within(await open());
-    const said = await page.findByText(GATEWAY_REFUSED);
+    const said = (await page.findByText(GATEWAY_REFUSED)).closest('[role="note"]')!;
     expect(said.getAttribute("role")).toBe("note");
     expect(said.className).toContain("text-amber");
     const canyon = page.getByRole("radio", { name: "Through Canyon" }) as HTMLInputElement;
@@ -1439,10 +1439,10 @@ describe("Settings › Outbound calls' mode", () => {
     const page = await open();
     expect(page.getByText(S.outboundAdmin)).toBeDefined();
     expect(await page.findByText(S.viaCanyonNote)).toBeDefined();
-    expect(page.getByRole("group", { name: `${S.via} ${S.beta}` })).toBeDefined();
-    expect(within(page.getByRole("group", { name: `${S.mode} ${S.beta}` })).getByText(S.modeObserve)).toBeDefined();
+    expect(page.getByRole("group", { name: S.via })).toBeDefined();
+    expect(within(page.getByRole("group", { name: S.mode })).getByText(S.modeObserve)).toBeDefined();
     expect(page.getByText(S.modeObserveNote)).toBeDefined();
-    expect(within(page.getByRole("group", { name: `${S.routes} ${S.beta}` })).getByText(S.routesOn)).toBeDefined();
+    expect(within(page.getByRole("group", { name: S.routes })).getByText(S.routesOn)).toBeDefined();
     expect(page.getByText(S.routesOnNote)).toBeDefined();
     expect(page.queryAllByRole("radio")).toEqual([]);
     expect(page.queryAllByRole("checkbox")).toEqual([]);

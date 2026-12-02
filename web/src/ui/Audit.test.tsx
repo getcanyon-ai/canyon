@@ -23,8 +23,8 @@ it("has words for every action the server records", () => {
 
 // Get started's These are fine, and its Undo, in words (#387): never the raw action name.
 it("says These are fine on the rules, and its Undo, in words", () => {
-  expect(sentence(event("getting-started.rules_checked", { before: false, after: true }))).toBe("checked the rules and found them fine");
-  expect(sentence(event("getting-started.rules_checked", { before: true, after: false }))).toBe("took back that the rules are fine");
+  expect(sentence(event("getting-started.rules_checked", { before: false, after: true }))).toBe("marked the rules as checked");
+  expect(sentence(event("getting-started.rules_checked", { before: true, after: false }))).toBe("unmarked the rules as checked");
 });
 
 // One dependency's findings approved together read as one row naming it (screens.md, The approval).

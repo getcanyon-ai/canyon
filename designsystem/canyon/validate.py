@@ -6,7 +6,7 @@ directions (existence, title, description, no shadowed names) · every DTCG leaf
 has $value, every {alias} resolves, no cycles, every color leaf is a plain hex
 value, no resolved value carries CSS-breaking characters, the dashboard's light
 and dark colour sets name the same leaves and every text pair in each clears
-WCAG AA's 4.5:1, and its six type sizes rise · theme items are data-only and
+WCAG AA's 4.5:1, each avatar's initials on its tint too, and its six type sizes rise · theme items are data-only and
 every dark/light cssVar is a hex value that traces to a token; theme-mode values
 carry no CSS-breaking characters. Theme items trace against
 themes/<name>/tokens.json when it exists, else the root tokens.json (Canyon's
@@ -134,7 +134,8 @@ def contrast(a, b):
 # focus ring, which the same 4.5:1 on the grounds clears for UI's 3:1.
 INKS = ("text", "text-dim", "text-faint", "accent", "link", "critical", "amber", "ok", "neutral", "beta")
 PAIRS = [(ink, ground) for ink in INKS for ground in ("bg", "surface", "surface-2")] + \
-        [(ink, f"{ink}-dim") for ink in ("accent", "critical", "amber", "ok", "neutral", "beta")] + [("accent-ink", "accent")]
+        [(ink, f"{ink}-dim") for ink in ("accent", "critical", "amber", "ok", "neutral", "beta")] + [("accent-ink", "accent")] + \
+        [(f"avatar-{n}-ink", f"avatar-{n}") for n in range(1, 7)]  # a person's initials on their tint (#404)
 for m in ("light", "dark") if dash else ():
     color = {leaf: dash[f"color.{m}.{leaf}"] for leaf in sides[m]}
     for ink, ground in PAIRS:

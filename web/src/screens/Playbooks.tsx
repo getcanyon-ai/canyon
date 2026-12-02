@@ -29,7 +29,8 @@ type Open = { mode: "edit"; slug: string } | { mode: "new"; draft?: PlaybookText
 // Guardrails › Playbooks (design/specs/screens.md; design/specs/mcp.md §3.2): the org's own skills and notes on how
 // it builds, which every coding agent is handed by name and reads by slug. Canyon never checks one. An admin's
 // screen, as all of Guardrails is: a save, a restore and a removal are refused in the server's own words.
-export function Playbooks() {
+// admin: whether the reader may change them, declared ahead of a member's read-only view (#394).
+export function Playbooks(_: { admin?: boolean }) {
   const [list, setList] = useState<PlaybookEntry[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [open, setOpen] = useState<Open>(null);

@@ -41,7 +41,8 @@ const lines = (text: string) => text.split("\n").map((one) => one.trim()).filter
 
 // Guardrails › Scanners, setup alone (#277): whether Canyon runs each tool on this host and its settings, saved
 // together, and each scanner's data about to turn stale. The shapes and refusals are the server's.
-export function Scanners() {
+// admin: whether the reader may change it, declared ahead of a member's read-only view (#394).
+export function Scanners(_: { admin?: boolean }) {
   const [rules, setRules] = useState<Policy[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const saved = (policy: Policy) => setRules((list) => list && (list.some((one) => one.id === policy.id) ? list.map((one) => (one.id === policy.id ? policy : one)) : [...list, policy]));

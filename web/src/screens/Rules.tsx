@@ -8,6 +8,7 @@ import { Icon } from "../ui/Icon";
 import { useSaveChoice } from "../ui/Saved";
 import { CustomRules } from "./CustomRules";
 import { Impact, RuleQuestion, Scheduled, usePolicyChanges, type Flow, type Gate } from "./PolicyChange";
+import { isAdmin } from "./OrgSettings";
 import { hashQuery } from "./query";
 
 // One sentence of what each shipped rule is about, beside its name on Guardrails › Rules. A rule with no line here (a
@@ -60,9 +61,10 @@ const toGate = (title: keyof typeof GATE) => {
 // second), what it blocks today, and the question a change to it asks. A rule before preview also carries, under its
 // Dial, the checkbox that places it before production or takes it out again. The rule a link names (?rule=) is marked,
 // and the id it is found by is its row before preview, or its only row.
-function Check({ rule, gate, label, flow, today, linked, here, place, more }: {
+// A member reads it (admin false): the Dial with nothing to press, no checkbox and no question (wave 2).
+function Check({ rule, gate, label, flow, today, linked, here, place, more, admin = true }: {
   rule: Policy; gate: Gate; label: string; flow: Flow; today?: Preview | string; linked: boolean; here: boolean;
-  place?: { placed: boolean; toggle: () => void }; more?: ReactNode;
+  place?: { placed: boolean; toggle: () => void }; more?: ReactNode; admin?: boolean;
 }) {
   const asked = flow.of(rule.id);
   const first = gate === "state";
@@ -79,9 +81,9 @@ function Check({ rule, gate, label, flow, today, linked, here, place, more }: {
         <RuleQuestion flow={flow} rule={rule} here={here} />
       </span>
       <span className="flex flex-col items-start gap-1">
-        <Dial name={label} value={flow.state(rule, gate)} change={(state) => void flow.ask(rule, { [gate]: state })} />
+        <Dial name={label} value={flow.state(rule, gate)} change={admin ? (state) => void flow.ask(rule, { [gate]: state }) : undefined} />
         {/* A checkbox, ticked while the check is there (#118). */}
-        {place !== undefined && (
+        {admin && place !== undefined && (
           <label className="flex items-center gap-1.5 text-md text-text-dim">
             <input type="checkbox" aria-label={`Also before production: ${rule.name}`} checked={place.placed} onChange={place.toggle} />
             Also before production
@@ -112,7 +114,10 @@ function Added({ rule, one, state }: { rule: Policy; one: Addition; state: Polic
 // had room for a rule's name (#118). An admin places a rule before production with its checkbox and sets it in either
 // gate with its Dial, and each change asks first, under its rule, with what it would keep from production today (D16).
 // Before production also holds whether a person approves each promotion; the org's own rules are written below.
+// Every member reads it (design/PERMISSIONS.md, The gate pipeline; wave 2): to anyone but an admin each control is drawn
+// read-only and nothing is previewed, since a preview is the admin's PUT.
 export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Preferences) => void }) {
+  const admin = isAdmin(record);
   const [rows, setRows] = useState<Policy[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   // A rule saved here replaces its row; a custom rule saved below joins them, Off, on the next read.
@@ -129,7 +134,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
   // ponytail: one preview per rule per read; a count on GET /api/v1/policies if the rules grow many.
   const [today, setToday] = useState<Record<string, Preview | string>>({});
   useEffect(() => {
-    if (rows === null) return;
+    if (rows === null || !admin) return;
     let live = true;
     setToday({});
     for (const rule of rows) {
@@ -183,9 +188,10 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
   );
   // What a rule's row says under its meaning, before preview: the buildpacks Approved stacks only accepts (#99), and a
   // pointer to the design system design.org-system checks, while none is picked.
-  const more = (rule: Policy) => rule.id === "stack.blessed" ? <Buildpacks record={record} adopt={adopt} />
+  const more = (rule: Policy) => rule.id === "stack.blessed" ? <Buildpacks record={record} adopt={adopt} admin={admin} />
     : rule.id === "design.org-system" && record.design_system === null
-      ? <span className="text-md text-text-dim">Checks nothing until you <a className="text-link" href="#/guardrails/instructions">pick a default design system</a>.</span>
+      ? admin ? <span className="text-md text-text-dim">Checks nothing until you <a className="text-link" href="#/guardrails/instructions">pick a default design system</a>.</span>
+        : <span className="text-md text-text-dim">{RULES.designMember}</span>
       : undefined;
 
   const all = rows ?? [];
@@ -219,7 +225,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
           <Card title="Before preview" line={S.beforePreview} place="order-2">
             {preview.map((rule) => (
               <Check key={rule.id} rule={rule} gate="state" label={rule.name} flow={flow} today={today[rule.id]} linked={rule.id === linked}
-                here={flow.at === "state" || !listed(rule)} place={{ placed: there(rule), toggle: () => toggle(rule) }} more={more(rule)} />
+                here={flow.at === "state" || !listed(rule)} place={{ placed: there(rule), toggle: () => toggle(rule) }} more={more(rule)} admin={admin} />
             ))}
             {folded(added(rows, false))}
             {/* Not a rule: what Canyon does when a scanner can't open a file, and no setting changes it (contracts/finding.md:
@@ -231,33 +237,33 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
               </span>
               <span className="flex items-center gap-1.5 text-md text-text-dim"><Icon name="locked" size={14} />Always blocks until a person approves</span>
             </section>
-            <PushApprovers />
+            <PushApprovers admin={admin} />
           </Card>
           <Card title="Before production" line={S.beforeProduction} place="order-4">
-            <ProductionApproval record={record} adopt={adopt} />
+            <ProductionApproval record={record} adopt={adopt} admin={admin} />
             {production.map((rule) => (
               <Check key={rule.id} rule={rule} gate={goLive(rule) ? "state" : "production"} label={goLive(rule) ? rule.name : `${rule.name}, before production`} flow={flow}
-                today={today[rule.id]} linked={rule.id === linked} here={flow.at === (goLive(rule) ? "state" : "production")} more={goLive(rule) ? more(rule) : undefined} />
+                today={today[rule.id]} linked={rule.id === linked} here={flow.at === (goLive(rule) ? "state" : "production")} more={goLive(rule) ? more(rule) : undefined} admin={admin} />
             ))}
             {folded(added(rows, true))}
           </Card>
         </div>
       )}
-      {rows !== null && <CustomRules saved={() => setReads((n) => n + 1)} />}
+      {rows !== null && <CustomRules saved={() => setReads((n) => n + 1)} admin={admin} />}
     </section>
   );
 }
 
 // Whether a person approves each promotion to production, here in Canyon (design/AUTH.md): the biggest protection
 // there is, so it asks first either way, saying what changes (D16). An admin's, as all of Guardrails is.
-function ProductionApproval({ record, adopt }: { record: Preferences; adopt: (row: Preferences) => void }) {
+function ProductionApproval({ record, adopt, admin }: { record: Preferences; adopt: (row: Preferences) => void; admin: boolean }) {
   const production = useSaveChoice();
   const [approving, setApproving] = useState<boolean | null>(null); // the state asked about, before yes
   const approve = (on: boolean) => void production.save(() => putPreferences({ prod_approval: on }).then((answer) => { adopt(answer); setApproving(null); }));
   return (
     <section aria-label={APPROVAL.switchLabel} className={`${ROW} flex-col border-border bg-surface`}>
       <label className="flex items-center gap-2 text-base font-medium">
-        <input type="checkbox" checked={approving ?? record.prod_approval} disabled={production.sending}
+        <input type="checkbox" checked={approving ?? record.prod_approval} disabled={!admin || production.sending}
           onChange={(event) => { production.clear(); setApproving(event.target.checked === record.prod_approval ? null : event.target.checked); }} />
         {APPROVAL.switchLabel}
       </label>
@@ -276,7 +282,7 @@ function ProductionApproval({ record, adopt }: { record: Preferences; adopt: (ro
 // The buildpacks Approved stacks only accepts (#99): every one an app's build ran, and any accepted that none runs now,
 // each by its builder's name where it has one, else its id, ticked when accepted. Saved as it is ticked (D16), sorted by
 // id; a refused save says the server's words and keeps the record as it was.
-function Buildpacks({ record, adopt }: { record: Preferences; adopt: (next: Preferences) => void }) {
+function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (next: Preferences) => void; admin: boolean }) {
   const choice = useSaveChoice();
   const approved = record.approved_buildpacks ?? [];
   const named = new Map((record.buildpacks_seen ?? []).map((bp) => [bp.id, bp.name ?? bp.id]));
@@ -288,7 +294,7 @@ function Buildpacks({ record, adopt }: { record: Preferences; adopt: (next: Pref
       {offered.length === 0 && <span className="text-md text-text-faint">No app has been built yet.</span>}
       {offered.map((id) => (
         <label key={id} className="flex items-center gap-2 text-md">
-          <input type="checkbox" checked={approved.includes(id)} disabled={choice.sending} onChange={(event) => choose(event.target.checked ? [...approved, id].sort() : approved.filter((one) => one !== id))} />
+          <input type="checkbox" checked={approved.includes(id)} disabled={!admin || choice.sending} onChange={(event) => choose(event.target.checked ? [...approved, id].sort() : approved.filter((one) => one !== id))} />
           {named.get(id) ?? id}
         </label>
       ))}
@@ -299,7 +305,7 @@ function Buildpacks({ record, adopt }: { record: Preferences; adopt: (next: Pref
 
 // Not a rule either: who approves a GitHub push's blocking finding (#2342). Off by default; saved as it is changed (D16),
 // an admin's from a browser, and never turned on with sign-in off, where nobody links an account.
-function PushApprovers() {
+function PushApprovers({ admin }: { admin: boolean }) {
   const [on, setOn] = useState<boolean | null>(null);
   const [signIn, setSignIn] = useState(true);
   const [failure, setFailure] = useState<string | null>(null);
@@ -325,7 +331,7 @@ function PushApprovers() {
         <span role="radiogroup" aria-label={S.pushApproversTitle} className="inline-flex flex-none self-start justify-self-start rounded-[7px] border border-border-strong bg-surface p-0.5">
           {([false, true] as const).map((state) => (
             <label key={String(state)} className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent max-[860px]:py-2 ${state === on ? `font-semibold ${state ? "bg-accent-dim text-accent" : "bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--color-border-strong)]"}` : "font-medium text-text-faint hover:text-text"}`}>
-              <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={choice.sending} onChange={() => choose(state)} />
+              <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={!admin || choice.sending} onChange={() => choose(state)} />
               {state ? "On" : "Off"}
             </label>
           ))}

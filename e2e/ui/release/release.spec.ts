@@ -19,13 +19,16 @@ const walked = (page: Page, screen: string, who: string) => page.screenshot({ pa
 const members = ["owner", "contributor", "viewer", "none"] as const;
 const deciders = ["owner", "contributor", "admin"];
 
-// Guardrails › Playbooks: an admin's screen (design/specs/screens.md, A4b); everyone else reads the admins-only page.
+// Guardrails › Playbooks: every member reads it, read-only (design/specs/screens.md, A4b; wave 2), an admin changes it.
 async function playbooks(page: Page, who: string) {
   await page.goto("/#/guardrails/playbooks");
   if (who !== "admin") {
-    await expect(page.getByText("Only an admin can open Guardrails.")).toBeVisible();
+    await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
     await expect(page.getByRole("button", { name: "New playbook" })).toHaveCount(0);
-    await expect(page.getByText(env("RELEASE_PLAYBOOK"))).toHaveCount(0);
+    const card = page.getByRole("region", { name: env("RELEASE_PLAYBOOK"), exact: true });
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("button", { name: /^Edit / })).toHaveCount(0);
+    await card.getByRole("button", { name: "Read" }).click();
     await walked(page, "playbooks", who);
     return;
   }

@@ -19,7 +19,8 @@ export const slugOf = (name: string) =>
 
 // The org's own rules, written in plain words and checked on every review, by code where Canyon can and by its AI
 // otherwise: each one installs Off, and its Dial is its row in the gates above, as every rule's is (#277).
-export function CustomRules({ saved }: { saved: () => void }) {
+// A member reads each rule (admin false): no Edit, switch, dry run, History or New rule, which are an admin's (wave 2).
+export function CustomRules({ saved, admin = true }: { saved: () => void; admin?: boolean }) {
   const [rules, setRules] = useState<CustomRule[] | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [editing, setEditing] = useState<CustomRule | "new" | null>(null);
@@ -63,16 +64,16 @@ export function CustomRules({ saved }: { saved: () => void }) {
             {why?.rule === rule.rule && <p role="status" className="mt-1 text-sm text-text-dim">{why.text}</p>}
             {tried?.rule === rule.rule && <DryRun apps={tried.apps} refusal={tried.refusal} name={rule.name} />}
             <p className="mt-1 text-sm text-text-dim">{`Written by ${actorName(rule.set_by)} · version ${rule.version} · changed ${shortDate(rule.set_at)}`}</p>
-            <span className="mt-1 flex flex-wrap gap-3">
+            {admin && <span className="mt-1 flex flex-wrap gap-3">
               <button type="button" className="text-link" onClick={() => setEditing(rule)}>Edit</button>
               <Switch rule={rule} done={done} refused={setRefusal} />
               {rule.check.by === "code" && <button type="button" className="text-link" aria-label={`${S.dryRun}: ${rule.name}`} onClick={() => tryOn(rule.rule)}>{S.dryRun}</button>}
               <a className="text-link no-underline hover:underline" href={`#/audit?rule=${encodeURIComponent(rule.rule)}`}>History</a>
-            </span>
+            </span>}
           </section>
         );
       })}
-      {rules !== null && (editing === "new"
+      {admin && rules !== null && (editing === "new"
         ? <Editor taken={rules.map((one) => one.rule)} done={done} cancel={() => setEditing(null)} />
         : <span className="mt-3 block"><Button onClick={() => setEditing("new")}>New rule</Button></span>)}
     </section>

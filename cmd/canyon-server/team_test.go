@@ -366,7 +366,7 @@ func TestAMembersFleetCountsAndFiltersTheirTeamApps(t *testing.T) {
 	}{
 		{"carl", carl, "", "zed,alpha,beta,orphan"},
 		{"carl", carl, "tile=never_reviewed", "zed"}, {"carl", carl, "tile=unowned", ""}, {"dana", dana, "tile=unowned", "orphan"},
-		{"carl", carl, "stage=created", "zed"}, {"carl", carl, "running=nothing", "zed"}, {"carl", carl, "needs_you=true", "zed"}, {"carl", carl, "stack=remix", "zed"},
+		{"carl", carl, "stage=created", "zed"}, {"carl", carl, "running=nothing", "zed"}, {"carl", carl, "needs_you=true", ""}, // zed is never reviewed: its status says it, no need (#405) {"carl", carl, "stack=remix", "zed"},
 		{"carl", carl, "access=shared", "zed"}, {"carl", carl, "access=everyone", ""}, {"carl", carl, "access=private", ""},
 		{"dana", dana, "access=shared", "zed"}, {"dana", dana, "access=everyone", "beta"}, {"dana", dana, "access=private", "orphan,alpha"},
 		{"carl", carl, "q=a", "alpha,beta,orphan"}, {"carl", carl, "owner=sub-nora", "alpha"}, {"carl", carl, "owner=nora@meridian.example", "alpha"},
@@ -427,7 +427,7 @@ func TestAMembersFleetCountsAndFiltersTheirTeamApps(t *testing.T) {
 			t.Errorf("carl's stats count his team app alone: %s, by status %v", mustJSON(stats), byState)
 		}
 	}
-	for who, want := range map[*http.Client]string{carl: `{"approved":0,"blocked":0,"failed":0,"needs_you":1,"never_reviewed":1,"refused":0,"secrets_exposed":0,"unowned":0}`, dana: `{"approved":0,"blocked":0,"failed":0,"needs_you":5,"never_reviewed":4,"refused":0,"secrets_exposed":0,"unowned":1}`} {
+	for who, want := range map[*http.Client]string{carl: `{"approved":0,"blocked":0,"failed":0,"needs_you":0,"never_reviewed":1,"refused":0,"secrets_exposed":0,"unowned":0}`, dana: `{"approved":0,"blocked":0,"failed":0,"needs_you":1,"never_reviewed":4,"refused":0,"secrets_exposed":0,"unowned":1}`} {
 		if _, page, _ := do(t, who, http.MethodGet, base+"/api/v1/fleet?q=zed", ""); string(mustJSON(page["tiles"])) != want {
 			t.Errorf("tiles: %s, want %s", mustJSON(page["tiles"]), want)
 		}

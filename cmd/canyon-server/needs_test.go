@@ -110,7 +110,6 @@ func TestEveryNeedIsTheContracts(t *testing.T) {
 		newNeed("access", nil, &at, true, map[string]any{"asked_by": actor{Kind: "person", Subject: "sub-priya", Display: "Priya Raman"}, "email": "priya@meridian.example", "level": &viewer}),
 		newNeed("access", nil, &at, true, map[string]any{"asked_by": actor{Kind: "person", Subject: "sub-nora", Display: "Nora"}, "email": "nora@meridian.example", "level": (*string)(nil)}), // asked before the level was recorded
 		withAsk(newNeed("unowned", nil, nil, false, nil)),
-		newNeed("never_reviewed", nil, &at, true, nil),
 		newNeed("recreate", nil, nil, true, map[string]any{"network": "unknown", "via": "off"}),
 		newNeed("notify_failing", nil, &at, true, map[string]any{"channel": "Risk team", "channel_id": "risk-team"}),
 	} {
@@ -132,7 +131,6 @@ func TestNeedsRunInTheListsOrder(t *testing.T) {
 	needs := []need{
 		newNeed("unowned", nil, nil, true, nil),
 		refused(previewNeedEnv, "hooks.slack.com", early),
-		newNeed("never_reviewed", nil, &early, true, nil),
 		newNeed("failed", nil, &early, true, nil),
 		refused(prodNeedEnv, "b.example", late),
 		newNeed("will_refuse", prodNeedEnv, nil, true, map[string]any{"blocks": true}),
@@ -147,7 +145,7 @@ func TestNeedsRunInTheListsOrder(t *testing.T) {
 		got = append(got, strings.TrimSpace(n.kind+" "+n.subject+" "+map[bool]string{true: "blocks"}[n.fields["blocks"] == true]))
 	}
 	want := []string{"held", "refused c.example", "refused a.example", "refused b.example", "failed", "will_refuse  blocks", "refused hooks.slack.com", "will_refuse",
-		"never_reviewed", "unowned"}
+		"unowned"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the order:\n got %q\nwant %q", got, want)
 	}

@@ -599,7 +599,7 @@ func TestACanyonRunToolTakesRunAndSettings(t *testing.T) {
 	if code, _, _ := do(t, c, http.MethodPut, base+grypePath, body); code != 200 || lastBody != `{"would_block":[]}` || policyWrites(t, ctx, pool) != 0 {
 		t.Fatalf("the preview: %d %s, %d row(s) written", code, lastBody, policyWrites(t, ctx, pool))
 	}
-	if code, _, _ := do(t, c, http.MethodPut, base+grypePath+"?apply=true", body); code != 200 || !strings.HasSuffix(lastBody, `,"run":true,"settings":`+settings+`},"would_block":[]}`) {
+	if code, _, _ := do(t, c, http.MethodPut, base+grypePath+"?apply=true", body); code != 200 || !strings.HasSuffix(lastBody, `,"run":true,"settings":`+settings+`,"sources":["grype"]},"would_block":[]}`) { // sources, display only: the tool it reads (#397)
 		t.Fatalf("the apply: %d %s", code, lastBody)
 	}
 	snap := composed()

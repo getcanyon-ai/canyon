@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FleetPage, FleetRow, Hold, Reduced } from "../api";
 import { S } from "../strings";
 import { Fleet } from "./Fleet";
+import { sectioned } from "./fleet-sections.testing";
 
 // Stopping and lifting from the fleet (design/OPERATIONS.md §3.8; design/PERMISSIONS.md, Security
 // responders): the row says Held; a responder and an admin get Stop production on a row not held; Lift
@@ -32,7 +33,7 @@ type Answer = { status: number; body?: unknown };
 function server(fleet: FleetPage | ((query: URLSearchParams) => FleetPage), answer: Answer | (() => Promise<Answer>) = { status: 204 }) {
   const fetch = vi.fn(async (url: string, _init?: RequestInit) => {
     const at = new URL(url, "http://canyon");
-    if (at.pathname === "/api/v1/fleet") return { ok: true, status: 200, json: async () => (typeof fleet === "function" ? fleet(at.searchParams) : fleet) } as unknown as Response;
+    if (at.pathname === "/api/v1/fleet") return { ok: true, status: 200, json: async () => sectioned(typeof fleet === "function" ? fleet(at.searchParams) : fleet, at.searchParams) } as unknown as Response;
     if (at.pathname.endsWith("/envs/prod/hold")) {
       const { status, body } = typeof answer === "function" ? await answer() : answer;
       return { ok: status < 300, status, json: async () => body } as unknown as Response;
@@ -196,6 +197,7 @@ describe("the fleet's held rows, by who reads them", () => {
   it.each(["viewer", "none"] as const)("a member's reduced row (%s), which carries no hold, shows none and offers nothing", async (level) => {
     const fleet = as("member", [{ ...(responder.apps[1] as Reduced), hold: undefined, needs: undefined, access: { level } }]); // a member's reduced row carries no needs
     server(fleet);
+    window.location.hash = "#/fleet?scope=all"; // All apps, where a row they can't open whole is listed
     await show();
     expect(screen.queryByText("Held")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Lift the hold/ })).toBeNull();

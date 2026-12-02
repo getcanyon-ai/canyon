@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuditPage, FleetPage, FleetRow, Need } from "../api";
 import { FLEET, S } from "../strings";
 import { Fleet } from "./Fleet";
+import { sectioned } from "./fleet-sections.testing";
 
 const golden = JSON.parse(
   readFileSync(join(import.meta.dirname, "../../../contracts/testdata/fleet/page.json"), "utf8"),
@@ -12,19 +13,21 @@ const golden = JSON.parse(
 // The org's trail as the app page's golden carries it: the strip reads the same route with no project.
 const audit = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/app-page/claims-portal.json"), "utf8")) as { audit: AuditPage[] }).audit[0];
 
-// The server is a function of the query it is sent (the trail read answers the golden's first page);
-// the returned reader lists every URL asked for.
+// The server is a function of the query it is sent, its sections answered as the server would (fleet-sections.testing.ts),
+// and the trail read answers the golden's first page; the returned reader lists every URL asked for.
 function server(answer: (query: URLSearchParams) => unknown, ok = true, status = 200) {
-  const fetch = vi.fn(async (url: string) =>
-    ({ ok, status, json: async () => (url.startsWith("/api/v1/audit") ? audit : answer(new URL(url, "http://canyon").searchParams)) }) as unknown as Response);
+  const fetch = vi.fn(async (url: string) => {
+    const query = new URL(url, "http://canyon").searchParams;
+    return ({ ok, status, json: async () => (url.startsWith("/api/v1/audit") ? audit : sectioned(answer(query), query)) }) as unknown as Response;
+  });
   vi.stubGlobal("fetch", fetch);
   return () => fetch.mock.calls.map(([url]) => url);
 }
 
-const rows = () => screen.getAllByRole("row").slice(1) as HTMLTableRowElement[];
+const rows = () => [...document.querySelectorAll<HTMLTableRowElement>("tr[data-app]")];
 // The first cell carries the name and, when nobody has reviewed the app, the mark beside it; the
 // name is the link, so a row is found by what its link says and never by the whole cell.
-const named = (row: HTMLTableRowElement) => row.cells[0]?.querySelector("a")?.textContent;
+const named = (row: HTMLTableRowElement) => row.querySelector("a[href^='#/apps/']")?.textContent;
 const names = () => rows().map(named);
 const cell = (name: string, column: number) => rows().find((row) => named(row) === name)?.cells[column]?.textContent;
 
@@ -47,16 +50,23 @@ afterEach(() => {
 });
 
 describe("the fleet screen", () => {
-  it("shows the server's page in the server's order, a blocked app first", async () => {
-    server(() => golden);
+  // Under Risk the list is the health bar's four sections, each the server's read of its group in the server's order
+  // (the big-moves design, D4), headed by its name and count; an empty one is left out.
+  it("shows the server's sections in the server's order, a blocked app first", async () => {
+    const asked = server(() => golden);
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
-    expect(names()).toEqual(golden.apps.map((app) => app.name));
-    expect([cell("commission-calc", 1), cell("commission-calc", 2)]).toEqual(["v0.9", "Blocked"]); // its status (the big-moves design, A)
+    expect(names()).toEqual(["claims-archive", "claims-portal", "commission-calc", "endorsement-hub", "premium-ledger", "quote-engine", "fnol-intake"]);
+    expect(screen.getAllByRole("columnheader").filter((head) => head.getAttribute("scope") === "colgroup").map((head) => head.textContent))
+      .toEqual(["Needs a person · 3", "In progress · 1", "Live · 1", "Not deployed · 2"]);
+    // one read of every section, 25 rows each (contracts/routes.md, the fleet read's sections), never one a section
+    expect(asked().filter((url) => url.includes("sections=true"))).toEqual(["/api/v1/fleet?sections=true&limit=25"]);
+    expect(asked().filter((url) => url.includes("group="))).toEqual([]);
+    expect([cell("commission-calc", 2), cell("commission-calc", 0)]).toEqual(["v0.9", "Blocked"]); // its status (the big-moves design, A)
     expect(cell("claims-portal", 4)).toBe("—"); // nothing runs; holding it is the row's peek's, never every row's (the UX review)
     expect(cell("claims-portal", 3)).toBe("v1.3"); // the version preview runs, named as the server names it
     expect(cell("quote-engine", 5)).toBe("No ownerClaim");
-    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["App", "Version", "Status", "Preview", "Production", "Owner", "Updated", ""]); // the last is the row's way into its panel
+    expect(screen.getAllByRole("columnheader").filter((head) => head.getAttribute("scope") === "col").map((head) => head.textContent)).toEqual(["Status", "App", "Version", "Preview", "Production", "Owner", "Changed", ""]); // the last is the row's way into its peek
   });
 
   // Two people can carry one name, so the link to a person's apps carries the subject: here the
@@ -78,8 +88,8 @@ describe("the fleet screen", () => {
     server(() => ({ ...golden, apps: golden.apps.map((app) => (app.id === "premium-ledger" ? { ...app, warnings: 2 } : app)) }));
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
-    const line = (name: string) => rows().find((row) => named(row) === name)!.cells[0]!.querySelector("a")!.nextElementSibling!.textContent;
-    expect(golden.apps.map((app) => [app.name, cell(app.name, 2), line(app.name)])).toEqual([
+    const line = (name: string) => rows().find((row) => named(row) === name)!.cells[1]!.querySelector("a")!.nextElementSibling!.textContent;
+    expect(golden.apps.map((app) => [app.name, cell(app.name, 0), line(app.name)])).toEqual([
       ["claims-archive", "Down in production", "Down in production"],
       ["claims-portal", "Blocked", "A secret is in its code"],
       ["commission-calc", "Blocked", "A secret is in its code"],
@@ -103,11 +113,12 @@ describe("the fleet screen", () => {
       { ...hub, id: "a4", name: "a4", status: { state: "brand_new", env: null } },
       { ...hub, id: "a5", name: "a5", latest: { ...hub.latest, stage: "approved" }, status: { state: "approved", env: null }, needs: [] },
     ] }));
+    window.location.hash = "#/fleet?sort=name"; // one flat page: a state no section names is still a row
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("a1");
-    expect(["a1", "a2", "a3", "a4", "a5"].map((name) => cell(name, 2))).toEqual(["Building", "Restarting in preview", "Live", "Couldn't check", "Approved to deploy"]);
-    expect(rows().find((row) => named(row) === "a3")!.cells[0]!.textContent).toContain("v5.2 in preview, not promoted");
-    expect(rows().find((row) => named(row) === "a4")!.cells[2]!.innerHTML).not.toContain("text-ok");
+    expect(["a1", "a2", "a3", "a4", "a5"].map((name) => cell(name, 0))).toEqual(["Building", "Restarting in preview", "Live", "Couldn't check", "Approved to deploy"]);
+    expect(rows().find((row) => named(row) === "a3")!.cells[1]!.textContent).toContain("v5.2 in preview, not promoted");
+    expect(rows().find((row) => named(row) === "a4")!.cells[0]!.innerHTML).not.toContain("text-ok");
   });
 
   // Below contributor the server answers an app as its name, owners and summary and nothing else,
@@ -116,35 +127,63 @@ describe("the fleet screen", () => {
   const reduced = { id: "pricing-lab", name: "pricing-lab", owners: [nora], owner_groups: [], summary: "Tries new premium curves", claimable: false, access: { level: "none" } };
   const member = { banner: "none", viewer: { display: "Tomas Berg", role: "member", github_logins: [], github_link: false } };
 
-  it("shows an app off the viewer's teams as its name, owner and summary, and a team's row as before", async () => {
+  // A member's All apps is a directory (the big-moves design, D1): what each app is and whose, and the one way to ask for
+  // more on a row they can't open whole.
+  it("lists a member's All apps as a directory: name, summary, owner and the way to ask", async () => {
     server(() => ({ ...golden, ...member, apps: [...golden.apps, reduced] }));
+    window.location.hash = "#/fleet?scope=all";
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("pricing-lab");
     expect(names()).toEqual([...golden.apps.map((app) => app.name), "pricing-lab"]);
-    const row = rows().find((one) => named(one) === "pricing-lab") as HTMLTableRowElement;
-    // what the reader may do about it, said once in its Access cell, never a dash in every column (the UX review)
-    expect([...row.cells].map((one) => one.textContent)).toEqual(["pricing-labTries new premium curves", "", "", "—", "—", "NLNora Lind", "", FLEET.noAccess + S.askForAccess, ""]);
-    expect(cell("commission-calc", 2)).toBe("Blocked");
-    expect(screen.queryByRole("button", { name: "Details for pricing-lab" })).toBeNull();
+    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["App", "Summary", "Owner", ""]);
+    expect([...rows().find((one) => named(one) === "pricing-lab")!.cells].map((one) => one.textContent)).toEqual(["pricing-lab", "Tries new premium curves", "NLNora Lind", S.askForAccess]);
+    expect(rows().find((one) => named(one) === "commission-calc")!.cells[3]!.textContent).toBe(""); // theirs already: nothing to ask
+    expect(screen.queryByRole("region", { name: "Apps by status" })).toBeNull(); // the counts are their apps', not this list's
   });
 
-  // The Access column, from the contract's own member page: how far each team row is shared and
-  // the member's own place on it; a reduced row says nothing of either.
+  // A member's Your apps (D1): their team apps in the bar's sections, then Shared with you, the apps they read at viewer,
+  // read-only; an app they have no access to is in neither.
   const memberPage = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/fleet/member.json"), "utf8")) as FleetPage;
-  it("says who can open each team row, and to a member where they stand on it", async () => {
-    server(() => memberPage);
+  it("opens a member on their team apps by section, then the apps shared with them", async () => {
+    const asked = server(() => memberPage);
     render(<Fleet org="Meridian" />);
-    await screen.findByText("claims-archive");
-    // one line each: the member's place, then how far it is shared (the UX review: it wrapped to four lines)
-    expect(["claims-archive", "fnol-intake", "claims-portal", "quote-engine"].map((name) => cell(name, 7)))
-      .toEqual(["Owner · shared with 2", "Contributor · shared with 2", FLEET.readOnly + S.askToJoin, FLEET.noAccess + S.askForAccess]);
+    await screen.findByText("claims-portal");
+    expect(window.location.hash).toBe("#/fleet?scope=team");
+    expect(names()).toEqual(["claims-archive", "broker-portal", "fnol-intake", "claims-portal"]);
+    expect(screen.getAllByRole("columnheader").filter((head) => head.getAttribute("scope") === "colgroup").map((head) => head.textContent))
+      .toEqual(["In progress · 2", "Not deployed · 1", "Shared with you · 1"]);
+    expect(rows().find((one) => named(one) === "claims-portal")!.cells[0]!.textContent).toBe(FLEET.readOnly);
+    expect(asked()).toContain("/api/v1/fleet?scope=team&sections=true&limit=25"); // the same one read: Shared with you is its last section
+    expect(asked().filter((url) => url.includes("scope=shared"))).toEqual([]);
   });
 
-  // A row the reader can't open whole asks from where it says so, in the words the app page uses (the UX review,
-  // 2026-12-01): Ask for access with no access, Ask to join its team read-only. Both send the app's access request, which
-  // the server files at the asker's level, and say Asked.
+  // Your apps or All apps is the reader's own, kept in this browser (D16): the next visit opens where they left it, and a
+  // link's own scope= wins.
+  it("keeps Your apps or All apps as the reader last chose, a link's scope winning", async () => {
+    storage();
+    server(() => memberPage);
+    window.location.hash = "#/fleet?scope=team";
+    render(<Fleet org="Meridian" />);
+    fireEvent.click(await screen.findByRole("button", { name: "All apps" }));
+    expect(localStorage.getItem("canyon.fleet.scope")).toBe("all");
+    cleanup();
+    window.location.hash = "#/fleet";
+    render(<Fleet org="Meridian" />);
+    await screen.findByText("quote-engine");
+    expect(window.location.hash).toBe("#/fleet?scope=all");
+    cleanup();
+    window.location.hash = "#/fleet?scope=team";
+    render(<Fleet org="Meridian" />);
+    await screen.findByText("claims-portal");
+    expect(window.location.hash).toBe("#/fleet?scope=team");
+  });
+
+  // A row the reader can't open whole asks from the directory, in the words the app page uses (the UX review, 2026-12-01):
+  // Ask for access with no access, Ask to join its team read-only. Both send the app's access request, which the server
+  // files at the asker's level, and say Asked.
   it("asks for access, or to join its team, from its row, once", async () => {
     const sent = server(() => memberPage);
+    window.location.hash = "#/fleet?scope=all";
     render(<Fleet org="Meridian" />);
     await screen.findByText("claims-archive");
     const row = rows().find((one) => named(one) === "quote-engine")!;
@@ -169,7 +208,7 @@ describe("the fleet screen", () => {
     expect(document.querySelector("dl")).toBeNull(); // no team, so no counts: zeros help no one
     expect(screen.getByText("Every app in the org")).toBeDefined();
     expect(screen.queryByRole("button", { name: "Your apps" })).toBeNull(); // none of theirs: no scope to choose
-    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["App", "Production", "Owner"]);
+    expect(screen.getAllByRole("columnheader").map((head) => head.textContent)).toEqual(["App", "Production", "Owner", ""]);
     expect(rows().find((row) => named(row) === "claims-archive")!.cells[1]!.textContent).toBe(`${S.running}Open production${S.stopProduction}`);
     expect(within(rows().find((row) => named(row) === "claims-archive")!).getByRole("button", { name: "Stop production of claims-archive" })).toBeDefined();
     expect(within(rows().find((row) => named(row) === "claims-portal")!).getByRole("button", { name: "Lift the hold on claims-portal" })).toBeDefined();
@@ -226,17 +265,9 @@ describe("the fleet screen", () => {
     expect([cell("broker-portal", 4), cell("broker-portal", 3)]).toEqual(["—", `Sent ${clock} · not running yet`]);
   });
 
-  it("an admin's row on no team of theirs says only who can open it: Private, or Everyone before any count", async () => {
-    const row = memberPage.apps[0]!;
-    const shared = (everyone: boolean, people: number) => ({ ...row, id: `app-${people}${everyone}`, name: `app-${people}${everyone}`, access: { level: "none", everyone, people, groups: 0, requests: 0 } });
-    server(() => ({ ...memberPage, viewer: { display: "Dana Whitfield", role: "admin", github_logins: [], github_link: false }, apps: [shared(false, 0), shared(true, 3)] }));
-    render(<Fleet org="Meridian" />);
-    await screen.findByText("app-0false");
-    expect([cell("app-0false", 7), cell("app-3true", 7)]).toEqual(["Private", "Everyone"]);
-  });
-
   it("draws a fleet of apps the viewer is on no team of, a missing summary said so", async () => {
     server(() => ({ ...golden, ...member, apps: [{ ...reduced, summary: "" }] }));
+    window.location.hash = "#/fleet?scope=all";
     render(<Fleet org="Meridian Insurance" />);
     expect(await screen.findByText(S.noDescription)).toBeDefined();
     expect(names()).toEqual(["pricing-lab"]);
@@ -254,23 +285,27 @@ describe("the fleet screen", () => {
 
   // The strip is the org's trail, newest first, in the plain words strings.ts gives each action:
   // who did what, and to which app, with no route pattern and no version id in sight.
-  // The fleet top (the approved redesign): the server's counts, whatever page or filter is shown —
-  // counted from one page in the browser, the line was wrong past 200 apps and gone on page two.
-  const statsCells = () => screen.getAllByRole("definition").map((one) => one.textContent);
-  it("counts the fleet from the server's stats, on any page and under any filter", async () => {
-    const stats = { apps: 1284, owners: 212, production: 409, preview: 977, passed: 1101, deploys_7d: 3150, production_7d: 288 };
-    server(() => ({ ...golden, stats, total: 3, page: 2 }));
+  // The health bar (the big-moves design, D2): the server's counts by section, whatever page or filter is shown, each a
+  // filter, the chosen one its way off; this week's deploys beside it; an admin's exposed secrets in red.
+  it("counts the fleet by section from the server's stats, each its filter, on any page and under any filter", async () => {
+    const status = { ...golden.stats.status!, down: 40, blocked: 60, working: 7, live: 900, checked: 3 };
+    server(() => ({ ...golden, stats: { ...golden.stats, deploys_7d: 3150, production_7d: 288, status }, tiles: { ...golden.tiles, secrets_exposed: 2 }, total: 3, page: 2 }));
     window.location.hash = "#/fleet?stage=blocked&page=2";
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByText("premium-ledger");
-    expect(screen.getAllByRole("term").map((one) => one.textContent)).toEqual(["Apps", "Deployed to production", "Deploys, last 7 days", "Passed their latest review"]);
-    expect(statsCells()).toEqual(["1,284", "212 owners", "409", "977 deployed to preview", "3,150", "288 to production", "1,101 of 1,284", "the newest upload of each app"]);
+    const bar = within(await screen.findByRole("region", { name: "Apps by status" }));
+    expect(bar.getAllByRole("link").map((one) => one.textContent)).toEqual(["Needs a person 100", "In progress 8", "Live 900", "Not deployed 4", "Secrets in code 2"]);
+    expect(bar.getByText("3,150 deploys this week · 288 to production")).toBeDefined();
+    expect(bar.getByRole("link", { name: "Live 900" }).getAttribute("href")).toBe("#/fleet?stage=blocked&group=live");
+    expect(bar.getByRole("link", { name: "Secrets in code 2" }).getAttribute("href")).toBe("#/fleet?tile=secrets_exposed");
     cleanup();
-    server(() => ({ ...golden, ...member, stats: { ...stats, apps: 1, owners: 1 } }));
+    window.location.hash = "#/fleet?scope=team&group=live";
+    server(() => ({ ...golden, ...member, stats: { ...golden.stats, deploys_7d: 1, status } }));
     render(<Fleet org="Meridian Insurance" />);
-    await screen.findByText("commission-calc");
-    expect(screen.getAllByRole("term")[0]!.textContent).toBe("Your apps"); // a member's counts are their team apps'
-    expect(statsCells().slice(0, 2)).toEqual(["1", "1 owner"]);
+    const theirs = within(await screen.findByRole("region", { name: "Apps by status" }));
+    expect(theirs.getByRole("link", { name: "Live 900" }).getAttribute("href")).toBe("#/fleet?scope=team"); // chosen: its way off
+    expect(theirs.getByRole("link", { name: "Live 900" }).getAttribute("aria-current")).toBe("true");
+    expect(theirs.queryByText(/Secrets in code/)).toBeNull(); // an admin's alone
+    expect(theirs.getByText("1 deploy this week · 0 to production")).toBeDefined();
   });
 
   // The approved redesign: one line per run under a day, "You" for the reader, asked of the server by
@@ -297,25 +332,26 @@ describe("the fleet screen", () => {
   // Pagination once showed no total, no page count and no page size.
   it("says where the page sits in the server's total and asks for exactly the page pressed", async () => {
     const sent = server((query) => ({ ...golden, total: 1284, page: Number(query.get("page") ?? 1) }));
-    window.location.hash = "#/fleet?stage=blocked";
+    window.location.hash = "#/fleet?sort=changed&stage=blocked"; // one flat list: Risk's sections each show 25, then Show all
     render(<Fleet org="Meridian Insurance" />);
     const pages = within(await screen.findByRole("navigation", { name: "Fleet pages" }));
     expect(pages.getByText(/of 1,284 apps/).textContent).toBe("1–50 of 1,284 apps · Page 1 of 26");
     fireEvent.click(pages.getByRole("button", { name: "Page 26" }));
-    await waitFor(() => expect(sent()).toContain("/api/v1/fleet?stage=blocked&page=26"));
+    await waitFor(() => expect(sent()).toContain("/api/v1/fleet?sort=changed&stage=blocked&page=26"));
     expect((await screen.findByText(/of 1,284 apps/)).textContent).toBe("1,251–1,284 of 1,284 apps · Page 26 of 26");
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 })); // the keyboard goes to the top of the new page
     fireEvent.change(screen.getByRole("combobox", { name: "Rows per page" }), { target: { value: "200" } });
-    await waitFor(() => expect(sent()).toContain("/api/v1/fleet?stage=blocked&page=7&limit=200")); // row 1,251 is on page 7 at 200 a page
+    await waitFor(() => expect(sent()).toContain("/api/v1/fleet?sort=changed&stage=blocked&page=7&limit=200")); // row 1,251 is on page 7 at 200 a page
     await screen.findByText(/^1,201–1,284 of 1,284 apps/);
     fireEvent.click(screen.getByRole("button", { name: "First" }));
-    expect(window.location.hash).toBe("#/fleet?stage=blocked&limit=200"); // the first page is the key left out
+    expect(window.location.hash).toBe("#/fleet?sort=changed&stage=blocked&limit=200"); // the first page is the key left out
   });
 
   // The page already shown asks nothing, so the next poll must not pull the keyboard to the heading.
   it("leaves the keyboard where it is when the page already shown is pressed", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     server(() => ({ ...golden, total: 1284, page: 1 }));
+    window.location.hash = "#/fleet?sort=changed";
     render(<Fleet org="Meridian Insurance" />);
     const pages = within(await screen.findByRole("navigation", { name: "Fleet pages" }));
     fireEvent.click(pages.getByRole("button", { name: "Page 1" }));
@@ -327,15 +363,15 @@ describe("the fleet screen", () => {
 
   it("reads an older link's cursor as the first page, with its footer", async () => {
     const sent = server((query) => ({ ...golden, total: 120, page: query.has("cursor") ? null : 1 }));
-    window.location.hash = "#/fleet?stage=blocked&cursor=c_after_premium";
+    window.location.hash = "#/fleet?sort=changed&stage=blocked&cursor=c_after_premium";
     render(<Fleet org="Meridian Insurance" />);
     expect((await screen.findByText(/of 120 apps/)).textContent).toBe("1–50 of 120 apps · Page 1 of 3");
-    expect(sent()).toContain("/api/v1/fleet?stage=blocked");
+    expect(sent()).toContain("/api/v1/fleet?sort=changed&stage=blocked");
   });
 
   it("reads the page the server served, never the one the address asked for", async () => {
     server(() => ({ ...golden, total: 120, page: 3 }));
-    window.location.hash = "#/fleet?page=40";
+    window.location.hash = "#/fleet?sort=changed&page=40";
     render(<Fleet org="Meridian Insurance" />);
     expect((await screen.findByText(/of 120 apps/)).textContent).toBe("101–120 of 120 apps · Page 3 of 3");
   });
@@ -348,9 +384,9 @@ describe("the fleet screen", () => {
     vi.stubGlobal("fetch", vi.fn((url: string) => url.includes("q=slow")
       ? new Promise((resolve) => { release = (page) => resolve(answering(page)); })
       : Promise.resolve(answering(url.startsWith("/api/v1/audit") ? audit : blocked))));
-    window.location.hash = "#/fleet?q=slow";
+    window.location.hash = "#/fleet?sort=changed&q=slow";
     render(<Fleet org="Meridian Insurance" />);
-    window.location.hash = "#/fleet?tile=blocked";
+    window.location.hash = "#/fleet?sort=changed&tile=blocked";
     await waitFor(() => expect(names()).toEqual(["claims-portal"]));
     await act(async () => { release(golden); await new Promise((done) => setTimeout(done, 0)); });
     expect(names()).toEqual(["claims-portal"]);
@@ -370,7 +406,7 @@ describe("the fleet screen", () => {
     await vi.advanceTimersByTimeAsync(9_800);
     expect([table(), trail()]).toEqual([first, firstTrail]); // nothing again inside ten seconds
     await vi.advanceTimersByTimeAsync(20_200);
-    expect([table(), trail()]).toEqual([first + 3, firstTrail + 3]); // at 10, 20 and 30 seconds: the trail's newest rows, its last day's once a minute
+    expect([table(), trail()]).toEqual([first + 3, firstTrail + 3]); // the sections' one read at 10, 20 and 30 seconds: the trail's newest rows, its last day's once a minute
     const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     await vi.advanceTimersByTimeAsync(30_000);
     expect([table(), trail()]).toEqual([first + 3, firstTrail + 3]);
@@ -385,10 +421,12 @@ describe("the fleet screen", () => {
     const sent = server(() => golden);
     const { unmount } = render(<Fleet org="Meridian Insurance" />);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(sent()).toHaveLength(6); // the fleet and the trail's two reads at once, the fleet and the trail's newest ten seconds on, and what needs a person once
+    // at once the fleet (which says the reader's role), its sections' one read, the trail's two reads, what needs a person
+    // and the reader's Get started checklist; ten seconds on the sections and the trail's newest
+    expect(sent()).toHaveLength(8);
     unmount();
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(sent()).toHaveLength(6);
+    expect(sent()).toHaveLength(8);
   });
 
   for (const [banner, shown, hidden] of [
@@ -426,13 +464,6 @@ describe("the fleet screen", () => {
 
 
 
-
-  it("adds the Access column only where people sign in", async () => {
-    server(() => ({ ...golden, ...member }));
-    render(<Fleet org="Meridian Insurance" />);
-    await screen.findByText("commission-calc");
-    expect(screen.getAllByRole("columnheader").at(-2)?.textContent).toBe("Access");
-  });
 
   // On a phone each app is a two-line card: its name and review, then what runs and who owns it.
   // What runs now, never what the last deploy recorded: the golden's claims-archive prod has
@@ -477,13 +508,14 @@ describe("the fleet screen", () => {
     vi.setSystemTime(new Date("2026-09-02T12:00:00Z"));
     vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     server(() => memberPage);
+    window.location.hash = "#/fleet?scope=all";
     render(<Fleet org="Meridian" />);
     const card = async (name: string) => (await screen.findAllByRole("link", { name }))[0]!.closest("li") as HTMLElement;
     const clock = (at: string) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const archive = (await card("claims-archive")).textContent!;
     expect(archive).toContain(`Production v3.1: being removed, not reported since ${clock("2026-09-02T11:29:12Z")}`);
     expect(archive).not.toContain("Production runs");
-    expect(archive).toContain("Tomas Neri · Owner · shared with 2"); // the reader's place, as the table's Access column
+    expect(archive).toContain("Tomas Neri · Owner · shared with 2"); // the reader's place, as the peek says it
     expect((await card("fnol-intake")).textContent).toContain("Marcus Bell · Contributor · shared with 2");
     expect((await card("broker-portal")).textContent).toContain(`Preview: sent ${clock("2026-09-02T10:00:00Z")} · not running yet`);
     expect(within(await card("claims-portal")).getByText(FLEET.readOnly)).toBeDefined();
@@ -499,7 +531,7 @@ describe("the fleet screen", () => {
     const portal = rows().find((row) => named(row) === "claims-portal")!;
     fireEvent.click(within(portal).getByRole("link", { name: "claims-portal" }));
     expect(screen.queryByRole("complementary", { name: "Details for claims-portal" })).toBeNull();
-    fireEvent.click(portal.cells[1]!);
+    fireEvent.click(portal.cells[2]!);
     expect(screen.getByRole("complementary", { name: "Details for claims-portal" })).toBeDefined();
   });
 
@@ -508,19 +540,116 @@ describe("the fleet screen", () => {
   it("draws a reduced row as a card with its summary and owner and nothing of the team's", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
     server(() => ({ ...golden, ...member, apps: [reduced] }));
+    window.location.hash = "#/fleet?scope=all";
     render(<Fleet org="Meridian Insurance" />);
     const card = (await screen.findByRole("link", { name: "pricing-lab" })).closest("li") as HTMLElement;
-    expect(card.textContent).toBe(`pricing-labTries new premium curves · Nora Lind${FLEET.noAccess}${S.askForAccess}`); // the reader's level, as the table's Access column
+    expect(card.textContent).toBe(`pricing-labTries new premium curves · Nora Lind${FLEET.noAccess}${S.askForAccess}`); // the reader's level, as the peek says it
   });
 
   it("offers an admin Assign on an ownerless row off their teams, and a member only Claim", async () => {
     const orphan = { ...reduced, owners: [], claimable: true };
     for (const [role, assign] of [["member", false], ["admin", true]] as const) {
+      window.location.hash = "#/fleet?scope=all&sort=name"; // one flat list, every row in it
       server(() => ({ ...golden, banner: "none", viewer: { display: "Tomas Berg", role, github_logins: [], github_link: false }, apps: [orphan], tiles: { secrets_exposed: 0, blocked: 0, approved: 0, never_reviewed: 0, unowned: 0, failed: 0, refused: 0 } }));
       const { unmount } = render(<Fleet org="Meridian Insurance" />);
       await screen.findByText("pricing-lab");
       expect(screen.getByRole("button", { name: "Claim pricing-lab" })).toBeDefined();
       expect(screen.queryByRole("button", { name: "Assign an owner to pricing-lab" }) !== null).toBe(assign);
+      unmount();
+    }
+  });
+
+  // A section past 25 rows ends in Show all, its group's own flat view (the big-moves design, D4).
+  it("ends a section past 25 rows with Show all, its group's view", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => ({ ...(golden.apps.find((app) => app.id === "premium-ledger") as FleetRow), id: `live-${i}`, name: `live-${i}` }));
+    server(() => ({ ...golden, apps: [...golden.apps, ...many] }));
+    render(<Fleet org="Meridian Insurance" />);
+    const all = await screen.findByRole("link", { name: "Show all 31" });
+    expect(all.getAttribute("href")).toBe("#/fleet?group=live");
+    expect(screen.getByText("Live ·", { exact: false }).textContent).toBe("Live · 31");
+    expect(rows().filter((row) => named(row)?.startsWith("live-") || named(row) === "premium-ledger")).toHaveLength(25);
+    expect(screen.getAllByRole("link", { name: /^Show all/ })).toHaveLength(1); // the other sections fit
+  });
+
+  // The id beside a name only where another app the reader sees carries the same name (name_shared; D4).
+  it("names an app's id only where another app shares its name", async () => {
+    server(() => ({ ...golden, apps: golden.apps.map((app) => ({ ...app, name_shared: app.id === "claims-portal" })) }));
+    window.location.hash = "#/fleet?sort=name";
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByText("commission-calc");
+    expect(names()).toContain("claims-portalclaims-portal");
+    expect(names()).toContain("commission-calc");
+  });
+
+  // Rows are one height, 40px or 32px compact, kept per reader without a "Saved." (D4, D16).
+  it("draws compact rows when the reader asks, and keeps the choice", async () => {
+    storage();
+    server(() => golden);
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByText("commission-calc");
+    expect(rows()[0]!.style.height).toBe("40px");
+    fireEvent.click(screen.getByRole("switch", { name: "Compact rows" }));
+    expect(rows()[0]!.style.height).toBe("32px");
+    expect(localStorage.getItem("canyon.fleet.compact")).toBe("1");
+    expect(screen.queryByText("Saved.")).toBeNull();
+    cleanup();
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByText("commission-calc");
+    expect(rows()[0]!.style.height).toBe("32px");
+  });
+
+  // A long page draws the rows near the window and the space of the rest (D4: virtualised), here 200 rows scrolled
+  // 4,000px down at 40px each: about the hundredth row, give or take a screen.
+  it("draws only the rows near the window on a long page", async () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ ...(golden.apps[6] as FleetRow), id: `app-${i}`, name: `app-${i}` }));
+    server(() => ({ ...golden, apps: many, total: 200, page: 1 }));
+    window.location.hash = "#/fleet?sort=name&limit=200";
+    const box = vi.spyOn(HTMLTableSectionElement.prototype, "getBoundingClientRect").mockReturnValue({ top: -4000, height: 8000 } as DOMRect);
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByText("app-100");
+    expect(screen.queryByText("app-0")).toBeNull();
+    expect(screen.queryByText("app-199")).toBeNull();
+    expect(rows().length).toBeLessThan(60);
+    box.mockRestore();
+  });
+
+  // The keys (D4): / searches, ] and [ go to the next and previous section, ? lists the keys, Esc closes the list.
+  it("searches on /, moves by section on [ and ], and lists the keys on ?", async () => {
+    server(() => golden);
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByText("commission-calc");
+    const list = screen.getByRole("group", { name: "Apps" });
+    fireEvent.keyDown(list, { key: "]" });
+    expect(screen.getByRole("complementary", { name: "Details for claims-archive" })).toBeDefined(); // from nowhere: the first section's first
+    fireEvent.keyDown(screen.getByRole("complementary"), { key: "]" });
+    expect(screen.getByRole("complementary", { name: "Details for endorsement-hub" })).toBeDefined(); // In progress' first
+    fireEvent.keyDown(screen.getByRole("complementary"), { key: "]" });
+    expect(screen.getByRole("complementary", { name: "Details for premium-ledger" })).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("complementary"), { key: "[" });
+    expect(screen.getByRole("complementary", { name: "Details for endorsement-hub" })).toBeDefined();
+    fireEvent.keyDown(list, { key: "?", shiftKey: true });
+    const keys = screen.getByRole("dialog", { name: "Keyboard shortcuts" });
+    expect(within(keys).getAllByRole("definition").map((one) => one.textContent)).toEqual(["Move", "Peek", "Open the app", "Close", "Search", "Previous or next section", "Shortcuts"]);
+    fireEvent.keyDown(list, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Keyboard shortcuts" })).toBeNull();
+    fireEvent.keyDown(list, { key: "/" });
+    expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Search apps" }));
+  });
+
+  // The reader's Get started checklist heads the fleet while a required step is open and they haven't dismissed it (big
+  // move C, #387; the big-moves design, D), above the health bar; done or dismissed, nothing.
+  it("heads the fleet with the reader's open checklist, and nothing once it's done or dismissed", async () => {
+    const started = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/getting-started/meridian.json"), "utf8")) as { admin: { steps: { id: string; done: boolean }[]; dismissed: boolean } }).admin;
+    for (const [read, shown] of [[started, true], [{ ...started, dismissed: true }, false], [{ ...started, steps: started.steps.map((step) => ({ ...step, done: true })) }, false]] as const) {
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+        const query = new URL(url, "http://canyon").searchParams;
+        return answering(url === "/api/v1/getting-started" ? read : url.startsWith("/api/v1/audit") ? audit : sectioned(golden, query));
+      }));
+      const { unmount } = render(<Fleet org="Meridian Insurance" />);
+      const bar = await screen.findByRole("region", { name: "Apps by status" });
+      const card = screen.queryByRole("region", { name: "Get Canyon ready · 3 of 6" });
+      expect(card !== null).toBe(shown);
+      if (card !== null) expect(card.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       unmount();
     }
   });
@@ -604,8 +733,8 @@ describe("the fleet screen", () => {
     server(() => ({ ...golden, apps: [], total: 0 }));
     const { unmount } = render(<Fleet org="Meridian Insurance" />);
     const empty = within(await screen.findByRole("region", { name: FLEET.emptyTitle }));
-    expect(empty.getByRole("link", { name: FLEET.emptyCliLink }).getAttribute("href")).toBe("#/settings/agents");
-    expect(document.querySelector("dl")).toBeNull(); // no tiles and no Needs panel: No apps yet comes first (the UX review)
+    expect(empty.getByRole("link", { name: FLEET.emptyCliLink }).getAttribute("href")).toBe("#/connect"); // straight to Connect an agent (the big-moves design, D)
+    expect(screen.queryByRole("region", { name: "Apps by status" })).toBeNull(); // no bar and no Needs panel: No apps yet comes first (the UX review)
     expect(screen.queryByText(/^Nothing needs you/)).toBeNull();
     expect(screen.queryByRole("searchbox")).toBeNull(); // nothing to search, filter or sort yet
     expect(screen.queryByRole("button", { name: /Filter/ })).toBeNull();
@@ -664,7 +793,7 @@ describe("the fleet screen", () => {
     expect(row("claims-archive").cells[4]!.textContent).toContain(`v3.1 · ${line}`);
     expect(row("claims-archive").cells[4]!.querySelector(".rounded-full")?.className).toContain("bg-amber"); // never the running dot on what the platform hasn't reported
     expect(row("claims-portal").cells[3]!.textContent).toBe(`Open preview · ${line}`);
-    expect(row("quote-engine").textContent).not.toContain("checked in");
+    expect(rows().find((one) => named(one) === "quote-engine")).toBeUndefined(); // no access: in neither of Your apps' parts
   });
 
   // design/PATCHING.md §8: no new column. A row read whole says under the version when Canyon's patch reached
@@ -683,6 +812,7 @@ describe("the fleet screen", () => {
       }),
     } as FleetPage;
     server(() => page);
+    window.location.hash = "#/fleet?sort=name"; // one flat list, the reduced row in it
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
     expect(cell("claims-portal", 3)).toBe("v1.3patched by Canyon · 10 Oct");
@@ -723,7 +853,8 @@ describe("what needs a person, on the fleet", () => {
       await held[`${method} ${url}`];
       const left = pending[`${method} ${url}`];
       if (method !== "GET") return { ok: true, status: 204, json: async () => null, headers: new Headers(left === undefined ? {} : { "Canyon-Egress-Pending": left }) } as unknown as Response;
-      const out = url.startsWith("/api/v1/audit") ? audit : page(new URL(url, "http://canyon").searchParams);
+      const query = new URL(url, "http://canyon").searchParams;
+      const out = url.startsWith("/api/v1/audit") ? audit : sectioned(page(query), query);
       return out instanceof Promise || (out !== null && typeof out === "object" && "ok" in out) ? out as Response : answering(out);
     }));
     return calls;
@@ -736,13 +867,31 @@ describe("what needs a person, on the fleet", () => {
     await screen.findByRole("region", { name: "Needs you" });
     await waitFor(() => expect(items()).toEqual([
       "claims-archive is down in production. Its last log lines, on its page, say why. Fix the cause, deploy to preview, then promote.Open the app",
-      "claims-portal has a secret in its code. Rotate the key, then upload a fix.Open review",
-      "commission-calc has a secret in its code. Rotate the key, then upload a fix.Open review",
+      "2 apps have a secret in their code", // two apps of one kind: one line (the big-moves design, D3)
       "quote-engine has never been reviewed. Deploy or check it so Canyon reviews it.Open the app",
       "quote-engine has no owner.Claim it.Claim",
     ]));
     expect(calls).toContain("GET /api/v1/fleet?needs_you=true&limit=50");
+    fireEvent.click(box().getByRole("button", { name: "2 apps have a secret in their code" }));
     expect(box().getByRole("link", { name: "Open review: claims-portal" }).getAttribute("href")).toBe("#/apps/claims-portal?run=gr_8f2a");
+  });
+
+  // Two or more apps carrying one kind read as one line, counted over every page (needs_kinds), in the place of the first,
+  // opening to their own lines with their actions; one app of a kind keeps its own line (the big-moves design, D3).
+  it("groups two or more apps of one kind into one line that opens to theirs", async () => {
+    host(() => ({ ...golden, tiles: { ...none, needs_you: 3 }, needs_kinds: { refused: 2, held: 1 }, apps: [
+      app("alpha", [{ kind: "held", env: "prod", rank: 1, since: null, you: true, ask: [] }]),
+      app("beta", [refused()]), app("gamma", [refused({ destination: "hooks.slack.com" })]),
+    ] }));
+    render(<Fleet org="Meridian Insurance" />);
+    const group = await within(await screen.findByRole("region", { name: "Needs you" })).findByRole("button", { name: "2 apps can't reach a destination nobody has allowed" });
+    expect(items()).toEqual(["alpha's production is held.Lift the hold", "2 apps can't reach a destination nobody has allowed"]);
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(group);
+    expect(group.getAttribute("aria-expanded")).toBe("true");
+    expect(box().getAllByRole("button", { name: /^Allow / }).map((one) => one.getAttribute("aria-label") ?? one.textContent)).toHaveLength(2); // each line keeps its own Allow
+    fireEvent.click(group);
+    expect(box().queryAllByRole("button", { name: /^Allow / })).toHaveLength(0);
   });
 
   // A down environment's last log lines are on its page, stopped or restarting (#2744, #188), so its need points there.
@@ -808,8 +957,8 @@ describe("what needs a person, on the fleet", () => {
       ["delta", "Canyon couldn't tell how to build it", "Didn't deploy"], ["epsilon", "Canyon ran out of room: deploy again", "Didn't deploy"], ["zeta", "Canyon's review stopped: deploy again", "Didn't deploy"],
       ["eta", "Its image is gone: deploy again", "Didn't deploy"], ["theta", "Its run failed", "Didn't deploy"]] as const) {
       const row = rows().find((one) => named(one) === name)!;
-      expect(row.cells[0]!.querySelector("a")!.nextElementSibling!.textContent).toBe(line);
-      expect(row.cells[2]!.textContent).toBe(chip);
+      expect(row.cells[1]!.querySelector("a")!.nextElementSibling!.textContent).toBe(line);
+      expect(row.cells[0]!.textContent).toBe(chip);
     }
   });
 
@@ -887,7 +1036,7 @@ describe("what needs a person, on the fleet", () => {
     expect(screen.getByText("Can't reach api.stripe.com in preview").className).toContain("text-amber");
     // production refusing is red on the chip, the app's status, so the line under the name is grey: red once a row
     expect(screen.getByText("Can't reach api.stripe.com in production").className).toContain("text-text-dim");
-    expect(rows().find((row) => named(row) === "gamma")!.cells[2]!.innerHTML).toContain("text-critical");
+    expect(rows().find((row) => named(row) === "gamma")!.cells[0]!.innerHTML).toContain("text-critical");
   });
 
   it("says one line when nothing needs you, and nothing of a zero", async () => {
@@ -921,13 +1070,13 @@ describe("what needs a person, on the fleet", () => {
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("commission-calc");
     const row = rows().find((one) => named(one) === "commission-calc")!;
-    const line = row.cells[0]!.querySelector("a")!.nextElementSibling!;
+    const line = row.cells[1]!.querySelector("a")!.nextElementSibling!;
     expect(line.textContent).toMatch(/secret/i);
     expect(line.className).not.toContain("text-critical");
     expect(line.className).toContain("text-text-dim");
-    expect(row.cells[2]!.innerHTML).toContain("critical"); // the chip keeps it
+    expect(row.cells[0]!.innerHTML).toContain("critical"); // the chip keeps it
     const quiet = rows().find((one) => named(one) === "quote-engine")!; // a row whose chip isn't red keeps its line's tone
-    expect(quiet.cells[0]!.querySelector("a")!.nextElementSibling!.className).toContain("text-amber");
+    expect(quiet.cells[1]!.querySelector("a")!.nextElementSibling!.className).toContain("text-amber");
   });
 
   // The fleet read couldn't tell whether some deployments run: a down need may hide among them, so never all clear.
@@ -1149,7 +1298,7 @@ describe("what needs a person, on the fleet", () => {
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByRole("region", { name: "Needs you" });
     expect((await box().findByText(S.needUnknown)).closest("li")?.textContent).toBe(`${S.needUnknown}Open the app`);
-    expect(screen.getByText("Needs a person")).toBeDefined();
+    expect(within(rows().find((one) => named(one) === "ux-outbound")!).getByText("Needs a person")).toBeDefined();
   });
 
   // Past what one read lists, the rest are the fleet's own needs_you filter, a fresh view that keeps the page's rows.
@@ -1158,7 +1307,7 @@ describe("what needs a person, on the fleet", () => {
     window.location.hash = "#/fleet?limit=100&stage=passed&page=3";
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByRole("region", { name: "Needs you" });
-    fireEvent.click(await screen.findByRole("button", { name: "Show 94 more" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Show 93 more" })); // five lines: the secret's two apps are one
     expect(screen.getByRole("link", { name: "Show 92 more" }).getAttribute("href")).toBe("#/fleet?limit=100&needs_you=true");
   });
 });

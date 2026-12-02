@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UNAUTHENTICATED, type FleetPage, type Preferences } from "../api";
 import { AUTH, CONNECT, S } from "../strings";
+import { sectioned } from "./fleet-sections.testing";
 import { Shell } from "./Shell";
 
 const golden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/fleet/page.json"), "utf8")) as FleetPage;
@@ -11,19 +12,20 @@ const signedIn: FleetPage = { ...golden, banner: "none", viewer: { display: "Dan
 const prefs = (JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/guardrails/preferences.json"), "utf8")) as { preferences_admin: Preferences }).preferences_admin;
 const answer = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body }) as unknown as Response;
 
+
 // What GET /api/v1/getting-started answers, a 404 while a test sets none (big move C).
 let startedRead: unknown = null;
 
-// The server answers the fleet from a queue, one page per read, and the rest as the routes say.
-// `row` is what the preferences read answers the shell's setup gate; the golden is an onboarded host.
-function server(row: Preferences, ...fleet: (() => Response)[]) {
+// The server answers the fleet from a queue, one page per read (each handed the URL it answers), and the rest as the
+// routes say. `row` is what the preferences read answers the shell's setup gate; the golden is an onboarded host.
+function server(row: Preferences, ...fleet: ((url: string) => Response)[]) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/auth/config") return answer(200, { canyon: true, auth: "oidc", org: "Meridian Insurance", device: true });
     if (url === "/api/v1/preferences" && init?.method !== "PUT") return answer(200, row);
     if (init?.method === "DELETE") return answer(204, null);
     if (url === "/api/v1/getting-started") return startedRead === null ? answer(404, { error: "not_found" }) : answer(200, startedRead);
     if (url.startsWith("/api/v1/audit")) return answer(200, { events: [], total: 0, page: 1, next: null });
-    return (fleet.length > 1 ? fleet.shift() : fleet[0])?.() ?? answer(404, null);
+    return (fleet.length > 1 ? fleet.shift() : fleet[0])?.(url) ?? answer(404, null);
   });
   vi.stubGlobal("fetch", fetch);
   return () => fetch.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${url}`);
@@ -78,13 +80,15 @@ describe("the shell", () => {
   });
 
   it("replaces the fleet with the sign-in page on a 401, with no rows left behind it", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true }); // findByText polls on real time; the fleet's 2s poll is jumped
+    vi.useFakeTimers({ shouldAdvanceTime: true }); // findByText polls on real time; the fleet's poll is jumped
     window.location.hash = "#/fleet";
-    // Two pages before the 401: the rail's one read of who is signed in, and the fleet's own first read.
-    const sent = server(prefs, () => answer(200, signedIn), () => answer(200, signedIn), () => answer(401, { error: "unauthenticated", message: "sign in to Canyon" }));
+    // Every read answers until the session expires: the rail's read of who is signed in, the fleet's and its sections'.
+    let expired = false;
+    const sent = server(prefs, (url) => (expired ? answer(401, { error: "unauthenticated", message: "sign in to Canyon" }) : answer(200, sectioned(signedIn, url))));
     render(<Shell />);
     expect(await screen.findByText("commission-calc")).toBeDefined();
-    await vi.advanceTimersByTimeAsync(2000); // the poll: the session has expired
+    expired = true;
+    await vi.advanceTimersByTimeAsync(10000); // the poll: the session has expired
     await signInPage();
     expect(screen.getByText("Your session ended")).toBeDefined(); // a read in this tab was answered, so this one ended
     expect(screen.queryByText("You're signed out of Canyon")).toBeNull(); // nobody chose to sign out
@@ -335,7 +339,7 @@ describe("the shell", () => {
       if (url === "/auth/config") return answer(200, { canyon: true, auth, org: "Meridian Insurance", device: auth === "oidc" });
       if (url === "/api/v1/preferences") return answer(200, { ...prefs, onboarded_at: null });
       if (url.startsWith("/api/v1/audit")) return answer(200, { events: [], total: 0, page: 1, next: null });
-      return answer(200, signedIn);
+      return answer(200, sectioned(signedIn, url));
     }));
     render(<Shell />);
     if (onboarding) expect(await screen.findByText("Set up Canyon")).toBeDefined();

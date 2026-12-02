@@ -371,12 +371,28 @@ func TestAMembersFleetCountsAndFiltersTheirTeamApps(t *testing.T) {
 		{"dana", dana, "access=shared", "zed"}, {"dana", dana, "access=everyone", "beta"}, {"dana", dana, "access=private", "orphan,alpha"},
 		{"carl", carl, "q=a", "alpha,beta,orphan"}, {"carl", carl, "owner=sub-nora", "alpha"}, {"carl", carl, "owner=nora@meridian.example", "alpha"},
 		{"carl", carl, "owner=Nora", ""}, {"carl", carl, "scope=team", "zed"}, {"dana", dana, "scope=team", ""}, // "Your apps": a reduced row is never one, nor an admin's app by role alone
+		{"carl", carl, "scope=shared", "beta"}, {"dana", dana, "scope=shared", ""}, // "Shared with you": the rows read reduced at viewer, never an admin's
+		{"carl", carl, "group=not_deployed", "zed"}, {"carl", carl, "status=empty", "zed"}, {"carl", carl, "group=live", ""}, {"carl", carl, "status=live", ""}, // only rows read whole
 		{"carl", carl, "sort=changed", "zed,alpha,beta,orphan"}, {"carl", carl, "sort=name", "alpha,beta,orphan,zed"}, // reduced rows after the rest by id, but by name among them
 		{"carl", carl, "limit=1&page=2", "alpha"}, {"carl", carl, "sort=name&limit=1&page=3", "orphan"}, {"carl", carl, "scope=team&page=5", "zed"}, // a numbered page offsets into the reduced rows too
 	} {
 		code, page, _ := do(t, c.c, http.MethodGet, base+"/api/v1/fleet?"+c.query, "")
 		if got := strings.Join(ids(t, page), ","); code != 200 || got != c.want {
 			t.Errorf("%s ?%s: %d %q, want %q", c.who, c.query, code, got, c.want)
+		}
+	}
+	// Your apps' sections (contracts/routes.md, the fleet read's sections): carl's own rows by group, then the rows he reads at
+	// viewer as shared; an admin's own grants are none, and nothing is shared with whoever reads every row.
+	for who, c := range map[string]*http.Client{"carl": carl, "dana": dana} {
+		code, page, _ := do(t, c, http.MethodGet, base+"/api/v1/fleet?scope=team&sections=true", "")
+		var said []string
+		for _, sec := range page["sections"].([]any) {
+			m := sec.(map[string]any)
+			said = append(said, fmt.Sprintf("%s:%s", m["group"], strings.Join(ids(t, m), ",")))
+		}
+		want := map[string]string{"carl": "needs_person: in_progress: live: not_deployed:zed shared:beta", "dana": "needs_person: in_progress: live: not_deployed: shared:"}[who]
+		if got := strings.Join(said, " "); code != 200 || got != want {
+			t.Errorf("%s ?scope=team&sections=true: %d %q, want %q", who, code, got, want)
 		}
 	}
 	for _, sort := range []string{"risk", "changed", "name"} { // one row a page: every cursor crosses from the team rows to the reduced ones

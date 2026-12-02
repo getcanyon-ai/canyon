@@ -10,6 +10,11 @@ var statusStates = []string{"held", "down", "refused", "blocked", "waiting", "di
 	"approved", "in_preview", "platform_pending", "checked", "never_reviewed", "empty"}
 
 // appStatus is the app's status on the wire: its state, and the environment that state is of where it is one's.
+// statusGroups are the fleet's four sections of the states, its group= filter's: declared, not yet filled.
+var statusGroups = map[string][]string{}
+
+var statusGroupNames = []string{}
+
 type appStatus struct {
 	State string  `json:"state"`
 	Env   *string `json:"env"`

@@ -152,6 +152,7 @@ func TestProjectReadsAnswerTheFleetRow(t *testing.T) {
 		delete(app, "warnings")                            // the fleet row's alone, as last_run is
 		delete(app, "needs")                               // and needs (contracts/routes.md, *What needs a person*)
 		delete(app, "status")                              // and status (contracts/routes.md, *The app's status*)
+		delete(app, "name_shared")                         // and name_shared (contracts/routes.md, the fleet read)
 		for _, env := range app["envs"].(map[string]any) { // the fleet row's alone, as last_run is (contracts/routes.md, envs.<env>.state)
 			delete(env.(map[string]any), "state")
 		}

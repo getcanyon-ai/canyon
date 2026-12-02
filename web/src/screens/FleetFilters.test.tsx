@@ -1,27 +1,39 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FleetPage, FleetRow } from "../api";
 import { Stage, type StageKey } from "../ui/Stage";
 import { Fleet } from "./Fleet";
+import { sectioned } from "./fleet-sections.testing";
 
 const golden = JSON.parse(
   readFileSync(join(import.meta.dirname, "../../../contracts/testdata/fleet/page.json"), "utf8"),
 ) as Omit<FleetPage, "apps"> & { apps: FleetRow[] }; // every row the golden carries is a team row
 
-// The server is a function of the query it is sent; the returned reader lists every URL asked for.
+// The server is a function of the query it is sent, its sections answered as the server would (fleet-sections.testing.ts),
+// and the trail read answers the golden's first page; the returned reader lists every URL asked for.
 function server(answer: (query: URLSearchParams) => unknown, ok = true, status = 200) {
-  const fetch = vi.fn(async (url: string) =>
-    ({ ok, status, json: async () => (url.startsWith("/api/v1/audit") ? { events: [], next: null } : answer(new URL(url, "http://canyon").searchParams)) }) as unknown as Response);
+  const fetch = vi.fn(async (url: string) => {
+    const query = new URL(url, "http://canyon").searchParams;
+    return ({ ok, status, json: async () => (url.startsWith("/api/v1/audit") ? { events: [], next: null } : sectioned(answer(query), query)) }) as unknown as Response;
+  });
   vi.stubGlobal("fetch", fetch);
   return () => fetch.mock.calls.map(([url]) => url);
 }
 
-const rows = () => screen.getAllByRole("row").slice(1) as HTMLTableRowElement[];
-const names = () => rows().map((row) => row.cells[0]?.querySelector("a")?.textContent);
-// The page polls, so the same URL repeats; what a control did is the newest one asked for.
-const latest = (urls: string[]) => urls.filter((url) => url.startsWith("/api/v1/fleet")).at(-1);
+const rows = () => [...document.querySelectorAll<HTMLTableRowElement>("tr[data-app]")];
+const names = () => rows().map((row) => row.querySelector("a[href^='#/apps/']")?.textContent);
+// The view a fleet read asks for: under Risk the sections' one read is that view's with sections=true and limit=25.
+const viewOf = (url: string) => {
+  const [path, raw = ""] = url.split("?");
+  const query = new URLSearchParams(raw);
+  if (query.get("sections") === "true") { query.delete("sections"); query.delete("limit"); }
+  return query.size === 0 ? path! : `${path}?${query}`;
+};
+const views = (urls: string[]) => urls.filter((url) => url.startsWith("/api/v1/fleet")).map(viewOf);
+// The page polls, so the same URL repeats; what a control did is the newest view asked for.
+const latest = (urls: string[]) => views(urls).at(-1);
 // The controls live in the Filter menu, which a person opens first.
 const menu = () => {
   const button = screen.getByRole("button", { name: /^Filter/ });
@@ -30,6 +42,12 @@ const menu = () => {
 const control = (name: string) => { menu(); return screen.getByRole("combobox", { name }); };
 const signedIn = { banner: "none", viewer: { display: "Dana Whitfield", role: "admin", github_logins: [], github_link: false } };
 const at = (hash: string) => { window.location.hash = hash; };
+
+// Each test gets its own browser storage, empty: a scope kept by one test never opens the next on it.
+beforeEach(() => {
+  const held = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: (key: string) => held.get(key) ?? null, setItem: (key: string, value: string) => { held.set(key, value); } });
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -104,15 +122,15 @@ describe("the fleet's search and Filter menu", () => {
     await screen.findByText("premium-ledger");
     fireEvent.change(control("Status"), { target: { value: "blocked" } });
     await waitFor(() => expect(names()).toEqual(["claims-portal", "commission-calc"]));
-    expect(sent()).toContain("/api/v1/fleet?stage=blocked");
+    expect(views(sent())).toContain("/api/v1/fleet?stage=blocked");
   });
 
   // The rows, their order and the page are the server's answer. Here it answers the reverse of the
-  // risk order and rows whose stack holds no "remix": the screen shows all of them, as they came.
+  // order it would give and rows whose stack holds no "remix": the screen shows all of them, as they came.
   it("shows the server's page as it came, never re-sorted and never narrowed again", async () => {
     const backwards = [...golden.apps].reverse();
     server(() => ({ ...golden, apps: backwards }));
-    at("#/fleet?stack=remix");
+    at("#/fleet?sort=changed&stack=remix"); // one flat page: under Risk each section is its own read
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("premium-ledger");
     expect(names()).toEqual(backwards.map((app) => app.name));
@@ -192,7 +210,7 @@ describe("the fleet's search and Filter menu", () => {
     at("#/fleet");
     render(<Fleet org="Meridian Insurance" />);
     expect(await screen.findByText("The apps you own or work on")).toBeDefined();
-    const table = () => sent().filter((url) => url.startsWith("/api/v1/fleet") && !url.includes("needs_you"));
+    const table = () => views(sent()).filter((url) => !url.includes("needs_you"));
     await waitFor(() => expect(table().at(-1)).toBe("/api/v1/fleet?scope=team"));
     expect(window.location.hash).toBe("#/fleet?scope=team");
     const group = within(screen.getByRole("group", { name: "Which apps" }));
@@ -263,6 +281,15 @@ describe("the fleet's search and Filter menu", () => {
     await screen.findByText("premium-ledger");
     fireEvent.click(await screen.findByRole("link", { name: "Show 94 more" }));
     await waitFor(() => expect(latest(sent())).toBe("/api/v1/fleet?needs_you=true"));
+  });
+
+  // The health bar's sections and states are filters too: Clear filters drops them with the rest.
+  it("clears a section or a state with the other filters", async () => {
+    server(() => golden);
+    at("#/fleet?group=live&status=live&sort=name");
+    render(<Fleet org="Meridian Insurance" />);
+    await screen.findByText("premium-ledger");
+    expect(screen.getByRole("link", { name: "Clear filters" }).getAttribute("href")).toBe("#/fleet?sort=name");
   });
 
   it("puts the way out beside an empty table", async () => {

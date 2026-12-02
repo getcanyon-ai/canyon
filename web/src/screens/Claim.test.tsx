@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FleetPage } from "../api";
 import { Fleet } from "./Fleet";
+import { sectioned } from "./fleet-sections.testing";
 
 // The golden is the demo host's page: a loopback banner and an anonymous viewer with no name.
 const demo = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/fleet/page.json"), "utf8")) as FleetPage;
@@ -13,20 +14,21 @@ const CLAIM = "PUT /api/v1/projects/quote-engine/owner";
 // The app's access list as an admin reads it before assigning: Priya already contributes, with a role.
 const access = { everyone: null, roles: [], requests: [], entries: [{ kind: "email", grantee: "priya@meridian.example", display: "Priya Raman", level: "contributor", roles: ["adjuster"], granted_by: { kind: "person", subject: "dana", display: "Dana Whitfield" }, granted_at: "2026-09-01T00:00:00Z" }] };
 
-// The fleet and the trail answer their reads; the claim answers `claimed`. The reader lists every
+
+// The fleet and the trail answer their reads, the fleet's sections as the server would; the claim answers `claimed`. The reader lists every
 // claim sent, with its body.
 function server(page: FleetPage, claimed: { status: number; body: unknown } = { status: 200, body: { owners: [] } }) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "PUT") return { ok: claimed.status < 300, status: claimed.status, json: async () => claimed.body } as unknown as Response;
-    const status = { project: "quote-engine", envs: {}, last_run: null, promote_run: null, receipt: { org: "Meridian", blocked_by: [], rules: [] } }; // the side panel's read
-    const body = url.startsWith("/api/v1/audit") ? { events: [], total: 0, page: 1, next: null } : url.endsWith("/access") ? access : url.endsWith("/status") ? status : page;
+    const status = { project: "quote-engine", envs: {}, last_run: null, promote_run: null, receipt: { org: "Meridian", blocked_by: [], rules: [] } }; // the peek's read
+    const body = url.startsWith("/api/v1/audit") ? { events: [], total: 0, page: 1, next: null } : url.endsWith("/access") ? access : url.endsWith("/status") ? status : sectioned(page, new URL(url, "http://canyon").searchParams);
     return { ok: true, status: 200, json: async () => body } as unknown as Response;
   });
   vi.stubGlobal("fetch", fetch);
   return () => fetch.mock.calls.filter(([, init]) => init?.method === "PUT").map(([url, init]) => `PUT ${url} ${init?.body}`);
 }
 
-const row = () => screen.getAllByRole("row").find((one) => one.textContent?.startsWith("quote-engine")) as HTMLElement;
+const row = () => document.querySelector<HTMLElement>("tr[data-app='quote-engine']")!;
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -43,7 +45,7 @@ describe("claiming an app nobody owns", () => {
     expect(sent()[0]).toBe(`${CLAIM} {"display":"Dana Whitfield"}`);
   });
 
-  it("claims it from the side panel too", async () => {
+  it("claims it from the peek too", async () => {
     const sent = server(signedIn);
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("quote-engine");

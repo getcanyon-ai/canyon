@@ -67,3 +67,14 @@ func TestTheAppsStatusIsTheTablesFirstMatch(t *testing.T) {
 		t.Errorf("stats.status: %v", counts)
 	}
 }
+
+// The fleet's four groups hold the sixteen states once each, in the table's order (contracts/routes.md, the fleet read's group=).
+func TestTheStatusGroupsCoverEveryStateOnce(t *testing.T) {
+	var grouped []string
+	for _, g := range []string{"needs_person", "live", "in_progress", "not_deployed"} {
+		grouped = append(grouped, statusGroups[g]...)
+	}
+	if !slices.Equal(grouped, statusStates) || len(statusGroups) != len(statusGroupNames) {
+		t.Errorf("the groups hold %v, want %v", grouped, statusStates)
+	}
+}

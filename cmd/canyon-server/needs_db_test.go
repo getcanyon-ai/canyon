@@ -574,3 +574,84 @@ func TestTheAppsStatusIsOneOnEveryRead(t *testing.T) {
 		t.Errorf("the status read's status %v, the fleet row's %v, want %v", status["status"], got["app-0002"], want["app-0002"])
 	}
 }
+
+// The fleet read's status= and group= filters select the rows read whole by their status, needs_kinds counts the apps
+// carrying each kind over every page whatever the filters, and name_shared marks a name another app carries (contracts/routes.md,
+// the fleet read; the big-moves design, D).
+func TestTheFleetFiltersByStatusAndCountsNeedsByKind(t *testing.T) {
+	pool, ctx, base, dana, _ := needyHost(t)
+	seedNeedy(t, ctx, pool, 1, 2)
+	for _, q := range []string{
+		`INSERT INTO projects (id, name, stack, created_at) VALUES ('app-0003', 'APP-0001', 'Go', now() - interval '2 days')`, // app-0001's name, in capitals
+		`INSERT INTO project_access (project_id, kind, grantee, level, subject, display, granted_by_kind, granted_by_subject, granted_by_display)
+			VALUES ('app-0003', 'email', 'olive@meridian.example', 'owner', 'sub-olive', 'Olive', 'person', 'sub-olive', 'Olive')`,
+		`INSERT INTO packages (id, project_id, tree_hash, commit, size_bytes, source_kind, label, created_at) VALUES ('pkg_000003', 'app-0003', 't', 'c', 1, 'upload', 'v1.3', now() - interval '2 hours')`,
+		`INSERT INTO runs (id, project_id, package_id, state, failure_reason, created_at, ended_at) VALUES ('gr_000003', 'app-0003', 'pkg_000003', 'failed', 'build', now() - interval '90 minutes', now() - interval '80 minutes')`,
+	} {
+		if _, err := pool.Exec(ctx, q); err != nil {
+			t.Fatalf("%v\n%s", err, q)
+		}
+	}
+	read := func(query string) map[string]any {
+		t.Helper()
+		code, body, _ := do(t, dana, http.MethodGet, base+"/api/v1/fleet?"+query, "")
+		if code != 200 {
+			t.Fatalf("?%s: %d %s", query, code, lastBody)
+		}
+		validJSON(t, contractSchema(t, "fleet.schema.json"), lastBody)
+		return body
+	}
+	whole := read("limit=200")
+	counted := map[string]any{}
+	shared := map[string]any{}
+	for _, row := range whole["apps"].([]any) {
+		app := row.(map[string]any)
+		shared[app["id"].(string)] = app["name_shared"]
+		seen := map[string]bool{}
+		for _, n := range app["needs"].([]any) {
+			if k := n.(map[string]any)["kind"].(string); !seen[k] {
+				seen[k] = true
+				n, _ := counted[k].(float64)
+				counted[k] = n + 1
+			}
+		}
+	}
+	if !reflect.DeepEqual(whole["needs_kinds"], counted) || counted["secret"] != 2.0 || counted["failed"] != 1.0 {
+		t.Errorf("needs_kinds %v, the rows carry %v", whole["needs_kinds"], counted)
+	}
+	if want := map[string]any{"app-0001": true, "app-0002": false, "app-0003": true}; !reflect.DeepEqual(shared, want) {
+		t.Errorf("name_shared %v, want %v", shared, want)
+	}
+	for query, want := range map[string]string{
+		"group=needs_person": "app-0001,app-0002,app-0003", "group=live": "", "group=in_progress": "",
+		"status=didnt_deploy": "app-0003", "status=down": "app-0001,app-0002", "status=down&group=not_deployed": "",
+		"status=didnt_deploy&needs_you=true": "app-0003", "group=needs_person&q=app-0002": "app-0002",
+	} {
+		body := read(query)
+		if got := strings.Join(slices.Sorted(slices.Values(ids(t, body))), ","); got != want {
+			t.Errorf("?%s: %q, want %q", query, got, want)
+		}
+		if !reflect.DeepEqual(body["needs_kinds"], whole["needs_kinds"]) { // every page's, whatever the filters
+			t.Errorf("?%s: needs_kinds %v, want %v", query, body["needs_kinds"], whole["needs_kinds"])
+		}
+	}
+	// the risk view in one read: each group's first rows in the risk order and its count, the page empty
+	one := read("sections=true&limit=2")
+	var said []string
+	for _, sec := range one["sections"].([]any) {
+		m := sec.(map[string]any)
+		said = append(said, fmt.Sprintf("%s %v %s", m["group"], m["total"], strings.Join(ids(t, m), ",")))
+	}
+	if want := []string{"needs_person 3 app-0001,app-0002", "in_progress 0 ", "live 0 ", "not_deployed 0 "}; !slices.Equal(said, want) || len(one["apps"].([]any)) != 0 || one["page"] != nil || one["total"] != 3.0 {
+		t.Errorf("?sections=true&limit=2: %v, apps %v, page %v, total %v; want %v", said, one["apps"], one["page"], one["total"], want)
+	}
+	if _, plain := read("limit=2")["sections"]; plain {
+		t.Error("a read without sections=true answers sections")
+	}
+	for query, want := range map[string]string{"status=stuck": "invalid_status", "group=live,down": "invalid_group", "sections=true&sort=name": "invalid_sections"} {
+		code, body, _ := do(t, dana, http.MethodGet, base+"/api/v1/fleet?"+query, "")
+		if code != 400 || body["error"] != want {
+			t.Errorf("?%s: %d %v, want 400 %s", query, code, body["error"], want)
+		}
+	}
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getProjectEgress, getRun, getStatus, listAudit, version, waiting, type AuditEvent, type Env, type FleetRow, type Reduced, type RunRead, type Status, type Viewer } from "../api";
+import { getProjectEgress, getRun, getStatus, listAudit, reduced, version, waiting, type AuditEvent, type Env, type FleetRow, type Reduced, type RunRead, type Status, type Viewer } from "../api";
 import { FLEET, S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { ago } from "../ui/Age";
@@ -31,7 +31,16 @@ const LINK = "inline-flex h-[34px] items-center gap-1.5 rounded-[7px] px-3 text-
 // its last few changes, without leaving the query that got you here. The app page is the workbench: the
 // name and every step open it. `display` is the viewer's name, which a claim of an ownerless app is made under.
 // viewer, signedIn and lift are the fleet's, for the needs' lines, which act here as they do in its Needs you.
-export function FleetPanel({ app, display, org, close, viewer, signedIn, lift, act }: {
+// Declared for the peek of any row; the old pane still draws a team row's alone.
+export function FleetPanel(props: {
+  app: FleetRow | Reduced; display: string; org?: string; close: () => void; viewer: Viewer; signedIn: boolean; lift: (app: FleetRow | Reduced) => void;
+  act: (acting: Omit<Acting, "asked">) => void;
+}) {
+  const { app } = props;
+  return reduced(app) ? null : <Pane {...props} app={app} org={props.org ?? ""} />;
+}
+
+function Pane({ app, display, org, close, viewer, signedIn, lift, act }: {
   app: FleetRow; display: string; org: string; close: () => void; viewer: Viewer; signedIn: boolean; lift: (app: FleetRow | Reduced) => void;
   act: (acting: Omit<Acting, "asked">) => void; // stopping, holding or lifting production, which the row no longer offers (the UX review)
 }) {

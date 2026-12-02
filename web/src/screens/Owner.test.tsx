@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { App, Env, FleetPage, FleetRow } from "../api";
 import { S } from "../strings";
 import { Fleet } from "./Fleet";
+import { sectioned } from "./fleet-sections.testing";
 import { ownerHref } from "./Owner";
 
 const golden = JSON.parse(
@@ -71,7 +72,7 @@ describe("the owner view", () => {
     vi.stubGlobal("fetch", vi.fn((url: string) =>
       url.includes("owner=")
         ? new Promise<Response>(() => {}) // still in flight
-        : Promise.resolve(({ ok: true, status: 200, json: async () => (url.startsWith("/api/v1/audit") ? { events: [], next: null } : golden) }) as unknown as Response)));
+        : Promise.resolve(({ ok: true, status: 200, json: async () => (url.startsWith("/api/v1/audit") ? { events: [], next: null } : sectioned(golden, url)) }) as unknown as Response)));
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByRole("table");
     viewing(PRIYA);

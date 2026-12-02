@@ -37,7 +37,7 @@ export interface App { id: string; name: string; owners: Actor[]; owner_groups: 
 // `owners` are people; `owner_groups` the groups that own it, whom a reader asks where no person does.
 // `seen_at` is when a pod the org runs last checked in (#2452): never beside `state`, which is Canyon's.
 export interface ViewerEnv { url: string; state?: Env["state"]; seen_at?: string }
-export interface Reduced { id: string; name: string; owners: Actor[]; owner_groups: string[]; summary: string; claimable: boolean; access: { level: "viewer" | "none" }; envs?: { preview?: ViewerEnv; prod?: ViewerEnv }; hold?: Hold; needs?: Need[] }
+export interface Reduced { id: string; name: string; owners: Actor[]; owner_groups: string[]; summary: string; claimable: boolean; access: { level: "viewer" | "none" }; envs?: { preview?: ViewerEnv; prod?: ViewerEnv }; hold?: Hold; needs?: Need[]; name_shared?: boolean }
 export const reduced = (row: App | Reduced): row is Reduced => !("latest" in row);
 export type TileKey = "secrets_exposed" | "blocked" | "approved" | "never_reviewed" | "unowned" | "failed" | "refused";
 // What needs a person (contracts/routes.md; fleet.schema.json's need): an app's, in the server's order. A kind this
@@ -59,14 +59,14 @@ export interface Need {
 export type AppStatusState = "held" | "down" | "refused" | "blocked" | "waiting" | "didnt_deploy" | "preview_trouble" | "unchecked_env" | "live" | "working"
   | "approved" | "in_preview" | "platform_pending" | "checked" | "never_reviewed" | "empty";
 export interface AppStatus { state: AppStatusState | (string & {}); env: "preview" | "prod" | null }
-export interface FleetRow extends App { last_run: string | null; warnings?: number; needs?: Need[]; status?: AppStatus }
+export interface FleetRow extends App { last_run: string | null; warnings?: number; needs?: Need[]; status?: AppStatus; name_shared?: boolean }
 // github_logins are the GitHub accounts the reader linked, github_link whether this host can link one (#2228).
 export interface Viewer { display: string; role: "member" | "responder" | "admin"; github_logins: string[]; github_link: boolean }
 // banner is none on an authenticated host, where the rail shows the viewer instead of a D5 line.
 // total counts every row the query selects across its pages; page is the page served, null on a read by cursor.
 // stats count what the tiles count, every app for an admin and the caller's team apps otherwise; no filter narrows them.
 export interface FleetStats { apps: number; owners: number; production: number; preview: number; passed: number; deploys_7d: number; production_7d: number; status?: Record<string, number> }
-export interface FleetPage { tiles: Record<TileKey, number> & { needs_you?: number }; stats: FleetStats; apps: (FleetRow | Reduced)[]; total: number; page: number | null; next: string | null; banner: "none" | "loopback" | "exposed"; viewer: Viewer; unchecked?: number; org_needs?: Need[] }
+export interface FleetPage { tiles: Record<TileKey, number> & { needs_you?: number }; stats: FleetStats; apps: (FleetRow | Reduced)[]; total: number; page: number | null; next: string | null; banner: "none" | "loopback" | "exposed"; viewer: Viewer; unchecked?: number; org_needs?: Need[]; needs_kinds?: Record<string, number>; sections?: { group: "needs_person" | "in_progress" | "live" | "not_deployed" | "shared"; total: number; apps: (FleetRow | Reduced)[] }[] }
 export type RuleId = "prod.clean-gate" | "prod.human-approval" | "stack.blessed" | "owner.required" | "platform.known-vuln" | "prod.egress-allowed";
 // The go-live rules: never placed before preview, their `state` is their state before production (contracts/snapshot.md, *Two gates*).
 export const GO_LIVE: readonly RuleId[] = ["prod.clean-gate", "prod.human-approval", "stack.blessed", "owner.required", "platform.known-vuln", "prod.egress-allowed"];

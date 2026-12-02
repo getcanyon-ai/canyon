@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { getFleet, reduced, version, waiting, type FleetPage, type FleetRow, type Need, type Reduced, type AppStatus } from "../api";
 import { FAST, FLEET, S, STATUS } from "../strings";
 import { actorName, anonymous } from "../ui/Actor";
@@ -8,7 +8,7 @@ import { Avatar } from "../ui/Avatar";
 import { checkIn, EnvOpen, EnvVersion, notRunning, shortPending } from "../ui/EnvLink";
 import { Icon } from "../ui/Icon";
 import { needInk, needShort } from "../ui/Need";
-import { StatusPill, statusRed } from "../ui/StatusPill";
+import { StatusPill, statusLabel, statusRed } from "../ui/StatusPill";
 import { useMedia } from "../ui/media";
 import { PAGE_SIZE, Pager } from "../ui/Pager";
 import { Rail } from "../ui/Rail";
@@ -29,17 +29,19 @@ import { poll } from "../ui/poll";
 
 // Each column answers one question (the big-moves design, D4), on one line: its status, which app, which version, what runs
 // in preview and in production, who owns it, when it last moved; the last cell is the row's own way into its peek.
-// Widths in shares of the table, never pixels, so the table is never wider than the page at any width, and a cell cuts
-// what doesn't fit on its line; Version and Changed give way below 1280px and Owner below 1000px (the rail takes 224px),
-// all three said by the peek.
+// App first, taking what the others leave, at least 240px at every width (#405); Status 120px, its chip's words cut there and
+// whole in its title and the peek; the rest shares of the table, never pixels, so the table is never wider than the page,
+// a cell cutting what doesn't fit on its line. Version and Changed give way below 1280px and Owner below 1000px (the rail
+// takes 224px), all three said by the peek. The shares leave App 240px or more: 42% of a 992px table less 160px, 58% of
+// 712px less 160px, 72% of 572px less 160px.
 const COLUMNS = [
-  { key: "status", label: "Status", width: "w-[22%]", hide: "" },
   { key: "app", label: "App", width: "", hide: "" },
-  { key: "version", label: "Version", width: "w-[8%]", hide: "max-[1280px]:hidden" },
-  { key: "preview", label: "Preview", width: "w-[15%]", hide: "" },
-  { key: "prod", label: "Production", width: "w-[15%]", hide: "" },
-  { key: "owner", label: "Owner", width: "w-[15%]", hide: "max-[1000px]:hidden" },
-  { key: "changed", label: FAST.changed, width: "w-[10%]", hide: "max-[1280px]:hidden" },
+  { key: "status", label: "Status", width: "w-[120px]", hide: "" },
+  { key: "version", label: "Version", width: "w-[7%]", hide: "max-[1280px]:hidden" },
+  { key: "preview", label: "Preview", width: "w-[14%]", hide: "" },
+  { key: "prod", label: "Production", width: "w-[14%]", hide: "" },
+  { key: "owner", label: "Owner", width: "w-[14%]", hide: "max-[1000px]:hidden" },
+  { key: "changed", label: FAST.changed, width: "w-[9%]", hide: "max-[1280px]:hidden" },
   { key: "details", label: "", width: "w-[40px]", hide: "" },
 ];
 const RESPONDER = new Set(["app", "prod", "owner", "details"]); // a responder off every team: the name, production and its owner
@@ -75,7 +77,7 @@ function statusLine(app: FleetRow, status: AppStatus): { text: string | null; ne
     case "unchecked_env": return { text: STATUS.uncheckedLine };
     case "live": {
       const live = at(prod), next = at(preview);
-      if (next !== null && live !== null && next.package !== live.package) return { text: STATUS.newerInPreview.replace("<version>", () => version(next.package, next.label)) };
+      if (next !== null && live !== null && next.package !== live.package) return { text: STATUS.newerInPreview.replace("<live>", () => version(live.package, live.label)).replace("<version>", () => version(next.package, next.label)) };
       if (latest !== null && live !== null && app.latest.package !== live.package && ["awaiting_review", "reviewing", "building"].includes(app.latest.stage)) return { text: STATUS.reviewingNewer.replace("<version>", () => latest) };
       return { text: live === null ? null : withWarnings(version(live.package, live.label), live.package === app.latest.package ? app.warnings ?? 0 : 0) };
     }
@@ -226,28 +228,6 @@ function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; ac
 interface Section { key: Group | "shared" | "all"; rows: (FleetRow | Reduced)[]; total: number }
 type Item = { kind: "head" | "more"; section: Section } | { kind: "row"; section: Section; app: FleetRow | Reduced };
 const SECTION_ROWS = 25;
-const OVERSCAN = 10;
-
-// The rows of a long list that are near the window, drawn with the space of the rest above and below them, so a page of
-// 200 draws a screenful. Every row is one height (D4's one-line rows); with no layout to measure (jsdom), every row.
-function useWindowed(count: number, height: number, body: RefObject<HTMLTableSectionElement | null>): [number, number] {
-  const [range, setRange] = useState<[number, number]>([0, count]);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const box = body.current?.getBoundingClientRect();
-      if (box === undefined || box.height === 0) { setRange([0, count]); return; }
-      const from = Math.max(0, Math.floor(-box.top / height) - OVERSCAN);
-      const to = Math.min(count, Math.ceil((window.innerHeight - box.top) / height) + OVERSCAN);
-      setRange((was) => (was[0] === from && was[1] === to ? was : [from, to]));
-    };
-    measure();
-    window.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    return () => { window.removeEventListener("scroll", measure); window.removeEventListener("resize", measure); };
-  }, [count, height, body]);
-  return [Math.min(range[0], count), Math.min(range[1], count)];
-}
-
 // Compact rows, as this reader last chose (D16: a per-viewer convenience, never "Saved.").
 const COMPACT = "canyon.fleet.compact";
 const keptCompact = () => { try { return localStorage.getItem(COMPACT) === "1"; } catch { return false; } };
@@ -288,7 +268,6 @@ export function Fleet({ org }: { org: string | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const paged = useRef(false);
   const role = useRef<FleetPage["viewer"]["role"] | null>(null); // the reader's role, once a read said it: whether Risk splits
-  const body = useRef<HTMLTableSectionElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const narrow = useMedia(NARROW);
 
@@ -386,7 +365,6 @@ export function Fleet({ org }: { org: string | null }) {
     ...section.rows.map((app) => ({ kind: "row" as const, section, app })),
     ...(view!.split && section.total > section.rows.length ? [{ kind: "more" as const, section }] : []),
   ]);
-  const [from, to] = useWindowed(items.length, height, body);
 
   // The fleet as a triage list (the big-moves design, D4): j and k move the peek down and up the rows, Space opens or closes
   // it on the row the keys are on, Enter opens that app, Esc closes, / searches, [ and ] go to the previous or next
@@ -396,14 +374,8 @@ export function Fleet({ org }: { org: string | null }) {
   useEffect(() => { if (selected !== null) onRow.current = selected; }, [selected]);
   const ids = apps.map((app) => app.id);
   const keyed = !narrow && owner === null && ids.length > 0;
-  // A row the window hasn't drawn has no element to scroll to: the window is moved to where it would be.
-  const reveal = (id: string) => {
-    const at = items.findIndex((item) => item.kind === "row" && item.app.id === id);
-    const box = body.current?.getBoundingClientRect();
-    if (at === -1 || box === undefined || box.height === 0) return;
-    const y = box.top + at * height;
-    if (y < height || y + height > window.innerHeight) window.scrollBy({ top: y - window.innerHeight / 2 });
-  };
+  // Every row is drawn (#405: a find in the page finds any app), so the keys scroll the row itself into view.
+  const reveal = (id: string) => document.querySelector(`tr[data-app="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: "nearest" });
   const close = () => { setSelected(null); opener.current?.focus(); };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!keyed || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
@@ -448,7 +420,7 @@ export function Fleet({ org }: { org: string | null }) {
         <span className="flex items-center overflow-hidden whitespace-nowrap">{content}</span>{/* one line: what doesn't fit is cut, the peek says it whole */}
       </td>
     );
-    const link = <a className="font-semibold text-text no-underline hover:underline" href={"#/apps/" + app.id}><Name app={app} /></a>;
+    const link = <a className="shrink-0 font-semibold text-text no-underline hover:underline" href={"#/apps/" + app.id}><Name app={app} /></a>; // the id beside it, never cut by the line after it
     const details = (
       <button type="button" className="grid size-7 place-items-center rounded-[7px] text-text-faint hover:bg-surface" aria-label={"Details for " + app.name} onClick={(event) => { opener.current = event.currentTarget; setSelected(app.id); }}>
         <Icon name="chevron" />
@@ -470,15 +442,15 @@ export function Fleet({ org }: { org: string | null }) {
       // the line is grey (the UX review, 2026-12-01).
       const status = app.status ?? UNREAD;
       const line = statusLine(app, status);
-      const said = line.need !== undefined ? <span className={`ml-2 text-md font-medium ${statusRed(status) ? "text-text-dim" : needInk(line.need)}`}>{line.text}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
-        : line.text !== null ? <span className="ml-2 text-md text-text-dim">{line.text}</span> : <span className="ml-2 text-md text-text-faint">{app.summary || S.noDescription}</span>;
+      const said = line.need !== undefined ? <span className={`ml-2 min-w-0 truncate text-md font-medium ${statusRed(status) ? "text-text-dim" : needInk(line.need)}`}>{line.text}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
+        : line.text !== null ? <span className="ml-2 min-w-0 truncate text-md text-text-dim">{line.text}</span> : <span className="ml-2 min-w-0 truncate text-md text-text-faint">{app.summary || S.noDescription}</span>;
       // An environment's refused calls, in a word beside what it runs, so colour is never the only signal.
       const refused = (env: "preview" | "prod") => {
         const refusing = needs.filter((need) => need.kind === "refused" && need.env === env);
         return refusing.length === 0 ? null : <span className={`ml-1.5 text-md font-medium ${needInk(refusing[0]!)}`}>{S.needEnvRefused.replace("<n>", String(refusing.length))}</span>;
       };
       cells = {
-        status: <StatusPill status={status} needs={needs} stage={app.latest.stage} />,
+        status: <span className="min-w-0" title={statusLabel({ status, needs, stage: app.latest.stage })}><StatusPill status={status} needs={needs} stage={app.latest.stage} /></span>,
         app: <>{link}{said}</>,
         version: <span className="tnum text-text-dim">{app.latest.package === null ? DASH : version(app.latest.package, app.latest.label)}</span>,
         preview: <><EnvVersion env={app.envs.preview} name="preview" /><Patched env={app.envs.preview} className="ml-1.5" />{refused("preview")}</>,
@@ -540,10 +512,9 @@ export function Fleet({ org }: { org: string | null }) {
                   <thead className="sticky top-0 z-[5]">
                     <tr>{columns.map(({ key, label, width, hide }) => <th key={key} scope="col" className={`${HEAD} ${width} ${hide} first:rounded-tl-xl last:rounded-tr-xl`}>{label}</th>)}</tr>
                   </thead>
-                  <tbody ref={body}>
+                  <tbody>
                     {items.length === 0 && <tr><td colSpan={columns.length} className="px-2.5 py-3 text-text-faint">{unfiltered ? "No apps yet" : "No apps match"}</td></tr>}
-                    {from > 0 && <tr aria-hidden="true" style={{ height: from * height }} />}
-                    {items.slice(from, to).map((item) => item.kind === "row" ? row(item.app)
+                    {items.map((item) => item.kind === "row" ? row(item.app)
                       : item.kind === "head" ? (
                         <tr key={`head-${item.section.key}`} style={{ height }}>
                           <th colSpan={columns.length} scope="colgroup" className="border-b border-border bg-bg px-2.5 text-left text-md font-semibold text-text">{groupWord(item.section.key)} · <span className="tnum">{item.section.total.toLocaleString("en-US")}</span></th>
@@ -553,7 +524,6 @@ export function Fleet({ org }: { org: string | null }) {
                           <td colSpan={columns.length} className="border-b border-border px-2.5"><a className="text-md font-medium text-link no-underline hover:underline" href={showAll(item.section)}>{FAST.showAll.replace("<n>", item.section.total.toLocaleString("en-US"))}</a></td>
                         </tr>
                       ))}
-                    {to < items.length && <tr aria-hidden="true" style={{ height: (items.length - to) * height }} />}
                   </tbody>
                 </table>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-md text-text-dim">

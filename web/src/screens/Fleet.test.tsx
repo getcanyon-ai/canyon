@@ -1201,10 +1201,10 @@ describe("what needs a person, on the fleet", () => {
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByRole("region", { name: "Needs you" });
     const held = (await box().findByText("ux-outbound's production is held.")).closest("li")!;
-    expect(held.textContent).toContain(`${S.needHeldWho} Admins: Elena Vasquez.`);
+    expect(held.textContent).toContain(`${S.needHeldWho} Canyon's admins: Elena Vasquez.`);
     // A blocked version's fix says who approves; a check that couldn't finish names them to whoever can't.
     expect((await box().findByText("ux-outbound v1.4 is blocked by 1 finding.")).closest("li")!.textContent).toBe(`ux-outbound v1.4 is blocked by 1 finding. ${S.needBlockedFixOne}Open review`);
-    expect(box().getByText(/^ux-outbound v1\.5 is blocked/).closest("li")!.textContent).toContain(`${S.approvers} Admins: Elena Vasquez.`);
+    expect(box().getByText(/^ux-outbound v1\.5 is blocked/).closest("li")!.textContent).toContain(`${S.approvers} Canyon's admins: Elena Vasquez.`);
     expect(within(held).queryByRole("button", { name: /^Lift the hold/ })).toBeNull();
     expect(box().queryByRole("button", { name: /^Allow/ })).toBeNull();
   });
@@ -1291,7 +1291,7 @@ describe("what needs a person, on the fleet", () => {
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByRole("region", { name: "Needs you" });
     const line = (await box().findByText("quote-engine has no owner.")).closest("li")!;
-    expect(line.textContent).toContain("Ask an admin to assign an owner. Admins: Elena Vasquez.");
+    expect(line.textContent).toContain("Ask an admin to assign an owner. Canyon's admins: Elena Vasquez.");
     expect(within(line).queryByRole("button", { name: "Claim quote-engine" })).toBeNull();
   });
 

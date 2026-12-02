@@ -1102,6 +1102,69 @@ def seam3_status():
             errors.append(f"selftest: {name} derives {status_of(row)['state']}, not {want}")
 
 
+# ---------------------------------------------------------------- seam 3 — the fast fleet's counts and names
+# routes.md, the fleet read's group=: each group the states it holds (the big-moves design, D).
+STATUS_GROUPS = {"needs_person": STATUS_STATES[0:8], "in_progress": ["working", "approved", "in_preview", "platform_pending"],
+                 "live": ["live"], "not_deployed": ["checked", "never_reviewed", "empty"]}
+
+
+def seam3_fast_fleet():
+    """The fleet read's needs_kinds and name_shared, and group='s states (routes.md, the fleet read; the big-moves design,
+    D): on a complete page, needs_kinds counts the apps whose rows carry each kind, and name_shared is true exactly where
+    another row carries the same name, case-insensitively; the four groups cover the sixteen states once each."""
+    fleet_schema = CONTRACTS / "schema" / "fleet.schema.json"
+    grouped = [s for states in STATUS_GROUPS.values() for s in states]
+    if sorted(grouped) != sorted(STATUS_STATES) or len(grouped) != len(set(grouped)):
+        errors.append(f"fleet: the groups hold {grouped}; they cover the sixteen states of *The app's status* once each")
+    row = route_row("GET /api/v1/fleet")
+    for word in ("needs_kinds", "name_shared", "scope=shared", "invalid_status", "invalid_group", "sections=true", "invalid_sections", *STATUS_GROUPS):
+        if row is not None and word not in row:
+            errors.append(f"routes: the fleet row names no {word}")
+    for name in ("page", "member", "responder"):
+        doc = load(CONTRACTS / "testdata" / "fleet" / f"{name}.json")
+        if doc is None or not accepts(fleet_schema, doc) or doc["next"] is not None:
+            continue
+        counted = {}
+        for a in doc["apps"]:
+            for kind in {n["kind"] for n in a.get("needs") or []}:
+                counted[kind] = counted.get(kind, 0) + 1
+        if doc["needs_kinds"] != counted:
+            errors.append(f"fleet: {name}.json: needs_kinds is {doc['needs_kinds']}, but its rows carry {counted}")
+        names = [a["name"].lower() for a in doc["apps"]]
+        for a in doc["apps"]:
+            if a["name_shared"] != (names.count(a["name"].lower()) > 1):
+                errors.append(f"fleet: {name}.json: {a['id']}'s name_shared is {a['name_shared']}, but {names.count(a['name'].lower())} rows carry its name")
+    sections = load(CONTRACTS / "testdata" / "fleet" / "sections.json")
+    if sections is not None and accepts(fleet_schema, sections):
+        if [s["group"] for s in sections["sections"]][:4] != list(STATUS_GROUPS):
+            errors.append(f"fleet: sections.json's groups are {[s['group'] for s in sections['sections']]}, the four in routes.md's order first")
+        for s in sections["sections"]:
+            for a in s["apps"]:
+                inside = a["access"]["level"] == "viewer" if s["group"] == "shared" else (a.get("status") or {}).get("state") in STATUS_GROUPS[s["group"]]
+                if not inside:
+                    errors.append(f"fleet: sections.json: {a['id']} is in {s['group']}, which its row doesn't put it in")
+            if s["total"] < len(s["apps"]):
+                errors.append(f"fleet: sections.json: {s['group']} counts {s['total']} but lists {len(s['apps'])}")
+        if sections["total"] != sum(s["total"] for s in sections["sections"]):
+            errors.append(f"fleet: sections.json's total is {sections['total']}, not its sections' {sum(s['total'] for s in sections['sections'])}")
+    page = load(CONTRACTS / "testdata" / "fleet" / "page.json")
+    row0 = page["apps"][0]
+    paged = {**page, "apps": [], "page": None, "next": None}
+    four = [{"group": g, "total": 0, "apps": []} for g in STATUS_GROUPS]
+    for name, probe, ok in (("needs_kinds counting a kind", {**page, "needs_kinds": {"secret": 2}}, True),
+                            ("needs_kinds naming a kind routes.md does not", {**page, "needs_kinds": {"stuck": 1}}, False),
+                            ("needs_kinds counting none", {**page, "needs_kinds": {"secret": 0}}, False),
+                            ("a read with no needs_kinds", {k: v for k, v in page.items() if k != "needs_kinds"}, False),
+                            ("a row saying nothing of its name", {**page, "apps": [{k: v for k, v in row0.items() if k != "name_shared"}]}, False),
+                            ("a row whose name another carries", {**page, "apps": [{**row0, "name_shared": True}]}, True),
+                            ("a read of the four sections", {**paged, "sections": four}, True),
+                            ("sections with a page of their own", {**page, "sections": four}, False),
+                            ("a section routes.md doesn't name", {**paged, "sections": [*four, {"group": "stuck", "total": 0, "apps": []}]}, False),
+                            ("three sections", {**paged, "sections": four[:3]}, False)):
+        if accepts(fleet_schema, probe) != ok:
+            errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'}")
+
+
 # ---------------------------------------------------------------- seam 3 — what needs a person
 def needs_problems(label, needs, row):
     """One app's needs against the facts its read carries (routes.md, *What needs a person*): in the list's order,
@@ -6200,6 +6263,7 @@ seam3_access()
 seam3_hold()
 seam3_needs()
 seam3_status()
+seam3_fast_fleet()
 if finding:
     fixture_app(finding[0])
     seam2(snapshot, *finding, fleet_tiles)

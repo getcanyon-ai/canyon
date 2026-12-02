@@ -4,7 +4,7 @@
   "apps": [
     {
       "id": "claims-archive",
-      "name": "claims-archive",
+      "name": "claims-archive", "name_shared": false,
       "owner_groups": [], "owners": [{ "kind": "person", "subject": "tomas@meridian.example", "display": "Tomas Neri" }],
       "summary": "Search closed claims older than seven years",
       "access": { "level": "none", "everyone": false, "people": 0, "groups": 0, "requests": 0 }, "claimable": true,
@@ -32,7 +32,7 @@
     },
     {
       "id": "claims-portal",
-      "name": "claims-portal",
+      "name": "claims-portal", "name_shared": false,
       "owner_groups": [], "owners": [{ "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" }],
       "summary": "File and track motor claims",
       "access": { "level": "none", "everyone": false, "people": 0, "groups": 0, "requests": 0 }, "claimable": true,
@@ -59,7 +59,7 @@
     },
     {
       "id": "commission-calc",
-      "name": "commission-calc",
+      "name": "commission-calc", "name_shared": false,
       "owner_groups": [], "owners": [{ "kind": "person", "subject": "priya@meridian.example", "display": "Priya Raman" }],
       "summary": "",
       "access": { "level": "none", "everyone": false, "people": 0, "groups": 0, "requests": 0 }, "claimable": true,
@@ -74,7 +74,7 @@
     },
     {
       "id": "quote-engine",
-      "name": "quote-engine",
+      "name": "quote-engine", "name_shared": false,
       "owner_groups": [], "owners": [],
       "summary": "",
       "access": { "level": "none", "everyone": false, "people": 0, "groups": 0, "requests": 0 }, "claimable": true,
@@ -90,7 +90,7 @@
     },
     {
       "id": "fnol-intake",
-      "name": "fnol-intake",
+      "name": "fnol-intake", "name_shared": false,
       "owner_groups": [], "owners": [{ "kind": "person", "subject": "marcus@meridian.example", "display": "Marcus Bell" }],
       "summary": "",
       "access": { "level": "none", "everyone": false, "people": 0, "groups": 0, "requests": 0 }, "claimable": true,
@@ -103,7 +103,7 @@
     },
     {
       "id": "endorsement-hub",
-      "name": "endorsement-hub",
+      "name": "endorsement-hub", "name_shared": false,
       "owner_groups": [], "owners": [{ "kind": "person", "subject": "priya@meridian.example", "display": "Priya Raman" }],
       "summary": "",
       "access": { "level": "none", "everyone": false, "people": 0, "groups": 0, "requests": 0 }, "claimable": true,
@@ -128,7 +128,7 @@
     },
     {
       "id": "premium-ledger",
-      "name": "premium-ledger",
+      "name": "premium-ledger", "name_shared": false,
       "owner_groups": [], "owners": [{ "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" }],
       "summary": "",
       "access": { "level": "none", "everyone": false, "people": 0, "groups": 0, "requests": 0 }, "claimable": true,
@@ -157,7 +157,7 @@
   "page": 1,
   "next": null,
   "unchecked": 0,
-  "org_needs": [],
+  "needs_kinds": {"down": 1, "secret": 2, "never_reviewed": 1, "unowned": 1}, "org_needs": [],
   "banner": "loopback",
   "viewer": { "display": "", "role": "admin", "github_logins": [], "github_link": false }
 }

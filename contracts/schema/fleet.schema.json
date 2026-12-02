@@ -5,9 +5,20 @@
   "description": "The response of GET /api/v1/fleet: tiles (org-wide for an admin, the caller's team apps for everyone else), one page of app rows, the cursor for the next page, and the derived honesty banner. contracts/routes.md is canonical — row 75 for the route, the stage vocabulary for what a package's stage means; this schema pins the shape. The golden under contracts/testdata/fleet/ is one complete page (next: null), which is what lets contracts/validate.py count the tiles from its rows.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["tiles", "stats", "apps", "total", "page", "next", "banner", "viewer", "unchecked", "org_needs"],
-  "allOf": [{ "description": "The org's needs are an admin's alone (routes.md, the fleet read's org_needs).", "if": { "properties": { "viewer": { "properties": { "role": { "const": "admin" } } } } }, "then": {}, "else": { "properties": { "org_needs": { "maxItems": 0 } } } }],
+  "required": ["tiles", "stats", "apps", "total", "page", "next", "banner", "viewer", "unchecked", "org_needs", "needs_kinds"],
+  "allOf": [{ "description": "The org's needs are an admin's alone (routes.md, the fleet read's org_needs).", "if": { "properties": { "viewer": { "properties": { "role": { "const": "admin" } } } } }, "then": {}, "else": { "properties": { "org_needs": { "maxItems": 0 } } } },
+    { "description": "A read with sections answers no page of its own (routes.md, the fleet read's sections).", "if": { "required": ["sections"] }, "then": { "properties": { "apps": { "maxItems": 0 }, "page": { "type": "null" }, "next": { "type": "null" } } } }],
   "properties": {
+    "sections": {
+      "description": "Added 2026-12-02 (the big-moves design, D), on a sections=true read alone: the risk view's four groups in order, then shared under scope=team, each its first limit rows the filters select, in the risk order, and how many there are (routes.md, the fleet read).",
+      "type": "array", "minItems": 4, "maxItems": 5,
+      "items": { "type": "object", "additionalProperties": false, "required": ["group", "total", "apps"],
+                 "properties": { "group": { "enum": ["needs_person", "in_progress", "live", "not_deployed", "shared"] }, "total": { "$ref": "#/definitions/count" }, "apps": { "type": "array" } } }
+    },
+    "needs_kinds": {
+      "description": "Added 2026-12-02 (the big-moves design, D): how many apps the rows of this read carry each kind of need on, every page's, whatever the filters, never org_needs; a kind no row carries absent (routes.md, the fleet read).",
+      "type": "object", "propertyNames": { "$ref": "#/definitions/need/properties/kind" }, "additionalProperties": { "type": "integer", "minimum": 1 }
+    },
     "tiles": {
       "type": "object",
       "additionalProperties": false,
@@ -59,8 +70,8 @@
     }
   },
   "if": { "properties": { "viewer": { "properties": { "role": { "const": "responder" } } } } },
-  "then": { "properties": { "apps": { "items": { "$ref": "#/definitions/responderApp" } } } },
-  "else": { "properties": { "apps": { "items": { "$ref": "#/definitions/app" } } } },
+  "then": { "properties": { "apps": { "items": { "$ref": "#/definitions/responderApp" } }, "sections": { "items": { "properties": { "apps": { "items": { "$ref": "#/definitions/responderApp" } } } } } } },
+  "else": { "properties": { "apps": { "items": { "$ref": "#/definitions/app" } }, "sections": { "items": { "properties": { "apps": { "items": { "$ref": "#/definitions/app" } } } } } } },
   "definitions": {
     "count": { "type": "integer", "minimum": 0 },
     "need": {
@@ -235,11 +246,12 @@
       "if": { "required": ["gate_state"] }, "then": { "$ref": "#/definitions/teamApp" }, "else": { "$ref": "#/definitions/responderReduced" }
     },
     "responderReduced": {
-      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable"],
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "name_shared"],
       "if": { "properties": { "access": { "properties": { "level": { "const": "viewer" } } } } },
       "then": { "required": ["envs"] },
       "else": { "properties": { "envs": { "properties": { "preview": false } } } },
       "properties": {
+        "name_shared": { "description": "Added 2026-12-02 (D): whether another app the caller sees carries the same name, compared case-insensitively (routes.md, the fleet read).", "type": "boolean" },
         "envs": {
           "type": "object", "additionalProperties": false,
           "properties": { "preview": { "$ref": "#/definitions/viewerEnv" }, "prod": { "$ref": "#/definitions/viewerEnv" } }
@@ -280,11 +292,12 @@
     },
     "reducedApp": {
       "description": "Below contributor: the seven fields and nothing else, but a viewer's adds envs, the app's live addresses (routes.md, the project read); none carries no envs.",
-      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable"],
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "name_shared"],
       "if": { "properties": { "access": { "properties": { "level": { "const": "viewer" } } } } },
       "then": { "required": ["envs"] },
       "else": { "not": { "required": ["envs"] } },
       "properties": {
+        "name_shared": { "description": "Added 2026-12-02 (D): whether another app the caller sees carries the same name, compared case-insensitively (routes.md, the fleet read).", "type": "boolean" },
         "envs": {
           "type": "object", "additionalProperties": false,
           "properties": { "preview": { "$ref": "#/definitions/viewerEnv" }, "prod": { "$ref": "#/definitions/viewerEnv" } }
@@ -301,8 +314,9 @@
     "teamApp": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "gate_state", "envs", "latest", "last_run", "warnings", "needs", "status"],
+      "required": ["id", "name", "owners", "owner_groups", "summary", "access", "claimable", "gate_state", "envs", "latest", "last_run", "warnings", "needs", "status", "name_shared"],
       "properties": {
+        "name_shared": { "description": "Added 2026-12-02 (D): whether another app the caller sees carries the same name, compared case-insensitively (routes.md, the fleet read).", "type": "boolean" },
         "id": { "type": "string", "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$", "maxLength": 55 },
         "name": { "type": "string", "minLength": 1 },
         "owners": { "type": "array", "items": { "$ref": "#/definitions/owner" } },

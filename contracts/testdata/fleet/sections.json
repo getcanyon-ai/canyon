@@ -1,0 +1,464 @@
+{
+  "tiles": {
+    "secrets_exposed": 2,
+    "blocked": 2,
+    "approved": 0,
+    "never_reviewed": 1,
+    "unowned": 1,
+    "failed": 0,
+    "refused": 0,
+    "needs_you": 5
+  },
+  "stats": {
+    "apps": 7,
+    "owners": 4,
+    "production": 2,
+    "preview": 2,
+    "passed": 4,
+    "deploys_7d": 0,
+    "production_7d": 0,
+    "status": {
+      "held": 0,
+      "down": 1,
+      "refused": 0,
+      "blocked": 2,
+      "waiting": 0,
+      "didnt_deploy": 0,
+      "preview_trouble": 0,
+      "unchecked_env": 0,
+      "live": 1,
+      "working": 0,
+      "approved": 0,
+      "in_preview": 1,
+      "platform_pending": 0,
+      "checked": 1,
+      "never_reviewed": 1,
+      "empty": 0
+    }
+  },
+  "apps": [],
+  "total": 7,
+  "page": null,
+  "next": null,
+  "unchecked": 0,
+  "needs_kinds": {
+    "down": 1,
+    "secret": 2,
+    "never_reviewed": 1,
+    "unowned": 1
+  },
+  "org_needs": [],
+  "banner": "loopback",
+  "viewer": {
+    "display": "",
+    "role": "admin",
+    "github_logins": [],
+    "github_link": false
+  },
+  "sections": [
+    {
+      "group": "needs_person",
+      "total": 3,
+      "apps": [
+        {
+          "id": "claims-archive",
+          "name": "claims-archive",
+          "name_shared": false,
+          "owner_groups": [],
+          "owners": [
+            {
+              "kind": "person",
+              "subject": "tomas@meridian.example",
+              "display": "Tomas Neri"
+            }
+          ],
+          "summary": "Search closed claims older than seven years",
+          "access": {
+            "level": "none",
+            "everyone": false,
+            "people": 0,
+            "groups": 0,
+            "requests": 0
+          },
+          "claimable": true,
+          "stack": "Remix \u00b7 Postgres",
+          "gate_state": "clean",
+          "envs": {
+            "prod": {
+              "url": "http://claims-archive.prod.localhost:7777",
+              "package": "pkg_8b21",
+              "label": "v3.1",
+              "image_digest": "sha256:767dbbc78400d7b0fcb3baaf4a96805d2f382cfdc57785093f45a60df340224b",
+              "deployed_at": "2026-08-24T13:55:02Z",
+              "gate_run": "gr_2e88",
+              "deployed_by": {
+                "kind": "agent",
+                "subject": "agent:cursor/tomas",
+                "display": "Tomas's agent"
+              },
+              "run_by": "canyon",
+              "state": "stopped",
+              "promoted_by": {
+                "kind": "person",
+                "subject": "tomas@meridian.example",
+                "display": "Tomas Neri"
+              }
+            }
+          },
+          "latest": {
+            "package": "pkg_a904",
+            "label": "v3.2",
+            "stage": "awaiting_review",
+            "since": "2026-09-01T07:12:30Z"
+          },
+          "last_run": "gr_2e88",
+          "warnings": 0,
+          "needs": [
+            {
+              "kind": "down",
+              "env": "prod",
+              "rank": 2,
+              "since": "2026-08-24T13:55:02Z",
+              "you": true,
+              "ask": [],
+              "state": "stopped"
+            }
+          ],
+          "status": {
+            "state": "down",
+            "env": "prod"
+          }
+        },
+        {
+          "id": "claims-portal",
+          "name": "claims-portal",
+          "name_shared": false,
+          "owner_groups": [],
+          "owners": [
+            {
+              "kind": "person",
+              "subject": "dana@meridian.example",
+              "display": "Dana Whitfield"
+            }
+          ],
+          "summary": "File and track motor claims",
+          "access": {
+            "level": "none",
+            "everyone": false,
+            "people": 0,
+            "groups": 0,
+            "requests": 0
+          },
+          "claimable": true,
+          "stack": "Express \u00b7 SQLite",
+          "gate_state": "blocked",
+          "envs": {
+            "preview": {
+              "url": "http://claims-portal.preview.localhost:7777",
+              "package": "pkg_7a1c",
+              "label": "v1.3",
+              "image_digest": "sha256:cfd86d789f71ac8e8eb75d90a61aedbcc2767236bc29255ecf3395c1886bd93d",
+              "deployed_at": "2026-09-01T11:26:40Z",
+              "gate_run": "gr_6c12",
+              "deployed_by": {
+                "kind": "agent",
+                "subject": "agent:claude-code/dana",
+                "display": "Dana's agent"
+              },
+              "run_by": "canyon",
+              "state": "running"
+            }
+          },
+          "latest": {
+            "package": "pkg_9e40",
+            "label": "v1.4",
+            "stage": "blocked",
+            "since": "2026-09-02T09:31:12Z"
+          },
+          "last_run": "gr_8f2a",
+          "warnings": 0,
+          "needs": [
+            {
+              "kind": "secret",
+              "env": null,
+              "rank": 4,
+              "since": null,
+              "you": true,
+              "ask": [],
+              "version": "v1.4"
+            }
+          ],
+          "status": {
+            "state": "blocked",
+            "env": null
+          }
+        },
+        {
+          "id": "commission-calc",
+          "name": "commission-calc",
+          "name_shared": false,
+          "owner_groups": [],
+          "owners": [
+            {
+              "kind": "person",
+              "subject": "priya@meridian.example",
+              "display": "Priya Raman"
+            }
+          ],
+          "summary": "",
+          "access": {
+            "level": "none",
+            "everyone": false,
+            "people": 0,
+            "groups": 0,
+            "requests": 0
+          },
+          "claimable": true,
+          "stack": "React + Vite",
+          "gate_state": "blocked",
+          "envs": {},
+          "latest": {
+            "package": "pkg_1d33",
+            "label": "v0.9",
+            "stage": "blocked",
+            "since": "2026-09-02T10:41:48Z"
+          },
+          "last_run": "gr_3a07",
+          "warnings": 0,
+          "needs": [
+            {
+              "kind": "secret",
+              "env": null,
+              "rank": 4,
+              "since": null,
+              "you": true,
+              "ask": [],
+              "version": "v0.9"
+            }
+          ],
+          "status": {
+            "state": "blocked",
+            "env": null
+          }
+        }
+      ]
+    },
+    {
+      "group": "in_progress",
+      "total": 1,
+      "apps": [
+        {
+          "id": "endorsement-hub",
+          "name": "endorsement-hub",
+          "name_shared": false,
+          "owner_groups": [],
+          "owners": [
+            {
+              "kind": "person",
+              "subject": "priya@meridian.example",
+              "display": "Priya Raman"
+            }
+          ],
+          "summary": "",
+          "access": {
+            "level": "none",
+            "everyone": false,
+            "people": 0,
+            "groups": 0,
+            "requests": 0
+          },
+          "claimable": true,
+          "stack": "Remix \u00b7 Postgres",
+          "gate_state": "clean",
+          "envs": {
+            "preview": {
+              "url": "http://endorsement-hub.preview.localhost:7777",
+              "package": "pkg_c7f2",
+              "label": "v1.0",
+              "image_digest": "sha256:6a803f71226fb05259ea0aef19c92e81312b4ec909195da03a0cd6a3c04de01f",
+              "deployed_at": "2026-09-02T08:14:36Z",
+              "gate_run": "gr_7e31",
+              "deployed_by": {
+                "kind": "agent",
+                "subject": "agent:cursor/priya",
+                "display": "Priya's agent"
+              },
+              "run_by": "canyon",
+              "state": "running"
+            }
+          },
+          "latest": {
+            "package": "pkg_c7f2",
+            "label": "v1.0",
+            "stage": "preview",
+            "since": "2026-09-02T08:14:36Z"
+          },
+          "last_run": "gr_7e31",
+          "warnings": 0,
+          "needs": [],
+          "status": {
+            "state": "in_preview",
+            "env": null
+          }
+        }
+      ]
+    },
+    {
+      "group": "live",
+      "total": 1,
+      "apps": [
+        {
+          "id": "premium-ledger",
+          "name": "premium-ledger",
+          "name_shared": false,
+          "owner_groups": [],
+          "owners": [
+            {
+              "kind": "person",
+              "subject": "dana@meridian.example",
+              "display": "Dana Whitfield"
+            }
+          ],
+          "summary": "",
+          "access": {
+            "level": "none",
+            "everyone": false,
+            "people": 0,
+            "groups": 0,
+            "requests": 0
+          },
+          "claimable": true,
+          "stack": "Next.js 15 \u00b7 Postgres",
+          "gate_state": "clean",
+          "envs": {
+            "prod": {
+              "url": "http://premium-ledger.prod.localhost:7777",
+              "package": "pkg_6f05",
+              "label": "v5.0",
+              "image_digest": "sha256:6f336a8949327d426ec456f60ffbde1c0006550f2979ab05dc136da6dc9558d6",
+              "deployed_at": "2026-08-28T10:03:17Z",
+              "gate_run": "gr_4b60",
+              "deployed_by": {
+                "kind": "agent",
+                "subject": "agent:claude-code/dana",
+                "display": "Dana's agent"
+              },
+              "run_by": "canyon",
+              "state": "running",
+              "promoted_by": {
+                "kind": "person",
+                "subject": "dana@meridian.example",
+                "display": "Dana Whitfield"
+              }
+            }
+          },
+          "latest": {
+            "package": "pkg_6f05",
+            "label": "v5.0",
+            "stage": "production",
+            "since": "2026-08-28T10:03:17Z"
+          },
+          "last_run": "gr_4b60",
+          "warnings": 0,
+          "needs": [],
+          "status": {
+            "state": "live",
+            "env": null
+          }
+        }
+      ]
+    },
+    {
+      "group": "not_deployed",
+      "total": 2,
+      "apps": [
+        {
+          "id": "quote-engine",
+          "name": "quote-engine",
+          "name_shared": false,
+          "owner_groups": [],
+          "owners": [],
+          "summary": "",
+          "access": {
+            "level": "none",
+            "everyone": false,
+            "people": 0,
+            "groups": 0,
+            "requests": 0
+          },
+          "claimable": true,
+          "stack": "FastAPI \u00b7 Postgres",
+          "gate_state": "never_reviewed",
+          "envs": {},
+          "latest": {
+            "package": "pkg_2b6d",
+            "stage": "awaiting_review",
+            "since": "2026-08-30T08:05:44Z"
+          },
+          "last_run": null,
+          "warnings": 0,
+          "needs": [
+            {
+              "kind": "never_reviewed",
+              "env": null,
+              "rank": 10,
+              "since": "2026-08-20T00:00:00Z",
+              "you": true,
+              "ask": []
+            },
+            {
+              "kind": "unowned",
+              "env": null,
+              "rank": 10,
+              "since": null,
+              "you": true,
+              "ask": []
+            }
+          ],
+          "status": {
+            "state": "never_reviewed",
+            "env": null
+          }
+        },
+        {
+          "id": "fnol-intake",
+          "name": "fnol-intake",
+          "name_shared": false,
+          "owner_groups": [],
+          "owners": [
+            {
+              "kind": "person",
+              "subject": "marcus@meridian.example",
+              "display": "Marcus Bell"
+            }
+          ],
+          "summary": "",
+          "access": {
+            "level": "none",
+            "everyone": false,
+            "people": 0,
+            "groups": 0,
+            "requests": 0
+          },
+          "claimable": true,
+          "stack": "Nuxt 3 \u00b7 Postgres",
+          "gate_state": "clean",
+          "envs": {},
+          "latest": {
+            "package": "pkg_4c8e",
+            "label": "v2.1",
+            "stage": "passed",
+            "since": "2026-08-31T16:41:55Z"
+          },
+          "last_run": "gr_5d19",
+          "warnings": 0,
+          "needs": [],
+          "status": {
+            "state": "checked",
+            "env": null
+          }
+        }
+      ]
+    }
+  ]
+}

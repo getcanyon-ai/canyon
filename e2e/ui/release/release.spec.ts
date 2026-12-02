@@ -120,7 +120,7 @@ async function people(page: Page, who: string) {
     await expect(page.getByRole("region", { name: "Security responders" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add person" })).toBeVisible(); // each section's Save shows once it changes (D16)
   } else {
-    await expect(page.getByText("An admin changes these settings.")).toBeVisible();
+    await expect(page.getByText("Only an admin can change these settings.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Security responders" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add person" })).toHaveCount(0);
   }
@@ -145,7 +145,7 @@ async function consentPage(page: Page, who: string, request: string, scope: "rea
 const READ_SCOPE = "See your org's rules, and the apps you can see: their status, and logs where you're a contributor";
 const ACT_SCOPE = "Check, deploy and promote the apps you contribute to";
 
-// Connect an agent, the rail's own page, the same for everyone; then Settings › Sign-ins, Signed in now with the person's
+// Connect an agent, the rail's own page, the same for everyone; then Settings › Sign-ins, the sessions with the person's
 // own agent listed and Disconnect, which ends it. Only an admin sees everyone's sessions (#52); every member the rail's Guardrails (#394).
 async function sessions(page: Page, who: string) {
   await page.goto("/#/connect");
@@ -169,7 +169,7 @@ async function sessions(page: Page, who: string) {
   await connect.getByRole("link", { name: "Settings › Sign-ins" }).click();
   await expect(page).toHaveURL(/#\/settings\/sign-ins$/);
 
-  const list = page.getByRole("region", { name: "Signed in now" });
+  const list = page.getByRole("region", { name: "Sign-ins" });
   const mine = list.getByRole("row").filter({ hasText: `${env("RELEASE_AGENT")} (MCP)` });
   await expect(mine).toHaveCount(1);
   await expect(list.getByRole("columnheader", { name: "Person" })).toHaveCount(who === "admin" ? 1 : 0);

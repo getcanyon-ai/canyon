@@ -1,8 +1,8 @@
-import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuditEvent } from "../api";
 import { labels } from "../ui/AppName";
-import { ACTIVITY_ACTIONS, activity, Row } from "./FleetActivity";
+import { ACTIVITY_ACTIONS, activity, RecentActivity, Row } from "./FleetActivity";
 
 const NOW = Date.parse("2026-10-05T15:00:00Z");
 const alice = { kind: "person" as const, subject: "alice@meridian.example", display: "Alice Moreau" };
@@ -23,6 +23,8 @@ const run = (at: [string, string, string, string], pkg: string, label: string, e
   ];
 };
 const said = (lines: { who: { display: string } | null; text: string; note?: string }[]) => lines.map((line) => `${line.who?.display ?? ""}|${line.text}|${line.note ?? ""}`);
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("the fleet's recent activity", () => {
   // The approved redesign: a run's upload, start, verdict and deploy are one line, told by the furthest step.
@@ -162,6 +164,32 @@ describe("the fleet's recent activity", () => {
     expect(said(lines)).toEqual(["Canyon|deployed claims-portal 631c59 to preview.|Passed · 3 warnings"]);
     const { container } = render(<ul><Row line={lines[0]!} /></ul>);
     expect(container.querySelector("p")!.textContent).toBe("Canyon deployed claims-portal 631c59 to preview.");
+  });
+
+  // A run Canyon alone ran and nobody deployed is Canyon's review, its verdict the line, an app sharing its name with its id
+  // too; Canyon's rows lead with its mark where a person's lead with their initials (#405).
+  it("says Canyon reviewed a version it alone ran, with its mark", () => {
+    const names = labels([{ id: "eager-breeze-bpa", name: "app" }, { id: "calm-fox-1ab", name: "app" }]);
+    const events = [row("09:02", canyon, "verdict", { package: "pkg_q", label: "631c59", state: "clean", blocking: 0, warnings: 3 }, "eager-breeze-bpa", "gr_q")];
+    const { lines } = activity(events, "Meridian", NOW, undefined, names);
+    expect(said(lines)).toEqual(["Canyon|reviewed app (eager-breeze-bpa) 631c59: Passed · 3 warnings|"]);
+    const { container } = render(<ul><Row line={lines[0]!} /></ul>);
+    expect(container.querySelector("p")!.textContent).toBe("Canyon reviewed app (eager-breeze-bpa) 631c59: Passed · 3 warnings");
+    expect(container.querySelector("li")!.firstElementChild!.querySelector("svg")?.getAttribute("viewBox")).toBe("0 0 382 382"); // the Canyon mark
+    const person = render(<ul><Row line={activity(run(["09:00", "09:01", "09:02", "09:03"], "pkg_a", "v1.4", "verdict"), "Meridian", NOW).lines[0]!} /></ul>).container;
+    expect(person.querySelector("li")!.firstElementChild!.textContent).toBe("AM"); // a person's initials, never the mark
+  });
+
+  // A rule's row from before rows recorded the rule's name (#367) names it from the org's rules, which every member reads
+  // (#395), never its id; with the rules unread it says one of the app's rules (#405).
+  it("names an older rule row's rule from the org's rules", async () => {
+    const events = [row("14:01", alice, "app_policy.remove", { rule: "platform.known-vuln" }), row("14:00", alice, "app_policy.set", { rule: "custom.nope" })];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, status: 200,
+      json: async () => (url.startsWith("/api/v1/policies") ? { policies: [{ id: "platform.known-vuln", name: "No known-vulnerable system libraries or build tools", state: "advisory" }] } : { events, total: 2, page: 1, next: null }) }) as unknown as Response));
+    render(<RecentActivity org="Meridian" />);
+    expect(await screen.findByText(/No known-vulnerable system libraries or build tools/)).toBeDefined();
+    expect(screen.getByText(/changed one of claims-portal's rules/)).toBeDefined(); // a rule the org's list doesn't name: never its id
+    expect(document.body.textContent).not.toContain("platform.known-vuln");
   });
 
   // A rule by its name, never its id (the UX review, 2026-12-01): an app's rule row that names none says which app.

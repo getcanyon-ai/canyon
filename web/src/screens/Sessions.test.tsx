@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { stamp } from "../ui/Age";
+import { ago, stamp, until } from "../ui/Age";
 import { SESSIONS } from "../strings";
 import { Sessions } from "./OrgSettings";
 
@@ -25,7 +25,7 @@ describe("the sessions list", () => {
   it("names each session's way in, marks the reader's own, and disconnects one by its digest", async () => {
     const sent = server([row("ses_0000000000000001", "oauth", { client: "Claude Code" }), row("ses_0000000000000002", "device"), row("ses_0000000000000003", "browser", { current: true })]);
     render(<Sessions admin={false} />);
-    const list = await screen.findByRole("region", { name: SESSIONS.title });
+    const list = await screen.findByRole("region", { name: "Sign-ins" });
     expect(within(list).getByText(SESSIONS.line)).toBeDefined();
     expect(within(list).getByText("Claude Code (MCP)")).toBeDefined();
     expect(within(list).getByText(SESSIONS.flow.device)).toBeDefined();
@@ -48,11 +48,36 @@ describe("the sessions list", () => {
   it("says each session in two lines for a narrow screen", async () => {
     server([row("ses_0000000000000003", "browser", { current: true, last_seen_at: "2026-11-20T10:00:00Z" })]);
     render(<Sessions admin={false} />);
-    const list = await screen.findByRole("region", { name: SESSIONS.title });
-    const when = stamp;
+    const list = await screen.findByRole("region", { name: "Sign-ins" });
     const said = (text: string) => [...list.querySelectorAll("span")].some((one) => one.textContent === text);
     expect(said(`${SESSIONS.flow.browser} · ${SESSIONS.current.toLowerCase()}`)).toBe(true);
-    expect(within(list).getByText(`${SESSIONS.since} ${when("2026-11-20T09:00:00Z")} · ${SESSIONS.lastUsed.toLowerCase()} ${when("2026-11-20T10:00:00Z")} · ${SESSIONS.expires.toLowerCase()} ${when("2026-11-20T21:00:00Z")}`)).toBeDefined();
+    expect(within(list).getByText(`${SESSIONS.since} ${ago("2026-11-20T09:00:00Z")} · ${SESSIONS.lastUsed.toLowerCase()} ${ago("2026-11-20T10:00:00Z")} · ${SESSIONS.expires.toLowerCase()} ${until("2026-11-20T21:00:00Z")}`)).toBeDefined();
+  });
+
+  // Each time reads how long ago, or how long until it ends, on one line, with its date and time on hover (#415); an
+  // address too long for its column is cut short, whole on hover.
+  it("says each time relative to now, on one line, with the date on hover", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-20T11:00:00Z"));
+    try {
+      const email = "a-very-long-address-for-one-person@claims-and-underwriting.meridian.example";
+      server([row("ses_0000000000000005", "device", { last_seen_at: "2026-11-20T10:55:00Z", person: { display: "Ada", email } })]);
+      render(<Sessions admin />);
+      const list = await screen.findByRole("region", { name: "Sign-ins" });
+      const cells = [...list.querySelectorAll("tbody tr:first-child td")] as HTMLElement[];
+      const at = (text: string) => cells.find((cell) => cell.textContent === text);
+      for (const [text, when] of [["2 hours ago", "2026-11-20T09:00:00Z"], ["5 minutes ago", "2026-11-20T10:55:00Z"], ["in 10 hours", "2026-11-20T21:00:00Z"]] as const) {
+        const cell = at(text);
+        expect(cell, text).toBeDefined();
+        expect(cell!.className).toContain("whitespace-nowrap");
+        expect(cell!.querySelector(`[title="${stamp(when)}"]`) ?? (cell!.getAttribute("title") === stamp(when) ? cell : null)).not.toBeNull();
+      }
+      const person = within(list).getByText(email);
+      expect(person.className).toContain("truncate");
+      expect(person.getAttribute("title")).toBe(email);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // D16: the question stands beside the control. With many sessions, a question under the table was off-screen and the
@@ -67,7 +92,7 @@ describe("the sessions list", () => {
     });
     vi.stubGlobal("fetch", fetch);
     render(<Sessions admin={false} />);
-    const list = await screen.findByRole("region", { name: SESSIONS.title });
+    const list = await screen.findByRole("region", { name: "Sign-ins" });
     const pressed = within(list).getByRole("button", { name: "Disconnect ses_0000000000000014" });
     const name = `Disconnect this ${SESSIONS.flow.device} session?`;
     for (const leave of [(ask: HTMLElement) => fireEvent.click(within(ask).getByRole("button", { name: "Cancel" })),
@@ -88,7 +113,7 @@ describe("the sessions list", () => {
   it("shows an admin whose each session is", async () => {
     server([row("ses_0000000000000004", "browser", { person: { display: "Gina Ruiz", email: "gina@meridian.example" } })]);
     render(<Sessions admin />);
-    const list = await screen.findByRole("region", { name: SESSIONS.title });
+    const list = await screen.findByRole("region", { name: "Sign-ins" });
     expect(within(list).getByText(SESSIONS.person)).toBeDefined();
     expect(within(list).getByText("gina@meridian.example")).toBeDefined();
   });

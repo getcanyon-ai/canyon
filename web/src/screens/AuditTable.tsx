@@ -147,7 +147,7 @@ export function tableWords(event: AuditEvent): { verb: string; rest?: string } |
       if (grace !== null) return { verb: "Changed how long apps keep letting people in when they can't reach Canyon", rest: `${String(grace.before ?? "—")} → ${String(grace.after ?? "—")}` };
       return { verb: "Changed the org's settings", rest: Object.keys(d).join(", ") };
     }
-    case "sign in": return { verb: "Signed in", rest: d.flow === "device" ? "from the CLI" : d.flow === "browser" ? "in a browser" : undefined };
+    case "sign in": return { verb: "Signed in", rest: d.flow === "device" ? "from the CLI" : d.flow === "browser" ? "from a browser" : undefined };
     // The two refusals the trail keeps (contracts/routes.md, the audit read): what was tried, and why not.
     case "denied": {
       const tried = text(d.action);

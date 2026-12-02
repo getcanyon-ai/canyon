@@ -77,7 +77,7 @@ describe("claiming an app nobody owns", () => {
     server(refused);
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("quote-engine");
-    expect(within(row()).getByText("No owner")).toBeDefined();
+    expect(within((row() as HTMLTableRowElement).cells[5]!).getByText("No owner")).toBeDefined(); // the Owner cell; the line beside the name says it too
     expect(within(row()).queryByRole("button", { name: "Claim quote-engine" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Details for quote-engine" }));
     expect(within(screen.getByRole("complementary", { name: "Details for quote-engine" })).queryByRole("button", { name: "Claim quote-engine" })).toBeNull();

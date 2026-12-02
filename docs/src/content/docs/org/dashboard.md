@@ -21,22 +21,22 @@ on "Your apps": the apps they own or work on, then "Shared with you", the apps t
 "All apps" lists every app in the org with its summary and owner, and a way to ask for access. Your
 choice is kept in your browser for next time.
 
-**The health bar.** At the top, one bar shows your apps by status: "Needs a person", "In progress",
+**The health bar.** At the top, one bar shows your apps by status: how many apps need a person, then "In progress",
 "Live" and "Not deployed". Click one to show only those apps, and click it again to show them all.
 Admins also see "Secrets in code" in red when an app has a secret in its code. To the right is how many
 deploys went out this week, and how many of them reached production.
 
-**Needs you.** Under the bar, "Needs you" says what needs a person. It can say:
+**Needs you.** Under the bar, "Needs you" lists what needs you, with the same count as the menu's. It can say:
 
 - apps with a secret in their code: rotate the key, then upload a fix;
 - apps blocked at review: fix the blocking finding, or
   [have it approved](/org/who-can-do-what/#approving-a-blocking-finding);
 - apps whose last run failed: the run says why;
 - apps whose blocking finding was approved: check the reason still holds;
-- apps with no owner: assign one, or claim it;
-- apps never reviewed: deploy or check it so Canyon reviews it.
+- apps with no owner: assign one, or claim it.
 
-When two or more apps need the same thing, they share one line, such as "3 apps have a secret in their
+An app no review has looked at yet isn't listed: its status says "Not reviewed yet". When two or more apps need the
+same thing, they share one line, such as "3 apps have a secret in their
 code". Click it to see each app's own line.
 
 "Only apps that need you" also picks apps waiting on your decision: a patch asking to go to production, or a

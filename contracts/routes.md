@@ -1274,13 +1274,12 @@ other kind. The fields a kind adds:
 | 8 | `patch` — a patch approval of the app is open, as `needs_you` read it before (*Patch runs*), `since` its `requested_at` | `prod` | `version`, `code`, `expires_at` | the team |
 | 9 | `access` — a request for access (*Access*), on a row its owners and admins read alone, `since` its `requested_at` | `null` | `asked_by`, `{kind: "person", subject, display}`, `display` the request's, else its address; `email`, the address it asked from, which Add and Dismiss name (the access routes), to whoever reads the request on the Access read (**added 2026-11-09**); `level`, the request's, as the Access read's `requests[]` says it (**added 2026-11-09**, #2774) | the reader |
 | 10 | `unowned` — `owners[]` is empty and the app needs an owner, as the fleet's `unowned` tile reads it (**amended 2026-11-29**, #5) | `null` | nothing | the row's `claimable` |
-| 10 | `never_reviewed` — no run has ever looked at the app, `since` its creation | `null` | nothing | the team |
 | 11 | `recreate` — to an admin alone, on Docker: the app's network is not what the host's `via` makes it (`networks_to_recreate`, the org's egress read) | `null` | `network` ∈ `internal \| open \| unknown` (a recreation under way or one that failed), `via` the host's | the admin |
 | 11 | `notify_failing` — **the fleet read's `org_needs` alone**, to an admin: a chat channel whose webhook answered `404` or `410` (*Integrations*), until an admin saves it again, `since` it started failing (**added 2026-11-09**, #2725) | `null` | `channel`, its name; `channel_id`, its id | the admin |
 | 11 | `licence` — **the fleet read's `org_needs` alone**, to an admin: the licence (*Licence*) is in `grace`, `lapsed` or `invalid`, `since` its `expires`, `null` for an invalid one (**added 2026-11-14**, #2879) | `null` | `licence`, the state; `grace_until`, in `grace` alone | the admin |
 | 11 | `patching_unlicensed` — **the fleet read's `org_needs` alone**, to an admin: the server's `CANYON_PATCHING` is `on` but `patching` is `off` and no licence in force names `platform_patching`, so Canyon patches nothing (*Licence*, Patching at upgrade; **amended 2026-11-14**, #2881's review); on a server built without Canyon Enterprise, while its `CANYON_PATCHING` is `on`, whatever `patching` stores (*Licence*, A server built without Canyon Enterprise; **amended 2026-11-15**, #2923) | `null` | nothing | the admin |
 
-`version` is named as *Naming a version* says; `the team` is a contributor or above on the app, or an admin.
+`version` is named as *Naming a version* says; `the team` is a contributor or above on the app, or an admin. An app no run has ever looked at is no need (**amended 2026-12-02**, #405; it was rank 10, `never_reviewed`): its status says it (`never_reviewed`, *The app's status*, the fleet's Not deployed section) and the `never_reviewed` tile counts it, so `needs_you`, the rail and *Needs you* count only what a person acts on.
 The list holds them by rank, then `since`, the oldest first and `null` last, then by `kind` in the table's
 order, then by `destination` or `asked_by`'s display. **Who reads it** (design/PERMISSIONS.md): what the reader
 reads whole — a fleet row at `contributor` and above, every row for an admin, and the status read — carries
@@ -1318,7 +1317,7 @@ already reads: the row's needs (*What needs a person*), its environments' `state
 | 15 | `never_reviewed` | `gate_state` is `never_reviewed`, with a package uploaded | `null` |
 | 16 | `empty` | `latest.stage` is `created` | `null` |
 
-The needs ranked 9 to 11 (`access`, `unowned`, `never_reviewed`, `recreate`) never decide it, nor the status read's
+The needs ranked 9 to 11 (`access`, `unowned`, `recreate`) never decide it, nor the status read's
 `blocked_prod` and `will_refuse`, which the fleet row never carries: the app's header refines `in_preview` from the
 receipt instead. A row no line matches is `unchecked_env`: fail closed, never one that reads as running. **Where**: on
 every row the fleet read answers whole and on the status read; on a responder's reduced row, and their trimmed status
@@ -1923,9 +1922,9 @@ optional steps last (which are optional is the screen's, design/specs/screens.md
 | `github` | admin | at least one live GitHub App installation |
 | `responders` | admin | `responder_emails` not empty, or the responder claim set |
 | `cli` | member | the caller has a live session of flow `device`, or an audit `sign in` row of theirs whose `detail.flow` is `device` |
-| `agents` | member | the caller has a live `oauth` session or an audit `sign in` row of theirs whose `detail.flow` is `oauth`, or a run they started (`started_by_subject` theirs) that an agent asked for: `harness` or `transport` recorded |
-| `deploy` | member | a run of `kind` `gate` on an app the caller is `contributor` or above on |
-| `production` | member | an app the caller is `contributor` or above on has a production deploy |
+| `agents` | member | the caller has a live `oauth` session or an audit `sign in` row of theirs whose `detail.flow` is `oauth`, or any run they started (`started_by_subject` theirs): a run arrives only from the CLI or an agent (amended 2026-12-02, getcanyon-ai/canyon#415; it asked for `harness` or `transport` recorded) |
+| `deploy` | member | a run of `kind` `gate` the caller started (`started_by_subject` theirs; amended 2026-12-02, #415: it was any such run on an app they are `contributor` or above on, so their team's ticked it) |
+| `production` | member | a production deploy the caller promoted: `promoted_by_subject` theirs on production's deploy row or on its history (amended 2026-12-02, #415: it was any production deploy of an app they are `contributor` or above on) |
 | `share` | member | a grant the caller made (`granted_by_subject` theirs, `granted_by_kind` `person`) to anyone but themselves |
 
 | Route | Who | Answers |

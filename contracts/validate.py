@@ -839,9 +839,9 @@ DEPLOYED_STAGE = {"preview": "preview", "production": "prod"}
 
 # routes.md, *What needs a person*: each kind's rank, by its environment where the two differ, and the kinds' order.
 NEED_KINDS = ["held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "failed", "will_refuse",
-              "patch", "access", "unowned", "never_reviewed", "recreate", "notify_failing", "licence", "patching_unlicensed"]
+              "patch", "access", "unowned", "recreate", "notify_failing", "licence", "patching_unlicensed"]
 NEED_RANK = {"held": 1, "down": 2, "refused": 3, "refused_code": 3, "secret": 4, "approval": 5, "blocked": 6, "unchecked": 6, "blocked_prod": 6, "failed": 6,
-             "patch": 8, "access": 9, "unowned": 10, "never_reviewed": 10, "recreate": 11, "notify_failing": 11, "licence": 11, "patching_unlicensed": 11}
+             "patch": 8, "access": 9, "unowned": 10, "recreate": 11, "notify_failing": 11, "licence": 11, "patching_unlicensed": 11}
 NO_NEED = 12  # a row read whole carrying none, after every row carrying one
 
 
@@ -1208,8 +1208,6 @@ def needs_problems(label, needs, row):
         if failed != (("failed", None) in kinds):
             out.append(f"{label}: stage {latest['stage']} but its failed need is {'missing' if failed else 'listed'}")
     if "gate_state" in row:
-        if (row["gate_state"] == "never_reviewed") != (("never_reviewed", None) in kinds):
-            out.append(f"{label}: gate_state {row['gate_state']} and the never_reviewed need disagree")
         if (not row["owners"]) != (("unowned", None) in kinds):
             out.append(f"{label}: {len(row['owners'])} owners and the unowned need disagree")
         for n in needs:

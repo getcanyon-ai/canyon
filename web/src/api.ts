@@ -43,7 +43,7 @@ export type TileKey = "secrets_exposed" | "blocked" | "approved" | "never_review
 // What needs a person (contracts/routes.md; fleet.schema.json's need): an app's, in the server's order. A kind this
 // dashboard doesn't know is drawn as something that needs a person, never left out.
 export type NeedKind = "held" | "down" | "refused" | "refused_code" | "secret" | "approval" | "blocked" | "unchecked" | "blocked_prod" | "failed" | "will_refuse"
-  | "patch" | "access" | "unowned" | "never_reviewed" | "recreate" | "notify_failing" | "licence" | "patching_unlicensed";
+  | "patch" | "access" | "unowned" | "recreate" | "notify_failing" | "licence" | "patching_unlicensed";
 export interface Need {
   kind: string; env: "preview" | "prod" | null; rank: number; since: string | null; you: boolean; ask: { display: string; as: "admin" }[];
   state?: "stopped" | "restarting"; destination?: string; port?: number; refusals?: number; last_refused_at?: string; other_calls?: number; held?: boolean;

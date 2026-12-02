@@ -254,7 +254,7 @@ describe("the shell", () => {
     render(<Shell />);
     expect(await screen.findByRole("heading", { name: CONNECT.title, level: 1 })).toBeDefined();
     expect(screen.getByRole("link", { name: CONNECT.title, current: "page" }).getAttribute("href")).toBe("#/connect");
-    expect(screen.queryByRole("region", { name: "Signed in now" })).toBeNull(); // the sessions are Settings › Sign-ins'
+    expect(screen.queryByRole("region", { name: "Sign-ins" })).toBeNull(); // the sessions are Settings › Sign-ins'
   });
 
   it("opens #/settings on the host's front door", async () => {

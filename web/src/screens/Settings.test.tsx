@@ -26,7 +26,7 @@ const NETWORK_POLICY = 'This cluster does not enforce NetworkPolicy, so an app\'
 const UNAVAILABLE = "Canyon could not finish checking this cluster. Try again in a minute; if it keeps failing, Canyon's log says why.";
 // D5's lines on whether a grant to a person applies through the front door, which the server answers (#2299).
 const OTHER_ISSUER = "People sign in at this front door through another issuer than Canyon's, so an app shared with a person won't let them in. Sharing with a group or with everyone still does.";
-const ALB_ONLY = "An app shared with a person lets them in only if the load balancer signs people in through Canyon's own sign-in. Sharing with a group or with everyone works either way.";
+const ALB_ONLY = "Sharing an app with one person works only when your load balancer signs people in through Canyon. Sharing with a group or with everyone works either way.";
 // D5's gateway-sign-in lines (design/EXPERIENCE.md; #2316): the front door's egress_note, and PUT canyon's 409 there.
 const DISCOVERY_NOTE = "Canyon couldn't read your sign-in provider's discovery document yet and keeps trying every minute; until it does, apps whose outbound mode is allowlist can't sign people in.";
 const GATEWAY_NOTE = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody can sign in to them. Use another sign-in provider here, or turn off Through Canyon in Settings › Outbound calls.";
@@ -118,13 +118,14 @@ describe("Settings' pages", () => {
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull(); // nothing typed yet, so nothing to save (D16)
   });
 
-  // You › Sign-ins is every member's: Signed in now, with Disconnect; Connect an agent is the rail's own page now (big
+  // You › Sign-ins is every member's: the sessions, with Disconnect; Connect an agent is the rail's own page now (big
   // move C), and People keeps the admin's forms alone.
-  it("Sign-ins holds Signed in now, and neither Connect an agent nor People does", async () => {
+  it("Sign-ins holds the sessions, and neither Connect an agent nor People does", async () => {
     window.location.hash = "#/settings/sign-ins";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByRole("region", { name: "Signed in now" })).toBeDefined();
+    expect(await screen.findByRole("region", { name: "Sign-ins" })).toBeDefined();
+    expect(screen.queryByText("Signed in now")).toBeNull(); // the page's own heading names it (#415)
     expect(screen.queryByRole("region", { name: "Connect an agent" })).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Sign-ins", current: "page" }).getAttribute("href")).toBe("#/settings/sign-ins");
     cleanup();
@@ -133,8 +134,33 @@ describe("Settings' pages", () => {
     render(<Settings />);
     await screen.findByRole("region", { name: "Who may sign in" });
     expect(screen.queryByRole("region", { name: "Connect an agent" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Signed in now" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Sign-ins" })).toBeNull();
   });
+
+  // Every page opens with its name as the column says it, at the same top, Beta beside it where the column has it
+  // (#415): General and GitHub account had none, and Sign-ins was headed "Signed in now". One heading of that name each.
+  const PAGES = [["sign-ins", "Sign-ins"], ["github-account", "GitHub account"], ["general", "General"], ["people", "People"],
+    ["database-sessions", "Database sessions"], ["notifications", "Notifications"], ["outbound", "Outbound calls"], ["patching", "Patching"],
+    ["hosting", "Hosting"], ["github", "GitHub"], ["licence", "Licence"], ["telemetry", "Telemetry"]] as const;
+  for (const [key, label] of PAGES) {
+    // An admin's GitHub and Notifications read routes this test's server doesn't answer: their own tests draw them.
+    const readers = key === "github" || key === "notifications" ? [["a member", prefs.preferences_member]] as const
+      : [["an admin", prefs.preferences_admin], ["a member", prefs.preferences_member]] as const;
+    for (const [who, record] of readers) {
+      it(`${key} opens with its name for ${who}`, async () => {
+        window.location.hash = `#/settings/${key}`;
+        server(golden.get, { status: 404 }, record);
+        render(<Settings />);
+        // Beta reads after the word, with what it means (EXPERIENCE.md D5)
+        const name = key === "outbound" || key === "patching" ? new RegExp(`^${label} ${S.beta}:`) : label;
+        const heading = await screen.findByRole("heading", { level: 2, name });
+        const column = screen.getByRole("navigation", { name: "Settings" }).nextElementSibling!;
+        expect(column.querySelector("h2")).toBe(heading);
+        await new Promise((r) => setTimeout(r, 20)); // every read in
+        expect(screen.getAllByRole("heading", { level: 2, name })).toHaveLength(1);
+      });
+    }
+  }
 
 
 
@@ -209,7 +235,7 @@ describe("Settings' pages", () => {
     window.location.hash = "#/settings/general";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText("An admin changes these settings.")).toBeDefined();
+    expect(await screen.findByText("Only an admin can change these settings.")).toBeDefined();
     expect(within(screen.getByRole("main")).queryByRole("button", { name: /^Save/ })).toBeNull();
   });
 });
@@ -241,10 +267,11 @@ describe("Settings › GitHub account", () => {
 // Every refusal a member meets in Settings names the org's admins by address, as the no-access page does (design/PERMISSIONS.md,
 // The model, Who to ask): admin_emails and bootstrap_admins together, sorted (wave 1).
 describe("Settings' refusals to a member", () => {
-  const ADMINS = "Admins: dana@meridian.example, founder@meridian.example.";
+  const ADMINS = "Canyon's admins: dana@meridian.example, founder@meridian.example.";
+  const ONLY = "Only an admin can change these settings.";
   for (const [hash, lines] of [
-    ["general", ["An admin changes these settings."]],
-    ["people", ["An admin changes these settings."]],
+    ["general", [ONLY]],
+    ["people", [ONLY]],
     ["database-sessions", [DATABASES.admin]],
     ["patching", [S.patchingAdmin]],
     ["github", [S.githubAdmin]],
@@ -271,7 +298,7 @@ describe("Settings' refusals to a member", () => {
     render(<Settings />);
     for (const line of [S.runAdmin, S.frontDoorAdmin]) expect((await screen.findByText(line)).textContent).toBe(line);
     expect(screen.queryByRole("heading", { name: DATABASES.title })).toBeNull(); // its own page now, under Organization
-    const named = screen.getAllByText(ADMINS);
+    const named = screen.getAllByText((_, el) => el?.tagName === "P" && el.textContent === `${ONLY} ${ADMINS}`);
     expect(named).toHaveLength(1);
     expect(named[0]!.compareDocumentPosition(screen.getByText(S.runAdmin)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -1595,7 +1622,8 @@ describe("Settings › Patching", () => {
     patching({ ...admin, rebuilds: "off" }, { status: 200, body: { identities: [rebuild], run_image: { image: RUN, behind: 0, projects: [] } } });
     render(<Settings />);
     const card = within(await screen.findByRole("group", { name: "Newest build tools" }));
-    expect(card.getByText(`Image ${String(rebuild.id).slice(7, 19)}`)).toBeDefined();
+    expect(card.getByText("Newest build tools").getAttribute("title")).toBe(String(rebuild.id).slice(7, 19)); // the short digest on hover (#415)
+    expect(card.queryByText(/^Image /)).toBeNull();
     expect(card.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
     cleanup();
     patching({ ...admin, rebuilds: "ask" }, { status: 200, body: { identities: [{ ...rebuild, apps: { planned: 0, patched_preview: 0, asked: 0, patched: 0, reverted: 0, held: 0, denied: 0 } }], run_image: { image: RUN, behind: 0, projects: [] } } });
@@ -1670,12 +1698,11 @@ describe("Settings › Patching", () => {
     const section = within(await screen.findByRole("region", { name: /Patching/ }));
     await section.findByText("No app waits for newer system libraries");
     expect(section.queryByText(/System libraries image/)).toBeNull(); // no hash in the summary
-    // a card by the 12 hex folded inside it: the one in use is the newest, the rest earlier
-    const card = (hex: string) => within(section.getAllByRole("group").find((group) => within(group).queryByText(`Image ${hex.repeat(6)}`) !== null)!);
+    // a card by the 12 hex in its name's title (#415): the one in use is the newest, the rest earlier, and no Image line
+    const card = (hex: string) => within(section.getAllByRole("group").find((group) => group.querySelector(`[title="${hex.repeat(6)}"]`) !== null)!);
     const now = within(section.getByRole("group", { name: NEWEST }));
-    const reference = now.getByText(`Image ${String(kube.id).slice(7, 19)}`).closest("details")!;
-    expect(reference.open).toBe(false);
-    expect(within(reference).getByText(named)).toBeDefined(); // the whole reference, on demand
+    expect(now.getByText(NEWEST).getAttribute("title")).toBe(String(kube.id).slice(7, 19));
+    expect(section.queryByText(/^Image /)).toBeNull();
     expect(now.getByText("No app to patch with these system libraries")).toBeDefined();
     expect(now.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
     expect(card("3c").getByText("Step 2 of 4: the next 5 apps · 4 planned · 1 patched in production")).toBeDefined();

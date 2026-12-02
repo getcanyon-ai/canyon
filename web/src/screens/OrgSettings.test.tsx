@@ -184,7 +184,7 @@ describe("Settings › General and People", () => {
   // saying who does change it.
   it("a member is shown the row read-only and told an admin changes it", () => {
     show(MEMBER);
-    expect(screen.getByText("An admin changes these settings.")).toBeTruthy();
+    expect(screen.getByText("Only an admin can change these settings.")).toBeTruthy();
     expect(screen.queryAllByRole("button", { name: /^Save/ })).toHaveLength(0);
     expect(screen.queryAllByRole("textbox")).toHaveLength(0);
     expect(region("Who administers Canyon").getByText(MEMBER.admin_emails[0]!)).toBeTruthy();

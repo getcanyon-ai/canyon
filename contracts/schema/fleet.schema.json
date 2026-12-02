@@ -80,7 +80,7 @@
       "additionalProperties": false,
       "required": ["kind", "env", "rank", "since", "you", "ask"],
       "properties": {
-        "kind": { "enum": ["held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "failed", "will_refuse", "patch", "access", "unowned", "never_reviewed", "recreate", "notify_failing", "licence", "patching_unlicensed"] },
+        "kind": { "enum": ["held", "down", "refused", "refused_code", "secret", "approval", "blocked", "unchecked", "blocked_prod", "failed", "will_refuse", "patch", "access", "unowned", "recreate", "notify_failing", "licence", "patching_unlicensed"] },
         "env": { "enum": ["preview", "prod", null] },
         "rank": { "description": "The kind's rank in routes.md's table: what a screen orders needs by across apps, then since.", "type": "integer", "minimum": 1, "maximum": 11 },
         "since": { "oneOf": [{ "$ref": "#/definitions/ts" }, { "type": "null" }] },
@@ -132,7 +132,6 @@
         { "if": { "properties": { "kind": { "const": "patch" } } }, "then": { "required": ["version", "code", "expires_at"], "properties": { "env": {"const": "prod"} } } },
         { "if": { "properties": { "kind": { "const": "access" } } }, "then": { "required": ["asked_by", "email", "level"], "properties": { "env": {"const": null} } } },
         { "if": { "properties": { "kind": { "const": "unowned" } } }, "then": { "required": [], "properties": { "env": {"const": null} } } },
-        { "if": { "properties": { "kind": { "const": "never_reviewed" } } }, "then": { "required": [], "properties": { "env": {"const": null} } } },
         { "if": { "properties": { "kind": { "const": "recreate" } } }, "then": { "required": ["network", "via"], "properties": { "env": {"const": null} } } },
         { "if": { "properties": { "kind": { "const": "notify_failing" } } }, "then": { "required": ["channel", "channel_id"], "properties": { "env": {"const": null} } } },
         { "if": { "properties": { "kind": { "const": "licence" } } }, "then": { "required": ["licence"], "properties": { "env": {"const": null} } } },

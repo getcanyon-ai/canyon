@@ -100,53 +100,63 @@ func TestGettingStartedLeavesTheFrontDoorOutOnDocker(t *testing.T) {
 	}
 }
 
-// A member's checklist is the member steps in order, each done from what is theirs: a CLI sign-in, an agent's run under
-// their sign-in, a run on and a production of an app they contribute to, and a grant they made to someone else, never
-// one to themselves. Another member's doings tick none of theirs.
+// A member's checklist is the member steps in order, each done by what they did themselves (#415): a CLI sign-in; an
+// agent's sign-in or any run they started; a gate run they started; a promotion of theirs, on production's row or its
+// history; a grant they made to someone else. Their team's runs and promotions tick none of it, nor another member's.
 func TestGettingStartedAMembersStepsAreTheirOwn(t *testing.T) {
 	withOIDC(t)
 	pool, ctx := migrated(t)
 	base, _ := start(t, pool, time.Hour)
-	seedLive(t, ctx, pool, "claims-portal")
-	if _, err := pool.Exec(ctx, `INSERT INTO project_access (project_id, kind, grantee, level, granted_by_kind, granted_by_subject, granted_by_display) VALUES ('claims-portal', 'email', 'carol@meridian.example', 'contributor', 'person', 'sub-dana', 'dana')`); err != nil {
-		t.Fatal(err)
+	seedLive(t, ctx, pool, "claims-portal", "prod")
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, q, args...); err != nil {
+			t.Fatal(err)
+		}
 	}
+	// carol and erin are both contributors on claims-portal, which dana deployed and promoted: their team acted, not they.
+	for _, who := range []string{"carol", "erin"} {
+		exec(`INSERT INTO project_access (project_id, kind, grantee, level, granted_by_kind, granted_by_subject, granted_by_display) VALUES ('claims-portal', 'email', $1, 'contributor', 'person', 'sub-dana', 'dana')`, who+"@meridian.example")
+	}
+	exec(`UPDATE runs SET started_by_kind = 'person', started_by_subject = 'sub-dana', harness = 'claude_code' WHERE id = 'gr_claims-portal'`)
+	exec(`UPDATE deploys SET promoted_by_kind = 'person', promoted_by_subject = 'sub-dana', promoted_by_display = 'dana' WHERE project_id = 'claims-portal' AND env = 'prod'`)
 	carol := signedIn(t, ctx, pool, base, "sub-carol", "carol@meridian.example", false)
 	erin := signedIn(t, ctx, pool, base, "sub-erin", "erin@meridian.example", false)
 	ids, done, _ := started(t, erin, base)
 	if want := []string{"cli", "agents", "deploy", "production", "share"}; !reflect.DeepEqual(ids, want) || len(trueOnes(done)) != 0 {
-		t.Fatalf("a member with nothing: %v %v", ids, trueOnes(done))
+		t.Fatalf("a member whose team deployed and promoted, they nothing: %v %v", ids, trueOnes(done))
 	}
-	if _, done, _ = started(t, carol, base); !reflect.DeepEqual(trueOnes(done), map[string]bool{"deploy": true}) {
-		t.Fatalf("a contributor on an app with a run: %v", trueOnes(done))
+	if _, done, _ = started(t, carol, base); len(trueOnes(done)) != 0 {
+		t.Fatalf("carol before she did anything: %v", trueOnes(done))
 	}
+
+	// carol's own: a CLI sign-in, a run she started from it (no agent recorded), a promotion of hers, a grant.
 	signInRow(t, ctx, pool, "sub-carol", "device")
-	if _, err := pool.Exec(ctx, `UPDATE runs SET started_by_kind = 'agent', started_by_subject = 'sub-carol', harness = 'claude_code' WHERE id = 'gr_claims-portal'`); err != nil {
-		t.Fatal(err)
+	exec(`INSERT INTO runs (id, project_id, package_id, kind, state, ended_at, started_by_kind, started_by_subject, started_by_display) SELECT 'gr_carol', project_id, package_id, kind, state, ended_at, 'person', 'sub-carol', 'carol' FROM runs WHERE id = 'gr_claims-portal'`)
+	if _, done, _ = started(t, carol, base); !reflect.DeepEqual(trueOnes(done), map[string]bool{"cli": true, "agents": true, "deploy": true}) {
+		t.Fatalf("carol's sign-in and her run, from the CLI: %v", trueOnes(done))
 	}
-	if _, err := pool.Exec(ctx, `INSERT INTO deploys (project_id, env, package_id, image, url, gate_run) VALUES ('claims-portal', 'prod', 'pkg_gr_claims-portal', 'canyon/claims-portal@sha256:0', 'http://claims-portal.prod.localhost:7777', 'gr_claims-portal')`); err != nil {
-		t.Fatal(err)
-	}
-	// a grant carol made to herself is none
-	if _, err := pool.Exec(ctx, `INSERT INTO project_access (project_id, kind, grantee, level, subject, granted_by_kind, granted_by_subject, granted_by_display) VALUES ('claims-portal', 'email', 'carol2@meridian.example', 'viewer', 'sub-carol', 'person', 'sub-carol', 'carol')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, done, _ = started(t, carol, base); !reflect.DeepEqual(trueOnes(done), map[string]bool{"cli": true, "agents": true, "deploy": true, "production": true}) {
+	exec(`UPDATE deploys SET promoted_by_kind = 'person', promoted_by_subject = 'sub-carol', promoted_by_display = 'carol' WHERE project_id = 'claims-portal' AND env = 'prod'`)
+	exec(`INSERT INTO project_access (project_id, kind, grantee, level, granted_by_kind, granted_by_subject, granted_by_display) VALUES ('claims-portal', 'email', 'sam@meridian.example', 'viewer', 'person', 'sub-carol', 'carol')`)
+	if _, done, _ = started(t, carol, base); !reflect.DeepEqual(trueOnes(done), map[string]bool{"cli": true, "agents": true, "deploy": true, "production": true, "share": true}) {
 		t.Fatalf("carol's own doings: %v", trueOnes(done))
-	}
-	if _, err := pool.Exec(ctx, `INSERT INTO project_access (project_id, kind, grantee, level, granted_by_kind, granted_by_subject, granted_by_display) VALUES ('claims-portal', 'email', 'sam@meridian.example', 'viewer', 'person', 'sub-carol', 'carol')`); err != nil {
-		t.Fatal(err)
-	}
-	if _, done, _ = started(t, carol, base); !done["share"] {
-		t.Fatalf("a grant carol made to sam: %s", lastBody)
 	}
 	if _, done, _ = started(t, erin, base); len(trueOnes(done)) != 0 {
 		t.Fatalf("erin's list ticked by carol's doings: %v", trueOnes(done))
 	}
+
+	// erin's own, each the one way: an agent's sign-in alone sets up her agents; a promotion of hers that production has
+	// since moved on from (its history's row, not the deploy row) puts it in production.
+	signInRow(t, ctx, pool, "sub-erin", "oauth")
+	if _, done, _ = started(t, erin, base); !reflect.DeepEqual(trueOnes(done), map[string]bool{"agents": true}) {
+		t.Fatalf("erin's agent sign-in: %v", trueOnes(done))
+	}
+	exec(`INSERT INTO deploy_history (project_id, package_id, image, gate_run, run, promoted_by_kind, promoted_by_subject, promoted_by_display) VALUES ('claims-portal', 'pkg_gr_claims-portal', 'canyon/claims-portal@sha256:0', 'gr_claims-portal', 'gr_claims-portal', 'person', 'sub-erin', 'erin')`)
+	if _, done, _ = started(t, erin, base); !reflect.DeepEqual(trueOnes(done), map[string]bool{"agents": true, "production": true}) {
+		t.Fatalf("erin's earlier promotion: %v", trueOnes(done))
+	}
 }
 
-// rules_checked is the org's These are fine, an admin's: a member is refused 403 admin_required with one denied row and
-// nothing written, an admin's sets it with one audit row and its Undo another, and setting what is set writes none.
 // dismissed is each person's own. A body naming neither, another key or a non-boolean is 400 invalid_body.
 func TestGettingStartedRulesCheckedIsAnAdminsAndDismissedIsEachPersons(t *testing.T) {
 	withOIDC(t)

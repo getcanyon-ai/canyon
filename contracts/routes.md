@@ -1923,9 +1923,9 @@ optional steps last (which are optional is the screen's, design/specs/screens.md
 | `github` | admin | at least one live GitHub App installation |
 | `responders` | admin | `responder_emails` not empty, or the responder claim set |
 | `cli` | member | the caller has a live session of flow `device`, or an audit `sign in` row of theirs whose `detail.flow` is `device` |
-| `agents` | member | the caller has a live `oauth` session or an audit `sign in` row of theirs whose `detail.flow` is `oauth`, or a run they started (`started_by_subject` theirs) that an agent asked for: `harness` or `transport` recorded |
-| `deploy` | member | a run of `kind` `gate` on an app the caller is `contributor` or above on |
-| `production` | member | an app the caller is `contributor` or above on has a production deploy |
+| `agents` | member | the caller has a live `oauth` session or an audit `sign in` row of theirs whose `detail.flow` is `oauth`, or any run they started (`started_by_subject` theirs): a run arrives only from the CLI or an agent (amended 2026-12-02, getcanyon-ai/canyon#415; it asked for `harness` or `transport` recorded) |
+| `deploy` | member | a run of `kind` `gate` the caller started (`started_by_subject` theirs; amended 2026-12-02, #415: it was any such run on an app they are `contributor` or above on, so their team's ticked it) |
+| `production` | member | a production deploy the caller promoted: `promoted_by_subject` theirs on production's deploy row or on its history (amended 2026-12-02, #415: it was any production deploy of an app they are `contributor` or above on) |
 | `share` | member | a grant the caller made (`granted_by_subject` theirs, `granted_by_kind` `person`) to anyone but themselves |
 
 | Route | Who | Answers |

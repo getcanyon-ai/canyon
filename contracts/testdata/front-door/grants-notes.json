@@ -19,7 +19,7 @@
     },
     {
       "door": { "choice": 1, "gateway": "alb", "alb_arn": "arn:aws:elasticloadbalancing:eu-central-1:123456789012:loadbalancer/app/canyon/0123456789abcdef", "form": "app.env.domain" },
-      "grants_note": "An app shared with a person lets them in only if the load balancer signs people in through Canyon's own sign-in. Sharing with a group or with everyone works either way."
+      "grants_note": "Sharing an app with one person works only when your load balancer signs people in through Canyon. Sharing with a group or with everyone works either way."
     }
   ]
 }

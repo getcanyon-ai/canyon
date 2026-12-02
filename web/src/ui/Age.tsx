@@ -32,8 +32,14 @@ export function ago(at: string | null): string {
 
 // One way to say a moment (#404): `1 Dec, 10:24` in the reader's own time, 24-hour, and `1 Dec 2025, 10:24` when it isn't
 // this year. Every moment on every surface is said with this; a list says how long ago, with this on hover.
-export function until(_at: string | null): string {
-  return "—";
+// The same units the other way (#415), for an end still to come: "in 11 hours". One already past reads the least there is,
+// as age clamps the future.
+export function until(at: string | null): string {
+  if (at === null) return "—";
+  const ms = new Date(at).getTime() - Date.now();
+  if (Number.isNaN(ms)) return "—";
+  const [n, unit] = elapsed(new Date(Date.now() - ms).toISOString())!;
+  return `in ${n} ${WORDS[unit][n === 1 ? 0 : 1]}`;
 }
 
 export function stamp(at: string): string {

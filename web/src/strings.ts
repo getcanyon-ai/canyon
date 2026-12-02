@@ -1519,6 +1519,10 @@ export const RULES = {
   from: "From <sources>",
   ai: "Canyon's AI review",
   otherScanners: "Other findings from each scanner",
+  // Approved stacks only's buildpacks, by language (#402): a language ticks all its buildpacks; each one stays under Advanced.
+  languages: "Languages this rule accepts. Canyon lists the ones it has seen apps build with.",
+  someApproved: "Some of its buildpacks are approved. See Advanced.",
+  advanced: "Advanced: buildpacks",
   // design.org-system's line to a member while no default design system is picked (wave 2): the admin's carries the link.
   designMember: "Checks nothing until an admin picks a default design system.",
   ask: "Change \"<rule>\"?",

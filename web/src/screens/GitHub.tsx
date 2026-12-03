@@ -7,9 +7,9 @@ import { S } from "../strings";
 import { Age } from "../ui/Age";
 import { Button } from "../ui/Button";
 import { useMedia } from "../ui/media";
-import { CELL, Table, TableWrap } from "../ui/Table";
+import { CELL, Table, TableWrap, WRAP_CELL } from "../ui/Table";
 
-const LABEL = "mt-3 mb-1 block text-xs tracking-caps text-text-faint uppercase";
+const LABEL = "mt-3 mb-1 block text-md font-semibold text-text-dim"; // sentence-case and bold, as every form's (#426)
 const NOTE = "mt-1 text-md text-text-dim";
 const COLUMNS = [
   { key: "org", label: "Organization" }, { key: "new", label: "New repositories" }, { key: "event", label: "Last event" }, { key: "state", label: "State" },
@@ -214,10 +214,10 @@ function RepositoryRows(props: RepositoryProps) {
   return (
     <>
       {apps.length === 0
-        ? <tr><td className={CELL}>{name}</td><td className={CELL} /><td className={CELL}>{unlinked}</td></tr>
+        ? <tr><td className={`${WRAP_CELL} break-words`}>{name}</td><td className={CELL} /><td className={CELL}>{unlinked}</td></tr>
         : apps.map(({ folder, app, asking }, at) => (
           <Fragment key={folder}>
-            <tr><td className={CELL}>{at === 0 && name}</td><td className={`${CELL} font-mono`}>{folder}</td><td className={CELL}>{app}</td></tr>
+            <tr><td className={`${WRAP_CELL} break-words`}>{at === 0 && name}</td><td className={`${WRAP_CELL} font-mono break-all`}>{folder}</td><td className={CELL}>{app}</td></tr>
             {asking !== null && <tr><td className={CELL} colSpan={3}>{asking}</td></tr>}
           </Fragment>
         ))}

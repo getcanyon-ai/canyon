@@ -135,7 +135,7 @@ export const S = {
   // Each playbook's two counts on its card, and the line under the tab's that says what the second can't see (§3.5).
   playbookReads: "<n> reads in 30 days",
   playbookMachines: "on <n> machines",
-  playbookCountsMean: "Canyon can't see an agent reading its local copy of a skill: \"on N machines\" says where the current version is, not how often it's read.",
+  playbookCountsMean: "Canyon can't see an agent reading its local copy of a skill: the machine count says where the current version is, not how often it's read.",
   // The custom rule editor's playbook field and the rule's line naming it (contracts/routes.md, the custom-rules row).
   rulePlaybook: "Playbook",
   rulePlaybookMeans: "A finding of this rule tells the agent to read this playbook after its fix.",
@@ -782,7 +782,7 @@ export const S = {
   repoRefused: "Your deploy repo refused the release",
   // The two gates' lines on Guardrails › Rules (D14).
   beforePreview: "Runs on every check and deploy. A rule set to Block keeps the version out of preview.",
-  beforeProduction: "Checked when a person clicks Promote. A rule set to Block keeps the button disabled.",
+  beforeProduction: "Checked when someone promotes, in Canyon or through an agent. A rule set to Block stops the promotion.",
   // What needs a person, as the fleet's Needs you lists it, one line a need in the server's order (D15; #2724).
   // <env> is preview or production; <age> as a row's Last seen reads it.
   needsMore: "Show <n> more",
@@ -1183,7 +1183,7 @@ export const DATABASES = {
   turnOnAsk: "Turn on database sessions?",
   turnOn: "Turn on database sessions",
   turnOff: "Turn off database sessions",
-  admin: "An admin turns database sessions on or off.",
+  admin: "Only an admin can turn database sessions on or off.",
 } as const;
 
 // Canyon's patches as people see them (design/PATCHING.md §8; #2105): the approval page's patch variant, the fleet's
@@ -1258,7 +1258,7 @@ export const PATCHING = {
   // In place of org_off once patching is saved on, until the next check says what it did (#363).
   startsNext: "Patching is on. Canyon starts at its next check.",
   // On each card while patching is off, in place of Resume and Approve for every app: nothing plans then (#323).
-  offCard: "Patching is off, so these counts are from before it was turned off. Nothing here moves until patching is on again.",
+  offCard: "These counts are from before patching was turned off.",
   checkedNone: {
     server_off: "Patching is off on this Canyon server",
     org_off: "Patching is off for this organization",

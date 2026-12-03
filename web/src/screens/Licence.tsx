@@ -8,7 +8,7 @@ import { EnterpriseBadge, FEATURE_NAME, licenceDate } from "../ui/Enterprise";
 // the routes. The licence's state in D5's words, what it says, then the box an admin pastes a new one into, or, while
 // CANYON_LICENSE sets it, the line that says so in its place.
 
-const LABEL = "text-xs tracking-caps text-text-faint uppercase";
+const LABEL = "text-md font-semibold text-text-dim"; // sentence-case and bold, as every form's (#426)
 
 // stateLine is the licence's state as D5 says it.
 export function stateLine(l: LicenceState) {

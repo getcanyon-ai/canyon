@@ -227,10 +227,9 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
   // A gate's additions fold apart from the org's rules, closed, under their own count (#321): an org with many apps has
   // more additions than rules, and the gate's count says how many rules the org runs there.
   const folded = (rows: ReturnType<typeof added>) => rows.length === 0 ? null : (
-    <details className="rounded-lg">
-      <summary className="cursor-pointer py-1 text-md font-medium text-text-dim">{`${RULES.addedByApps} (${rows.length})`}</summary>
+    <Disclosure summary={`${RULES.addedByApps} (${rows.length})`} summaryClass="py-1 text-md font-medium text-text-dim">
       <div className="mt-2 grid gap-2">{rows}</div>
-    </details>
+    </Disclosure>
   );
   // What a rule's row says under its meaning, before preview: the buildpacks Approved stacks only accepts (#99), and a
   // pointer to the design system design.org-system checks, while none is picked.
@@ -281,7 +280,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
                 <span className="text-base font-medium">Files Canyon can't read</span>
                 <span className="text-md text-text-dim">A file the scanners can't open is never waved through.</span>
               </span>
-              <span className="flex items-center gap-1.5 text-md text-text-dim"><Icon name="locked" size={14} />Always blocks until a person approves</span>
+              <span className={CONTROL}><span className="flex items-center gap-1.5 text-md text-text-dim"><Icon name="locked" size={14} />Always blocks until a person approves</span></span>
             </section>
             <PushApprovers admin={admin} />
           </Card>

@@ -1061,7 +1061,8 @@ describe("Settings › Outbound calls' replicas", () => {
   // Advanced is the one Disclosure (#426): its button says whether it's open, and what it folds is hidden until then.
   const fold = async (page: ReturnType<typeof within>) => {
     const button = await page.findByRole("button", { name: new RegExp(`^${S.advanced}`) });
-    return { button, root: button.closest("[data-disclosure]") as HTMLElement, open: () => button.getAttribute("aria-expanded") === "true", toggle: () => fireEvent.click(button) };
+    const open = () => button.getAttribute("aria-expanded") === "true";
+    return { button, root: button.closest("[data-disclosure]") as HTMLElement, open, set: (want: boolean) => { if (open() !== want) fireEvent.click(button); } };
   };
 
   // The read lists only live proxies (#328): with apps' calls through Canyon and none live, every call out is refused,
@@ -1114,7 +1115,7 @@ describe("Settings › Outbound calls' replicas", () => {
     });
     vi.stubGlobal("fetch", fetch);
     const page = within(await open());
-    (await fold(page)).toggle();
+    (await fold(page)).set(true);
     fireEvent.change(page.getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "31" } });
     fireEvent.click(page.getByRole("checkbox", { name: S.routesAdd }));
     const ask = within(page.getByRole("group", { name: admin.credential_routes ? S.routesAskOff : S.routesAskOn }));
@@ -1133,10 +1134,10 @@ describe("Settings › Outbound calls' replicas", () => {
     const summary = folded.button;
     const limit = () => within(folded.root).getByRole("spinbutton", { name: S.capNewNames, hidden: true });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull();
-    folded.toggle();
+    folded.set(true);
     fireEvent.change(limit(), { target: { value: "31" } });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull(); // open, the Save beside the limits says it
-    folded.toggle();
+    folded.set(false);
     expect(within(summary).getByText(S.capsUnsaved)).toBeDefined();
     fireEvent.change(limit(), { target: { value: "0" } }); // out of range: Save won't send it
     expect(within(summary).getByText(S.capsUnsaved)).toBeDefined();
@@ -1711,7 +1712,7 @@ describe("Settings › Patching", () => {
     await section.findByText("No app waits for newer system libraries");
     expect(section.queryByText(/System libraries image/)).toBeNull(); // no hash in the summary
     // a card by the 12 hex in its name's title (#415): the one in use is the newest, the rest earlier, and no Image line
-    const card = (hex: string) => within(section.getAllByRole("group").find((group) => group.querySelector(`[title="${hex.repeat(6)}"]`) !== null)!);
+    const card = (hex: string) => within(section.getAllByRole("group", { hidden: true }).find((group) => group.querySelector(`[title="${hex.repeat(6)}"]`) !== null)!);
     const now = within(section.getByRole("group", { name: NEWEST }));
     expect(now.getByText(NEWEST).getAttribute("title")).toBe(String(kube.id).slice(7, 19));
     expect(section.queryByText(/^Image /)).toBeNull();

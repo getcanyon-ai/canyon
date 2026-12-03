@@ -452,6 +452,7 @@ describe("Guardrails › Rules", () => {
     const one = added.additions![0]!;
     server({ ...routes, [`GET ${POLICIES}`]: reading(added) });
     await drawn();
+    fireEvent.click(gate("Before production").getByRole("button", { name: `${RULES.addedByApps} (1)` })); // the fold they sit in (#426)
     const name = `${added.name}, ${one.project} only`;
     const addition = gate("Before production").getByRole("region", { name });
     expect(addition.className).toContain("border-dashed");

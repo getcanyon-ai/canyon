@@ -19,7 +19,7 @@ import chart from "../../../deploy/gitops/namespaces/Chart.yaml?raw";
 import chartValues from "../../../deploy/gitops/namespaces/values.yaml?raw";
 import chartNamespace from "../../../deploy/gitops/namespaces/templates/namespace.yaml?raw";
 
-const LABEL = "mt-3 mb-1 block text-xs tracking-caps text-text-faint uppercase";
+const LABEL = "mt-3 mb-1 block text-md font-semibold text-text-dim"; // sentence-case and bold, as every form's (#426)
 const FIELD = "w-full max-w-[520px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const NOTE = "mt-1 text-md text-text-dim";
 const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";

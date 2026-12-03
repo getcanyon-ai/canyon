@@ -104,7 +104,8 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
         </fieldset>
       )}
       {failure !== null && <p className="mt-1 text-base text-critical">{failure}</p>}
-      {identities !== null && <RunImage read={identities} />}
+      {/* While patching is off Canyon looks at nothing, and the off line says so: no can't-tell line under it (#426). */}
+      {identities !== null && record.patching !== "off" && identities.plan?.why !== "server_off" && <RunImage read={identities} />}
       {plan !== null && beside === null && <LastCheck plan={plan} on={record.patching === "ask"} />}
       {identities?.identities.filter(shown).map((identity) => (
         <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={identity.id === beside ? plan : null} off={record.patching === "off"} reload={() => void load()} />

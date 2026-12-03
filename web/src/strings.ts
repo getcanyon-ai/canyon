@@ -1228,7 +1228,7 @@ export const PATCHING = {
   behind: "<n> apps wait for newer system libraries: <apps>",
   behindOne: "1 app waits for newer system libraries: <apps>",
   current: "No app waits for newer system libraries",
-  unknown: "Canyon can't tell which system libraries it uses now, or whether apps wait for newer ones.",
+  unknown: "Canyon doesn't know yet which system libraries it builds apps on, or whether any app is waiting for newer ones.",
   // A card's name in plain words (#118): the system libraries or build tools in use are the newest, older ones earlier, each with when it was planned;
   // a sentence in the card names them these, and the 12 hex sits folded in the card as its image.
   newestLibraries: "Newest system libraries",

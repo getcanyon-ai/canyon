@@ -19,8 +19,15 @@ const shots = [
   { name: "audit", path: "/#/audit", top: 0, height: 800 },
 ];
 
-// The panel button scrolls the list sideways to show itself; scroll it back so the app names show.
+// The fleet as an org that has set Canyon up reads it: its getting-started checklist hidden (once; the demo keeps it
+// hidden), so the shot shows the grouped list under the health bar. Then claims-portal's peek: the button scrolls the
+// list sideways to show itself, so scroll it back so the app names show.
 async function openPanel(page) {
+  const hide = page.getByRole("button", { name: "Hide this checklist" });
+  if ((await hide.count()) > 0) {
+    await hide.click();
+    await hide.waitFor({ state: "detached" });
+  }
   await page.getByRole("button", { name: "Details for claims-portal" }).click();
   await page.evaluate(() => {
     document.activeElement.blur();

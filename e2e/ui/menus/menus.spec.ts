@@ -145,6 +145,23 @@ for (const [width, height] of WINDOWS) {
       expect(at.right, "room right of the tab's text in its strip").toBeGreaterThanOrEqual(0);
     });
 
+    // The app page's tabs are each whole on screen, inside their column, the longest labels among them (Review with its
+    // count, Outbound with Beta and its refusals): the bar wraps rather than cut one off under the rail (#432).
+    for (const app of ["claims-portal", "blocked"]) {
+      test(`the app page's tabs are each on screen, inside their column (${app})`, async ({ page }) => {
+        await page.goto(`/#/apps/${app}/review`);
+        const bar = page.getByRole("tablist", { name: "This app's sections" });
+        await expect(bar.getByRole("tab", { name: /^Settings/ })).toBeVisible();
+        const strip = (await bar.boundingBox())!;
+        for (const tab of await bar.getByRole("tab").all()) {
+          const box = (await tab.boundingBox())!;
+          const name = await tab.getAttribute("id");
+          expect(box.x, `${name}'s left edge`).toBeGreaterThanOrEqual(Math.max(0, strip.x) - 0.5);
+          expect(box.x + box.width, `${name}'s right edge, inside its column, in a ${width}px window`).toBeLessThanOrEqual(Math.min(width, strip.x + strip.width) + 0.5);
+        }
+      });
+    }
+
     // What acts on a grant or an organization is on screen where its row is: never past the edge of a table that scrolls.
     test("who can open an app: its selects and Remove are on screen", async ({ page }) => {
       await page.goto("/#/apps/claims-portal/access"); // the Access tab (big move B), open on it (the second pass)

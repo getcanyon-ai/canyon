@@ -45,11 +45,26 @@ const (
 	tries     = 4  // reads of a pull request GitHub has not caught up with yet
 )
 
-// aiTools are the AI coding tools' GitHub accounts, by id, that sign nothing as a commit's co-author: an AI tool
-// cannot be a party to the CLA, and the opener, who always signs, submits the work. An account here that authors
-// a commit still signs, as any author does. A tool joins only when a real pull request meets it, reviewed (#257).
-var aiTools = map[int64]string{
-	81847: "claude", // Claude Code's Co-Authored-By: Claude ... <noreply@anthropic.com>
+// aiTools are the AI coding tools' GitHub accounts that sign nothing as a commit's co-author: an AI tool cannot be
+// a party to the CLA, and the opener, who always signs, submits the work. A co-author is one by the account GitHub
+// links its email to or, for a trailer GitHub does not read (a merge's message that kept git's "# Conflicts:"
+// lines, #409), by the email the tool itself writes there. An account here that authors a commit still signs, as
+// any author does. A tool joins only when a real pull request meets it, reviewed (#257).
+var aiTools = []struct {
+	id    int64
+	email string
+}{
+	{81847, "noreply@anthropic.com"}, // claude: Claude Code's Co-Authored-By: Claude ... <noreply@anthropic.com>
+}
+
+// aiTool is whether a co-author is one of aiTools.
+func aiTool(a author) bool {
+	for _, t := range aiTools {
+		if a.account != nil && a.account.ID == t.id || a.account == nil && strings.EqualFold(a.email, t.email) {
+			return true
+		}
+	}
+	return false
 }
 
 // lag is how long the check waits before reading a pull request GitHub had not caught up with again.
@@ -230,7 +245,7 @@ func read(gh *github, number int, head string) (pull, []author, error) {
 	authors := []author{{account: &opener}}
 	seen := map[string]bool{"id:" + strconv.FormatInt(opener.ID, 10): true}
 	add := func(a author) error {
-		if a.coAuthor && a.account != nil && aiTools[a.account.ID] != "" {
+		if a.coAuthor && aiTool(a) {
 			return nil
 		}
 		key := "email:" + strings.ToLower(a.email)

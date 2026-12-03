@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { dryRunCustomRule, getCustomRules, getPlaybooks, putCustomRule, said, type CustomRule, type DryRunApp, type PlaybookEntry } from "../api";
 import { S } from "../strings";
-import { shortDate } from "../ui/Verdict";
+import { stamp } from "../ui/Age";
 import { actorName } from "../ui/Actor";
 import { Button } from "../ui/Button";
 
@@ -51,7 +51,7 @@ export function CustomRules({ saved, admin = true }: { saved: () => void; admin?
   return (
     <section aria-label="Custom rules">
       <h2 className={H2}>Custom rules</h2>
-      <p className="mt-1 text-md text-text-dim">Your org's own rules, checked on every review: by code where what Canyon reads of an app decides the rule, and by Canyon's AI otherwise. A new rule starts Off: start at Warn to see what it finds.</p>
+      <p className="mt-1 text-md text-text-dim">Your org's own rules, checked on every review. Canyon checks a rule with code when it can, and with its AI review otherwise. New rules start Off; set one to Warn first to see what it finds.</p>
       {refusal !== null && <p className="mt-2.5 text-base text-critical">{refusal}</p>}
       {rules?.map((rule) => {
         if (editing !== "new" && editing?.rule === rule.rule) return <Editor key={rule.rule} rule={rule} taken={[]} done={done} cancel={() => setEditing(null)} />;
@@ -63,7 +63,7 @@ export function CustomRules({ saved, admin = true }: { saved: () => void; admin?
             {rule.playbook !== null && <p className="mt-1 text-md">{S.rulePlaybookLine.replace("<slug>", rule.playbook)}</p>}
             {why?.rule === rule.rule && <p role="status" className="mt-1 text-sm text-text-dim">{why.text}</p>}
             {tried?.rule === rule.rule && <DryRun apps={tried.apps} refusal={tried.refusal} name={rule.name} />}
-            <p className="mt-1 text-sm text-text-dim">{`Written by ${actorName(rule.set_by)} · version ${rule.version} · changed ${shortDate(rule.set_at)}`}</p>
+            <p className="mt-1 text-sm text-text-dim">{`Written by ${actorName(rule.set_by)} · version ${rule.version} · changed ${stamp(rule.set_at)}`}</p>
             {admin && <span className="mt-1 flex flex-wrap gap-3">
               <button type="button" className="text-link" onClick={() => setEditing(rule)}>Edit</button>
               <Switch rule={rule} done={done} refused={setRefusal} />

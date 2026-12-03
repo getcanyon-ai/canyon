@@ -12,8 +12,10 @@ export const GROUPS = {
 export type Group = keyof typeof GROUPS;
 export const GROUP_KEYS = Object.keys(GROUPS) as Group[];
 
-const TONE: Record<Group, string> = { needs_person: "bg-critical", in_progress: "bg-accent", live: "bg-ok", not_deployed: "bg-border-strong" };
+const TONE: Record<Group, string> = { needs_person: "bg-critical", in_progress: "bg-info", live: "bg-ok", not_deployed: "bg-border-strong" };
 const count = (n: number) => n.toLocaleString("en-US");
+// The first group said as apps, "7 apps need a person" (#405): the bar counts apps, Needs you and the rail count needs.
+const people = (n: number) => (n === 1 ? FAST.needsPerson : FAST.needsPeople.replace("<n>", count(n)));
 export const groupCount = (status: Record<string, number> | undefined, group: Group) => GROUPS[group].reduce((n, state) => n + (status?.[state] ?? 0), 0);
 
 // One segmented bar of the counts' apps by section (stats.status: the whole org's for an admin, the reader's team apps'
@@ -27,14 +29,15 @@ export function HealthBar({ page, query }: { page: FleetPage; query: string }) {
   const legend = "inline-flex items-center gap-1.5 rounded-[6px] px-1.5 py-0.5 text-md no-underline hover:bg-surface-2";
   return (
     <section aria-label={FAST.bar} className="grid gap-2 rounded-[10px] border border-border bg-surface px-4 py-3">
-      <div role="img" aria-label={GROUP_KEYS.map((group) => `${FAST.groups[group]} ${count(groupCount(status, group))}`).join(", ")} className="flex h-2.5 overflow-hidden rounded-full bg-surface-2">
+      <div role="img" aria-label={GROUP_KEYS.map((group) => (group === "needs_person" ? people(groupCount(status, group)) : `${FAST.groups[group]} ${count(groupCount(status, group))}`)).join(", ")} className="flex h-2.5 overflow-hidden rounded-full bg-surface-2">
         {all > 0 && GROUP_KEYS.map((group) => <span key={group} className={TONE[group]} style={{ width: `${(groupCount(status, group) / all) * 100}%` }} />)}
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {GROUP_KEYS.map((group) => (
           <a key={group} aria-current={on === group ? "true" : undefined} className={`${legend} ${on === group ? "bg-surface-2 font-semibold text-text" : "text-text-dim"}`}
             href={fleetHref(query, { group: on === group ? null : group, page: null, cursor: null })}>
-            <span className={`size-2.5 rounded-full ${TONE[group]}`} />{FAST.groups[group]} <span className="tnum font-semibold text-text">{count(groupCount(status, group))}</span>
+            <span className={`size-2.5 rounded-full ${TONE[group]}`} />
+            {group === "needs_person" ? people(groupCount(status, group)) : <>{FAST.groups[group]} <span className="tnum font-semibold text-text">{count(groupCount(status, group))}</span></>}
           </a>
         ))}
         {secrets > 0 && (

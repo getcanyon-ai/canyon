@@ -43,7 +43,7 @@ export type TileKey = "secrets_exposed" | "blocked" | "approved" | "never_review
 // What needs a person (contracts/routes.md; fleet.schema.json's need): an app's, in the server's order. A kind this
 // dashboard doesn't know is drawn as something that needs a person, never left out.
 export type NeedKind = "held" | "down" | "refused" | "refused_code" | "secret" | "approval" | "blocked" | "unchecked" | "blocked_prod" | "failed" | "will_refuse"
-  | "patch" | "access" | "unowned" | "never_reviewed" | "recreate" | "notify_failing" | "licence" | "patching_unlicensed";
+  | "patch" | "access" | "unowned" | "recreate" | "notify_failing" | "licence" | "patching_unlicensed";
 export interface Need {
   kind: string; env: "preview" | "prod" | null; rank: number; since: string | null; you: boolean; ask: { display: string; as: "admin" }[];
   state?: "stopped" | "restarting"; destination?: string; port?: number; refusals?: number; last_refused_at?: string; other_calls?: number; held?: boolean;
@@ -201,7 +201,7 @@ export interface ManifestPlaybook { slug: string; name: string; kind: PlaybookKi
 // `after` are typed JSON the panel prints as typed JSON — nothing here reads inside them.
 export interface SetupMessage { role: "user" | "assistant"; content: string }
 export interface SetupWrite { tool: string; before: unknown; after: unknown }
-export interface SetupProposal { rule: string; state: "off" | "advisory" | "blocking"; grace_days?: number; would_block: { project: string; findings: number }[] }
+export interface SetupProposal { rule: string; state: "off" | "advisory" | "blocking"; grace_days?: number; would_block: Blocked[] }
 export interface SetupAnswer { message: string; writes: SetupWrite[]; proposal?: SetupProposal }
 // The org's policies (contracts/routes.md, the policies row). `state` is the effective state now
 // before preview — a go-live rule's before production, its only gate — and `production` its state
@@ -221,7 +221,7 @@ export interface Policy {
   // results it reads (ai for Canyon's AI review).
   risk?: "secrets" | "sql" | "injection" | "iac"; sources?: string[];
 }
-export interface Blocked { project: string; findings: number }
+export interface Blocked { project: string; name: string; findings: number }
 // A preview's answer: the apps a target of blocking would hold and, before preview at blocking, the apps whose latest
 // review ran with the rule off, absent when none (contracts/routes.md, the policies row; #155).
 export interface Preview { would_block: Blocked[]; unchecked?: string[] }

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Actor, Preferences, Reduced } from "../api";
 import { S } from "../strings";
@@ -45,10 +45,12 @@ describe("the no-access screen", () => {
     // The status text can land in the DOM (via its own MutationObserver-driven check) a tick
     // before the component's own effect calls .focus() on it — wait for focus, don't assume it.
     await waitFor(() => expect(document.activeElement).toBe(answer));
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(within(screen.getByRole("main")).queryByRole("button")).toBeNull();
+    // Drawn in the app shell, the rail beside it with the fleet current (the second pass, 2026-12-02).
+    expect(within(screen.getByRole("navigation", { name: "Canyon" })).getByRole("link", { name: /^Fleet/ }).getAttribute("aria-current")).toBe("page");
     // The screen reads the app's name and owner and nothing else of it.
     expect(sent()).toEqual(["GET /api/v1/projects/claims-portal", ASK]);
-    expect(container.textContent).not.toMatch(/File and track|Production|Preview|Findings|pkg_|stage/i);
+    expect(container.querySelector("main")!.textContent).not.toMatch(/File and track|Production|Preview|Findings|pkg_|stage/i);
   });
 
   it("an app with no owner sends the person to a Canyon admin", async () => {
@@ -119,6 +121,6 @@ describe("the no-access screen", () => {
     render(<NoAccess id="claims-portal" auth="off" />);
     await waitFor(() => expect(window.location.hash).toBe("#/apps/claims-portal"));
     expect(fetch).not.toHaveBeenCalled(); // nothing asked, and no ask button drawn on the way
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(within(screen.getByRole("main")).queryByRole("button")).toBeNull();
   });
 });

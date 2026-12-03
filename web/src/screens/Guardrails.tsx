@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createDesignSystem, getDesignSystems, getEgress, getPreferences, getSkillManifest, putPreferences, said, type DesignSystemRow, type Manifest, type Preferences, type Stack } from "../api";
-import { S } from "../strings";
+import { RULES, S } from "../strings";
 import { Button } from "../ui/Button";
 import { shownIntoView } from "../ui/media";
 import { Rail } from "../ui/Rail";
@@ -169,7 +169,7 @@ export function Guardrails() {
   return (
     <div className="flex min-h-screen items-start max-[860px]:block">
       <Rail current="guardrails" />
-      <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-3.5 pb-24 max-[860px]:px-4">
+      <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
         <h1 className="text-title font-semibold tracking-tight">Guardrails</h1>
         <p className={SUB}>What every app must pass before preview and before production, how your org builds, and what coding agents are told.</p>
         {record !== null && !admin && <AdminOnly line={S.guardrailsAdmin} record={record} className={SUB} />}
@@ -196,7 +196,7 @@ export function Guardrails() {
             {manifest !== null && <SkillSection manifest={manifest} org={record.org_name} outbound={outbound} />}
             <section aria-label="Stacks to build with" className="mt-8 border-t border-border pt-5">
               <h2 className={H2}>Stacks to build with</h2>
-              {record.stacks.length === 0 ? <p className="mt-2.5 text-base text-text-dim">Nothing configured yet.</p> : (
+              {record.stacks.length === 0 ? <p className="mt-2.5 text-base text-text-dim">{RULES.noneApproved}</p> : (
                 <ul className="mt-3 grid gap-1.5">
                   {record.stacks.map((one) => <li key={one.language} className="text-base"><span className="font-medium">{one.language}</span>{one.frameworks.length > 0 && <span className="text-text-dim">{` · ${one.frameworks.join(", ")}`}</span>}</li>)}
                 </ul>
@@ -215,11 +215,12 @@ export function Guardrails() {
             <section aria-label="Stacks to build with" className="mt-8 border-t border-border pt-5">
               <span className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className={H2}>Stacks to build with</h2>
-                {/* The same words as the panel's heading, on purpose: the button says where it goes. */}
-                {record.setup_available && <Button variant={nothing ? "primary" : "secondary"} size="sm" onClick={() => { if (chatting) box.current?.focus(); else setChatting(true); }}>Set up with Canyon</Button>}
+                {/* The same words as the panel's heading, on purpose: the button says where it goes, so it shows only while the
+                    panel is closed (#426). */}
+                {record.setup_available && !chatting && <Button variant={nothing ? "primary" : "secondary"} size="sm" onClick={() => setChatting(true)}>Set up with Canyon</Button>}
               </span>
               {record.setup_available && chatting && <div className="mt-3 rounded-[10px] border border-border bg-surface px-4 py-3"><SetupPanel box={box} refresh={reread} names={Object.fromEntries((manifest?.policies ?? []).map((one) => [one.id, one.name]))} /></div>}
-              {nothing && <p className="mt-2.5 text-base text-text-dim">Nothing configured yet.</p>}
+              {stacks.length === 0 && <p className="mt-2.5 text-base text-text-dim">{RULES.noneApproved}</p>}
               {/* Ordinal labels, so a row keeps its name while its language is being typed. */}
               <div className="mt-3 grid gap-2">
                 {stacks.map((one, i) => (

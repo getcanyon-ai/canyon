@@ -209,17 +209,18 @@ export function AuditTrail({ query }: { query: string }) {
   return (
     <div className="flex min-h-screen items-start max-[860px]:block">
       <Rail current="audit" />
-      <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-3.5 pb-24 max-[860px]:px-4">
+      <main className="mx-auto max-w-[1280px] min-w-0 flex-1 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
         <h1 ref={heading} tabIndex={-1} className="text-title font-semibold tracking-tight outline-none">Audit</h1>
         <p className="mt-0.5 text-md text-text-dim">{admin === false ? "Your apps' changes and your own sign-ins, newest first." : "Every change, newest first."} {zoneLine(Intl.DateTimeFormat().resolvedOptions().timeZone)}</p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
-          <nav aria-label="Who" className="flex flex-wrap gap-1.5">
+          {/* the fleet's segmented control (Your apps / All apps), the choices links, each a view of its own (the visual review) */}
+          <nav aria-label="Who" className="inline-flex h-[34px] rounded-[7px] border border-border-strong bg-surface p-0.5">
             {ACTORS.map(([kind, label]) => (
               <a
                 key={label}
                 href={auditHref(query, { actor: kind })}
                 aria-current={actor === kind || undefined}
-                className={`rounded-lg border bg-surface px-3 py-1 text-base text-text no-underline ${actor === kind ? "border-accent ring-1 ring-accent ring-inset" : "border-border hover:border-border-strong"}`}
+                className={`grid place-items-center rounded-[5px] px-2.5 text-base no-underline ${actor === kind ? "bg-surface-2 font-semibold text-text shadow-sm" : "font-medium text-text-dim hover:text-text"}`}
               >
                 {label}
               </a>

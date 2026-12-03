@@ -82,7 +82,7 @@ func askApproval(t *testing.T, cli *http.Client, base, run string) string {
 }
 
 const (
-	whyOff = "a person promotes, or an agent they ask, signed in as them"
+	whyOff = "Only a person, or an agent signed in as them, can promote."
 	whyOn  = "a person approves it in Canyon's dashboard; an agent or the CLI only asks"
 )
 

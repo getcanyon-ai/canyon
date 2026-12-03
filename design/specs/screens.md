@@ -255,7 +255,7 @@ wider, headed `Production approval`.
 │ ──────────────────────────────────────────────────────── │
 │ Production approval                                      │
 │ Promote claims-portal v1.4 to production?                │
-│ (CD) Carol Diaz asked from the CLI, 14:22 today.         │
+│ (CD) Carol Diaz asked from the CLI, 1 Dec, 14:22.        │
 │ ┌──────────────────────────────────────────────────────┐ │
 │ │ In production now          →         Goes live       │ │
 │ │ v1.3                                 v1.4            │ │
@@ -376,12 +376,12 @@ What stays true here: on a host that has been onboarded, A0 is the first screen.
 settings live under **Settings** (amended 2026-10-02, redesign #1401, #1348; they were under
 Guardrails), as pages, each its own address, named for what a person comes to it for (renamed 2026-11-29, #277),
 under three headings in a column beside the page, a strip that scrolls sideways on a phone (amended 2026-12-01, big move
-C): **You** — **Sign-ins** (`#/settings/sign-ins`: *Signed in now*, the reader's sessions with Disconnect, everyone's
+C): **You** — **Sign-ins** (`#/settings/sign-ins`: the reader's sessions with Disconnect, everyone's
 to an admin) and **GitHub account** (`#/settings/github-account`: the accounts the reader linked, or why to link one and
 `Link GitHub account`, or that this Canyon has no GitHub to link; the rail's foot names none) —; **Organization** —
 General, People, **Database sessions** (`#/settings/database-sessions`, out of Hosting), Notifications, Outbound calls
 and Patching —; and **This Canyon** — Hosting, GitHub, Licence and Telemetry. A heading with no page for the reader
-isn't shown; bare `#/settings` opens General. Each section of typed values has its own Save (D16): **General** (`#/settings/general`, the name, and whether a
+isn't shown; bare `#/settings` opens General. Every page opens with its name as it reads in the column, at the same top, Beta beside it where the column has it (amended 2026-12-02, #415), one step up the type scale from its sections' headings, so it reads as the page's title (amended 2026-12-03, #422). Whatever folds on Settings and Guardrails folds as the app page's does, with the one Disclosure, and every form's labels are sentence-case and bold (amended 2026-12-03, #426). Each section of typed values has its own Save (D16): **General** (`#/settings/general`, the name, and whether a
 model is set up for AI review), **People** (`#/settings/people`: who may sign in — to an admin a table of each person, their avatar, name, address, role and newest sign-in, `Add person` under it saving at once and each row on the list a menu whose `Remove` asks first (big move C) —
 who administers Canyon, the security responders — to an admin alone, since the read answers their
 keys to nobody else: `Security responders can stop any app's production and approve its blocking
@@ -418,7 +418,7 @@ platform identity, its system libraries image, wave and apps — paused, `Canyon
 reverted after the patch.` with **Resume** (also offered on a stalled one), and **Approve for every app**, which
 asks for a reason, then reads `Approved for every app by <name>, <date>: <reason>` (all D5's). Each card is
 `Newest system libraries` (exactly one) or `Earlier system libraries, planned <date>`, the same for build tools, and every button on
-it ends its accessible name with that; its image sits folded inside it as `Image <12 hex>` (#2582; getcanyon-ai/canyon#118). Its apps by
+it ends its accessible name with that; its image's 12 hex is in the name's title (amended 2026-12-02, #415: it was folded inside as `Image <12 hex>`; #2582; getcanyon-ai/canyon#118). Its apps by
 state include `turned down for production`, those whose team denied the patch, production still unpatched (#2601). An
 identity's work left is its apps `planned`, `patched_preview` and `asked`: its wave is said, and **Approve for every
 app** offered, only while it has some, since the fleet approval decides only patch approvals, filed once a
@@ -503,16 +503,21 @@ the drafts below:
   Dismiss icon button.
 - **Amended 2026-12-02** (the big-moves design, D; #389): under the title, the reader's Get started card while its
   checklist is open (Get started, below); then the health bar in place of the tiles, one bar of the
-  counts' apps by the four groups of *The app's status*, its legend each group's `group=` filter, an admin's
+  counts' apps by the four groups of *The app's status*, its legend each group's `group=` filter, the first said as apps,
+  `<n> apps need a person` (**amended 2026-12-02**, #405), an admin's
   `Secrets in code <n>` in red beside it, this week's deploys on the right (design/EXPERIENCE.md D5).
-- *Needs you* groups two or more apps of one kind into one line that opens to theirs (the fleet read's `needs_kinds`).
+- *Needs you*, headed `Needs you · <n>`, the rail's count (#405), groups two or more apps of one kind into one line that
+  opens to theirs (the fleet read's `needs_kinds`); while its own read is out it says `Checking what needs you…` and no count
+  of more.
 - The table (**amended 2026-12-02**, D): under Risk, the bar's four groups, all in one read (`sections=true`, 25 rows each), each
   headed `<group> · <n>` and ending in `Show all <n>`, its group's own paged view; a member's Your apps then `Shared with you`
   (that read's last section), and their
   All apps a directory (App, Summary, Owner, the way to ask); Name and Recently changed one flat, paged list. Rows are one
-  line, 40px or 32px compact, under a header that stays in view, only those near the window drawn; the columns
-  `Status · App · Version · Preview · Production · Owner · Changed`, Version and Changed giving way below 1280px and Owner below 1000px, the columns in shares of the table so it never scrolls sideways, the id
-  beside a name only where `name_shared`. A row click, the chevron at its end, or `Space` opens the peek, a drawer on the
+  line, 40px or 32px compact, under a header that stays in view, every row drawn, so a find in the page finds any app
+  (**amended 2026-12-02**, #405); the columns `App · Status · Version · Preview · Production · Owner · Changed`, App at
+  least 240px and Status 120px (its chip's words cut there, whole in its title and the peek), the rest shares of the table
+  so it never scrolls sideways, Version and Changed giving way below 1280px and Owner below 1000px; the id beside a name
+  whenever `name_shared`, never cut by the line after it. A row click, the chevron at its end, or `Space` opens the peek, a drawer on the
   right (D5's blocks: Needs, Environments, Latest review, Go-live and its actions; read-only and no-access peeks of their
   own); `j` `k` `Enter` `Esc` as before, `/` search, `[` `]` previous or next section, `?` the shortcuts.
   What follows is the table as it was before D, where D doesn't change it.
@@ -528,7 +533,8 @@ the drafts below:
 - `Recent activity` under the table, `Open audit` beside its title; empty, it reads `Nothing
   recorded yet. Deploys, reviews and promotions appear here.` Each line names who acted, `Canyon` on a run only
   its own steps wrote, as a patch's, and says where a version went, never "shipped": `deployed <app> <version> to
-  preview`, `sent <app> <version> for review` with its verdict under it, `promoted <app> <version> to production`; a
+  preview`, `sent <app> <version> for review` with its verdict under it, a run Canyon alone ran `reviewed <app> <version>:
+  <verdict>` on one line with the Canyon mark where a person has initials (**amended 2026-12-02**, #405), `promoted <app> <version> to production`; a
   rule by its name, never its id, and an approval by its reason and expiry (**amended 2026-12-01**, the UX review) A member's is what the audit read
   answers them: an org's policy or settings change is an admin's to see
   (**amended 2026-10-07**, contracts/routes.md, the audit read).
@@ -709,11 +715,21 @@ Two columns. Left 62% is the gate. Right 38% is state and the promote decision. 
 
 The page reads as a release, its sections as tabs, and replaces the single column above for a reader on the app's team
 (a contributor, an owner, an admin). A read-only member's and a responder's reduced page stay as they are, with no tabs,
-and someone with no access is sent to the no-access screen.
+and someone with no access is sent to the no-access screen, drawn in the app shell with the rail beside it, Fleet current
+(amended 2026-12-02, the second pass: it stood alone, centred, with nothing of Canyon around it).
 
-- **Always visible, above the tabs:** the breadcrumb, the name, summary and owner, the access line (`Who can open it` ·
+- **On Overview, above the tabs:** the breadcrumb, the name, summary and owner, the access line (`Who can open it` ·
   `Share`, Share an owner's and an admin's); the status band with its one primary action (Promote, asking once; Rotate the
-  key; Review and approve; Allow) and the needs band; and the environment strip, Preview and Production.
+  key; Review and approve; Allow) and the needs band; the environment strip, Preview and Production; and the versions on
+  their way, the page's width (amended 2026-12-02, the second pass: they stood in Overview's column beside the rail, too
+  narrow for `4 met · 1 not set up`).
+- **On every other tab, one strip** in their place: the name, its status, and where it runs, labelled `Where it runs`:
+  `Preview: <state> <version> · Production: <state> <version>`, each environment in its card's words (`Running`,
+  `Nothing running`, `Stopped`, `Waiting on your platform`, `Held since <date>`), with Open preview and the ⋯ beside it.
+  The band and the environments are Overview's, but for a refusal's link to Outbound, whose needs band holds its Allow
+  (amended 2026-12-02, the second pass: the header and the rail stood over every tab, so a tab's content began some 520px
+  down). What the band's buttons jump to on another tab, it goes to: approving opens the first finding's form once Review
+  is shown, setting a secret production lacks goes to Secrets, and its `Back to promote <version>` comes back to Overview.
 - **Tabs**, each its own address, `#/apps/<id>/<tab>`, which the hash router serves without drawing the page anew; `#/apps/<id>`
   is Overview and `#/apps/<id>?run=<run>` opens Review on that run; `#/apps/<id>/outbound` (an egress refusal's link) and
   `#/apps/<id>/secrets?name=&env=` (`canyon_secret_link`'s) open their tabs, as before at their cards. The bar is labelled
@@ -721,18 +737,23 @@ and someone with no access is sent to the no-access screen.
 
   | Tab | Badge | Holds |
   |---|---|---|
-  | `Overview` (the default) | — | the versions on their way; `Review of <version>` with its verdict and one line a rule, `<rule> · <n> blocking` or `<rule> · <n> warnings` (`1 warning`), and `See the review`; System libraries as each environment's one sentence; `Recent activity`, the app's newest five rows on its trail with who and when, Canyon's own patches, reverts and promotions of its patch led by its mark and `Canyon` (what Canyon did, #366, folded in), to a reader the trail answers (contributor and up), nothing to one it refuses |
+  | `Overview` (the default) | — | `Review of <version>` with its verdict and one line a rule, `<rule> · <n> blocking` or `<rule> · <n> warnings` (`1 warning`), and `See the review`; System libraries as each environment's one sentence; `Recent activity`, the app's newest five rows on its trail with who and when, Canyon's own patches, reverts and promotions of its patch led by its mark and `Canyon` (what Canyon did, #366, folded in), to a reader the trail answers (contributor and up), nothing to one it refuses; the same row back to back, the same actor saying the same sentence, is one row, the newest, with ` ×<n>` after its sentence (the second pass, 2026-12-02: twenty rows read, so five stand after folding) |
   | `Review` | `<n> blocking` (red) or `<n> warnings` (`1 warning`) | the review in full, as before; System libraries in full |
   | `Outbound` | `<n> refused` (red) | the Outbound card, and what the org's platform provided |
   | `Secrets` | `<n>`, its secrets by name | the Secrets card |
-  | `Access` | `<n> request` / `<n> requests` (amber), its owners' and admins' | the Access card |
-  | `History` | — | Versions, reviews and activity, no longer folded; the reviews' columns `Blocks` and `Warnings` |
-  | `Settings` | — | an owner's and an admin's alone: `Where its code comes from` (the repository, auto-deploy, the hand-over), `Rename…` and `Delete app…`, each control keeping its own rule (D16) |
+  | `Access` | `<n> request` / `<n> requests` (amber), its owners' and admins' | the Access card, open: `Who can open it` and what it holds, never folded, since the tab is the fold (the second pass, 2026-12-02) |
+  | `History` | — | Versions, reviews and activity, no longer folded, opening on Versions the first time the tab is shown and reading nothing before (the second pass, 2026-12-02: no list was chosen, so the tab showed none); the reviews' columns `Blocks` and `Warnings` |
+  | `Settings` | — | an owner's and an admin's alone: `Where its code comes from` (the repository, auto-deploy, the hand-over); `Name`, the app's name over `Rename…`; and, apart in a red-bordered card, `Danger zone`: `Deleting <app> takes preview and production offline and removes its secrets, the images Canyon built and any databases with their data. It can't be undone. The audit trail keeps its record.` over `Delete app…`, a red-outlined button. Each control keeps its own rule (D16), and no heading repeats its button (the second pass, 2026-12-02) |
 
-- **The go-live rail, on every tab:** `Go-live checks for <version>` with Promote (disabled with its reason, D6) where the
-  band doesn't carry it, and What Canyon checked of the newest review, which no longer moves under the review's heading
-  when it found nothing (#2696). Sticky beside the tabs from 1200px; narrower, it stands under the environment strip on
-  Overview alone.
+- **The go-live rail, beside Overview and Review:** `Go-live checks for <version>` with Promote (disabled with its reason,
+  D6) where the band doesn't carry it, and What Canyon checked of the newest review, which no longer moves under the
+  review's heading when it found nothing (#2696). Sticky beside the tabs from 1200px; narrower, it stands under the
+  environment strip on Overview alone. The other tabs take the page's width (amended 2026-12-02, the second pass: it stood
+  beside every tab).
+- **A finding that doesn't block, folded,** is one line: `Warning` as an amber pill, its severity quiet (bars and the word,
+  dim), its title at 14px semibold cut short on one line with the whole of it on hover, and where it is; under that line,
+  folded or open, why it only warns (D5). A card that blocks stays open, its severity in colour (the second pass,
+  2026-12-02).
 - **One Disclosure** folds everything on the page that folds: a button that says whether it is open (`aria-expanded`),
   its chevron turned when it is, what it folds hidden until then. It replaces the browser's own details, whose triangle
   differs by browser. One the page names (what doesn't block) stays as this viewer left it, in this browser (D16:
@@ -1115,7 +1136,7 @@ done by what the server holds, so a step done elsewhere is ticked here too. Its 
 the line under it the admin's or the member's, then `Get Canyon ready · <done> of <n>` or `Start deploying · <done> of
 <n>` over the required steps, and the optional ones under `Optional`. Each step is a link to where it is done, with a
 check and `Done` once it is; `Turn on AI review` is a line, not a link, with who turns it on and the docs a link away,
-since the dashboard can't. `These are fine` beside `Check your rules` (an admin's, the org's) and `Dismiss` (the
+since the dashboard can't. `These are fine` beside `Check your rules` (an admin's, the org's) and `Hide this checklist` (the
 reader's own) are choices (D16): each saves as it is made, says `Saved.` and offers `Undo`; once dismissed the page
 offers `Show it again`. The rail offers `Get started` above Fleet while the reader's required steps are not all done
 and they haven't dismissed it. The fleet shows the same checklist as a card (`GetStartedCard`), placed by the fleet.
@@ -1140,7 +1161,7 @@ is never offered for a laptop):
   step sets up every coding agent on your machine: Canyon's skill, your org's rules at each session start, and Canyon's
   tools. They load the next time each agent starts.` Every host shows them, sign-in on or off.
 - **`In the cloud`**: `For agents that run on their vendor's machines. They review and deploy what you've pushed to
-  GitHub. On a laptop, use the CLI above: one way per agent.` Then `Canyon's address for agents`, the protected-resource
+  GitHub. On a laptop, use the CLI above instead. Connect each agent one way only.` Then `Canyon's address for agents`, the protected-resource
   metadata's `resource`, exactly, read-only, with `Copy` (`Address copied`, or `Couldn't copy. The browser did not allow
   it.`), and `The first time an agent uses it, Canyon opens in your browser and asks you to allow it.` Then each cloud
   agent (design/specs/mcp.md §2.4):
@@ -1480,7 +1501,7 @@ Export: `CSV` · `JSON` · `Copy link to this view`. One line, no configuration 
 
 **Emotional beat:** *"I can govern this."* Specifically: *"I could make this stricter, and I could make it looser, and both are one click."*
 
-**One row per risk** (**amended 2026-12-02**, wave 2): in each gate a risk two rules share — secrets, hand-built SQL, user input reaching commands, infrastructure config — is one row under the risk's title, `Two checks cover this. The stricter setting wins.`, each rule under it keeping its own Dial; every rule that reads tools says `From <sources>`; the scanners' leftovers fold under `Other findings from each scanner (<n>)`. **Every member's, read-only to all but an admin** (**amended 2026-12-02**, wave 2; it was an admin's screen, amended 2026-10-07, whose member page read `Only an admin can open Guardrails.`). The rail offers Guardrails to every member, and a member reads every tab as the API answers them: under the subtitle `Only an admin changes Guardrails.` and the admins; on Rules each rule's Dial with nothing to press, no checkbox, no question and no line of what it would block today (that is the admin's preview), the switches locked, the custom rules without their controls; on Scanners each tool as words, without the scanners' data; on Playbooks each playbook's newest text under `Read`; on Agent instructions the text agents read, the stacks and the design system as words. History, a custom rule's dry run, the scanners' data ages and every control stay an admin's.
+**One row per risk** (**amended 2026-12-02**, wave 2): in each gate a risk two rules share — secrets, hand-built SQL, user input reaching commands, infrastructure config — is one header row under the risk's title, `Two rules cover this. The stricter one applies.`, with no card of its own, each rule under it an ordinary row keeping its own Dial, every Dial in one right column (amended 2026-12-02, #418); every rule that reads tools says `From <sources>`; the scanners' leftovers fold under `Other findings from each scanner (<n>)`. **Every member's, read-only to all but an admin** (**amended 2026-12-02**, wave 2; it was an admin's screen, amended 2026-10-07, whose member page read `Only an admin can open Guardrails.`). The rail offers Guardrails to every member, and a member reads every tab as the API answers them: under the subtitle `Only an admin can change Guardrails.` and the admins; on Rules each rule's state as a pill, `Off`, `Warn` or `Block`, and each switch's as `On` or `Off`, with no control (a scheduled change says when it takes effect, with no `Keep`; amended 2026-12-03, #422), no checkbox, no question and no line of what it would block today (that is the admin's preview), the approved stacks as words (amended 2026-12-02, #418: the Dial and the switches were drawn disabled), the custom rules without their controls; on Scanners each tool as words, without the scanners' data; on Playbooks each playbook's newest text under `Read`; on Agent instructions the text agents read, the stacks and the design system as words. History, a custom rule's dry run, the scanners' data ages and every control stay an admin's.
 
 **Its tabs** (amended 2026-11-29, #277, the owner's decision; before, getcanyon-ai/canyon#118): Rules, Scanners, Playbooks, *Agent instructions*. `#/guardrails` opens on Rules, the first: the rules and their dials are what an admin comes for. Rules is what Policies and Pipeline were, which set the same rule from two tabs with two save bars, so a change on one was lost on the other: now each rule has one control in each gate it is in. Its stages stack so each rule reads full width, a line under the tabs links both gates with how many of the org's rules each lists, never counting an app's addition (`Before preview (<n>)` · `Before production (<n>)`; #321), and each gate's apps' additions fold after its rules under `Added by apps (<n>)`, closed, and a rule's `Also before production` is a checkbox under its control before preview. A rule's row says what it blocks today once it keeps an app out; a line saying no app is affected on every row is noise. *Before production* opens with *A person approves each promotion to production, here in Canyon* (moved from Settings › People & sign-in). Scanners is each tool's setup alone, whether Canyon runs it and its settings, with each scanner's data about to turn stale above them (moved from Settings › App hosting); an added tool's findings link to its row on Rules, `Its findings: <state>, set on Rules`; a tool's Save shows only while its card differs from what is saved, and the rules repo credential's Remove asks first (#299). Agent instructions reads its text again each time its tab is shown, since Rules and Playbooks build it too (#299). `#/guardrails/policies` and `#/guardrails/pipeline` are replaced by `#/guardrails/rules`, and `#/guardrails/agents` by `#/guardrails/instructions`, each query kept. On a phone the strip of tabs runs to the screen's edges, the tab shown scrolled to the middle of it.
 
@@ -1542,7 +1563,7 @@ That tightening sentence — *rules gate promotion, never running apps* — is t
 
 **Exceptions have expiry dates, always.** `2 exceptions · 1 expires in 12 days`. An exception without an expiry is a permanent hole with good intentions, so the UI has no field for "never expires."
 
-**Agent instructions** (amended 2026-11-23, getcanyon-ai/canyon#99, to follow design/specs/mcp.md §12; named *What agents are told* until #277). Guardrails' last tab opens with the text every agent is handed, exactly as `canyon manifest` prints it for an agent's session (cli.md §7.4) — the policies, how to pass each one that blocks, the org's own rules and playbooks, the stacks, the design system, outbound, secrets and production — so an admin reads what an agent reads; never the person's rendering, which names rule ids an agent never sees. Under the heading, `Every coding agent in <org> reads this at the start of each session. It's built from the settings below.`, then `847 lines · ~1220 tokens`, counted the same way. The text shows its first 14 lines, then `Show all <n> lines` (`Show fewer`); `Copy` (`Copied`) copies all of it. Past 500 lines — Cursor's own published guidance for a rules file, a recommendation and not a refusal — the panel adds a second line: `Over 500 lines. Agents read all of it every session: consider retiring policies or stacks that no longer apply.` Then `Rules and playbooks: change them on their tabs.`, each a link. Below it, what this tab sets: `Stacks to build with`, one row per language with its frameworks, with `Save the stacks` while they differ from what is saved (D16), and the default design system, saved as it is picked; registering a design system adds it to the picker, never as the default. `Set up with Canyon` opens the setup chat beside them. The text agents are handed heads the stacks `Stacks to build with:`, as `canyon manifest` does. The buildpacks `Approved stacks only` accepts are set on that rule's row in Rules, before production: `Buildpacks this rule accepts. Canyon lists the ones it has seen apps build with.`, one checkbox each, saved as it is ticked.
+**Agent instructions** (amended 2026-11-23, getcanyon-ai/canyon#99, to follow design/specs/mcp.md §12; named *What agents are told* until #277). Guardrails' last tab opens with the text every agent is handed, exactly as `canyon manifest` prints it for an agent's session (cli.md §7.4) — the policies, how to pass each one that blocks, the org's own rules and playbooks, the stacks, the design system, outbound, secrets and production — so an admin reads what an agent reads; never the person's rendering, which names rule ids an agent never sees. Under the heading, `Every coding agent in <org> reads this at the start of each session. It's built from the settings below.`, then `847 lines · ~1220 tokens`, counted the same way. The text shows its first 14 lines, then `Show all <n> lines` (`Show fewer`); `Copy` (`Copied`) copies all of it. Past 500 lines — Cursor's own published guidance for a rules file, a recommendation and not a refusal — the panel adds a second line: `Over 500 lines. Agents read all of it every session: consider retiring policies or stacks that no longer apply.` Then `Rules and playbooks: change them on their tabs.`, each a link. Below it, what this tab sets: `Stacks to build with`, one row per language with its frameworks, with `Save the stacks` while they differ from what is saved (D16), and the default design system, saved as it is picked; registering a design system adds it to the picker, never as the default. `Set up with Canyon` opens the setup chat beside them. The text agents are handed heads the stacks `Stacks to build with:`, as `canyon manifest` does. The buildpacks `Approved stacks only` accepts are set on that rule's row in Rules, before production, by language (**amended 2026-12-02**, wave 2, getcanyon-ai/canyon#402; it was one checkbox per buildpack): `Languages this rule accepts. Canyon lists the ones it has seen apps build with.`, one checkbox per language Canyon's buildpack table (`executor/buildpacks.json`) names for a buildpack apps have built with or one approved, saved as it is ticked. A language is ticked when all its buildpacks are approved, and ticking or unticking it approves or removes them all; with some approved it is drawn mixed, with `Some of its buildpacks are approved. See Advanced.` under it. Each buildpack keeps its own checkbox, by its builder's name where it has one, else its id, in `Advanced: buildpacks`, closed; one the table names no language for is there alone. What is approved is still each buildpack's id.
 
 **Playbooks** (**added 2026-11-20**, design/specs/mcp.md §3.2). Guardrails' third tab, before *Agent instructions*, at `#/guardrails/playbooks`: the org's own skills and notes on how it builds, which every coding agent is handed by name and reads by slug, and which Canyon never checks. Under the heading, `How your org builds, in its own words. Every coding agent is told each playbook's name and when to read it, and reads the ones that fit its task. Canyon never checks a playbook: a rule does that.`, then one card per playbook that stands: its name, `Skill` or `Note`, its `when` line, then `<slug> · version <n> · <who> · <date>`, and `Edit`, `History` and `Remove`; none reads `No playbooks yet.` Below them `New playbook` and `Import a SKILL.md`.
 - **The editor:** a name (its slug shown under it as `its slug: <slug>`, made from the name and fixed once the playbook exists), `Skill` or `Note` with what each means, `When to read it`, and the body with `Write` and `Preview` — the preview reads the Markdown with a parser and shows it as text and elements alone: raw HTML in a body is its own text, an image its alt text with nothing fetched, and a link only `http`, `https` or `mailto`. Save writes the next version; a refusal is the server's `message`, verbatim (the secret, the 50, the field rules).
@@ -1550,7 +1571,7 @@ That tightening sentence — *rules gate promotion, never running apps* — is t
 - **Import:** a `SKILL.md` chosen from disk or pasted. Its YAML frontmatter, read by a YAML parser, gives the name and the slug (editable before the first save), its `description` the `when` line, the rest the body, as a skill; the editor opens on it, unsaved: `Its name becomes the playbook's name and slug, its description when to read it, and the rest the body. Nothing is saved until you save it.` A file with no frontmatter reads `This isn't a SKILL.md: it needs a frontmatter block between two --- lines.`; one without a name or a description `The SKILL.md's frontmatter needs a name and a description.`
 - **Remove** asks first, `Remove <name>? Agents stop being handed it. Its versions are kept.`, with `Remove` and `Keep it`.
 - **A rule's playbook:** a custom rule's editor has `Playbook`, `None` or one of the playbooks that stand, under it `A finding of this rule tells the agent to read this playbook after its fix.`; a rule pointing at one reads `Its findings tell the agent to read the playbook <slug>.` on its card. A finding of such a rule carries the step `Then` on its card, and `then:` in *Copy for your agent*, in the CLI's words (`Read the playbook <name>: canyon playbook <slug>`).
-- **Two counts** on each card, neither naming anyone (design/specs/mcp.md §3.5): `<n> reads in 30 days`, its fetches by the MCP tool, the resource and `canyon playbook`, and on a skill's alone `on <n> machines`, the sessions whose native skill holds its newest version. While a skill is listed, a line under the tab's says what the second can't see: `Canyon can't see an agent reading its local copy of a skill: "on N machines" says where the current version is, not how often it's read.`
+- **Two counts** on each card, neither naming anyone (design/specs/mcp.md §3.5): `<n> reads in 30 days`, its fetches by the MCP tool, the resource and `canyon playbook`, and on a skill's alone `on <n> machines`, the sessions whose native skill holds its newest version. While a skill is listed, a line under the tab's says what the second can't see: `Canyon can't see an agent reading its local copy of a skill: the machine count says where the current version is, not how often it's read.` (amended 2026-12-03, #426: it quoted "on N machines" literally)
 
 **Not on this screen:** YAML, a rule DSL, an import/export of policy-as-code, a policy marketplace. The brief says *tune guardrails, don't write them*: an org's own rule is written in plain words under *Custom rules*, below the gates, and its control is its row before preview, as every rule's is (#277).
 

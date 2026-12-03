@@ -30,6 +30,34 @@ export function ago(at: string | null): string {
   return `${n} ${WORDS[unit][n === 1 ? 0 : 1]} ago`;
 }
 
+// One way to say a moment (#404): `1 Dec, 10:24` in the reader's own time, 24-hour, and `1 Dec 2025, 10:24` when it isn't
+// this year. Every moment on every surface is said with this; a list says how long ago, with this on hover.
+// The same units the other way (#415), for an end still to come: "in 11 hours". One already past reads the least there is,
+// as age clamps the future.
+export function until(at: string | null): string {
+  if (at === null) return "—";
+  const ms = new Date(at).getTime() - Date.now();
+  if (Number.isNaN(ms)) return "—";
+  const [n, unit] = elapsed(new Date(Date.now() - ms).toISOString())!;
+  return `in ${n} ${WORDS[unit][n === 1 ? 0 : 1]}`;
+}
+
+export function stamp(at: string): string {
+  const when = new Date(at);
+  if (Number.isNaN(when.getTime())) return "—";
+  const year = when.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" as const };
+  return when.toLocaleString("en-GB", { day: "numeric", month: "short", ...year, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+}
+
+// A day that isn't a moment, an approval's or a certificate's last day: `2 Oct`, `2 Oct 2027` when it isn't this year. In
+// UTC, as stored, so a date never shifts a day for a reader east or west of it.
+export function day(at: string): string {
+  const when = new Date(at);
+  if (Number.isNaN(when.getTime())) return "—";
+  const year = when.getUTCFullYear() === new Date().getUTCFullYear() ? {} : { year: "numeric" as const };
+  return when.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...year, timeZone: "UTC" });
+}
+
 export function Age({ at, long = false }: { at: string | null; long?: boolean }) {
-  return <span className="tnum text-sm text-text-faint">{long ? ago(at) : age(at)}</span>;
+  return <span className="tnum text-sm text-text-faint" title={at === null ? undefined : stamp(at)}>{long ? ago(at) : age(at)}</span>;
 }

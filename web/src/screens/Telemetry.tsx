@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { getTelemetry, putTelemetry, said, type TelemetryState } from "../api";
 import { S } from "../strings";
-import { ago } from "../ui/Age";
+import { ago, stamp } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
 import { Switch } from "../ui/Switch";
 import { useSaveChoice } from "../ui/Saved";
+import { Disclosure } from "../ui/Disclosure";
 
 // Telemetry (#2807; contracts/routes.md, Telemetry): Settings › Telemetry, an admin's alone: a member's screen never asks
 // the routes, which would answer 403. It is on by default, and no screen marks it seen (the owner, 2026-11-12).
@@ -16,11 +17,10 @@ const OFF: Record<NonNullable<TelemetryState["off_because"]>, string> = {
   env: S.telemetryOffEnv, admin: S.telemetryOffAdmin, unreachable: S.telemetryOffUnreachable,
 };
 
-const day = (at: string, more: Intl.DateTimeFormatOptions = {}) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", ...more });
 
 // retrying is the line while no report has reached the collector: the next try and the last day, in the reader's time.
 const retrying = (next: string, until: string) =>
-  S.telemetryRetrying.replace("<when>", () => day(next, { hour: "2-digit", minute: "2-digit" })).replace("<day>", () => day(until));
+  S.telemetryRetrying.replace("<when>", () => stamp(next)).replace("<day>", () => stamp(until));
 
 export const statusLine = (s: TelemetryState) => (s.enabled ? (s.next_try_at && s.gives_up_at ? retrying(s.next_try_at, s.gives_up_at) : S.telemetryOn) : s.off_because === undefined ? S.telemetryOffDone : OFF[s.off_because]);
 
@@ -68,8 +68,7 @@ export function TelemetrySettings() {
       )}
       {turn.line()}
       {/* The reports themselves, folded under the summary that says what they hold (big move C). */}
-      <details className="grid gap-3">
-        <summary className="cursor-pointer text-md text-link">{S.telemetryShow}</summary>
+      <Disclosure summary={S.telemetryShow} summaryClass="text-md text-link">
         <div className={`${CARD} mt-3`}>
           <p className="text-md text-text-dim">{S.telemetryNext}</p>
           <Report sent={state.report} />
@@ -80,7 +79,7 @@ export function TelemetrySettings() {
             <Report sent={state.last_report} />
           </div>
         )}
-      </details>
+      </Disclosure>
       <p className="text-md text-text-dim"><a className="text-link" href={FIELDS}>{S.telemetryFields}</a></p>
     </section>
   );

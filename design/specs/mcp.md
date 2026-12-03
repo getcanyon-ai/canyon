@@ -262,7 +262,7 @@ Two numbers, both counts only, neither naming a person:
   - **How a sync is recorded.** At each session start, the hook's manifest request names the versions its skills already hold. The server records one sync per current version, held or just fetched.
   - **Why it's separate.** A sync fetches a playbook only when its version changes, so counted as reads, a heavily used skill would show close to none.
   - **What's stored.** A keyed hash of the session, under a key Canyon rotates every 30 days and never keeps with the sessions, so a row can't be joined back to a person. The rows are deleted after 30 days.
-- **Where they show:** the list shows both. One line says Canyon can't see an agent reading its local copy of a skill: "on N machines" says where the current version is, not how often it's read.
+- **Where they show:** the list shows both. One line says: `Canyon can't see an agent reading its local copy of a skill: the machine count says where the current version is, not how often it's read.`
 - **Storage:** two migrations, numbered at merge: `playbook_reads` and `playbook_syncs` (§6, item 10).
 
 ## 4. Permissions

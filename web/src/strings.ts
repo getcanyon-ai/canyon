@@ -105,7 +105,7 @@ export const S = {
   // Who approves a blocking finding, in place of its button for anyone else (design/PERMISSIONS.md, #2204).
   approvers: "Only an admin or a security responder can approve a blocking finding, and never their own.",
   // Guardrails to a member, read-only (wave 2): who changes it, beside the admins line.
-  guardrailsAdmin: "Only an admin changes Guardrails.",
+  guardrailsAdmin: "Only an admin can change Guardrails.",
   // A tool a member reads on Scanners that Canyon doesn't run.
   scannerNotRun: "Canyon doesn't run <tool>",
   // A push's blocking finding, to a reader who would approve it but linked no GitHub account while the org asks it (#2342).
@@ -135,7 +135,7 @@ export const S = {
   // Each playbook's two counts on its card, and the line under the tab's that says what the second can't see (§3.5).
   playbookReads: "<n> reads in 30 days",
   playbookMachines: "on <n> machines",
-  playbookCountsMean: "Canyon can't see an agent reading its local copy of a skill: \"on N machines\" says where the current version is, not how often it's read.",
+  playbookCountsMean: "Canyon can't see an agent reading its local copy of a skill: the machine count says where the current version is, not how often it's read.",
   // The custom rule editor's playbook field and the rule's line naming it (contracts/routes.md, the custom-rules row).
   rulePlaybook: "Playbook",
   rulePlaybookMeans: "A finding of this rule tells the agent to read this playbook after its fix.",
@@ -359,7 +359,8 @@ export const S = {
   signInOff: "Sign-in is off on this Canyon, so anyone who can reach it can open every app and change every setting. Whoever installed Canyon turns it on.",
   aiOn: "AI review is on: a model is set up on this Canyon.",
   aiOff: "AI review is off: no model is set up on this Canyon. Scanners still run.",
-  frontDoorAdmin: "Only an admin can change how people reach apps.",
+  // The refusal on General, People and above Hosting's sections, before the admins (#415).
+  settingsAdmin: "Only an admin can change these settings.",
   frontDoorSetBy: "Set by <who>, <ago>",
   // Guardrails › Scanners: a scanner's data a day before it turns stale, or once it has (D5; #2743).
   scannerStaleSoon: "<data> goes stale in <left>, and reviews can't check with <tool> after that. Canyon couldn't refresh it: its logs say why.",
@@ -420,10 +421,10 @@ export const S = {
   // sets for a destination to apps' calls, an admin's to turn, off until then.
   routes: "Credentials",
   routesOff: "Off",
-  routesOffNote: "Canyon adds no credential to apps' calls, and no one can set one.",
+  routesOffNote: "Credentials are off. An admin can turn them on.",
   routesOn: "On",
   routesAdd: "Add credentials to apps' calls",
-  routesOnNote: "Canyon adds the credential an app's team sets for a destination to the app's calls there, so the app never holds it. To add it, Canyon decrypts calls to that destination alone, so each app trusts Canyon's certificate from its next deploy or promotion.",
+  routesOnNote: "Canyon adds the credential an app's team sets for a destination to the app's calls there, so the app never holds it. To add it, Canyon decrypts the app's calls to that destination, and no other. Apps trust Canyon's certificate from their next deploy or promotion.",
   routesTurningOff: "Canyon stops adding credentials at once, so calls that need one will fail. Apps keep trusting its certificate until their next deploy or promotion.",
   routesUnread: "Canyon couldn't read whether it adds credentials. Reload the page to try again.",
   // The question before turning credentials on or off (D16), and its answers.
@@ -569,6 +570,9 @@ export const S = {
   routeFromSecret: "moved from a secret",
   routeWaitHost: "Canyon isn't adding it: apps here don't call out through Canyon.",
   routeWaitCredentials: "Canyon isn't adding it: an admin turns on credentials in Settings › Outbound calls.",
+  // credential_routes off (the second pass, 2026-12-02): no Add or Move, and this line in their place; an admin's links the setting
+  credentialsOffAdmin: "Credentials are off. Turn them on in Settings › Outbound calls.",
+  credentialsOffMember: "Credentials are off. An admin can turn them on.",
   routeWaitSecret: "Canyon isn't adding it: the app's secret <secret> sets its own certificates. Delete that secret first.",
   routeWaitRedeploy: "Canyon starts adding it at this environment's next deploy or promotion.",
   routeOwnerOnly: "Only an owner of the app or an admin can change a credential moved from a secret.",
@@ -611,7 +615,7 @@ export const S = {
   reachesNodeHow: "How your cluster admin closes this",
   handOffNeeds: "To hand apps off to your platform, Canyon's server still needs:",
   gateway: "Your sign-in proxy signs people in",
-  gatewayNote: "Canyon checks who your gateway says it signed in: a standard OIDC ID token, or the token an AWS load balancer signs.",
+  gatewayNote: "Canyon trusts the identity your sign-in proxy passes on: a standard OIDC ID token, or the token an AWS load balancer signs.",
   proxy: "Canyon signs people in",
   proxyNote: "A sign-in proxy runs beside each app, against your sign-in provider.",
   callbacks: "Your sign-in provider must accept every app's sign-in address in both environments, https://<address>/oauth2/callback: one entry per app and environment, or a wildcard where your provider allows it.",
@@ -638,7 +642,6 @@ export const S = {
   runCanyon: "Canyon runs apps on this cluster",
   runOrg: "Your platform runs apps",
   runOrgNote: "Canyon reviews and builds each app, then hands the image to your own platform, which runs it and reports back.",
-  runAdmin: "Only an admin can change where apps run.",
   stepServer: "Canyon's server settings",
   reloadAfter: "Reload this page after the restart.",
   stepWebhook: "Your platform's webhook",
@@ -779,7 +782,7 @@ export const S = {
   repoRefused: "Your deploy repo refused the release",
   // The two gates' lines on Guardrails › Rules (D14).
   beforePreview: "Runs on every check and deploy. A rule set to Block keeps the version out of preview.",
-  beforeProduction: "Checked when a person clicks Promote. A rule set to Block keeps the button disabled.",
+  beforeProduction: "Checked when someone promotes, in Canyon or through an agent. A rule set to Block stops the promotion.",
   // What needs a person, as the fleet's Needs you lists it, one line a need in the server's order (D15; #2724).
   // <env> is preview or production; <age> as a row's Last seen reads it.
   needsMore: "Show <n> more",
@@ -794,7 +797,7 @@ export const S = {
   needsNoneOneYours: "Your one app passed its latest review.",
   needsNoneAllYours: "All <n> of your apps passed their latest review.",
   needUnknown: "Something here needs a person.",
-  needAdmins: "Admins: <admins>.",
+  needAdmins: "Canyon's admins: <admins>.",
   needHeld: "<app>'s production is held.",
   needHeldWho: "An admin, or a security responder who isn't on its team, can lift it.",
   needDown: "<app> is down in <env>.",
@@ -835,11 +838,16 @@ export const S = {
   seeReview: "See the review",
   recentActivity: "Recent activity",
   settingsSource: "Where its code comes from",
+  // The second pass (2026-12-02): Delete in its own card, and the strip that stands for the header on every tab but Overview.
+  dangerZone: "Danger zone",
+  deleteLine: "Deleting <app> takes preview and production offline and removes its secrets, the images Canyon built and any databases with their data. It can't be undone. The audit trail keeps its record.",
+  whereItRuns: "Where it runs",
   // Why a finding doesn't block, under its head (#366): its severity, a Dockerfile check, or its rule, set on Rules.
   warnsLow: "Warns only: only High and Critical findings block",
   warnsDockerfile: "Warns only: Canyon builds without a Dockerfile, so this check doesn't apply",
-  warnsRule: "Warns only: set on ",
-  warnsRuleLink: "Rules",
+  // its rule's choice, the rule named and linked (the second pass, 2026-12-02); a finding with no rule name says "this rule"
+  warnsSet: "Warns only: your org set \"<rule>\" to Warn",
+  warnsSetThis: "Warns only: your org set this rule to Warn",
   // A secret's finding by where it is: its scanner's own sentence is its Why (#102).
   secretIn: "A secret is in <file>:<line>",
   // Approving a secret's finding, said above its Approve (#102).
@@ -903,8 +911,6 @@ export const S = {
   needUnownedClaimAdmin: "Claim it.",
   needUnownedAsk: "Ask an admin to assign an owner.",
   needUnownedAssign: "Assign one so someone gets its alerts.",
-  needNeverReviewed: "<app> has never been reviewed.",
-  needNeverReviewedFix: "Deploy or check it so Canyon reviews it.",
   needRecreateOpen: "<app>'s calls out may skip Canyon until an admin restarts it on the new setting in Settings › Outbound calls.",
   needRecreateInternal: "<app> still goes through Canyon until an admin restarts it on the new setting in Settings › Outbound calls.",
   needRecreateUnknown: "Canyon can't tell how <app> calls out: a restart on the new setting is under way, or one didn't finish.",
@@ -948,7 +954,6 @@ export const S = {
   needRowPatch: "Canyon's fix waits for approval",
   needRowAccess: "<who> asked for access",
   needRowUnowned: "No owner",
-  needRowNeverReviewed: "Never reviewed",
   needRowRecreate: "May skip Canyon",
   needRowBlockedProd: "<version> can't go to production",
   needRowWillRefuse: "Production won't allow some of what <version> connects to",
@@ -1105,7 +1110,7 @@ export const CONSENT = {
 
 // Settings › Sign-ins, the sessions list (Settings › Agents until big move C).
 export const SESSIONS = {
-  title: "Signed in now",
+  title: "Sign-ins", // the region's name: the page's own heading says it (#415)
   line: "Where you're signed in. Admins see everyone's.",
   person: "Person",
   how: "How",
@@ -1178,7 +1183,7 @@ export const DATABASES = {
   turnOnAsk: "Turn on database sessions?",
   turnOn: "Turn on database sessions",
   turnOff: "Turn off database sessions",
-  admin: "An admin turns database sessions on or off.",
+  admin: "Only an admin can turn database sessions on or off.",
 } as const;
 
 // Canyon's patches as people see them (design/PATCHING.md §8; #2105): the approval page's patch variant, the fleet's
@@ -1223,7 +1228,7 @@ export const PATCHING = {
   behind: "<n> apps wait for newer system libraries: <apps>",
   behindOne: "1 app waits for newer system libraries: <apps>",
   current: "No app waits for newer system libraries",
-  unknown: "Canyon can't tell which system libraries it uses now, or whether apps wait for newer ones.",
+  unknown: "Canyon doesn't know yet which system libraries it builds apps on, or whether any app is waiting for newer ones.",
   // A card's name in plain words (#118): the system libraries or build tools in use are the newest, older ones earlier, each with when it was planned;
   // a sentence in the card names them these, and the 12 hex sits folded in the card as its image.
   newestLibraries: "Newest system libraries",
@@ -1232,7 +1237,6 @@ export const PATCHING = {
   earlierTools: "Earlier build tools, planned <date>",
   theseLibraries: "these system libraries",
   theseTools: "these build tools",
-  imageHex: "Image <hex>",
   paused: "Canyon paused patching with <image>: <n> apps reverted after the patch.",
   pausedOne: "Canyon paused patching with <image>: 1 app reverted after the patch.",
   stalled: "Canyon is holding the next wave of patches with <image>: <app> reverted after the patch.",
@@ -1254,7 +1258,7 @@ export const PATCHING = {
   // In place of org_off once patching is saved on, until the next check says what it did (#363).
   startsNext: "Patching is on. Canyon starts at its next check.",
   // On each card while patching is off, in place of Resume and Approve for every app: nothing plans then (#323).
-  offCard: "Patching is off, so these counts are from before it was turned off. Nothing here moves until patching is on again.",
+  offCard: "These counts are from before patching was turned off.",
   checkedNone: {
     server_off: "Patching is off on this Canyon server",
     org_off: "Patching is off for this organization",
@@ -1405,7 +1409,7 @@ export const GET_STARTED = {
     connect_agent: "Connect your coding agent",
     first_app: "Deploy a first app",
     rules: "Check your rules",
-    notifications: "Choose where Canyon posts",
+    notifications: "Choose where Canyon sends alerts",
     github: "Connect GitHub",
     responders: "Name security responders",
     cli: "Install the CLI and sign in",
@@ -1417,7 +1421,7 @@ export const GET_STARTED = {
   aiReviewWho: "Whoever runs Canyon sets a model on the server.",
   aiReviewDocs: "How to set a model",
   rulesFine: "These are fine",
-  dismiss: "Dismiss",
+  dismiss: "Hide this checklist",
   showAgain: "Show it again",
 } as const;
 
@@ -1433,14 +1437,14 @@ export const CONNECT = {
   askCloud: "Then push the app to GitHub and ask the agent: Deploy this repository to Canyon.",
   laptopNote: "The last step sets up every coding agent on your machine: Canyon's skill, your org's rules at each session start, and Canyon's tools. They load the next time each agent starts.",
   cloud: "In the cloud",
-  cloudNote: "For agents that run on their vendor's machines. They review and deploy what you've pushed to GitHub. On a laptop, use the CLI above: one way per agent.",
+  cloudNote: "For agents that run on their vendor's machines. They review and deploy what you've pushed to GitHub. On a laptop, use the CLI above instead. Connect each agent one way only.",
   address: "Canyon's address for agents",
   addressNote: "The first time an agent uses it, Canyon opens in your browser and asks you to allow it.",
   copy: "Copy",
   copied: "Address copied",
   noAddress: "Agents can't connect to this Canyon by its address, because it isn't served over https. Use the CLI above.",
   claudeWeb: "Claude Code on the web",
-  claudeWebHow: "Add this address as a custom connector in claude.ai. On Team and Enterprise plans, an owner of your claude.ai organization adds it once, and each person connects it. The connector also shows up in Claude Code on laptops, where the server canyon skill install set up stays the one to use.",
+  claudeWebHow: "Add this address as a custom connector in claude.ai. On Team and Enterprise plans, an owner of your claude.ai organization adds it once, and each person connects it. Claude Code on a laptop also lists this connector. Keep using the one canyon skill install set up.",
   claudeDocs: "Anthropic's connector docs",
   cursorCloud: "Cursor's cloud agents",
   cursorCloudHow: "A team admin adds this address as a team MCP server in Cursor's dashboard, under Plugins & MCPs.",
@@ -1513,12 +1517,21 @@ export const RULES = {
     secrets: "Secrets in the code",
     sql: "Hand-built SQL from user input",
     injection: "User input reaching commands, files, pages or URLs",
-    iac: "Infrastructure config that fails its benchmark checks",
+    iac: "Infrastructure config",
   },
-  stricter: "Two checks cover this. The stricter setting wins.",
+  stricter: "Two rules cover this. The stricter one applies.",
   from: "From <sources>",
   ai: "Canyon's AI review",
   otherScanners: "Other findings from each scanner",
+  // Approved stacks only's buildpacks, by language (#402): a language ticks all its buildpacks; each one stays under Advanced.
+  languages: "Languages this rule accepts. Canyon lists the ones it has seen apps build with.",
+  someApproved: "Some of its buildpacks are approved. See Advanced.",
+  advanced: "Advanced: buildpacks",
+  // Approved stacks only's stacks to a member, as words (#418): `<list>` each language whole, a partly approved one as
+  // `partly`, a buildpack with no language by its name.
+  approvedList: "Approved: <list>.",
+  partly: "<language> (some buildpacks)",
+  noneApproved: "No stack approved yet.",
   // design.org-system's line to a member while no default design system is picked (wave 2): the admin's carries the link.
   designMember: "Checks nothing until an admin picks a default design system.",
   ask: "Change \"<rule>\"?",
@@ -1562,8 +1575,9 @@ export const TEARDOWN = {
   takeOffline: "Take <env> offline",
   offlineConfirm: "Take <app>'s <env> offline? The link stops working. Its databases, data and secrets are kept. <back> again to bring it back.",
   deleteTitle: "Delete app…",
-  destroys: "This permanently deletes <app>: <resources>, its preview and production, every version, its review history and its secrets. It can't be undone.",
-  destroysNothing: "This permanently deletes <app>: every version, its review history and its secrets. It can't be undone.",
+  // what Delete does, and what it keeps (contracts/routes.md: its ledger and runs stay)
+  destroys: "This permanently deletes <app>: <resources> and their data, its secrets and the images Canyon built, and takes preview and production offline. It can't be undone. The audit trail keeps its record.",
+  destroysNothing: "This permanently deletes <app>: its secrets and the images Canyon built, and takes preview and production offline. It can't be undone. The audit trail keeps its record.",
   typeName: "Type <app> to enable this button.",
   deleteButton: "Delete <app>",
   stillDeleting: "Still deleting: <resources>.",
@@ -1616,7 +1630,7 @@ export const AUDIT_ACTIONS: Record<string, string> = {
   "send remove again": "asked your platform again to remove <env>: it had started what was taken offline",
   "declare resource": "declared the resource <name>",
   "ensure resource": "made the resource <name> ready in <env>",
-  "update sidecar": "updated the sign-in sidecar in <env> after an upgrade",
+  "update sidecar": "updated <env>'s sign-in after a Canyon upgrade. Your app's code didn't change.",
   "reissue resource password": "gave the resource <name> a new password in <env>",
   "delete resource": "deleted the resource <name> in <env>, with its data",
   "package from github": "pushed <version>",
@@ -1786,18 +1800,18 @@ export const AUDIT_PRODUCTION = {
 export const STATUS = {
   held: "Production held",
   down: "Down in production",
-  restarting: "Restarting in production",
+  restarting: "Keeps restarting in production",
   refused: "Calls refused in production",
   blocked: "Blocked",
   waiting: "Waiting for approval",
   didnt_deploy: "Didn't deploy",
   previewDown: "Down in preview",
-  previewRestarting: "Restarting in preview",
+  previewRestarting: "Keeps restarting in preview",
   previewRefused: "Calls refused in preview",
   unchecked_env: "Couldn't check",
   uncheckedLine: "Canyon couldn't tell whether it's running",
   live: "Live",
-  newerInPreview: "<version> in preview, not promoted",
+  newerInPreview: "<live> in production · <version> in preview, not promoted",
   reviewingNewer: "Reviewing <version>",
   awaitingReview: "Waiting for review",
   reviewing: "Reviewing",
@@ -1819,6 +1833,11 @@ export const STATUS = {
 export const FAST = {
   bar: "Apps by status",
   groups: { needs_person: "Needs a person", in_progress: "In progress", live: "Live", not_deployed: "Not deployed" },
+  needsPeople: "<n> apps need a person", // the bar counts apps (#405): Needs you and the rail count needs
+  needsPerson: "1 app needs a person",
+  needsTitle: "Needs you · <n>",
+  needsReading: "Checking what needs you…",
+  reviewed: "reviewed <app>: <verdict>",
   secrets: "Secrets in code",
   deploys: "<n> deploys this week · <p> to production",
   deploysOne: "1 deploy this week · <p> to production",
@@ -1851,7 +1870,6 @@ export const FAST = {
     patch: "<n> of Canyon's fixes wait for approval",
     access: "<n> apps have requests for access",
     unowned: "<n> apps have no owner",
-    never_reviewed: "<n> apps have never been reviewed",
     recreate: "<n> apps need an admin to recreate their network",
     blocked_prod: "<n> apps can't go to production",
     will_refuse: "<n> apps connect to what production won't allow",

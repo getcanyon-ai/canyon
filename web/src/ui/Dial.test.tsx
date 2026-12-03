@@ -9,4 +9,11 @@ describe("Dial", () => {
     const [one, two] = screen.getAllByRole("radiogroup", { name: "Same" }).map((group) => (within(group).getAllByRole("radio")[0] as HTMLInputElement).name);
     expect(one).not.toBe(two);
   });
+  // A reader who can't change it reads the value alone, a pill in its words, with nothing that looks pressable (#418).
+  it("draws a read-only rule's value as a pill, with no radio", () => {
+    render(<Dial name="Every route needs sign-in" value="advisory" />);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.getByText("Warn").getAttribute("title")).toBe("Every route needs sign-in");
+  });
 });

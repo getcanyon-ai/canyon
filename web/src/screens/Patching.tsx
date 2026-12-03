@@ -2,28 +2,18 @@ import { useEffect, useState } from "react";
 import { AskFirst } from "../ui/AskFirst";
 import { Saved } from "../ui/Saved";
 import { approveIdentity, getIdentities, putPreferences, resumeIdentity, said, type ApiError, type Identities, type Identity, type PlanSaid, type Preferences } from "../api";
-import { PATCHING, S } from "../strings";
+import { PATCHING } from "../strings";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
-import { Chip } from "../ui/Chip";
-import { ago } from "../ui/Age";
+import { ago, stamp } from "../ui/Age";
 import { hex12 } from "../ui/Patched";
-import { shortDate } from "../ui/Verdict";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
+import { Disclosure } from "../ui/Disclosure";
 
 const NOTE = "mt-1 text-md text-text-dim";
 const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many.replace("<n>", String(n)));
-
-// An image by its 12 hex (#2582), the whole reference folded under it for whoever asks.
-function Reference({ label, image }: { label: string; image: string }) {
-  return (
-    <details>
-      <summary className="cursor-pointer font-mono text-sm text-text">{label}</summary>
-      <p className="font-mono text-sm break-all text-text-dim">{image}</p>
-    </details>
-  );
-}
 
 // What an identity has left to do (contracts/routes.md, the identities row): its apps planned, patched in preview or
 // asked. The fleet approval decides only patch approvals, filed once a preview's watch passed, so an identity with none
@@ -86,9 +76,8 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
   const plan = identities?.plan ?? null;
   const beside = plan !== null && plan.why === undefined && identities!.identities.some((identity) => identity.id === plan.identity && shown(identity)) ? plan.identity : null;
   return (
-    <section aria-labelledby="patching" className="mt-2">
-      <h2 id="patching" className="flex items-center gap-2 text-lg font-semibold">{PATCHING.title}<Chip tone="beta">{S.beta}</Chip></h2>
-      <fieldset className="mt-2">
+    <section aria-label={PATCHING.title}>
+      <fieldset>
         <legend className="sr-only">{PATCHING.title}</legend>
         {([["off", PATCHING.off], ["ask", PATCHING.ask]] as const).filter(offered(record.patching)).map(([value, word]) => (
           <label key={value} className="mt-1 flex items-center gap-2 text-base">
@@ -115,16 +104,16 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
         </fieldset>
       )}
       {failure !== null && <p className="mt-1 text-base text-critical">{failure}</p>}
-      {identities !== null && <RunImage read={identities} />}
+      {/* While patching is off Canyon looks at nothing, and the off line says so: no can't-tell line under it (#426). */}
+      {identities !== null && record.patching !== "off" && identities.plan?.why !== "server_off" && <RunImage read={identities} />}
       {plan !== null && beside === null && <LastCheck plan={plan} on={record.patching === "ask"} />}
       {identities?.identities.filter(shown).map((identity) => (
         <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={identity.id === beside ? plan : null} off={record.patching === "off"} reload={() => void load()} />
       ))}
       {folded.length > 0 && (
-        <details className="mt-3">
-          <summary className="cursor-pointer text-md text-text-dim">{plural(folded.length, PATCHING.earlierOne, PATCHING.earlier)}</summary>
+        <Disclosure className="mt-3" summary={plural(folded.length, PATCHING.earlierOne, PATCHING.earlier)} summaryClass="text-md text-text-dim">
           {folded.map((identity) => <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={null} off={record.patching === "off"} reload={() => void load()} />)}
-        </details>
+        </Disclosure>
       )}
     </section>
   );
@@ -139,13 +128,13 @@ function RunImage({ read }: { read: Identities }) {
   return (
     <div className={NOTE}>
       {run.behind === 0 ? <p>{PATCHING.current}</p> : (
-        <p className="text-amber">
+        <Callout>
           {before}
           {run.projects.map((project, i) => (
             <span key={project}>{i > 0 && ", "}<a className="text-link no-underline hover:underline" href={`#/apps/${encodeURIComponent(project)}`}>{project}</a></span>
           ))}
           {after}
-        </p>
+        </Callout>
       )}
     </div>
   );
@@ -181,7 +170,7 @@ function LastCheck({ plan, on = false }: { plan: PlanSaid; on?: boolean }) {
 }
 
 // When a card's fix was planned, by the reader's clock: two can be planned on one date.
-const plannedAt = (at: string) => new Date(at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const plannedAt = stamp;
 
 // One platform identity: its system libraries image by 12 hex, its wave while it has work left, and its apps by patch state; Resume
 // while its breaker paused or stalled it; Approve for every app while it has work left and no admin has, with a reason;
@@ -211,17 +200,17 @@ function IdentityCard({ identity, newest, plan, off, reload }: { identity: Ident
   const wave = left(identity) > 0 ? PATCHING.wave[identity.wave] ?? "" : "";
   return (
     <div className={CARD} aria-label={title} role="group">
-      <p className="text-base font-medium">{title}</p>
-      <Reference label={PATCHING.imageHex.replace("<hex>", () => hex12(identity.id))} image={identity.builder ?? identity.run_image} />
+      {/* Its 12 hex on hover alone (#415): the name already says when it was planned. */}
+      <p className="text-base font-medium" title={hex12(identity.id)}>{title}</p>
       <p className={NOTE}>{counts.length === 0 ? (identity.kind === "rebuild" ? PATCHING.noRebuildApps : PATCHING.noApps) : [wave, ...counts].filter(Boolean).join(" · ")}</p>
       {identity.paused !== undefined && (
-        <p role="note" className="mt-1 text-md text-amber">{plural(reverted, PATCHING.pausedOne, PATCHING.paused).replace("<image>", () => image)}</p>
+        <Callout className="mt-1">{plural(reverted, PATCHING.pausedOne, PATCHING.paused).replace("<image>", () => image)}</Callout>
       )}
       {identity.paused === undefined && identity.stalled !== undefined && (
-        <p role="note" className="mt-1 text-md text-amber">{PATCHING.stalled.replace("<image>", () => image).replace("<app>", () => identity.stalled!.projects.join(", "))}</p>
+        <Callout className="mt-1">{PATCHING.stalled.replace("<image>", () => image).replace("<app>", () => identity.stalled!.projects.join(", "))}</Callout>
       )}
       {identity.approved !== undefined && (
-        <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => shortDate(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>
+        <p className={NOTE}>{PATCHING.approved.replace("<name>", () => identity.approved!.by.display).replace("<date>", () => stamp(identity.approved!.at)).replace("<reason>", () => identity.approved!.reason)}</p>
       )}
       {plan !== null && <LastCheck plan={plan} />}
       {off && <p className={NOTE}>{PATCHING.offCard}</p>}

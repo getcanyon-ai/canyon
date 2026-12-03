@@ -288,7 +288,7 @@ func TestAnApprovedSecretIsNoNeed(t *testing.T) {
 
 // withoutReview leaves out the needs a fixture's review leaves, which this test is not about.
 func withoutReview(kinds []string) []string {
-	return slices.DeleteFunc(slices.Clone(kinds), func(k string) bool { return k == "never_reviewed <nil>" || k == "blocked <nil>" || k == "secret <nil>" })
+	return slices.DeleteFunc(slices.Clone(kinds), func(k string) bool { return k == "blocked <nil>" || k == "secret <nil>" })
 }
 
 // The status read carries the fleet row's needs, the same list in the same order, so the app page's band and the

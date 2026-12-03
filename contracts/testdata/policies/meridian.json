@@ -33,7 +33,7 @@
   "preview": {
     "rule": "auth.unauthenticated-route",
     "request": { "state": "blocking" },
-    "response": { "would_block": [ { "project": "claims-portal", "findings": 2 }, { "project": "quote-engine", "findings": 1 } ], "unchecked": [ "renewal-reminder" ] }
+    "response": { "would_block": [ { "project": "claims-portal", "name": "Claims portal", "findings": 2 }, { "project": "quote-engine", "name": "Quote engine", "findings": 1 } ], "unchecked": [ "renewal-reminder" ] }
   },
   "apply": {
     "rule": "auth.unauthenticated-route",
@@ -42,7 +42,7 @@
       "policy": { "id": "auth.unauthenticated-route", "name": "Every route needs sign-in", "sources": ["ai"], "state": "blocking", "grace_days": 0,
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-09-23T09:02:41Z" },
-      "would_block": [ { "project": "claims-portal", "findings": 2 }, { "project": "quote-engine", "findings": 1 } ]
+      "would_block": [ { "project": "claims-portal", "name": "Claims portal", "findings": 2 }, { "project": "quote-engine", "name": "Quote engine", "findings": 1 } ]
     }
   },
   "member": { "error": "admin_required", "message": "only an admin can do this: ask dana@meridian.example" },
@@ -67,7 +67,7 @@
       "policy": { "id": "deps.known-vuln", "name": "No known-vulnerable dependencies", "sources": ["trivy"], "state": "advisory", "production": "blocking", "grace_days": 0,
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-10-02T09:00:00Z" },
-      "would_block": [ { "project": "quote-engine", "findings": 1 } ]
+      "would_block": [ { "project": "quote-engine", "name": "Quote engine", "findings": 1 } ]
     },
     "audit": { "action": "policy.set", "detail": { "rule": "deps.known-vuln", "name": "No known-vulnerable dependencies", "before": "advisory", "after": "advisory", "production": { "before": "off", "after": "blocking" } } }
   },
@@ -79,7 +79,7 @@
         "scheduled_production": { "state": "blocking", "effective_at": "2026-10-16T09:00:00Z" },
         "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
         "set_at": "2026-10-02T09:00:00Z" },
-      "would_block": [ { "project": "quote-engine", "findings": 1 } ]
+      "would_block": [ { "project": "quote-engine", "name": "Quote engine", "findings": 1 } ]
     }
   },
   "production_no_model": {
@@ -101,7 +101,7 @@
         "additions": [ { "project": "claims-portal", "production": "blocking",
           "set_by": { "kind": "person", "subject": "dana@meridian.example", "display": "Dana Whitfield" },
           "set_at": "2026-10-02T09:10:00Z" } ] },
-      "would_block": [ { "project": "claims-portal", "findings": 2 } ]
+      "would_block": [ { "project": "claims-portal", "name": "Claims portal", "findings": 2 } ]
     },
     "audit": { "action": "app_policy.set", "project": "claims-portal", "detail": { "rule": "auth.unauthenticated-route", "name": "Every route needs sign-in", "production": { "before": "off", "after": "blocking" } } }
   },

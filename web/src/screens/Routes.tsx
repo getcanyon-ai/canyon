@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listSecrets, putRoute, removeRoute, routeFromSecret, routesOf, said, type EgressEnv, type EgressRoute, type GatewayPending, type LicenceState, type RouteScheme } from "../api";
 import { S } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
 import { EnterpriseLine, unlocks } from "../ui/Enterprise";
 import { pendingLine } from "../ui/pending";
@@ -36,6 +37,12 @@ const waitLine = (wait: EgressRoute["waiting"], credentials: boolean | undefined
   wait === null ? null : wait.reason === "host" ? (credentials === false ? S.routeWaitCredentials : S.routeWaitHost) : wait.reason === "secret" ? S.routeWaitSecret.replace("<secret>", () => wait.secret ?? "") : S.routeWaitRedeploy;
 
 type Form = { kind: "put"; route: EgressRoute | null } | { kind: "move" };
+
+const SETTINGS = "Settings › Outbound calls";
+const settingsLinked = (line: string) => {
+  const [before, after] = line.split(SETTINGS);
+  return <>{before}<a className="text-link no-underline hover:underline" href="#/settings/outbound">{SETTINGS}</a>{after}</>;
+};
 
 // `saved` reads the card again once a change landed. `level` is the caller's on the app. `licence` is the host's, null
 // until read: adding and moving a credential is Canyon Enterprise's (#2879); replacing one, to rotate a leaked key, and
@@ -89,7 +96,7 @@ export function Routes({ id, env, name, read, level, licence, credentials, saved
                   </>)}
                 </span>
                 {route.placeholder_env !== null && <span className={NOTE}>{S.routePlaceholder.replace("<variable>", () => route.placeholder_env ?? "")}</span>}
-                {wait !== null && <span className="text-md text-amber">{wait}</span>}
+                {wait !== null && <Callout>{wait}</Callout>}
                 {route.from_secret && contributes(level) && !owns(level) && <span className="text-md text-text-faint">{S.routeOwnerOnly}</span>}
               </li>
             );
@@ -103,8 +110,11 @@ export function Routes({ id, env, name, read, level, licence, credentials, saved
         </AskFirst>
       )}
       {line !== null && <p role="status" className="text-md text-ok">{line}</p>}
-      {form === null && contributes(level) && licence !== null && !keys && <EnterpriseLine feature="outbound_keys" />}
-      {form === null && contributes(level) && keys && (
+      {/* Credentials off on this host (the egress setting's credential_routes): nothing can be added, so nothing offers it;
+          the line says so, and to an admin where to turn them on (the second pass, 2026-12-02). Replace and Remove stay. */}
+      {form === null && contributes(level) && credentials === false && <p className={NOTE}>{level === "admin" ? settingsLinked(S.credentialsOffAdmin) : S.credentialsOffMember}</p>}
+      {form === null && contributes(level) && credentials !== false && licence !== null && !keys && <EnterpriseLine feature="outbound_keys" />}
+      {form === null && contributes(level) && credentials !== false && keys && (
         <span className="flex flex-wrap gap-2">
           <Button size="sm" onClick={() => { setLine(null); setForm({ kind: "put", route: null }); }}>Add a credential</Button>
           {owns(level) && <Button size="sm" onClick={() => { setLine(null); setForm({ kind: "move" }); }}>Move a secret into a credential</Button>}

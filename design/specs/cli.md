@@ -2009,7 +2009,7 @@ $ canyon status
   ✓ Production needs a passing review
       v1.3 passed review: no blocking finding
   ✓ A person promotes
-      a person promotes, or an agent they ask, signed in as them
+      Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
       no approved stacks set
   ✓ Every app has an owner
@@ -2247,7 +2247,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 
 production checklist:
   passed: Production needs a passing review (prod.clean-gate): v1.3 passed review: no blocking finding
-  passed: A person promotes (prod.human-approval): a person promotes, or an agent they ask, signed in as them
+  passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
   not set: Approved stacks only (stack.blessed): no approved stacks set
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
 ```
@@ -2337,7 +2337,7 @@ $ canyon status
   ✓ Production needs a passing review
       v1.3 passed review: no blocking finding
   ✓ A person promotes
-      a person promotes, or an agent they ask, signed in as them
+      Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
       no approved stacks set
   ✓ Every app has an owner
@@ -2388,7 +2388,7 @@ resolve the name (design/EGRESS.md §4.4) and a refused call never does.
 
 **Amended 2026-10-19** (#2384, EXPERIENCE.md D5): outbound is beta in v0.2.0, so the row's first line,
 the failed read's included, ends ` (beta)`, plain and a space after its words, as `platform.known-vuln`'s
-name does in the checklist; the dashboard's Outbound card carries the Beta chip.
+name does in the checklist; the dashboard's Outbound tab carries the Beta chip.
 
 #### 6.1.5 After an Allow
 
@@ -2634,7 +2634,7 @@ the `[9.2s]` beside `✓ Promote` went too: one call has one clock, and it is `D
 
 **Unchanged by identity, 2026-09-19 (AUTH).** The transcript, the prompt and `--yes` all stay. What
 changes is the receipt: `prod.human-approval` now reads `asked by Dana Whitfield, a person` instead
-of naming nobody (amended 2026-10-01, `canyonv2-5r11.20`: it states its rule; amended 2026-10-07, #1820: `a person promotes, or an agent they ask, signed in as them`, since `agents can't` was not true), and the promotion row records her. A person's session is that person, and what
+of naming nobody (amended 2026-10-01, `canyonv2-5r11.20`: it states its rule; amended 2026-10-07, #1820: `Only a person, or an agent signed in as them, can promote.`, since `agents can't` was not true), and the promotion row records her. A person's session is that person, and what
 runs under it — a terminal, an agent in a harness — acts as them, the way their shell already does.
 A rule demanding that the confirming act come from a browser was designed and then dropped, because
 an agent can drive a browser too: it would have been a speed bump described as a boundary, on the
@@ -2784,7 +2784,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 
 production checklist:
   blocking: Production needs a passing review (prod.clean-gate): v1.4's review found 1 blocking finding, not approved
-  passed: A person promotes (prod.human-approval): a person promotes, or an agent they ask, signed in as them
+  passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
   not set: Approved stacks only (stack.blessed): no approved stacks set
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
 

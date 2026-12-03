@@ -23,7 +23,7 @@ const deciders = ["owner", "contributor", "admin"];
 async function playbooks(page: Page, who: string) {
   await page.goto("/#/guardrails/playbooks");
   if (who !== "admin") {
-    await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
+    await expect(page.getByText("Only an admin can change Guardrails.")).toBeVisible();
     await expect(page.getByRole("button", { name: "New playbook" })).toHaveCount(0);
     const card = page.getByRole("region", { name: env("RELEASE_PLAYBOOK"), exact: true });
     await expect(card).toBeVisible();
@@ -80,10 +80,15 @@ async function finding(page: Page, who: string) {
     // A finding that doesn't block is one line until it's opened (#366): open it by its head, as a reader does, then its step shows.
     await page.getByRole("article").filter({ has: step }).getByRole("button", { expanded: false }).first().click();
     await expect(step).toBeVisible();
-    // With production's approval asked, the page offers its one step, Review and approve, never a second Promote.
+    await expect(page.getByRole("button", { name: /^Promote \S+ to production$/ })).toHaveCount(0); // the rail beside Review offers none
+    await step.scrollIntoViewIfNeeded();
+    await walked(page, "finding", who);
+    // With production's approval asked, the page offers its one step, Review and approve, never a second Promote: on the
+    // band, which is Overview's (the second pass, 2026-12-02).
+    await page.getByRole("tab", { name: "Overview" }).click();
     await expect(page.getByText("Review and approve", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Promote \S+ to production$/ })).toHaveCount(0);
-    await step.scrollIntoViewIfNeeded();
+    return;
   }
   await walked(page, "finding", who);
 }
@@ -115,7 +120,7 @@ async function people(page: Page, who: string) {
     await expect(page.getByRole("region", { name: "Security responders" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Add person" })).toBeVisible(); // each section's Save shows once it changes (D16)
   } else {
-    await expect(page.getByText("An admin changes these settings.")).toBeVisible();
+    await expect(page.getByText("Only an admin can change these settings.")).toBeVisible();
     await expect(page.getByRole("region", { name: "Security responders" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Add person" })).toHaveCount(0);
   }
@@ -140,7 +145,7 @@ async function consentPage(page: Page, who: string, request: string, scope: "rea
 const READ_SCOPE = "See your org's rules, and the apps you can see: their status, and logs where you're a contributor";
 const ACT_SCOPE = "Check, deploy and promote the apps you contribute to";
 
-// Connect an agent, the rail's own page, the same for everyone; then Settings › Sign-ins, Signed in now with the person's
+// Connect an agent, the rail's own page, the same for everyone; then Settings › Sign-ins, the sessions with the person's
 // own agent listed and Disconnect, which ends it. Only an admin sees everyone's sessions (#52); every member the rail's Guardrails (#394).
 async function sessions(page: Page, who: string) {
   await page.goto("/#/connect");
@@ -155,8 +160,8 @@ async function sessions(page: Page, who: string) {
   await expect(page.getByRole("navigation", { name: "Canyon" }).getByRole("link", { name: "Guardrails" })).toHaveCount(1);
   if (who !== "admin") {
     await page.goto("/#/guardrails");
-    await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
-    await expect(page.getByRole("radio").first()).toBeDisabled();
+    await expect(page.getByText("Only an admin can change Guardrails.")).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(0); // each rule's value a pill, nothing to press (#418)
     await page.goto("/#/connect");
   }
 
@@ -164,7 +169,7 @@ async function sessions(page: Page, who: string) {
   await connect.getByRole("link", { name: "Settings › Sign-ins" }).click();
   await expect(page).toHaveURL(/#\/settings\/sign-ins$/);
 
-  const list = page.getByRole("region", { name: "Signed in now" });
+  const list = page.getByRole("region", { name: "Sign-ins" });
   const mine = list.getByRole("row").filter({ hasText: `${env("RELEASE_AGENT")} (MCP)` });
   await expect(mine).toHaveCount(1);
   await expect(list.getByRole("columnheader", { name: "Person" })).toHaveCount(who === "admin" ? 1 : 0);

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import type { EgressSetting, FrontDoorRead, Preferences, ProjectEgress } from "../api";
 import { AUTH, DATABASES, PATCHING, S, SAVE } from "../strings";
 // The yes of the question a change to how apps call out asks first (D16), whichever way it goes.
@@ -25,7 +26,7 @@ const NETWORK_POLICY = 'This cluster does not enforce NetworkPolicy, so an app\'
 const UNAVAILABLE = "Canyon could not finish checking this cluster. Try again in a minute; if it keeps failing, Canyon's log says why.";
 // D5's lines on whether a grant to a person applies through the front door, which the server answers (#2299).
 const OTHER_ISSUER = "People sign in at this front door through another issuer than Canyon's, so an app shared with a person won't let them in. Sharing with a group or with everyone still does.";
-const ALB_ONLY = "An app shared with a person lets them in only if the load balancer signs people in through Canyon's own sign-in. Sharing with a group or with everyone works either way.";
+const ALB_ONLY = "Sharing an app with one person works only when your load balancer signs people in through Canyon. Sharing with a group or with everyone works either way.";
 // D5's gateway-sign-in lines (design/EXPERIENCE.md; #2316): the front door's egress_note, and PUT canyon's 409 there.
 const DISCOVERY_NOTE = "Canyon couldn't read your sign-in provider's discovery document yet and keeps trying every minute; until it does, apps whose outbound mode is allowlist can't sign people in.";
 const GATEWAY_NOTE = "Apps routed through Canyon can't reach a sign-in served through this cluster's own gateway, so nobody can sign in to them. Use another sign-in provider here, or turn off Through Canyon in Settings › Outbound calls.";
@@ -117,13 +118,14 @@ describe("Settings' pages", () => {
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull(); // nothing typed yet, so nothing to save (D16)
   });
 
-  // You › Sign-ins is every member's: Signed in now, with Disconnect; Connect an agent is the rail's own page now (big
+  // You › Sign-ins is every member's: the sessions, with Disconnect; Connect an agent is the rail's own page now (big
   // move C), and People keeps the admin's forms alone.
-  it("Sign-ins holds Signed in now, and neither Connect an agent nor People does", async () => {
+  it("Sign-ins holds the sessions, and neither Connect an agent nor People does", async () => {
     window.location.hash = "#/settings/sign-ins";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByRole("region", { name: "Signed in now" })).toBeDefined();
+    expect(await screen.findByRole("region", { name: "Sign-ins" })).toBeDefined();
+    expect(screen.queryByText("Signed in now")).toBeNull(); // the page's own heading names it (#415)
     expect(screen.queryByRole("region", { name: "Connect an agent" })).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: "Sign-ins", current: "page" }).getAttribute("href")).toBe("#/settings/sign-ins");
     cleanup();
@@ -132,8 +134,36 @@ describe("Settings' pages", () => {
     render(<Settings />);
     await screen.findByRole("region", { name: "Who may sign in" });
     expect(screen.queryByRole("region", { name: "Connect an agent" })).toBeNull();
-    expect(screen.queryByRole("region", { name: "Signed in now" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Sign-ins" })).toBeNull();
   });
+
+  // Every page opens with its name as the column says it, at the same top, Beta beside it where the column has it
+  // (#415): General and GitHub account had none, and Sign-ins was headed "Signed in now". One heading of that name each.
+  const PAGES = [["sign-ins", "Sign-ins"], ["github-account", "GitHub account"], ["general", "General"], ["people", "People"],
+    ["database-sessions", "Database sessions"], ["notifications", "Notifications"], ["outbound", "Outbound calls"], ["patching", "Patching"],
+    ["hosting", "Hosting"], ["github", "GitHub"], ["licence", "Licence"], ["telemetry", "Telemetry"]] as const;
+  for (const [key, label] of PAGES) {
+    // An admin's GitHub and Notifications read routes this test's server doesn't answer: their own tests draw them.
+    const readers = key === "github" || key === "notifications" ? [["a member", prefs.preferences_member]] as const
+      : [["an admin", prefs.preferences_admin], ["a member", prefs.preferences_member]] as const;
+    for (const [who, record] of readers) {
+      it(`${key} opens with its name for ${who}`, async () => {
+        window.location.hash = `#/settings/${key}`;
+        server(golden.get, { status: 404 }, record);
+        render(<Settings />);
+        // Beta reads after the word, with what it means (EXPERIENCE.md D5)
+        const name = key === "outbound" || key === "patching" ? new RegExp(`^${label} ${S.beta}:`) : label;
+        const heading = await screen.findByRole("heading", { level: 2, name });
+        const column = screen.getByRole("navigation", { name: "Settings" }).nextElementSibling!;
+        expect(column.querySelector("h2")).toBe(heading);
+        await new Promise((r) => setTimeout(r, 20)); // every read in
+        expect(screen.getAllByRole("heading", { level: 2, name })).toHaveLength(1);
+        // One step up the type scale from the page's section headings, so it reads as the page's title.
+        expect(heading.className).toContain("text-xl");
+        for (const section of [...column.querySelectorAll("h2, legend")].filter((one) => one !== heading)) expect(section.className).not.toContain("text-xl");
+      });
+    }
+  }
 
 
 
@@ -208,7 +238,7 @@ describe("Settings' pages", () => {
     window.location.hash = "#/settings/general";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText("An admin changes these settings.")).toBeDefined();
+    expect(await screen.findByText("Only an admin can change these settings.")).toBeDefined();
     expect(within(screen.getByRole("main")).queryByRole("button", { name: /^Save/ })).toBeNull();
   });
 });
@@ -240,11 +270,12 @@ describe("Settings › GitHub account", () => {
 // Every refusal a member meets in Settings names the org's admins by address, as the no-access page does (design/PERMISSIONS.md,
 // The model, Who to ask): admin_emails and bootstrap_admins together, sorted (wave 1).
 describe("Settings' refusals to a member", () => {
-  const ADMINS = "Admins: dana@meridian.example, founder@meridian.example.";
+  const ADMINS = "Canyon's admins: dana@meridian.example, founder@meridian.example.";
+  const ONLY = "Only an admin can change these settings.";
   for (const [hash, lines] of [
-    ["general", ["An admin changes these settings."]],
-    ["people", ["An admin changes these settings."]],
-    ["database-sessions", [DATABASES.admin]],
+    ["general", [ONLY]],
+    ["people", [ONLY]],
+    ["database-sessions", ["Only an admin can turn database sessions on or off."]],
     ["patching", [S.patchingAdmin]],
     ["github", [S.githubAdmin]],
     ["outbound", [S.outboundAdmin]],
@@ -264,15 +295,17 @@ describe("Settings' refusals to a member", () => {
   }
 
   // Hosting has an admin's line in each of its sections: the admins are named once, above them.
-  it("hosting: names the admins once, above its sections' lines", async () => {
+  // The line at the top says it once, with the admins; its sections say nothing more of it.
+  it("hosting: names the admins once, at the top, and its sections don't repeat it", async () => {
     window.location.hash = "#/settings/hosting";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    for (const line of [S.runAdmin, S.frontDoorAdmin]) expect((await screen.findByText(line)).textContent).toBe(line);
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined();
     expect(screen.queryByRole("heading", { name: DATABASES.title })).toBeNull(); // its own page now, under Organization
-    const named = screen.getAllByText(ADMINS);
+    const named = screen.getAllByText((_, el) => el?.tagName === "P" && el.textContent === `${ONLY} ${ADMINS}`);
     expect(named).toHaveLength(1);
-    expect(named[0]!.compareDocumentPosition(screen.getByText(S.runAdmin)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20)); // every read in
+    for (const line of ["Only an admin can change where apps run.", "Only an admin can change how people reach apps."]) expect(screen.queryByText(line)).toBeNull();
   });
 });
 
@@ -472,7 +505,7 @@ describe("Settings › Hosting", () => {
   it("a member reads the front door and changes nothing", async () => {
     const sent = server(golden.get, { status: 403, body: { error: "admin_required", message: "only an admin can do this: ask dana@meridian.example" } }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect(screen.getByText(S.proxy)).toBeDefined();
     expect(screen.getByText("Client ID: canyon-apps")).toBeDefined();
     expect(screen.getByText("App addresses: https://<app>.preview.canyon.meridian.example")).toBeDefined(); // labelled, as each line above it is
@@ -507,7 +540,7 @@ describe("Settings › Hosting", () => {
     type("Client ID", "canyon-apps");
     type("Client secret", "redacted");
     fireEvent.click(save());
-    const note = await screen.findByText(OTHER_ISSUER);
+    const note = (await screen.findByText(OTHER_ISSUER)).closest('[role="note"]')!;
     expect(note.getAttribute("role")).toBe("note");
     expect(note.className).toContain("text-amber");
     expect(screen.getByRole("status").textContent).toBe(`${SAVE.saved} ${S.frontDoorSavedThen}`);
@@ -534,7 +567,7 @@ describe("Settings › Hosting", () => {
     type("Client ID", "canyon-apps");
     type("Client secret", "redacted");
     fireEvent.click(save());
-    const note = await screen.findByText(GATEWAY_NOTE);
+    const note = (await screen.findByText(GATEWAY_NOTE)).closest('[role="note"]')!;
     expect(note.getAttribute("role")).toBe("note");
     expect(note.className).toContain("text-amber");
     expect(screen.getByRole("status").textContent).toBe(`${SAVE.saved} ${S.frontDoorSavedThen}`);
@@ -551,13 +584,13 @@ describe("Settings › Hosting", () => {
     type("Client ID", "canyon-apps");
     type("Client secret", "redacted");
     fireEvent.click(save());
-    const note = await screen.findByText(DISCOVERY_NOTE);
+    const note = (await screen.findByText(DISCOVERY_NOTE)).closest('[role="note"]')!;
     expect(note.getAttribute("role")).toBe("note");
     expect(note.className).toContain("text-amber");
     cleanup();
     server({ ...golden.get, warning: "", discovery_note: DISCOVERY_NOTE }, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect((await screen.findByRole("note")).textContent).toBe(DISCOVERY_NOTE);
   });
 
@@ -569,7 +602,7 @@ describe("Settings › Hosting", () => {
     const alb = { ...golden.get, warning: "", grants_note: ALB_ONLY, front_door: { choice: 1, gateway: "alb", alb_arn: ARN, domain: "canyon.meridian.example", form: "app.env.domain", set_by: golden.get.front_door!.set_by, set_at: golden.get.front_door!.set_at, probed: true, enforcing: true } } as FrontDoorRead;
     server(alb, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect((await screen.findByRole("note")).textContent).toBe(ALB_ONLY);
     expect(screen.getByText("Sign-in proxy: AWS load balancer sign-in")).toBeDefined();
     expect(screen.queryByText(/arn:aws|123456789012|AWSELBAuthSessionCookie|Load balancer ARN|Session cookie/)).toBeNull();
@@ -593,7 +626,7 @@ describe("Settings › Hosting", () => {
     const note = "Not checked on this cluster: your platform can run apps behind this front door, but Canyon won't until a save passes the check. " + NETWORK_POLICY;
     server({ ...golden.get, warning: "", probe_note: note }, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect((await screen.findByRole("note")).textContent).toBe(note);
   });
 
@@ -697,13 +730,16 @@ describe("Settings › Outbound calls", () => {
     expect(await within(await open()).findByText("Apps deployed while this was Through Canyon still go through it until their next deploy.")).toBeDefined();
   });
 
-  // design/EXPERIENCE.md D5 (#2384): outbound is beta in v0.2.0, its tab and its choice marked.
-  it("marks Outbound calls Beta, on its tab and beside how apps call out, with what beta means", async () => {
+  // design/EXPERIENCE.md D5 (#2384): outbound is beta, marked once, on its page's item in Settings' pages (the visual
+  // review), never again on the page's choices.
+  it("marks Outbound calls Beta once, on its item, with what beta means", async () => {
     host([{ body: admin }]);
     const page = within(await open());
-    // the sentence is the tab's and the choice's description, so neither name grows by it
+    // the sentence is the item's description, so its name doesn't grow by it
     expect(within(screen.getByRole("navigation", { name: "Settings" })).getByRole("link", { name: `Outbound calls ${S.beta}`, description: S.betaWhy })).toBeDefined();
-    expect(await page.findByRole("group", { name: `${S.via} ${S.beta}`, description: S.betaWhy })).toBeDefined();
+    expect(await page.findByRole("group", { name: S.via })).toBeDefined();
+    expect(await page.findByRole("group", { name: S.mode })).toBeDefined();
+    expect(page.queryByText(S.beta)).toBeNull();
   });
 
   // Recreate asks first, naming the app and only the environments Canyon runs of it, which the recreation starts
@@ -943,7 +979,7 @@ describe("Settings › Outbound calls", () => {
   it("says above the choice that routed apps can't reach a sign-in behind the cluster's gateway, on a host already through Canyon", async () => {
     const { sent } = host([{ body: { ...admin, via: "canyon", canyon_refused: GATEWAY_REFUSED, networks_to_recreate: null } }]);
     const page = within(await open());
-    const said = await page.findByText(GATEWAY_REFUSED);
+    const said = (await page.findByText(GATEWAY_REFUSED)).closest('[role="note"]')!;
     expect(said.getAttribute("role")).toBe("note");
     expect(said.className).toContain("text-amber");
     const canyon = page.getByRole("radio", { name: "Through Canyon" }) as HTMLInputElement;
@@ -1022,6 +1058,13 @@ describe("Settings › Outbound calls' replicas", () => {
     expect(page.queryByText(S.replicasHeading)).toBeNull();
   });
 
+  // Advanced is the one Disclosure (#426): its button says whether it's open, and what it folds is hidden until then.
+  const fold = async (page: ReturnType<typeof within>) => {
+    const button = await page.findByRole("button", { name: new RegExp(`^${S.advanced}`) });
+    const open = () => button.getAttribute("aria-expanded") === "true";
+    return { button, root: button.closest("[data-disclosure]") as HTMLElement, open, set: (want: boolean) => { if (open() !== want) fireEvent.click(button); } };
+  };
+
   // The read lists only live proxies (#328): with apps' calls through Canyon and none live, every call out is refused,
   // so the page says so under the heading and Advanced opens, as it does for a proxy on old rules.
   it("says calls are refused while apps go through Canyon and no proxy is live", async () => {
@@ -1030,7 +1073,8 @@ describe("Settings › Outbound calls' replicas", () => {
     const warning = await page.findByText("No outbound proxy has asked Canyon for its rules in the last 30 seconds, so apps' calls out through Canyon are refused.");
     expect(page.getByText(S.replicasHeading)).toBeDefined();
     expect(page.getByText("Each outbound proxy asks Canyon for its rules every 5 seconds. One that hasn't asked in the last 30 seconds isn't listed: it has stopped, or it can't reach Canyon and refuses every call.")).toBeDefined();
-    expect((warning.closest("details") as HTMLDetailsElement).open).toBe(true);
+    expect(warning).toBeDefined();
+    expect((await fold(page)).open()).toBe(true);
   });
 
   // The limits, the gateway replicas and the certificates are Advanced (#118): folded away, and open on their own while a
@@ -1039,25 +1083,25 @@ describe("Settings › Outbound calls' replicas", () => {
     const now = Date.now();
     const at = (ago: number) => new Date(now - ago).toISOString();
     answering({ ...admin, replicas: [{ replica: "canyon-egress-a", have: "e:42", seen_at: at(0), current_at: at(2_000) }] });
-    const advanced = async () => (await within(await open()).findByText("Advanced")).closest("details") as HTMLDetailsElement;
+    const advanced = async () => fold(within(await open()));
     let folded = await advanced();
-    expect(folded.open).toBe(false);
-    expect(within(folded).getByText("Limits, outbound proxies and credential certificates")).toBeDefined();
-    expect(within(folded).getByRole("region", { name: S.capsHeading })).toBeDefined();
-    expect(within(folded).getByText(S.replicasHeading)).toBeDefined();
-    expect(within(folded).getByRole("region", { name: S.keysHeading })).toBeDefined();
+    expect(folded.open()).toBe(false);
+    expect(within(folded.root).getByText("Limits, outbound proxies and credential certificates")).toBeDefined();
+    expect(within(folded.root).getByRole("region", { name: S.capsHeading, hidden: true })).toBeDefined();
+    expect(within(folded.root).getByText(S.replicasHeading)).toBeDefined();
+    expect(within(folded.root).getByRole("region", { name: S.keysHeading, hidden: true })).toBeDefined();
     // Judged once, as the read lands: ninety seconds on, a healthy replica hasn't grown old on this page.
     const real = Date.now;
     try {
       Date.now = () => real() + 90_000;
-      fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "31" } });
-      expect(folded.open).toBe(false);
-      expect(within(folded).getByText(S.replicaCurrent)).toBeDefined();
+      fireEvent.change(within(folded.root).getByRole("spinbutton", { name: S.capNewNames, hidden: true }), { target: { value: "31" } });
+      expect(folded.open()).toBe(false);
+      expect(within(folded.root).getByText(S.replicaCurrent)).toBeDefined();
     } finally { Date.now = real; }
     cleanup();
     answering({ ...admin, replicas: [{ replica: "canyon-egress-b", have: "e:39", seen_at: at(0), current_at: at(47 * 60_000) }] });
     folded = await advanced();
-    expect(folded.open).toBe(true);
+    expect(folded.open()).toBe(true);
   });
 
   // D16: one section's save never takes another's typing. A limit typed and not saved stays typed when credentials are
@@ -1071,8 +1115,7 @@ describe("Settings › Outbound calls' replicas", () => {
     });
     vi.stubGlobal("fetch", fetch);
     const page = within(await open());
-    const folded = (await page.findByText("Advanced")).closest("details") as HTMLDetailsElement;
-    folded.open = true; fireEvent(folded, new Event("toggle"));
+    (await fold(page)).set(true);
     fireEvent.change(page.getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "31" } });
     fireEvent.click(page.getByRole("checkbox", { name: S.routesAdd }));
     const ask = within(page.getByRole("group", { name: admin.credential_routes ? S.routesAskOff : S.routesAskOn }));
@@ -1087,18 +1130,18 @@ describe("Settings › Outbound calls' replicas", () => {
   // the limit is the saved one again.
   it("says on a folded Advanced that a typed limit isn't saved", async () => {
     answering(admin);
-    const folded = (await within(await open()).findByText("Advanced")).closest("details") as HTMLDetailsElement;
-    const summary = folded.querySelector("summary")!;
-    const fold = (open: boolean) => { folded.open = open; fireEvent(folded, new Event("toggle")); };
+    const folded = await fold(within(await open()));
+    const summary = folded.button;
+    const limit = () => within(folded.root).getByRole("spinbutton", { name: S.capNewNames, hidden: true });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull();
-    fold(true);
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "31" } });
+    folded.set(true);
+    fireEvent.change(limit(), { target: { value: "31" } });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull(); // open, the Save beside the limits says it
-    fold(false);
+    folded.set(false);
     expect(within(summary).getByText(S.capsUnsaved)).toBeDefined();
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "0" } }); // out of range: Save won't send it
+    fireEvent.change(limit(), { target: { value: "0" } }); // out of range: Save won't send it
     expect(within(summary).getByText(S.capsUnsaved)).toBeDefined();
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: String(admin.caps!.new_names) } });
+    fireEvent.change(limit(), { target: { value: String(admin.caps!.new_names) } });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull();
   });
 
@@ -1113,12 +1156,12 @@ describe("Settings › Outbound calls' replicas", () => {
       return { ok: true, status: 200, json: async () => body } as unknown as Response;
     });
     vi.stubGlobal("fetch", fetch);
-    const folded = (await within(await open()).findByText("Advanced")).closest("details") as HTMLDetailsElement;
-    expect(folded.open).toBe(true);
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "60" } });
-    fireEvent.click(within(folded).getByRole("button", { name: "Save limits" }));
-    expect(await within(folded).findByText(SAVE.saved)).toBeDefined();
-    expect(folded.open).toBe(true);
+    const folded = await fold(within(await open()));
+    expect(folded.open()).toBe(true);
+    fireEvent.change(within(folded.root).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "60" } });
+    fireEvent.click(within(folded.root).getByRole("button", { name: "Save limits" }));
+    expect(await within(folded.root).findByText(SAVE.saved)).toBeDefined();
+    expect(folded.open()).toBe(true);
   });
 });
 
@@ -1377,13 +1420,6 @@ describe("Settings › Outbound calls' mode", () => {
     for (const name of ["Observe", "Allowlist"]) expect(page.getByRole("radio", { name }).closest("fieldset[disabled]")).not.toBeNull();
   });
 
-  // design/EXPERIENCE.md D5 (#2384): outbound is beta, its mode marked as its via is.
-  it("marks what apps may call Beta, with what beta means", async () => {
-    host([{ body: admin }]);
-    const page = await open();
-    expect(await page.findByRole("group", { name: `${S.mode} ${S.beta}`, description: S.betaWhy })).toBeDefined();
-  });
-
   // Fail closed: a mode this build does not know is no choice.
   it("shows no mode it does not know", async () => {
     host([{ body: { ...admin, mode: "open" } }]);
@@ -1443,10 +1479,10 @@ describe("Settings › Outbound calls' mode", () => {
     const page = await open();
     expect(page.getByText(S.outboundAdmin)).toBeDefined();
     expect(await page.findByText(S.viaCanyonNote)).toBeDefined();
-    expect(page.getByRole("group", { name: `${S.via} ${S.beta}` })).toBeDefined();
-    expect(within(page.getByRole("group", { name: `${S.mode} ${S.beta}` })).getByText(S.modeObserve)).toBeDefined();
+    expect(page.getByRole("group", { name: S.via })).toBeDefined();
+    expect(within(page.getByRole("group", { name: S.mode })).getByText(S.modeObserve)).toBeDefined();
     expect(page.getByText(S.modeObserveNote)).toBeDefined();
-    expect(within(page.getByRole("group", { name: `${S.routes} ${S.beta}` })).getByText(S.routesOn)).toBeDefined();
+    expect(within(page.getByRole("group", { name: S.routes })).getByText(S.routesOn)).toBeDefined();
     expect(page.getByText(S.routesOnNote)).toBeDefined();
     expect(page.queryAllByRole("radio")).toEqual([]);
     expect(page.queryAllByRole("checkbox")).toEqual([]);
@@ -1529,13 +1565,15 @@ describe("Settings › Patching", () => {
     const sent = patching(admin, { status: 200, body: { identities: [paused], run_image: { image: RUN, behind: 3, projects: ["claims-portal", "ledger", "quote-engine"] } } });
     render(<Settings />);
     const section = within(await screen.findByRole("region", { name: /Patching/ }));
-    expect(section.getByText("Beta")).toBeDefined();
+    expect(section.queryByText("Beta")).toBeNull(); // Patching's item in Settings' pages carries it (the visual review)
     expect((section.getByRole("radio", { name: "Canyon patches previews and asks before production" }) as HTMLInputElement).checked).toBe(true);
     expect(section.getByRole("radio", { name: "Canyon doesn't patch apps" })).toBeDefined();
     const behind = (await section.findByText(/3 apps wait for newer system libraries/)).closest("p")!;
     expect(behind.textContent).toBe("3 apps wait for newer system libraries: claims-portal, ledger, quote-engine");
     expect(within(behind).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["#/apps/claims-portal", "#/apps/ledger", "#/apps/quote-engine"]);
-    expect(section.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`)).toBeDefined();
+    const pausedNote = section.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`).closest('[role="note"]')!;
+    expect(pausedNote.className).toContain("bg-amber-dim"); // one Callout for an amber warning (the visual review)
+    expect(pausedNote.querySelector("svg")).not.toBeNull();
     expect(section.queryByText(/System libraries image/)).toBeNull(); // no hash in the summary
     expect(section.getByRole("group", { name: NEWEST })).toBeDefined();
     fireEvent.click(section.getByRole("button", { name: `Resume: ${NEWEST}` }));
@@ -1562,10 +1600,12 @@ describe("Settings › Patching", () => {
   // While patching is off, nothing plans: a card's counts are the last plan's from before, so it says so and offers no
   // Resume or Approve for every app, which the server refuses (#323).
   it("while patching is off, a card says its counts are from before, with no Resume or Approve for every app", async () => {
-    const sent = patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [paused], run_image: null } });
+    const sent = patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [paused], run_image: null, plan: { at: "2026-11-30T15:00:00Z", identity: null, why: "org_off", apps: [] } } });
     render(<Settings />);
     const card = within(await screen.findByRole("group", { name: NEWEST }));
-    expect(card.getByText(PATCHING.offCard)).toBeDefined();
+    expect(card.getByText("These counts are from before patching was turned off.")).toBeDefined();
+    expect(screen.getAllByText(/Patching is off/)).toHaveLength(1); // said once, above the cards (#426)
+    expect(screen.queryByText(/which system libraries/)).toBeNull(); // while it's off Canyon looks at nothing: the off line says why (#426)
     expect(card.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`)).toBeDefined(); // what happened stays
     expect(card.queryByRole("button", { name: /^Resume/ })).toBeNull();
     expect(card.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
@@ -1596,7 +1636,8 @@ describe("Settings › Patching", () => {
     patching({ ...admin, rebuilds: "off" }, { status: 200, body: { identities: [rebuild], run_image: { image: RUN, behind: 0, projects: [] } } });
     render(<Settings />);
     const card = within(await screen.findByRole("group", { name: "Newest build tools" }));
-    expect(card.getByText(`Image ${String(rebuild.id).slice(7, 19)}`)).toBeDefined();
+    expect(card.getByText("Newest build tools").getAttribute("title")).toBe(String(rebuild.id).slice(7, 19)); // the short digest on hover (#415)
+    expect(card.queryByText(/^Image /)).toBeNull();
     expect(card.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
     cleanup();
     patching({ ...admin, rebuilds: "ask" }, { status: 200, body: { identities: [{ ...rebuild, apps: { planned: 0, patched_preview: 0, asked: 0, patched: 0, reverted: 0, held: 0, denied: 0 } }], run_image: { image: RUN, behind: 0, projects: [] } } });
@@ -1649,9 +1690,9 @@ describe("Settings › Patching", () => {
     unmount();
     patching(admin, { status: 200, body: { identities: [{ ...identity, approved: { by: { kind: "person", subject: "sub-dana", display: "Dana Whitfield" }, at: "2026-10-20T09:00:00Z", reason: "USN-7001" } }], run_image: null } });
     render(<Settings />);
-    expect(await screen.findByText("Approved for every app by Dana Whitfield, 20 Oct: USN-7001")).toBeDefined();
+    expect(await screen.findByText(`Approved for every app by Dana Whitfield, ${stamp("2026-10-20T09:00:00Z")}: USN-7001`)).toBeDefined();
     expect(screen.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
-    expect(screen.getByText("Canyon can't tell which system libraries it uses now, or whether apps wait for newer ones.")).toBeDefined();
+    expect(screen.getByText("Canyon doesn't know yet which system libraries it builds apps on, or whether any app is waiting for newer ones.")).toBeDefined();
   });
 
   // The test cluster at 611ca7f2 (#2582): the system libraries image Canyon uses now with no app to patch, one patched, one whose canary is
@@ -1671,12 +1712,11 @@ describe("Settings › Patching", () => {
     const section = within(await screen.findByRole("region", { name: /Patching/ }));
     await section.findByText("No app waits for newer system libraries");
     expect(section.queryByText(/System libraries image/)).toBeNull(); // no hash in the summary
-    // a card by the 12 hex folded inside it: the one in use is the newest, the rest earlier
-    const card = (hex: string) => within(section.getAllByRole("group").find((group) => within(group).queryByText(`Image ${hex.repeat(6)}`) !== null)!);
+    // a card by the 12 hex in its name's title (#415): the one in use is the newest, the rest earlier, and no Image line
+    const card = (hex: string) => within(section.getAllByRole("group", { hidden: true }).find((group) => group.querySelector(`[title="${hex.repeat(6)}"]`) !== null)!);
     const now = within(section.getByRole("group", { name: NEWEST }));
-    const reference = now.getByText(`Image ${String(kube.id).slice(7, 19)}`).closest("details")!;
-    expect(reference.open).toBe(false);
-    expect(within(reference).getByText(named)).toBeDefined(); // the whole reference, on demand
+    expect(now.getByText(NEWEST).getAttribute("title")).toBe(String(kube.id).slice(7, 19));
+    expect(section.queryByText(/^Image /)).toBeNull();
     expect(now.getByText("No app to patch with these system libraries")).toBeDefined();
     expect(now.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
     expect(card("3c").getByText("Step 2 of 4: the next 5 apps · 4 planned · 1 patched in production")).toBeDefined();
@@ -1685,8 +1725,9 @@ describe("Settings › Patching", () => {
     expect(card("2b").getByText("2 patched in production · 1 turned down for production")).toBeDefined();
     expect(card("1a").getByText("1 held")).toBeDefined();
     expect(section.queryByText(/Step 1 of 4/)).toBeNull();
-    const earlier = section.getByText("2 earlier fixes, nothing left to do").closest("details")!;
-    expect(earlier.open).toBe(false);
+    const button = section.getByRole("button", { name: "2 earlier fixes, nothing left to do" }); // the one fold (#426)
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const earlier = button.closest("[data-disclosure]") as HTMLElement;
     expect([...earlier.querySelectorAll('[role="group"]')].map((group) => group.getAttribute("aria-label"))).toEqual([earlierOf("2026-10-18T10:00:00Z"), earlierOf("2026-10-18T10:00:00Z")]);
     expect(card("2b")).toBeDefined();
   });

@@ -268,7 +268,7 @@ func TestDepsKnownVulnBuiltAppOnTheStatusReceipt(t *testing.T) {
 	}
 	// the policies preview names the app its row would hold, at the packages it counts (contracts/routes.md, the policies row)
 	if code, _, _ := do(t, c, http.MethodPut, base+"/api/v1/policies/"+depsRule, `{"production":"blocking"}`); code != 200 ||
-		!strings.Contains(lastBody, `"would_block":[{"project":"claims-portal","findings":4}]`) {
+		!strings.Contains(lastBody, `"would_block":[{"project":"claims-portal","name":"claims-portal","findings":4}]`) {
 		t.Fatalf("the policies preview: %d %s", code, lastBody)
 	}
 }

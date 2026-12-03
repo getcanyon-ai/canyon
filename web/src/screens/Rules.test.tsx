@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import { GO_LIVE, type Blocked, type CustomRule, type DryRunApp, type Policy, type PolicyChange, type PolicyState, type Preferences } from "../api";
 import { APPROVAL, RULES, S } from "../strings";
 import { slugOf } from "./CustomRules";
@@ -39,9 +40,9 @@ const impact = golden.production_apply.response.would_block;
 const scheduled = golden.policies.policies.find((one) => one.scheduled !== undefined)!;
 // The sample preview's line: the apps it would hold, then how many more no review checked with the rule on (#155).
 const { would_block: held, unchecked } = golden.preview.response;
-const IMPACT = `${held.length} apps could not reach preview today: ${held.map((one) => one.project).join(", ")}. `
+const IMPACT = `${held.length} apps could not reach preview today: ${held.map((one) => one.name).join(", ")}. `
   + `Canyon can't tell yet whether this affects ${unchecked.length} more app${unchecked.length === 1 ? "" : "s"}: ${unchecked.length === 1 ? "its" : "their"} latest review ran while this rule was Off.`;
-const DEPS_IMPACT = `${impact.length} app could not promote today: ${impact.map((one) => one.project).join(", ")}`;
+const DEPS_IMPACT = `${impact.length} app could not promote today: ${impact.map((one) => one.name).join(", ")}`;
 
 // The server answers "<METHOD> <url>" from a table and 404s anything else; the reader lists every request as
 // "<METHOD> <url>", with its body when it has one. A preview of any rule the table doesn't name blocks no app.
@@ -108,7 +109,7 @@ describe("Guardrails › Rules", () => {
     expect(stages.map((one) => [...one.children].map((part) => part.textContent))).toEqual([["Upload", "agent or person"], ["Preview", "agents deploy"], ["Production", "people promote"]]);
     expect(screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual(["Before preview", "Before production", "Custom rules"]);
     expect(gate("Before preview").getByText(S.beforePreview)).toBeDefined();
-    expect(gate("Before production").getByText(S.beforeProduction)).toBeDefined();
+    expect(gate("Before production").getByText("Checked when someone promotes, in Canyon or through an agent. A rule set to Block stops the promotion.")).toBeDefined();
     const gates = { "Before preview": gate("Before preview"), "Before production": gate("Before production") };
     fireEvent.click(gates["Before preview"].getByRole("button", { name: new RegExp(`^${RULES.otherScanners}`) })); // the scanners' leftovers, folded
     for (const one of golden.policies.policies) {
@@ -121,7 +122,7 @@ describe("Guardrails › Rules", () => {
     // Every rule has one control a gate, the scanners' among them: Scanners is setup alone (#277).
     expect(gates["Before preview"].getByRole("radiogroup", { name: "Trivy's findings" })).toBeDefined();
     expect(row("Before preview", rule.name).getByText(POLICY_MEANING[rule.id]!)).toBeDefined();
-    const when = new Date(scheduled.scheduled!.effective_at).toLocaleDateString();
+    const when = stamp(scheduled.scheduled!.effective_at);
     expect(screen.getByText(`Becomes ${WORD[scheduled.scheduled!.state]} on ${when}`)).toBeDefined();
     // D16: no save bar, and no question before a control is used.
     expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
@@ -361,7 +362,7 @@ describe("Guardrails › Rules", () => {
     fireEvent.click(place(deps.name));
     choose("Before production", there(deps.name), golden.production_scheduled.request.production!);
     fireEvent.click(await (await asking("Before production", there(deps.name), deps.name)).findByRole("button", { name: RULES.later }));
-    const when = new Date(golden.production_scheduled.response.policy.scheduled_production!.effective_at).toLocaleDateString();
+    const when = stamp(golden.production_scheduled.response.policy.scheduled_production!.effective_at);
     await row("Before production", there(deps.name)).findByText(`Becomes ${WORD[golden.production_scheduled.request.production!]} on ${when}`);
     expect(applied(sent)).toEqual([`PUT ${DEPS}?apply=true ${JSON.stringify(golden.production_scheduled.request)}`]);
   });
@@ -451,12 +452,13 @@ describe("Guardrails › Rules", () => {
     const one = added.additions![0]!;
     server({ ...routes, [`GET ${POLICIES}`]: reading(added) });
     await drawn();
+    fireEvent.click(gate("Before production").getByRole("button", { name: `${RULES.addedByApps} (1)` })); // the fold they sit in (#426)
     const name = `${added.name}, ${one.project} only`;
     const addition = gate("Before production").getByRole("region", { name });
     expect(addition.className).toContain("border-dashed");
     expect(within(addition).getByText(`${one.project} only · added by ${one.set_by.display}`)).toBeDefined();
-    expect(shown("Before production", name)).toBe(one.production);
-    for (const radio of within(addition).getAllByRole("radio") as HTMLInputElement[]) expect(radio.disabled).toBe(true);
+    expect(within(addition).getByText(WORD[one.production!])).toBeDefined(); // its value, a pill with nothing to press (#418)
+    expect(within(addition).queryByRole("radio")).toBeNull();
     expect(gate("Before preview").queryByRole("region", { name })).toBeNull();
   });
 
@@ -471,8 +473,10 @@ describe("Guardrails › Rules", () => {
     const line = within(screen.getByRole("navigation", { name: "Gates" }));
     expect(line.getByRole("button", { name: `Before production (${goLive})` })).toBeDefined();
     expect(line.getByRole("button", { name: `Before preview (${golden.policies.policies.length - goLive})` })).toBeDefined();
-    const group = gate("Before production").getByText(`${RULES.addedByApps} (1)`).closest("details")!;
-    expect(group.open).toBe(false);
+    // The one fold (#426): a button that says it's closed, the additions hidden under it.
+    const button = gate("Before production").getByRole("button", { name: `${RULES.addedByApps} (1)` });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const group = button.closest("[data-disclosure]") as HTMLElement;
     expect(within(group).getByRole("region", { name: `${added.name}, ${one.project} only`, hidden: true })).toBeDefined();
     expect(gate("Before preview").queryByText(new RegExp(RULES.addedByApps))).toBeNull(); // no addition there, no group
   });
@@ -503,23 +507,69 @@ describe("Guardrails › Rules", () => {
     expect(locked.queryByRole("button")).toBeNull();
   });
 
-  // The buildpacks "Approved stacks only" accepts are set on its own row (#99), each by its builder's name or else its
-  // id, ticked when accepted, and saved as it is ticked, sorted by id (D16).
-  it("the Approved stacks only row sets the buildpacks it accepts, saved on the tick", async () => {
-    const seen = [{ id: "paketo-buildpacks/node-engine", name: "Paketo Buildpack for Node Engine" }, { id: "paketo-buildpacks/pip" }];
-    const start = { ...record, approved_buildpacks: ["paketo-buildpacks/node-engine"], buildpacks_seen: seen };
-    const after = { ...start, approved_buildpacks: ["paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] };
+  // The buildpacks "Approved stacks only" accepts are set on its own row (#99) by language (#402), as Canyon's buildpack
+  // table names it: a language is ticked when all its buildpacks are, mixed when some are, and a tick approves or removes
+  // them all, saved as it is ticked, sorted by id (D16). Each buildpack keeps its own checkbox in a closed Advanced fold,
+  // by its builder's name or else its id, and one the table names no language for is there alone.
+  const seen = [
+    { id: "paketo-buildpacks/node-engine", name: "Paketo Buildpack for Node Engine" }, { id: "paketo-buildpacks/nodejs", name: "Paketo Buildpack for Node.js" },
+    { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" },
+  ];
+  const stacks = { ...record, approved_buildpacks: ["paketo-buildpacks/node-engine"], buildpacks_seen: seen };
+  const blessedRow = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
+  const ticks = (boxes: HTMLElement[]) => (boxes as HTMLInputElement[]).map((box) => [box.closest("label")?.textContent, box.checked, box.indeterminate]);
+
+  it("the Approved stacks only row offers each language, mixed where some of its buildpacks are approved", async () => {
+    server(routes);
+    await drawn({ record: stacks });
+    const blessed = blessedRow();
+    expect(blessed.getByText(RULES.languages)).toBeDefined();
+    expect(ticks(blessed.getAllByRole("checkbox"))).toEqual([["Node.js", false, true], ["Python", false, false]]);
+    expect(blessed.getAllByText(RULES.someApproved)).toHaveLength(1);
+    expect(blessed.getByRole("button", { name: RULES.advanced }).getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(blessed.getByRole("button", { name: RULES.advanced }));
+    const fold = within(blessed.getByRole("region", { name: RULES.advanced }));
+    expect(ticks(fold.getAllByRole("checkbox"))).toEqual([
+      ["paketo-buildpacks/cpython", false, false], ["Paketo Buildpack for Node Engine", true, false], ["Paketo Buildpack for Node.js", false, false], ["paketo-buildpacks/pip", false, false],
+    ]);
+  });
+
+  it("ticking a language approves all its buildpacks, saved on the tick", async () => {
+    const after = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine"] };
     const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: after } });
     const adopt = vi.fn();
-    await drawn({ record: start, adopt });
-    const blessed = within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
-    expect(blessed.getByText("Buildpacks this rule accepts. Canyon lists the ones it has seen apps build with.")).toBeDefined();
-    const boxes = blessed.getAllByRole("checkbox") as HTMLInputElement[];
-    expect(boxes.map((box) => [box.closest("label")?.textContent, box.checked])).toEqual([["Paketo Buildpack for Node Engine", true], ["paketo-buildpacks/pip", false]]);
-    fireEvent.click(blessed.getByRole("checkbox", { name: "paketo-buildpacks/pip" }));
+    await drawn({ record: stacks, adopt });
+    const blessed = blessedRow();
+    fireEvent.click(blessed.getByRole("checkbox", { name: "Python" }));
     expect(await blessed.findByText("Saved.")).toBeDefined();
-    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: ["paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] })}`);
+    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine"] })}`);
     expect(adopt).toHaveBeenCalledWith(after);
+  });
+
+  it("unticking a language removes all its buildpacks; a mixed one's tick approves the rest", async () => {
+    const all = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/nodejs", "paketo-buildpacks/pip"] };
+    const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: all } });
+    await drawn({ record: { ...all, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] } });
+    fireEvent.click(blessedRow().getByRole("checkbox", { name: "Node.js" }));
+    await blessedRow().findByText("Saved.");
+    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: all.approved_buildpacks })}`);
+    cleanup();
+    const less = server({ ...routes, [`PUT ${PREFS}`]: { body: stacks } });
+    await drawn({ record: all });
+    fireEvent.click(blessedRow().getByRole("checkbox", { name: "Python" }));
+    await blessedRow().findByText("Saved.");
+    expect(less()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: ["paketo-buildpacks/node-engine", "paketo-buildpacks/nodejs", "paketo-buildpacks/pip"] })}`);
+  });
+
+  it("a buildpack ticked under Advanced is saved alone", async () => {
+    const after = { ...stacks, approved_buildpacks: ["paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] };
+    const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: after } });
+    await drawn({ record: stacks });
+    const blessed = blessedRow();
+    fireEvent.click(blessed.getByRole("button", { name: RULES.advanced }));
+    fireEvent.click(within(blessed.getByRole("region", { name: RULES.advanced })).getByRole("checkbox", { name: "paketo-buildpacks/pip" }));
+    expect(await blessed.findByText("Saved.")).toBeDefined();
+    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: after.approved_buildpacks })}`);
   });
 
   it("the design-system row says it checks nothing until a default is picked, and links the picker", async () => {
@@ -586,9 +636,9 @@ describe("Custom rules", () => {
     await within(await screen.findByRole("region", { name: "Custom rules" })).findByRole("region", { name: email.name });
     expect(shown("Before preview", email.name)).toBe("off");
     expect(card(email.name).queryByRole("radiogroup")).toBeNull(); // one control a gate: the row's
-    expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed 30 Sept`)).toBeDefined();
+    expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed ${stamp(email.set_at)}`)).toBeDefined();
     expect(card(email.name).getByText(email.instructions, { normalizer: (text) => text })).toBeDefined();
-    expect(screen.getByText(/start at Warn to see what it finds/)).toBeDefined();
+    expect(screen.getByText(/set one to Warn first to see what it finds/)).toBeDefined();
   });
 
   it("writes a new rule in the editor and lists it, Off", async () => {
@@ -722,13 +772,24 @@ describe("Approvers of a push must link GitHub", () => {
 // server's PUT is an admin's — the switches shown and locked, and the custom rules without their admin's controls.
 describe("a member's Rules", () => {
   it("draws every rule read-only and asks the server nothing but its reads", async () => {
-    const sent = server({ ...routes, [`GET ${CUSTOM}`]: { body: (golden as unknown as { custom_rules: unknown }).custom_rules } });
+    const sent = server({ ...routes, [`GET ${CUSTOM}`]: { body: (golden as unknown as { custom_rules: unknown }).custom_rules }, "undefined /auth/config": { body: { org: "Meridian", auth: "oidc" } } });
     await drawn({ record: { ...prefs.preferences_member, design_system: null } });
-    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
-    expect(radios.length).toBeGreaterThan(10);
-    expect(radios.every((one) => one.disabled)).toBe(true);
-    expect(screen.queryAllByRole("checkbox", { name: /^Also before production/ })).toHaveLength(0);
-    expect((screen.getByRole("checkbox", { name: "A person approves each promotion to production, here in Canyon" }) as HTMLInputElement).disabled).toBe(true);
+    // Each rule's value as a pill in its Dial's words, and no control anywhere: no radio, no checkbox (#418).
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.queryAllByRole("radiogroup")).toHaveLength(0);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    for (const rule of golden.policies.policies.filter((one) => one.risk === undefined && !one.id.startsWith("sarif.") && !(GO_LIVE as readonly string[]).includes(one.id))) {
+      expect(row("Before preview", rule.name).getByText(WORD[rule.state])).toBeDefined();
+    }
+    const approval = within(gate("Before production").getByRole("region", { name: "A person approves each promotion to production, here in Canyon" }));
+    expect(approval.getByText("Off")).toBeDefined();
+    expect(await within(gate("Before preview").getByRole("region", { name: S.pushApproversTitle })).findByText(/^(On|Off)$/)).toBeDefined();
+    const blessed = within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
+    expect(blessed.getByText("Approved: Node.js.")).toBeDefined();
+    expect(blessed.queryByRole("button", { name: RULES.advanced })).toBeNull();
+    // A scheduled change says when, and keeping the state now is the admin's (#422).
+    expect(screen.getByText(/^Becomes .* on /)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /^Keep / })).toBeNull();
     expect(screen.getByText(RULES.designMember)).toBeDefined();
     expect(screen.queryByRole("link", { name: "pick a default design system" })).toBeNull();
     expect(await screen.findByRole("region", { name: "No lodash" })).toBeDefined();
@@ -739,17 +800,48 @@ describe("a member's Rules", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(sent().filter((one) => /^(PUT|POST|DELETE) /.test(one))).toEqual([]); // reads alone, no preview: a preview is the admin's PUT
   });
+
+  // Approved stacks to a member (#418): each language whole, one only partly approved said so, a buildpack the table names
+  // no language for by its name, or none.
+  it("reads the approved stacks as words", async () => {
+    server(routes);
+    const seen = [{ id: "paketo-buildpacks/node-engine" }, { id: "paketo-buildpacks/nodejs" }, { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" }];
+    const member = { ...prefs.preferences_member, design_system: null, buildpacks_seen: seen };
+    await drawn({ record: { ...member, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] } });
+    const blessed = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
+    expect(blessed().getByText("Approved: Node.js (some buildpacks), Python, paketo-buildpacks/pip.")).toBeDefined();
+    cleanup();
+    server(routes);
+    await drawn({ record: { ...member, approved_buildpacks: [] } });
+    expect(blessed().getByText("No stack approved yet.")).toBeDefined();
+  });
 });
 
 // One row per risk (wave 2; contracts/routes.md, the policies row): a risk two rules share is one row, its title the
 // risk's, each rule under it with its own Dial and where its findings come from, and the line saying the stricter setting
 // wins; a rule that reads tools says which; the leftovers of tools whose results are mixed fold apart, closed.
+// Every control on Rules sits in one column of one width, so they line up down the page (#418, #422): each rule's Dial,
+// an addition's, and the push approvers' On and Off.
+describe("the control column", () => {
+  it("holds every control, the push approvers' too", async () => {
+    server({ ...routes, [`GET ${PREFS}`]: { body: { push_approvers_linked: false } }, "undefined /auth/config": { body: { org: "Meridian", auth: "oidc" } } });
+    await drawn();
+    await within(gate("Before preview").getByRole("region", { name: S.pushApproversTitle })).findByRole("radiogroup");
+    const groups = screen.getAllByRole("radiogroup");
+    expect(groups.length).toBeGreaterThan(10);
+    for (const group of groups) expect(group.parentElement!.className, group.getAttribute("aria-label") ?? "").toContain("w-[184px]");
+    // the locked rule's line too (#426)
+    expect(within(gate("Before preview").getByRole("region", { name: "Files Canyon can't read" })).getByText("Always blocks until a person approves").closest("[class*='w-[184px]']")).not.toBeNull();
+  });
+});
+
 describe("Rules by risk", () => {
   it("draws a shared risk once, each rule under it with its own Dial and its sources", async () => {
     server(routes);
     await drawn();
     const secrets = within(gate("Before preview").getByRole("region", { name: RULES.risks.secrets }));
-    expect(secrets.getByText(RULES.stricter)).toBeDefined();
+    expect(secrets.getByText("Two rules cover this. The stricter one applies.")).toBeDefined();
+    expect(gate("Before preview").getByRole("region", { name: "Infrastructure config" })).toBeDefined();
     for (const [label, from] of [["No secrets in the code", "Gitleaks"], ["Gitleaks' findings", "Gitleaks"]]) {
       const one = within(secrets.getByRole("region", { name: label }));
       expect(one.getByRole("radiogroup", { name: label })).toBeDefined();

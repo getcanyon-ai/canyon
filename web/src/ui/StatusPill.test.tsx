@@ -12,13 +12,13 @@ describe("the app's status chip", () => {
   it.each([
     [of("held", "prod"), [], undefined, "Production held"],
     [of("down", "prod"), [down("prod", "stopped")], undefined, "Down in production"],
-    [of("down", "prod"), [down("prod", "restarting")], undefined, "Restarting in production"],
+    [of("down", "prod"), [down("prod", "restarting")], undefined, "Keeps restarting in production"],
     [of("refused", "prod"), [], undefined, "Calls refused in production"],
     [of("blocked"), [], undefined, "Blocked"],
     [of("waiting"), [], undefined, "Waiting for approval"],
     [of("didnt_deploy"), [], undefined, "Didn't deploy"],
     [of("preview_trouble", "preview"), [down("preview", "stopped")], undefined, "Down in preview"],
-    [of("preview_trouble", "preview"), [down("preview", "restarting")], undefined, "Restarting in preview"],
+    [of("preview_trouble", "preview"), [down("preview", "restarting")], undefined, "Keeps restarting in preview"],
     [of("preview_trouble", "preview"), [], undefined, "Calls refused in preview"],
     [of("unchecked_env"), [], undefined, "Couldn't check"],
     [of("live"), [], undefined, "Live"],
@@ -47,5 +47,12 @@ describe("the app's status chip", () => {
     expect(container.firstElementChild!.className).not.toContain("text-ok");
     rerender(<StatusPill status={of("in_preview")} label="Ready to promote" />);
     expect(container.firstElementChild!.textContent).toBe("Ready to promote");
+  });
+
+  // A status is never the accent, which is what you can act on (the visual review): on its way is the info tone.
+  it.each(["working", "approved", "in_preview", "platform_pending"])("draws %s in the info tone, never the accent", (state) => {
+    const { container } = render(<StatusPill status={of(state)} />);
+    expect(container.firstElementChild!.className).toContain("text-info");
+    expect(container.firstElementChild!.className).not.toContain("accent");
   });
 });

@@ -4,6 +4,7 @@ import { POLICY_STATE as WORD, RULES } from "../strings";
 import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
 import { Saved } from "../ui/Saved";
+import { stamp } from "../ui/Age";
 
 // The grace a tightening's question offers (design/specs/screens.md §A4b).
 const GRACE = 14;
@@ -169,10 +170,10 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
       : <span className="text-md text-text-dim" title={names}>{`${unknown(unchecked, false)} No other app is affected today.`}</span>;
   }
   const cut = !all && blocked.length > NAMED;
-  const shown = (cut ? blocked.slice(0, NAMED) : blocked).map((app) => app.project).join(", ");
+  const shown = (cut ? blocked.slice(0, NAMED) : blocked).map((app) => app.name).join(", ");
   const held = `${plural(blocked.length, "app")} ${RULES.held[where]} ${shown}${cut ? RULES.andMore.replace("<n>", () => String(blocked.length - NAMED)) : ""}`;
   return (
-    <span className="text-md font-medium text-critical" title={[...blocked.map((app) => `${app.project}: ${plural(app.findings, "finding")}`), ...(names === undefined ? [] : [names])].join("\n")}>
+    <span className="text-md font-medium text-critical" title={[...blocked.map((app) => `${app.name}: ${plural(app.findings, "finding")}`), ...(names === undefined ? [] : [names])].join("\n")}>
       {held}
       {cut && <> <button type="button" className="font-regular text-link hover:underline" onClick={() => setAll(true)}>{RULES.showAll.replace("<n>", () => String(blocked.length))}</button></>}
       {unchecked.length > 0 && `. ${unknown(unchecked, true)}`}
@@ -209,14 +210,14 @@ export function RuleQuestion({ flow, rule, here }: { flow: Flow; rule: Policy; h
 
 // A change scheduled ahead in a gate says what it becomes and when. An admin can keep the state in
 // force instead: saving it now supersedes the scheduled edit (contracts/routes.md, the policies row).
-export function Scheduled({ rule, flow, gate = "state" }: { rule: Policy; flow: Flow; gate?: Gate }) {
+export function Scheduled({ rule, flow, gate = "state", admin = true }: { rule: Policy; flow: Flow; gate?: Gate; admin?: boolean }) {
   const scheduled = waiting(rule, gate);
   if (scheduled === undefined) return null;
   const kept = now(rule, gate);
   return (
     <p className="mt-1 flex flex-wrap items-center gap-2 text-md text-text-dim">
-      {`Becomes ${WORD[scheduled.state]} on ${new Date(scheduled.effective_at).toLocaleDateString()}`}
-      <button type="button" className="text-link" aria-label={`Keep ${WORD[kept]}: ${rule.name}`} onClick={() => void flow.ask(rule, { [gate]: kept })}>{`Keep ${WORD[kept]}`}</button>
+      {`Becomes ${WORD[scheduled.state]} on ${stamp(scheduled.effective_at)}`}
+      {admin && <button type="button" className="text-link" aria-label={`Keep ${WORD[kept]}: ${rule.name}`} onClick={() => void flow.ask(rule, { [gate]: kept })}>{`Keep ${WORD[kept]}`}</button>}
     </p>
   );
 }

@@ -68,7 +68,7 @@ export function needShort(need: Need): string {
   const short: Record<string, string> = {
     held: S.needRowHeld, down: need.state === "restarting" ? S.needRowRestarting : S.needRowDown, refused: S.needRowRefused, refused_code: S.needRowRefused,
     secret: S.needRowSecret, approval: S.needRowApproval, blocked: S.needRowBlocked, unchecked: (need.count ?? 1) > 1 ? S.needRowUncheckedMany : S.needRowUnchecked, patch: S.needRowPatch,
-    access: S.needRowAccess, unowned: S.needRowUnowned, never_reviewed: S.needRowNeverReviewed,
+    access: S.needRowAccess, unowned: S.needRowUnowned,
     recreate: need.network === "unknown" ? S.needRowRecreateUnknown : need.network === "internal" ? S.needRowRecreateInternal : S.needRowRecreate,
     blocked_prod: S.needRowBlockedProd, will_refuse: S.needRowWillRefuse,
   };
@@ -117,8 +117,6 @@ export function needWords(app: App, need: Need): { title: string; text: string[]
         : { title: t(S.needAccess), text: [fill(need.level === "none" ? S.needAccessWhy : S.needAccessAsked, { age: ago(need.since) })] };
     case "unowned":
       return { title: t(S.needUnowned), text: [] };
-    case "never_reviewed":
-      return { title: t(S.needNeverReviewed), text: [S.needNeverReviewedFix] };
     case "blocked_prod": {
       const count = need.count ?? null;
       const title = count === null ? S.needBlockedProdUnread : count === 1 ? S.needBlockedProdOne : S.needBlockedProdMany;

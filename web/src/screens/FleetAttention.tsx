@@ -63,7 +63,7 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
   return (
     <section aria-label={title} className="rounded-[10px] border border-border bg-surface">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-border px-4 py-2.5">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="text-lg font-semibold">{total > 0 ? FAST.needsTitle.replace("<n>", count(total)) : title}</h2>{/* the rail's count (#405) */}
         {total > 0 && <span className="text-md text-text-dim">Most urgent first</span>}
       </div>
       {unchecked > 0 && (
@@ -98,7 +98,8 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
               </li>
             );
           })}
-          {more > 0 && (
+          {read === null && <li role="status" className="px-4 py-3 text-base text-text-dim">{FAST.needsReading}</li>}{/* its read out: never a count of more with no lines above it (#405) */}
+          {read !== null && more > 0 && (
             <li className="px-4 py-2.5">
               {failed !== null && <p role="alert" className="mb-1 text-md text-critical">{S.needsUnread.replace("<error>", failed)}</p>}
               {!all && items.length > SHOWN ? (

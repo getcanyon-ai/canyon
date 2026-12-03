@@ -38,7 +38,7 @@ for a in "$dir"/canyon_*.tar.gz "$dir"/canyon_*.zip "$dir"/canyon-deploy.tar.gz 
   canyon-deploy.tar.gz has no canyon/deploy/gitops/$f"
     done
     case $(tar -xzOf "$a" canyon/deploy/gitops/LICENSE 2>/dev/null || true) in
-      'Copyright (c) 2026 PlatCo GmbH'*'Permission to use, copy, modify, and/or distribute this software for any'*) ;;
+      'Copyright (c) 2026 PlatEng Holding Berlin GmbH'*'Permission to use, copy, modify, and/or distribute this software for any'*) ;;
       *) missing="$missing
   canyon-deploy.tar.gz's deploy/gitops/LICENSE is not the 0BSD text" ;;
     esac ;;

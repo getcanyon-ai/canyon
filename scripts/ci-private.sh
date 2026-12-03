@@ -8,6 +8,10 @@
 # job, so a run already going stops using GitHub's runners. Every other job but gitleaks and cla skips from the next
 # push on, by the labels the push carries: a re-run keeps the ones its push had. It prints the private run's address.
 #
+# scripts/ci-private.sh --suites <a,b> <pr>: only those suites, say the ones a red run of an earlier head failed, on
+# this head first (scripts/ci-private-status.sh's red line lists them). Its green is never the head's:
+# ci-private-status.sh reads only a run of the selector's suites, so the full run follows before a merge.
+#
 # scripts/ci-private.sh --off <pr>: the fallback, when the private runners are down: the label comes off, and the same
 # runs here run again, every suite on GitHub's runners as before.
 #
@@ -17,13 +21,17 @@
 # gh signs in to this repository as GH_CONFIG_DIR says (its default when unset), and to the private repository as
 # CANYON_PRIVATE_GH_CONFIG_DIR says (the same when unset): two accounts may hold the two. It needs gh and jq.
 set -eu
-off=false
-if [ "${1:-}" = --off ]; then off=true; shift; fi
-pr=${1:?usage: scripts/ci-private.sh [--off] <pr>}
+off=false suites=""
+case ${1:-} in
+  --off) off=true; shift ;;
+  --suites) suites=${2:?usage: scripts/ci-private.sh --suites <a,b> <pr>}; shift 2 ;;
+esac
+pr=${1:?usage: scripts/ci-private.sh [--off | --suites <a,b>] <pr>}
 public=${CANYON_PUBLIC_REPO:-getcanyon-ai/canyon}
 label=ci:private
 fail() { echo "ci-private: $*" >&2; exit 1; }
 case $pr in '' | *[!0-9]*) fail "a pull request number, not '$pr'" ;; esac
+case $suites in *[!abcdefghijklmnopqrstuvwxyz0123456789,-]* | ,* | *, | *,,*) fail "suites are names, comma-separated, not '$suites'" ;; esac
 priv() {
   if [ -n "${CANYON_PRIVATE_GH_CONFIG_DIR:-}" ]; then GH_CONFIG_DIR=$CANYON_PRIVATE_GH_CONFIG_DIR gh "$@"; else gh "$@"; fi
 }
@@ -66,8 +74,9 @@ case " $CANYON_PRIVATE_AUTHORS " in
 esac
 
 # GitHub answers a dispatch with the run it made (its REST API from 2026-03-10); an older answer is empty
-answer=$(priv api -X POST -H 'X-GitHub-Api-Version: 2026-03-10' "repos/$CANYON_PRIVATE_REPO/actions/workflows/private-ci.yml/dispatches" \
-  -f ref=main -f "inputs[pr]=$pr" -f "inputs[sha]=$sha")
+set -- -f ref=main -f "inputs[pr]=$pr" -f "inputs[sha]=$sha"
+[ -z "$suites" ] || set -- "$@" -f "inputs[suites]=$suites"
+answer=$(priv api -X POST -H 'X-GitHub-Api-Version: 2026-03-10' "repos/$CANYON_PRIVATE_REPO/actions/workflows/private-ci.yml/dispatches" "$@")
 run=$(printf '%s' "$answer" | jq -r '.html_url? // empty' 2>/dev/null || true)
 
 # the label's first use makes it; any error of GitHub's stops the script (a description takes at most 100 characters)
@@ -76,4 +85,8 @@ if ! gh label list -R "$public" --search "$label" --json name --jq '.[].name' | 
 fi
 gh pr edit "$pr" -R "$public" --add-label "$label" >/dev/null
 rerun
+if [ -n "$suites" ]; then
+  echo "private run of #$pr at $sha, $suites alone, never a merge's green: ${run:-started}"
+  exit 0
+fi
 echo "private run of #$pr at $sha: ${run:-started; scripts/ci-private-status.sh $pr finds it}"

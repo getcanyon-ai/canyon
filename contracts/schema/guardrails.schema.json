@@ -112,8 +112,8 @@
         "would_block": {
           "type": "array",
           "items": {
-            "type": "object", "additionalProperties": false, "required": ["project", "findings"],
-            "properties": { "project": { "type": "string", "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$", "maxLength": 55 }, "findings": { "type": "integer", "minimum": 1 } }
+            "type": "object", "additionalProperties": false, "required": ["project", "name", "findings"],
+            "properties": { "project": { "type": "string", "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$", "maxLength": 55 }, "name": { "type": "string", "minLength": 1 }, "findings": { "type": "integer", "minimum": 1 } }
           }
         }
       }

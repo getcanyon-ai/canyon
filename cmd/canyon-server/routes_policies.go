@@ -319,7 +319,33 @@ func (a *app) getPolicies(w http.ResponseWriter, r *http.Request) {
 // verdict that would block at the target state.
 type blocked struct {
 	Project  string `json:"project"`
+	Name     string `json:"name"` // the project's name, for the screen to say (#418)
 	Findings int    `json:"findings"`
+}
+
+// withNames fills each blocked project's name, its id where the row has none.
+func withNames(ctx context.Context, q querier, out []blocked) ([]blocked, error) {
+	ids := make([]string, len(out))
+	for i, b := range out {
+		ids[i] = b.Project
+	}
+	rows, err := q.Query(ctx, `SELECT id, coalesce(nullif(name, ''), id) FROM projects WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return nil, err
+	}
+	type project struct{ ID, Name string }
+	names, err := pgx.CollectRows(rows, pgx.RowToStructByPos[project])
+	if err != nil {
+		return nil, err
+	}
+	by := make(map[string]string, len(names))
+	for _, p := range names {
+		by[p.ID] = p.Name
+	}
+	for i := range out {
+		out[i].Name = cmp.Or(by[out[i].Project], out[i].Project)
+	}
+	return out, nil
 }
 
 // policyPut is a PUT's checked body: "" for a gate it does not set, nil for a run or settings it
@@ -603,6 +629,14 @@ var blockingSeverities = []string{string(finding.Critical), string(finding.High)
 // platform.known-vuln is in no verdict: imageWouldBlock counts it. Nor is prod.egress-allowed: egressWouldBlock
 // names what its row would hold.
 func (a *app) wouldBlock(ctx context.Context, q querier, rule string, put policyPut) ([]blocked, error) {
+	out, err := a.wouldBlockIDs(ctx, q, rule, put)
+	if err != nil {
+		return nil, err
+	}
+	return withNames(ctx, q, out)
+}
+
+func (a *app) wouldBlockIDs(ctx context.Context, q querier, rule string, put policyPut) ([]blocked, error) {
 	if rule == platformRule {
 		return imageWouldBlock(ctx, q, put.state == gatepolicy.Blocking || put.production == gatepolicy.Blocking)
 	}

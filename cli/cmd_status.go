@@ -78,13 +78,13 @@ func statusWords(s *appStatus, needs []statusNeed, stage string) string {
 	switch s.State {
 	case "down":
 		if restarting("prod") {
-			return "Restarting in production"
+			return "Keeps restarting in production"
 		}
 		return "Down in production"
 	case "preview_trouble":
 		for _, n := range needs {
 			if n.Kind == "down" && n.Env == "preview" {
-				return map[bool]string{true: "Restarting in preview", false: "Down in preview"}[restarting("preview")]
+				return map[bool]string{true: "Keeps restarting in preview", false: "Down in preview"}[restarting("preview")]
 			}
 		}
 		return "Calls refused in preview"

@@ -122,7 +122,8 @@ test("A3 the front door, outbound and playbooks refuse a member", async ({ page 
   const session = await signIn(page, "alice");
   await page.goto("/#/settings/hosting");
   const door = settings(page);
-  await expect(door).toContainText("Only an admin can change how people reach apps.");
+  await expect(page.getByText(/^Only an admin can change these settings\. Canyon's admins: /)).toHaveCount(1); // once, above the sections (#422)
+  await expect(door).not.toContainText("Only an admin");
   await expect(door).toContainText("Canyon signs people in"); // the stored door is shown, read-only: A2 did save one
   await expect(door.getByRole("textbox")).toHaveCount(0);
   await expect(door.getByRole("button", { name: "Save how people reach apps" })).toHaveCount(0);
@@ -147,7 +148,7 @@ test("A3 the front door, outbound and playbooks refuse a member", async ({ page 
   // The org's playbooks are every member's to read, on Guardrails read-only and through the API an agent reads them by,
   // and an admin's to write (design/specs/mcp.md §3.2; design/PERMISSIONS.md, Playbooks; wave 2).
   await page.goto("/#/guardrails/playbooks");
-  await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
+  await expect(page.getByText("Only an admin can change Guardrails.")).toBeVisible();
   await expect(page.getByRole("button", { name: "New playbook" })).toHaveCount(0);
   const list = await raw(session, "GET", "/api/v1/playbooks");
   expect(list.status, list.text).toBe(200);

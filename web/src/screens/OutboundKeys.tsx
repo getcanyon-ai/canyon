@@ -5,6 +5,7 @@ import { AskFirst } from "../ui/AskFirst";
 import { Button } from "../ui/Button";
 import { Saved } from "../ui/Saved";
 import { useUnsaved } from "../ui/Unsaved";
+import { day } from "../ui/Age";
 
 // Settings › Outbound calls' roots, an admin's (design/EGRESS.md §4.5, §8.3; contracts/routes.md, POST
 // /api/v1/egress/ca/rotate; #2145): each root Canyon signs credentials' certificates under, its key dates, never a key;
@@ -18,7 +19,6 @@ const LABEL = "mt-3 mb-1 block text-md font-medium";
 const NOTE = "mt-1 text-md text-text-dim";
 const DAY = 86_400_000;
 // A date as stored, in UTC, wherever it is read: 11 Jan 2031.
-const day = (at: string) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function Root({ root, signing }: { root: EgressRoot; signing: boolean }) {
   return (

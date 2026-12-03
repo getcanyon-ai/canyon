@@ -4,7 +4,7 @@ import { AUTH, PEOPLE, S, SESSIONS } from "../strings";
 import { Button } from "../ui/Button";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
 import { AskFirst } from "../ui/AskFirst";
-import { ago } from "../ui/Age";
+import { ago, stamp, until } from "../ui/Age";
 import { Avatar } from "../ui/Avatar";
 import { Icon } from "../ui/Icon";
 import { useSaveChoice } from "../ui/Saved";
@@ -29,6 +29,8 @@ export function AdminOnly({ line, record, className = SUB }: { line: string; rec
   const admins = adminsLine(record);
   return <p className={className}><span>{line}</span>{admins !== null && <> <span>{admins}</span></>}</p>;
 }
+// A Sign-ins time: one line, never wrapped into a column of fragments (#415).
+const TIME = "py-2 pr-3 whitespace-nowrap max-[600px]:hidden";
 const PINNED = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
 
 // The variable each pinned key is set from (design/ONBOARDING.md §1). A read-only field names it,
@@ -274,7 +276,7 @@ export function OrganisationSettings({ record, adopt }: { record: Preferences; a
   const edit: PreferencesEdit = admin && !pinnedIn(record, "org_name") && draft.orgName !== record.org_name ? { org_name: draft.orgName } : {};
   return (
     <>
-      {!admin && <AdminOnly line="An admin changes these settings." record={record} />}
+      {!admin && <AdminOnly line={S.settingsAdmin} record={record} />}
       <section aria-label="Organization">
         <OrganisationFields record={record} draft={draft} admin={admin} />
         <SaveSection label="Save the organization name" changed={has(edit)} save={() => putPreferences(edit).then((answer) => { adopt(answer); draft.took.org(answer); })} />
@@ -323,7 +325,7 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
 
   return (
     <>
-      {!admin && <AdminOnly line="An admin changes these settings." record={record} />}
+      {!admin && <AdminOnly line={S.settingsAdmin} record={record} />}
       <section aria-label="People and sign-in">
         <section aria-label="Who may sign in">
           <h2 className={H2}>Who may sign in</h2>
@@ -367,7 +369,6 @@ export function PeopleSettings({ record, adopt }: { record: Preferences; adopt: 
   );
 }
 
-const when = (at: string) => new Date(at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 
 // The reader's live sessions, and everyone's to an admin (contracts/routes.md, Sessions): how each signed in, an MCP
 // client by its name, and Disconnect on every one but the reader's own browser session, which keeps Sign out.
@@ -395,8 +396,7 @@ export function Sessions({ admin }: { admin: boolean }) {
   };
   const named = (s: ListedSession) => (s.flow === "oauth" ? SESSIONS.flow.oauth.replace("<client>", s.client ?? "") : SESSIONS.flow[s.flow]);
   return (
-    <section aria-label={SESSIONS.title} className="mt-8">
-      <h2 className={H2}>{SESSIONS.title}</h2>
+    <section aria-label={SESSIONS.title}>
       <p className={SUB}>{SESSIONS.line}</p>
       {failure !== null && <p className="mt-2 text-md text-critical">{failure}</p>}
       {sessions !== null && (
@@ -417,18 +417,19 @@ export function Sessions({ admin }: { admin: boolean }) {
             {sessions.map((s) => {
               const how = named(s);
               const own = s.current && s.flow === "browser";
-              const dates = [`${SESSIONS.since} ${when(s.created_at)}`, ...(s.last_seen_at === null ? [] : [`${SESSIONS.lastUsed.toLowerCase()} ${when(s.last_seen_at)}`]), `${SESSIONS.expires.toLowerCase()} ${when(s.expires_at)}`];
+              // Each time how long ago, or how long until it ends, its date and time on hover (#415).
+              const dates = [`${SESSIONS.since} ${ago(s.created_at)}`, ...(s.last_seen_at === null ? [] : [`${SESSIONS.lastUsed.toLowerCase()} ${ago(s.last_seen_at)}`]), `${SESSIONS.expires.toLowerCase()} ${until(s.expires_at)}`];
               return (
                 <Fragment key={s.id}>
                 <tr className="border-t border-border max-[600px]:grid max-[600px]:grid-cols-[minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:py-2">
-                  {admin && <td className="py-2 max-[600px]:col-start-1 max-[600px]:py-0 max-[600px]:font-medium">{s.person?.email ?? ""}</td>}
-                  <td className="py-2 max-[600px]:col-start-1 max-[600px]:py-0">
+                  {admin && <td className="py-2 pr-3 max-[600px]:col-start-1 max-[600px]:py-0 max-[600px]:font-medium"><span className="block max-w-[16rem] truncate" title={s.person?.email}>{s.person?.email ?? ""}</span></td>}
+                  <td className="py-2 pr-3 max-[600px]:col-start-1 max-[600px]:py-0">
                     <span className="max-[600px]:block">{how}{own && <span className="hidden max-[600px]:inline">{` · ${SESSIONS.current.toLowerCase()}`}</span>}</span>
                     <span className="hidden text-sm text-text-dim max-[600px]:block">{dates.join(" · ")}</span>
                   </td>
-                  <td className="py-2 max-[600px]:hidden">{when(s.created_at)}</td>
-                  <td className="py-2 max-[600px]:hidden">{s.last_seen_at === null ? "" : when(s.last_seen_at)}</td>
-                  <td className="py-2 max-[600px]:hidden">{when(s.expires_at)}</td>
+                  <td className={TIME} title={stamp(s.created_at)}>{ago(s.created_at)}</td>
+                  <td className={TIME} title={s.last_seen_at === null ? undefined : stamp(s.last_seen_at)}>{s.last_seen_at === null ? "" : ago(s.last_seen_at)}</td>
+                  <td className={TIME} title={stamp(s.expires_at)}>{until(s.expires_at)}</td>
                   <td className={`py-2 text-right max-[600px]:col-start-2 max-[600px]:row-start-1 max-[600px]:row-span-3 max-[600px]:py-0 ${own ? "max-[600px]:hidden" : ""}`}>
                     {own
                       ? <span className="text-text-dim">{SESSIONS.current}</span>

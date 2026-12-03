@@ -124,6 +124,15 @@ INSERT INTO timeline_rows (scope, run_id, project_id, kind, data) VALUES ('run',
 	}
 }
 
+// namedAsGolden names the apps the contract's samples hold as the samples do: a would_block row says the app's name
+// (#418), and a project the tests create by its id alone is named its id.
+func namedAsGolden(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(ctx, `UPDATE projects SET name = CASE id WHEN 'claims-portal' THEN 'Claims portal' ELSE 'Quote engine' END WHERE id IN ('claims-portal', 'quote-engine')`); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The preview counts at the target state, never the current one: the rule is advisory today, so
 // at its current state nothing would block. Only the latest verdict per project counts, only
 // high and critical findings under this rule count, and a project with none is left out.
@@ -139,8 +148,12 @@ func TestThePreviewCountsAtTheTargetState(t *testing.T) {
 	do(t, c, http.MethodPost, base+"/api/v1/projects", `{"id":"retired-app"}`)
 	seedVerdict(t, ctx, pool, "retired-app", "gr_p3x", "auth.unauthenticated-route@critical")
 	do(t, c, http.MethodDelete, base+"/api/v1/projects/retired-app?confirm=retired-app", "") // a deleted project's verdict stays on the trail and out of the preview
+	// The preview names each app as the screen says it (#418).
+	if _, err := pool.Exec(ctx, `UPDATE projects SET name = 'Quote engine' WHERE id = 'quote-engine'`); err != nil {
+		t.Fatal(err)
+	}
 	audited := count(t, ctx, pool, "SELECT count(*) FROM audit_events")
-	if code, _, _ := do(t, c, http.MethodPut, base+policyPath, `{"state":"blocking","grace_days":14}`); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","findings":2},{"project":"quote-engine","findings":1}]}` {
+	if code, _, _ := do(t, c, http.MethodPut, base+policyPath, `{"state":"blocking","grace_days":14}`); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","name":"claims-portal","findings":2},{"project":"quote-engine","name":"Quote engine","findings":1}]}` {
 		t.Fatalf("the preview at blocking: %d %s", code, lastBody)
 	}
 	if code, _, _ := do(t, c, http.MethodPut, base+policyPath, `{"state":"advisory"}`); code != 200 || lastBody != `{"would_block":[]}` {
@@ -216,7 +229,7 @@ func TestThePreviewCountsWhatTheGateWouldBlock(t *testing.T) {
 		}
 	}
 	code, _, _ := do(t, c, http.MethodPut, base+"/api/v1/policies/auth.unauthenticated-route", `{"state":"blocking"}`)
-	if want == 0 || code != 200 || lastBody != fmt.Sprintf(`{"would_block":[{"project":"claims-portal","findings":%d}]}`, want) {
+	if want == 0 || code != 200 || lastBody != fmt.Sprintf(`{"would_block":[{"project":"claims-portal","name":"claims-portal","findings":%d}]}`, want) {
 		t.Fatalf("the preview over the four severities: %d %s, want %d (what the gate derives)", code, lastBody, want)
 	}
 }
@@ -227,7 +240,7 @@ func TestThePreviewCountsNoDockerfileCheck(t *testing.T) {
 	pool, ctx, base, c := withProject(t)
 	seedVerdict(t, ctx, pool, "claims-portal", "gr_docker", "iac.misconfig.checkov.CKV_DOCKER_2@high", "iac.misconfig.checkov.CKV2_DOCKER_1@critical", "iac.misconfig.checkov.CKV_AWS_24@high")
 	for _, put := range []string{`{"state":"blocking"}`, `{"production":"blocking"}`} {
-		if code, _, _ := do(t, c, http.MethodPut, base+"/api/v1/policies/iac.misconfig", put); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","findings":1}]}` {
+		if code, _, _ := do(t, c, http.MethodPut, base+"/api/v1/policies/iac.misconfig", put); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","name":"claims-portal","findings":1}]}` {
 			t.Errorf("%s: %d %s", put, code, lastBody)
 		}
 	}
@@ -254,7 +267,7 @@ func TestAnApplyWritesTheEditAndItsAuditRowTogether(t *testing.T) {
 	code, body, _ := do(t, c, http.MethodPut, base+policyPath+"?apply=true", `{"state":"blocking"}`)
 	row, _ := body["policy"].(map[string]any)
 	by, _ := row["set_by"].(map[string]any)
-	if code != 200 || row["id"] != "auth.unauthenticated-route" || row["state"] != "blocking" || row["grace_days"] != 0.0 || row["scheduled"] != nil || by["subject"] != "anonymous" || row["set_at"] == nil || !strings.HasSuffix(lastBody, `,"would_block":[{"project":"claims-portal","findings":1}]}`) {
+	if code != 200 || row["id"] != "auth.unauthenticated-route" || row["state"] != "blocking" || row["grace_days"] != 0.0 || row["scheduled"] != nil || by["subject"] != "anonymous" || row["set_at"] == nil || !strings.HasSuffix(lastBody, `,"would_block":[{"project":"claims-portal","name":"claims-portal","findings":1}]}`) {
 		t.Fatalf("the apply: %d %s", code, lastBody)
 	}
 	var edits, audits int
@@ -396,7 +409,7 @@ func TestTheDemoRosterPreviewsAsTwoBlockedProjects(t *testing.T) {
 	base, _ := start(t, pool, time.Hour)
 	seedGolden(t, ctx, pool)
 	code, body, _ := do(t, client(t), http.MethodPut, base+"/api/v1/policies/secrets.client-bundle", `{"state":"blocking"}`)
-	if got := fmt.Sprint(body["would_block"]); code != 200 || got != "[map[findings:1 project:claims-portal] map[findings:1 project:commission-calc]]" {
+	if got := fmt.Sprint(body["would_block"]); code != 200 || got != "[map[findings:1 name:claims-portal project:claims-portal] map[findings:1 name:commission-calc project:commission-calc]]" {
 		t.Fatalf("the demo roster at secrets.client-bundle blocking: %d %s", code, lastBody)
 	}
 }
@@ -461,6 +474,7 @@ func TestThePolicyRoutesAnswerTheGolden(t *testing.T) {
 		t.Fatalf("GET /policies answered %d %s,\nwant the golden's policies", code, lastBody)
 	}
 	path := base + "/api/v1/policies/" + fmt.Sprint(want["preview"]["rule"])
+	namedAsGolden(t, ctx, pool)
 	if code, got, _ := do(t, dana, http.MethodPut, path, string(mustJSON(want["preview"]["request"]))); code != 200 || !reflect.DeepEqual(got, want["preview"]["response"]) {
 		t.Fatalf("the preview answered %d %s,\nwant the golden's preview", code, lastBody)
 	}
@@ -526,7 +540,7 @@ func TestAnApplyAddsAnImportedTool(t *testing.T) {
 		t.Fatalf("GET after the add: %s", lastBody)
 	}
 	seedVerdict(t, ctx, pool, "claims-portal", "gr_s1", "sarif.semgrep.no-eval@high", "sarif.semgrep.no-eval@low", "sarif.semgrep-oss.no-eval@high")
-	if code, _, _ := do(t, c, http.MethodPut, base+toolPath, `{"state":"blocking"}`); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","findings":1}]}` {
+	if code, _, _ := do(t, c, http.MethodPut, base+toolPath, `{"state":"blocking"}`); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","name":"claims-portal","findings":1}]}` {
 		t.Fatalf("the preview of an added tool: %d %s", code, lastBody)
 	}
 }
@@ -743,6 +757,7 @@ func TestPolicyGateBeforeProductionAnswersTheGolden(t *testing.T) {
 		t.Fatalf("quote-engine's promote_run: %s", lastBody)
 	}
 	pa, ps := want["production_apply"], want["production_scheduled"]
+	namedAsGolden(t, ctx, pool)
 	path := base + "/api/v1/policies/" + fmt.Sprint(pa["rule"]) + "?apply=true"
 	code, got, _ := do(t, dana, http.MethodPut, path, string(mustJSON(ps["request"]))) // pending first, then superseded by the apply in force now
 	sres, _ := ps["response"].(map[string]any)
@@ -910,7 +925,7 @@ func TestPolicyPlacingARuleNamesWhatNeverRanIt(t *testing.T) {
 	do(t, c, http.MethodPost, base+"/api/v1/projects", `{"id":"quote-engine"}`)
 	review("quote-engine") // design.org-system on, nothing of it found
 	audited := count(t, ctx, pool, "SELECT count(*) FROM audit_events")
-	if code, _, _ := do(t, c, http.MethodPut, path, `{"production":"blocking"}`); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","findings":0}]}` {
+	if code, _, _ := do(t, c, http.MethodPut, path, `{"production":"blocking"}`); code != 200 || lastBody != `{"would_block":[{"project":"claims-portal","name":"claims-portal","findings":0}]}` {
 		t.Fatalf("the preview: %d %s", code, lastBody)
 	}
 	if code, _, _ := do(t, c, http.MethodPut, path, `{"production":"advisory"}`); code != 200 || lastBody != `{"would_block":[]}` {
@@ -955,7 +970,7 @@ func TestPoliciesPreviewNamesWhatNoReviewChecked(t *testing.T) {
 	for put, want := range map[string]string{
 		`{"state":"blocking"}`:      `{"unchecked":["claims-portal"],"would_block":[]}`,
 		`{"state":"advisory"}`:      `{"would_block":[]}`,
-		`{"production":"blocking"}`: `{"would_block":[{"project":"claims-portal","findings":0},{"project":"renewal-reminder","findings":0}]}`,
+		`{"production":"blocking"}`: `{"would_block":[{"project":"claims-portal","name":"claims-portal","findings":0},{"project":"renewal-reminder","name":"renewal-reminder","findings":0}]}`,
 	} {
 		if code, _, _ := do(t, c, http.MethodPut, path, put); code != 200 || lastBody != want {
 			t.Errorf("the preview of %s: %d %s, want %s", put, code, lastBody, want)
@@ -1102,11 +1117,11 @@ func TestThePlatformRulePreviewCountsImageMatches(t *testing.T) {
 		}
 		return string(mustJSON(out["would_block"]))
 	}
-	if got := preview("blocking"); got != `[{"findings":0,"project":"claims-portal"}]` {
+	if got := preview("blocking"); got != `[{"findings":0,"name":"claims-portal","project":"claims-portal"}]` {
 		t.Fatalf("no image scan recorded, held all the same: %s", got)
 	}
 	seedPlatform(t, ctx, pool, loadPlatformGolden(t), "claims-portal", executortest.Digest)
-	if got := preview("blocking"); got != `[{"findings":3,"project":"claims-portal"}]` {
+	if got := preview("blocking"); got != `[{"findings":3,"name":"claims-portal","project":"claims-portal"}]` {
 		t.Fatalf("the image's three counted packages: %s", got)
 	}
 	if got := preview("advisory"); got != `[]` {

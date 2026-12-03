@@ -6,7 +6,9 @@ import { Chip } from "../ui/Chip";
 import { Dial } from "../ui/Dial";
 import { Disclosure } from "../ui/Disclosure";
 import { Icon } from "../ui/Icon";
+import { Pill } from "../ui/Pill";
 import { useSaveChoice } from "../ui/Saved";
+import { languageOf } from "../ui/Verdict";
 import { CustomRules } from "./CustomRules";
 import { Impact, RuleQuestion, Scheduled, usePolicyChanges, type Flow, type Gate } from "./PolicyChange";
 import { isAdmin } from "./OrgSettings";
@@ -37,6 +39,10 @@ const GATE = { "Before preview": "gate-preview", "Before production": "gate-prod
 const CARD = "relative flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3";
 const ROW = "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 max-[520px]:flex-wrap";
 const TEXT = "grid min-w-0 flex-1 gap-0.5 max-[520px]:basis-[calc(100%-24px)]";
+// Every row's control in one column of one width, so the controls line up down the page (#418).
+const CONTROL = "flex w-[184px] flex-none flex-col items-start gap-1 max-[520px]:w-auto";
+// A switch's value to a reader who can't change it (#418).
+const onOff = (on: boolean) => <Pill tone={on ? "ok" : "neutral"}>{on ? "On" : "Off"}</Pill>;
 // The row a link names (?rule=): marked, so the reader sees which of the rows they were sent to.
 const LINKED = "bg-accent-dim shadow-[inset_3px_0_0_var(--color-accent)]";
 
@@ -57,8 +63,8 @@ const TOOL: Record<string, string> = { gitleaks: "Gitleaks", opengrep: "Opengrep
 const joined = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`);
 const fromOf = (rule: Policy) => (rule.sources === undefined ? undefined : RULES.from.replace("<sources>", () => joined(rule.sources!.map((tool) => TOOL[tool] ?? tool))));
 
-// One row per risk (wave 2): a gate's rules in order, each risk two rules share drawn once, under its title and the
-// line saying the stricter setting wins, with each rule under it as `draw` draws it; a rule alone as itself; and the
+// One row per risk (wave 2): a gate's rules in order, each risk two rules share drawn once, a header row of its title and
+// the line saying the stricter one applies with no card of its own (#418), each rule under it as `draw` draws it; a rule alone as itself; and the
 // leftovers of tools with mixed results (a sarif rule that shares no risk) folded after the rest, closed.
 function byRisk(list: Policy[], draw: (rule: Policy) => ReactNode): ReactNode[] {
   const out: ReactNode[] = [];
@@ -71,12 +77,12 @@ function byRisk(list: Policy[], draw: (rule: Policy) => ReactNode): ReactNode[] 
     drawn.add(rule.risk);
     const shared = list.filter((one) => one.risk === rule.risk);
     out.push(shared.length < 2 ? draw(rule) : (
-      <section key={`risk-${rule.risk}`} aria-label={RULES.risks[rule.risk]} className="grid gap-2 rounded-lg border border-border-strong px-3 py-2.5">
-        <span className="grid gap-0.5">
+      <section key={`risk-${rule.risk}`} aria-label={RULES.risks[rule.risk]} className="grid gap-2">
+        <span className="grid gap-0.5 px-3 pt-1">
           <h3 className="text-base font-semibold">{RULES.risks[rule.risk]}</h3>
           <span className="text-md text-text-dim">{RULES.stricter}</span>
         </span>
-        {shared.map(draw)}
+        <div className="ml-4 grid gap-2">{shared.map(draw)}</div>
       </section>
     ));
   }
@@ -115,12 +121,12 @@ function Check({ rule, gate, label, flow, today, linked, here, place, more, admi
         {POLICY_MEANING[rule.id] !== undefined && <span className="text-md text-text-dim">{POLICY_MEANING[rule.id]}</span>}
         {fromOf(rule) !== undefined && <span className="text-sm text-text-faint">{fromOf(rule)}</span>}
         {more}
-        <Scheduled rule={rule} gate={gate} flow={flow} />
+        <Scheduled rule={rule} gate={gate} flow={flow} admin={admin} />
         {/* What it blocks today, said once it has something to say (#118): a column of "No app is affected today." is noise. */}
         {asked === undefined && first && today !== undefined && (typeof today === "string" || today.would_block.length > 0) && <Impact flow={flow} rule={rule} today={today} />}
         <RuleQuestion flow={flow} rule={rule} here={here} />
       </span>
-      <span className="flex flex-col items-start gap-1">
+      <span className={CONTROL}>
         <Dial name={label} value={flow.state(rule, gate)} change={admin ? (state) => void flow.ask(rule, { [gate]: state }) : undefined} />
         {/* A checkbox, ticked while the check is there (#118). */}
         {admin && place !== undefined && (
@@ -143,7 +149,7 @@ function Added({ rule, one, state }: { rule: Policy; one: Addition; state: Polic
         <span className="text-base font-medium">{rule.name}</span>
         <span className="text-md text-text-dim">{`${one.project} only · added by ${one.set_by.display}`}</span>
       </span>
-      <Dial name={name} value={state} />
+      <span className={CONTROL}><Dial name={name} value={state} /></span>
     </section>
   );
 }
@@ -221,10 +227,9 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
   // A gate's additions fold apart from the org's rules, closed, under their own count (#321): an org with many apps has
   // more additions than rules, and the gate's count says how many rules the org runs there.
   const folded = (rows: ReturnType<typeof added>) => rows.length === 0 ? null : (
-    <details className="rounded-lg">
-      <summary className="cursor-pointer py-1 text-md font-medium text-text-dim">{`${RULES.addedByApps} (${rows.length})`}</summary>
+    <Disclosure summary={`${RULES.addedByApps} (${rows.length})`} summaryClass="py-1 text-md font-medium text-text-dim">
       <div className="mt-2 grid gap-2">{rows}</div>
-    </details>
+    </Disclosure>
   );
   // What a rule's row says under its meaning, before preview: the buildpacks Approved stacks only accepts (#99), and a
   // pointer to the design system design.org-system checks, while none is picked.
@@ -275,7 +280,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
                 <span className="text-base font-medium">Files Canyon can't read</span>
                 <span className="text-md text-text-dim">A file the scanners can't open is never waved through.</span>
               </span>
-              <span className="flex items-center gap-1.5 text-md text-text-dim"><Icon name="locked" size={14} />Always blocks until a person approves</span>
+              <span className={CONTROL}><span className="flex items-center gap-1.5 text-md text-text-dim"><Icon name="locked" size={14} />Always blocks until a person approves</span></span>
             </section>
             <PushApprovers admin={admin} />
           </Card>
@@ -300,10 +305,19 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
   const production = useSaveChoice();
   const [approving, setApproving] = useState<boolean | null>(null); // the state asked about, before yes
   const approve = (on: boolean) => void production.save(() => putPreferences({ prod_approval: on }).then((answer) => { adopt(answer); setApproving(null); }));
+  if (!admin) return ( // a member reads it, with nothing to press (#418)
+    <section aria-label={APPROVAL.switchLabel} className={`${ROW} border-border bg-surface`}>
+      <span className={TEXT}>
+        <span className="text-base font-medium">{APPROVAL.switchLabel}</span>
+        <span className="text-md text-text-dim">{APPROVAL.switchNote}</span>
+      </span>
+      <span className={CONTROL}>{onOff(record.prod_approval)}</span>
+    </section>
+  );
   return (
     <section aria-label={APPROVAL.switchLabel} className={`${ROW} flex-col border-border bg-surface`}>
       <label className="flex items-center gap-2 text-base font-medium">
-        <input type="checkbox" checked={approving ?? record.prod_approval} disabled={!admin || production.sending}
+        <input type="checkbox" checked={approving ?? record.prod_approval} disabled={production.sending}
           onChange={(event) => { production.clear(); setApproving(event.target.checked === record.prod_approval ? null : event.target.checked); }} />
         {APPROVAL.switchLabel}
       </label>
@@ -319,25 +333,52 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
   );
 }
 
-// The buildpacks Approved stacks only accepts (#99): every one an app's build ran, and any accepted that none runs now,
-// each by its builder's name where it has one, else its id, ticked when accepted. Saved as it is ticked (D16), sorted by
-// id; a refused save says the server's words and keeps the record as it was.
+// The buildpacks Approved stacks only accepts (#99): every one an app's build ran, and any accepted that none runs now, by
+// language as Canyon's table names it (#402) — a language ticked when all its buildpacks are, mixed when some are, a tick
+// approving or removing them all — and each one by its builder's name, else its id, in a closed Advanced fold. Saved as
+// it is ticked (D16), sorted by id; a refused save says the server's words and keeps the record as it was.
 function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (next: Preferences) => void; admin: boolean }) {
   const choice = useSaveChoice();
   const approved = record.approved_buildpacks ?? [];
   const named = new Map((record.buildpacks_seen ?? []).map((bp) => [bp.id, bp.name ?? bp.id]));
   const offered = [...new Set([...(record.buildpacks_seen ?? []).map((bp) => bp.id), ...approved])].sort();
-  const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: next }).then(adopt));
+  const languages = [...new Set(offered.flatMap((id) => languageOf(id) ?? []))].sort();
+  const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: [...new Set(next)].sort() }).then(adopt));
+  if (!admin) { // a member reads what is approved, as words (#418)
+    const said = [
+      ...languages.flatMap((language) => {
+        const ids = offered.filter((id) => languageOf(id) === language);
+        const on = ids.filter((id) => approved.includes(id)).length;
+        return on === 0 ? [] : [on === ids.length ? language : RULES.partly.replace("<language>", () => language)];
+      }),
+      ...approved.filter((id) => languageOf(id) === undefined).map((id) => named.get(id) ?? id),
+    ];
+    return <span className="mt-2 text-md text-text-dim">{said.length === 0 ? RULES.noneApproved : RULES.approvedList.replace("<list>", () => said.join(", "))}</span>;
+  }
+  const box = (label: string, ids: string[]) => {
+    const on = ids.filter((id) => approved.includes(id)).length;
+    const mixed = on > 0 && on < ids.length;
+    return (
+      <span key={label} className="grid gap-0.5">
+        <label className="flex items-center gap-2 text-md">
+          <input type="checkbox" checked={on === ids.length} ref={(el) => { if (el) el.indeterminate = mixed; }} disabled={choice.sending}
+            onChange={(event) => choose(event.target.checked ? [...approved, ...ids] : approved.filter((one) => !ids.includes(one)))} />
+          {label}
+        </label>
+        {mixed && <span className="pl-6 text-sm text-text-dim">{RULES.someApproved}</span>}
+      </span>
+    );
+  };
   return (
     <span className="mt-2 grid gap-1">
-      <span className="text-md text-text-dim">Buildpacks this rule accepts. Canyon lists the ones it has seen apps build with.</span>
+      <span className="text-md text-text-dim">{RULES.languages}</span>
       {offered.length === 0 && <span className="text-md text-text-faint">No app has been built yet.</span>}
-      {offered.map((id) => (
-        <label key={id} className="flex items-center gap-2 text-md">
-          <input type="checkbox" checked={approved.includes(id)} disabled={!admin || choice.sending} onChange={(event) => choose(event.target.checked ? [...approved, id].sort() : approved.filter((one) => one !== id))} />
-          {named.get(id) ?? id}
-        </label>
-      ))}
+      {languages.map((language) => box(language, offered.filter((id) => languageOf(id) === language)))}
+      {offered.length > 0 && (
+        <Disclosure summary={RULES.advanced} label={RULES.advanced} summaryClass="py-1 text-md font-medium text-text-dim">
+          <span className="grid gap-1 pl-5">{offered.map((id) => box(named.get(id) ?? id, [id]))}</span>
+        </Disclosure>
+      )}
       {choice.line()}
     </span>
   );
@@ -366,16 +407,16 @@ function PushApprovers({ admin }: { admin: boolean }) {
         {failure !== null && <span className="text-md text-critical">{failure}</span>}
         {choice.line()}
       </span>
-      {on === null ? <span /> : !signIn && !on ? <span className="text-md text-text-dim">Needs sign-in</span> : (
-        // Off or On, drawn as a rule's Dial is drawn: one segmented choice, a radio group under the row's name
-        <span role="radiogroup" aria-label={S.pushApproversTitle} className="inline-flex flex-none self-start justify-self-start rounded-[7px] border border-border-strong bg-surface p-0.5">
+      {on === null ? <span /> : !signIn && !on ? <span className="text-md text-text-dim">Needs sign-in</span> : !admin ? <span className={CONTROL}>{onOff(on)}</span> : (
+        // Off or On, drawn as a rule's Dial is drawn: one segmented choice, a radio group under the row's name, in the column
+        <span className={CONTROL}><span role="radiogroup" aria-label={S.pushApproversTitle} className="inline-flex flex-none self-start justify-self-start rounded-[7px] border border-border-strong bg-surface p-0.5">
           {([false, true] as const).map((state) => (
             <label key={String(state)} className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent max-[860px]:py-2 ${state === on ? `font-semibold ${state ? "bg-accent-dim text-accent" : "bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--color-border-strong)]"}` : "font-medium text-text-faint hover:text-text"}`}>
-              <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={!admin || choice.sending} onChange={() => choose(state)} />
+              <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={choice.sending} onChange={() => choose(state)} />
               {state ? "On" : "Off"}
             </label>
           ))}
-        </span>
+        </span></span>
       )}
     </section>
   );

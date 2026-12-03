@@ -7,6 +7,7 @@ import { S } from "../strings";
 import { Actor } from "../ui/Actor";
 import { Age, ago } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
+import { Callout } from "../ui/Callout";
 import { Button } from "../ui/Button";
 import { Saved } from "../ui/Saved";
 import { SaveSection } from "../ui/SaveSection";
@@ -14,7 +15,7 @@ import { useUnsaved } from "../ui/Unsaved";
 import { OVER, OVER_BOX } from "../ui/Modal";
 import { RepoStep, RepoTeamCard, type RepoRevealed } from "./HandOffRepo";
 
-const LABEL = "mt-3 mb-1 block text-xs tracking-caps text-text-faint uppercase";
+const LABEL = "mt-3 mb-1 block text-md font-semibold text-text-dim"; // sentence-case and bold, as every form's (#426)
 const FIELD = "w-full max-w-[520px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
 const NOTE = "mt-1 text-md text-text-dim";
 const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
@@ -261,7 +262,6 @@ export function HandOff({ read, record, admin, adopt, reload, toFrontDoor }: {
     <section aria-labelledby="run-where">
       <h2 id="run-where" ref={heading} tabIndex={-1} className="text-lg font-semibold">{S.runWhere}</h2>
       {failure !== null && <p className="text-base text-critical">{failure}</p>}
-      {!admin && <p className={NOTE}>{S.runAdmin}</p>}
       {admin ? (
         <fieldset className="mt-2">
           <legend className="sr-only">{S.runWhere}</legend>
@@ -319,11 +319,11 @@ export function HandOff({ read, record, admin, adopt, reload, toFrontDoor }: {
             <li aria-current={current === 2 ? "step" : undefined} className={CARD}>
               <h3 className="text-base font-semibold">{steps[2] ? "✓ " : "3. "}{S.gateway}</h3>
               {steps[2]
-                ? read.probe_note !== "" && <p role="note" className="mt-1 text-md text-amber">{read.probe_note}</p>
+                ? read.probe_note !== "" && <Callout className="mt-1">{read.probe_note}</Callout>
                 : (
                   <>
                     {read.front_door?.choice === 1
-                      ? <p role="note" className="mt-1 text-md text-amber">{read.probe_note}</p>
+                      ? <Callout className="mt-1">{read.probe_note}</Callout>
                       : <p className={NOTE}>{read.front_door === null ? S.stepDoorNone : S.stepDoorProxy}</p>}
                     <span className="mt-2 flex"><Button variant="secondary" onClick={toFrontDoor}>{S.toFrontDoor}</Button></span>
                   </>

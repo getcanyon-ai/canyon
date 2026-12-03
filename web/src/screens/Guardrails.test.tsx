@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignSystemRow, Manifest, Preferences, SetupAnswer, SetupMessage } from "../api";
-import { S } from "../strings";
 import { Guardrails } from "./Guardrails";
 import { handed } from "./SkillSection";
 
@@ -405,7 +404,7 @@ describe("the guardrails screen", () => {
     expect(screen.queryByText(new RegExp(card.rule.replace(".", "\\.") + " →"))).toBeNull();
     expect(screen.getByText("Would block today")).toBeDefined();
     for (const row of card.would_block) {
-      expect(screen.getByText(`${row.project} — ${row.findings} finding${row.findings === 1 ? "" : "s"}`)).toBeDefined();
+      expect(screen.getByText(`${row.name} — ${row.findings} finding${row.findings === 1 ? "" : "s"}`)).toBeDefined();
     }
     expect(screen.queryAllByText(/^wrote: /)).toHaveLength(0);
     // Showing the card writes nothing; one button, the proposal's own state and grace.
@@ -436,19 +435,20 @@ describe("the guardrails screen", () => {
   it("the empty state opens the chat beside the form, and elsewhere its button does", async () => {
     server({ ...reads, [`GET ${PREFERENCES}`]: { body: { ...golden.preferences, stacks: [], design_system: null } } });
     await loaded();
-    expect(screen.getByText("Nothing configured yet.")).toBeDefined();
+    // No stack reads as Rules says it, and the button shows only while its panel is closed (#426).
+    expect(screen.getByText("No stack approved yet.")).toBeDefined();
     expect(screen.getByLabelText("Your message")).toBeDefined(); // nothing set: the chat is open already
+    expect(screen.queryByRole("button", { name: "Set up with Canyon" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Add a stack" })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Set up with Canyon" }));
-    expect(document.activeElement).toBe(screen.getByLabelText("Your message"));
     cleanup();
-    // A design system and no stacks is not nothing: the line goes, and the chat waits for its button.
+    // A design system and no stacks is not nothing: the chat waits for its button, which goes once it opens.
     server({ ...reads, [`GET ${PREFERENCES}`]: { body: { ...golden.preferences, stacks: [] } } });
     await loaded();
-    expect(screen.queryByText("Nothing configured yet.")).toBeNull();
+    expect(screen.getByText("No stack approved yet.")).toBeDefined();
     expect(screen.queryByLabelText("Your message")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Set up with Canyon" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Your message"));
+    expect(screen.queryByRole("button", { name: "Set up with Canyon" })).toBeNull();
   });
 
   // Every member reads Guardrails, read-only (design/PERMISSIONS.md; wave 2): the four tabs, who changes it, and on Agent
@@ -457,7 +457,7 @@ describe("the guardrails screen", () => {
     window.location.hash = "#/guardrails/instructions";
     const sent = server({ ...reads, [`GET ${PREFERENCES}`]: { body: { ...golden.preferences_member, stacks: golden.preferences.stacks, design_system: golden.preferences.design_system } } });
     render(<Guardrails />);
-    expect(await screen.findByText(S.guardrailsAdmin)).toBeDefined();
+    expect(await screen.findByText("Only an admin can change Guardrails.")).toBeDefined();
     expect(screen.queryByText("Only an admin can open Guardrails.")).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "Guardrails" })).getAllByRole("link")).toHaveLength(4);
     const stacks = region("Stacks to build with");

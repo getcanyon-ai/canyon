@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { stamp } from "../ui/Age";
 import type { Playbook, PlaybookEntry, PlaybookText, PlaybookVersion } from "../api";
 import { S } from "../strings";
 import { Markdown } from "../ui/Markdown";
@@ -45,7 +46,7 @@ describe("Guardrails › Playbooks", () => {
     const one = await card(service.name);
     expect(one.getByText("Skill")).toBeDefined();
     expect(one.getByText(service.when)).toBeDefined();
-    expect(one.getByText(`${service.slug} · version 3 · Dana Kim · 19 Nov`)).toBeDefined();
+    expect(one.getByText(`${service.slug} · version 3 · Dana Kim · ${stamp(service.updated_at)}`)).toBeDefined();
     expect((await card(notes.name)).getByText("Note")).toBeDefined();
   });
 
@@ -69,7 +70,7 @@ describe("Guardrails › Playbooks", () => {
     const item = (text: string) => screen.getByText((_, one) => one?.tagName === "LI" && one.textContent === text);
     const kinds = [item(`${S.playbookSkill}: ${S.playbookSkillMeans}`), item(`${S.playbookNote}: ${S.playbookNoteMeans}`)];
     const intro = order(S.playbooksIntro);
-    const caveat = order(/Canyon can't see an agent reading its local copy of a skill/);
+    const caveat = order("Canyon can't see an agent reading its local copy of a skill: the machine count says where the current version is, not how often it's read."); // no literal "on N machines" (#426)
     const follows = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
     expect(follows(intro, kinds[0]!) && follows(kinds[0]!, kinds[1]!)).toBe(true);
     expect(follows(kinds[1]!, screen.getByRole("region", { name: notes.name }))).toBe(true);
@@ -152,7 +153,7 @@ describe("Guardrails › Playbooks", () => {
     render(<Playbooks />);
     fireEvent.click((await card(service.name)).getByRole("button", { name: `History of ${service.name}` }));
     const history = await card(`History of ${service.name}`);
-    expect(await history.findByText("Version 3 · Dana Kim · 19 Nov · what agents read")).toBeDefined();
+    expect(await history.findByText(`Version 3 · Dana Kim · ${stamp(golden.playbook_versions.versions[0]!.set_at)} · what agents read`)).toBeDefined();
     const diff = history.getByLabelText("Version 2 to version 3");
     expect(within(diff).getByText("name: Meridian services → How Meridian writes a service")).toBeDefined();
     expect(within(diff).getByText("- Every query passes its input as a bound parameter.")).toBeDefined();

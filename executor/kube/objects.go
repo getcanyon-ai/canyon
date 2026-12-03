@@ -193,13 +193,17 @@ var (
 	lockedDown = &corev1.SecurityContext{AllowPrivilegeEscalation: new(false), Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}}}
 	// sidecarLockedDown is canyon-identity's and oauth2-proxy's: lockedDown, and as their images allow (each
 	// runs as user 65532 and writes no file), no root, a read-only root file system and the runtime's seccomp
-	// profile. The app, any image an agent built, keeps lockedDown alone.
+	// profile. The app, any image an agent built, keeps lockedDown: no runAsNonRoot and no read-only root, since
+	// such an image may run as root and write files.
 	sidecarLockedDown = func() *corev1.SecurityContext {
 		sc := lockedDown.DeepCopy()
 		sc.RunAsNonRoot, sc.ReadOnlyRootFilesystem = new(true), new(true)
 		sc.SeccompProfile = &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}
 		return sc
 	}()
+	// runPod is a /run's pod's: the runtime's seccomp profile, Docker's default, for the app and every sidecar, as
+	// a kubelet with seccompDefault off runs a pod that asks for none unconfined (#424).
+	runPod = &corev1.PodSecurityContext{SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}}
 	always = corev1.ContainerRestartPolicyAlways
 )
 
@@ -487,7 +491,8 @@ func (e *Executor) deployment(req executor.RunRequest, door frontDoor, doorJSON 
 				ObjectMeta: metav1.ObjectMeta{Labels: pod},
 				Spec: corev1.PodSpec{
 					ServiceAccountName: sa, AutomountServiceAccountToken: new(false), EnableServiceLinks: new(false),
-					InitContainers: sidecars, Containers: []corev1.Container{app}, Volumes: volumes,
+					SecurityContext: runPod,
+					InitContainers:  sidecars, Containers: []corev1.Container{app}, Volumes: volumes,
 				},
 			},
 		},

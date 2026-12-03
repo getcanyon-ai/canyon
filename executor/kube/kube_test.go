@@ -391,8 +391,13 @@ func TestTheDeploymentIsTheContractsPod(t *testing.T) {
 				t.Errorf("%s: %s security context %+v, ports %v", tc.name, c.Name, sc, c.Ports)
 			}
 		}
+		// The pod, the app and every sidecar, runs under the runtime's seccomp profile, Docker's default, never
+		// unconfined where the kubelet's seccompDefault is off (#424).
+		if psc := pod.SecurityContext; psc == nil || psc.SeccompProfile == nil || psc.SeccompProfile.Type != corev1.SeccompProfileTypeRuntimeDefault {
+			t.Errorf("%s: the pod's security context %+v: no RuntimeDefault seccomp profile", tc.name, psc)
+		}
 		// The sidecars, Canyon's images, run as no root, on a read-only root file system and under the
-		// runtime's seccomp profile; the app, any image an agent built, keeps what it had.
+		// runtime's seccomp profile; the app, any image an agent built, may run as root and write files.
 		for _, c := range pod.InitContainers {
 			if sc := c.SecurityContext; sc.RunAsNonRoot == nil || !*sc.RunAsNonRoot || sc.ReadOnlyRootFilesystem == nil || !*sc.ReadOnlyRootFilesystem ||
 				sc.SeccompProfile == nil || sc.SeccompProfile.Type != corev1.SeccompProfileTypeRuntimeDefault {

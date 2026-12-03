@@ -5727,9 +5727,12 @@ def seam3_repo():
     deployment = (env_dir / "deployment.yaml").read_text()
     if f"name: {access}\n" not in deployment or deployment.count("CANYON_ACCESS_TOKEN") != 2:
         errors.append(f"repo: the Deployment reads CANYON_ACCESS_TOKEN from {access}, key and name, and nothing else of it")
-    # #2528: the pod runs on nodes of its image's architecture, the release's platform, and of nothing else.
-    if f"\n      nodeSelector:\n        kubernetes.io/arch: {deploy['platform']['architecture']}\n      volumes:" not in deployment:
+    # #2528: the pod runs on nodes of its image's architecture, the release's platform, and of nothing else; #430: under
+    # the runtime's seccomp profile, set on the pod, as a /run's pod is.
+    if f"\n      nodeSelector:\n        kubernetes.io/arch: {deploy['platform']['architecture']}\n      securityContext:" not in deployment:
         errors.append(f"repo: the Deployment's pod is pinned to kubernetes.io/arch {deploy['platform']['architecture']}, the release's platform, alone")
+    if "\n      securityContext:\n        seccompProfile:\n          type: RuntimeDefault\n      volumes:" not in deployment:
+        errors.append("repo: the Deployment's pod runs under the runtime's seccomp profile, RuntimeDefault, set on the pod")
     if f"key: {deploy['release']}\n" not in (env_dir / "externalsecret.yaml").read_text():
         errors.append("repo: the ExternalSecret fetches the release's own access token, keyed by its id")
     # A PUT's absent keys are the read's defaults; the save and the read are the same repo.

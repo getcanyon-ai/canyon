@@ -115,6 +115,9 @@ spec:
           name: access-cache
       nodeSelector:
         kubernetes.io/arch: arm64
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       volumes:
       - emptyDir: {}
         name: access-cache

@@ -78,7 +78,7 @@ steps:
         tone: passed
         steps:
           - {who: Preview, icon: passed, tone: passed, step: 2, what: Running in preview, more: Agents deploy here.}
-          - {who: Canyon, icon: canyon, tone: canyon, step: 3, what: Before production, more: "Checked when a person clicks Promote. A rule set to Block keeps the button disabled."}
+          - {who: Canyon, icon: canyon, tone: canyon, step: 3, what: Before production, more: "Checked when someone promotes, in Canyon or through an agent. A rule set to Block stops the promotion."}
           - {who: A person, icon: person, tone: person, step: 4, what: Promotes it, more: "Where the org turns on production approval, a promotion an agent asks for waits for a person to approve it in the dashboard."}
           - {who: Production, icon: canyon, tone: canyon, step: 5, what: "The same image, production's secrets", more: "Rules never stop an app that is already in production."}
 ```
@@ -86,8 +86,8 @@ steps:
 
 - **Before preview**: "Runs on every check and deploy. A rule set to Block keeps the version out of
   preview."
-- **Before production**: "Checked when a person clicks Promote. A rule set to Block keeps the button
-  disabled."
+- **Before production**: "Checked when someone promotes, in Canyon or through an agent. A rule set to
+  Block stops the promotion."
 
 To also check a rule before production, tick "Also before production" under its control before
 preview. Each place then has its own state for that rule, set with its own control. Untick it to take

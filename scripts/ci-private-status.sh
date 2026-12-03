@@ -64,5 +64,7 @@ if [ "$gate" = success ]; then
   echo "green: #$pr at $sha passed on the private runners$ran, $url"
   exit 0
 fi
-echo "red: #$pr at $sha ended with private-ci $gate on the private runners$ran, $url"
+# the suites that didn't pass, for scripts/ci-private.sh --suites on the fix before its full run
+failed=$(printf '%s' "$jobs" | jq -r '[.jobs[] | select(.name != "verify" and .name != "select" and .name != "private-ci" and .conclusion != "success" and .conclusion != "skipped") | .name] | join(",")')
+echo "red: #$pr at $sha ended with private-ci $gate on the private runners$ran, $url${failed:+; failed: $failed}"
 exit 1

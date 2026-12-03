@@ -119,6 +119,10 @@ when a changed path is on no line of the table, or touches `.github/`, the Makef
 `scripts/ci-private-status.sh <pr>` says whether that run passed for the head as it is now, how many suites ran
 and which ones the selector skipped. It exits 0 only when it did, so merge on 0. Each new push needs `scripts/ci-private.sh <pr>` again; the label stays.
 
+When a run is red, its line ends `failed: <a,b>`. On the fix, `scripts/ci-private.sh --suites <a,b> <pr>` runs only those
+suites first. That run is never a merge's green, since `scripts/ci-private-status.sh` reads only a run of the
+selector's suites: once it passes, `scripts/ci-private.sh <pr>` runs the full set.
+
 If the private runners are down, `scripts/ci-private.sh --off <pr>` takes the label off and runs the suites here
 again.
 

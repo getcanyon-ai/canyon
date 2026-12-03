@@ -201,8 +201,8 @@ var (
 		sc.SeccompProfile = &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}
 		return sc
 	}()
-	// runPod is a /run's pod's: the runtime's seccomp profile, Docker's default, for the app and every sidecar, as
-	// a kubelet with seccompDefault off runs a pod that asks for none unconfined (#424).
+	// runPod is a /run's pod's and the hand-off's: the runtime's seccomp profile, Docker's default, for the app and
+	// every sidecar, as a kubelet with seccompDefault off runs a pod that asks for none unconfined (#424, #430).
 	runPod = &corev1.PodSecurityContext{SeccompProfile: &corev1.SeccompProfile{Type: corev1.SeccompProfileTypeRuntimeDefault}}
 	always = corev1.ContainerRestartPolicyAlways
 )

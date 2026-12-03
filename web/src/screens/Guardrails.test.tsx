@@ -435,19 +435,20 @@ describe("the guardrails screen", () => {
   it("the empty state opens the chat beside the form, and elsewhere its button does", async () => {
     server({ ...reads, [`GET ${PREFERENCES}`]: { body: { ...golden.preferences, stacks: [], design_system: null } } });
     await loaded();
-    expect(screen.getByText("Nothing configured yet.")).toBeDefined();
+    // No stack reads as Rules says it, and the button shows only while its panel is closed (#426).
+    expect(screen.getByText("No stack approved yet.")).toBeDefined();
     expect(screen.getByLabelText("Your message")).toBeDefined(); // nothing set: the chat is open already
+    expect(screen.queryByRole("button", { name: "Set up with Canyon" })).toBeNull();
     expect(screen.getAllByRole("button", { name: "Add a stack" })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Set up with Canyon" }));
-    expect(document.activeElement).toBe(screen.getByLabelText("Your message"));
     cleanup();
-    // A design system and no stacks is not nothing: the line goes, and the chat waits for its button.
+    // A design system and no stacks is not nothing: the chat waits for its button, which goes once it opens.
     server({ ...reads, [`GET ${PREFERENCES}`]: { body: { ...golden.preferences, stacks: [] } } });
     await loaded();
-    expect(screen.queryByText("Nothing configured yet.")).toBeNull();
+    expect(screen.getByText("No stack approved yet.")).toBeDefined();
     expect(screen.queryByLabelText("Your message")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Set up with Canyon" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Your message"));
+    expect(screen.queryByRole("button", { name: "Set up with Canyon" })).toBeNull();
   });
 
   // Every member reads Guardrails, read-only (design/PERMISSIONS.md; wave 2): the four tabs, who changes it, and on Agent

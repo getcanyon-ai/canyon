@@ -115,9 +115,10 @@ describe("Settings › Telemetry", () => {
   it("folds the reports under Show the report, closed", async () => {
     host({ ...on, enabled: true, off_because: undefined, last_sent_at: new Date(Date.now() - 3 * 3600_000).toISOString(), last_report: asSent });
     render(<TelemetrySettings />);
-    const fold = (await screen.findByText(S.telemetryShow)).closest("details")!;
-    expect(fold.open).toBe(false);
-    expect(within(fold).getAllByText(pretty(asSent), asIs)).toHaveLength(2);
+    const button = await screen.findByRole("button", { name: S.telemetryShow }); // the one fold (#426)
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const fold = button.closest("[data-disclosure]") as HTMLElement;
+    expect(within(fold).getAllByText(pretty(asSent), { ...asIs, ignore: false })).toHaveLength(2);
   });
 
   it("sums up what is sent, how often and when last, above the reports in a scroll box", async () => {

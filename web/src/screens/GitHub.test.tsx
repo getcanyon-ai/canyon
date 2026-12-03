@@ -34,7 +34,11 @@ describe("GitHubSettings", () => {
   it("registers on the org typed, with its two answers, once both are given", async () => {
     server({ reachable: true, orgs: [] });
     render(<GitHubSettings />);
-    fireEvent.change(await screen.findByLabelText("GitHub organization"), { target: { value: "acme-canyon" } });
+    const org = await screen.findByLabelText("GitHub organization");
+    const label = document.querySelector('label[for="github-org"]')!; // sentence-case bold, as every other form's (#426)
+    expect(label.className).not.toContain("uppercase");
+    expect(label.className).toContain("font-semibold");
+    fireEvent.change(org, { target: { value: "acme-canyon" } });
     expect((screen.getByRole("button", { name: "Register Canyon on acme-canyon" }) as HTMLButtonElement).disabled).toBe(true); // which kind of org it is, not yet said
     fireEvent.click(screen.getByRole("radio", { name: S.githubOnly }));
     fireEvent.click(screen.getByRole("checkbox", { name: S.githubKeep }));
@@ -106,6 +110,9 @@ describe("GitHubSettings", () => {
     const table = within(screen.getAllByRole("table")[1]!);
     const [portal, platform] = table.getAllByRole("row").slice(1);
     expect(platform!.textContent).toMatch(/acme\/platform.*apps\/billing.*billing/);
+    // A long name or folder wraps in its cell, so the Canyon app column stays in the box (#426).
+    const [name, folder] = within(platform!).getAllByRole("cell");
+    for (const cell of [name!, folder!]) expect(cell.className).not.toContain("whitespace-nowrap");
     fireEvent.click(within(portal!).getByRole("button", { name: "Make it an app" }));
     fireEvent.click(screen.getByRole("button", { name: "Make the app" }));
     await waitFor(() => expect(sent).toEqual(['POST /api/v1/github/repositories/555/import {"folder":""}']));

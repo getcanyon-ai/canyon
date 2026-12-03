@@ -275,7 +275,7 @@ describe("Settings' refusals to a member", () => {
   for (const [hash, lines] of [
     ["general", [ONLY]],
     ["people", [ONLY]],
-    ["database-sessions", [DATABASES.admin]],
+    ["database-sessions", ["Only an admin can turn database sessions on or off."]],
     ["patching", [S.patchingAdmin]],
     ["github", [S.githubAdmin]],
     ["outbound", [S.outboundAdmin]],
@@ -1058,6 +1058,12 @@ describe("Settings › Outbound calls' replicas", () => {
     expect(page.queryByText(S.replicasHeading)).toBeNull();
   });
 
+  // Advanced is the one Disclosure (#426): its button says whether it's open, and what it folds is hidden until then.
+  const fold = async (page: ReturnType<typeof within>) => {
+    const button = await page.findByRole("button", { name: new RegExp(`^${S.advanced}`) });
+    return { button, root: button.closest("[data-disclosure]") as HTMLElement, open: () => button.getAttribute("aria-expanded") === "true", toggle: () => fireEvent.click(button) };
+  };
+
   // The read lists only live proxies (#328): with apps' calls through Canyon and none live, every call out is refused,
   // so the page says so under the heading and Advanced opens, as it does for a proxy on old rules.
   it("says calls are refused while apps go through Canyon and no proxy is live", async () => {
@@ -1066,7 +1072,8 @@ describe("Settings › Outbound calls' replicas", () => {
     const warning = await page.findByText("No outbound proxy has asked Canyon for its rules in the last 30 seconds, so apps' calls out through Canyon are refused.");
     expect(page.getByText(S.replicasHeading)).toBeDefined();
     expect(page.getByText("Each outbound proxy asks Canyon for its rules every 5 seconds. One that hasn't asked in the last 30 seconds isn't listed: it has stopped, or it can't reach Canyon and refuses every call.")).toBeDefined();
-    expect((warning.closest("details") as HTMLDetailsElement).open).toBe(true);
+    expect(warning).toBeDefined();
+    expect((await fold(page)).open()).toBe(true);
   });
 
   // The limits, the gateway replicas and the certificates are Advanced (#118): folded away, and open on their own while a
@@ -1075,25 +1082,25 @@ describe("Settings › Outbound calls' replicas", () => {
     const now = Date.now();
     const at = (ago: number) => new Date(now - ago).toISOString();
     answering({ ...admin, replicas: [{ replica: "canyon-egress-a", have: "e:42", seen_at: at(0), current_at: at(2_000) }] });
-    const advanced = async () => (await within(await open()).findByText("Advanced")).closest("details") as HTMLDetailsElement;
+    const advanced = async () => fold(within(await open()));
     let folded = await advanced();
-    expect(folded.open).toBe(false);
-    expect(within(folded).getByText("Limits, outbound proxies and credential certificates")).toBeDefined();
-    expect(within(folded).getByRole("region", { name: S.capsHeading })).toBeDefined();
-    expect(within(folded).getByText(S.replicasHeading)).toBeDefined();
-    expect(within(folded).getByRole("region", { name: S.keysHeading })).toBeDefined();
+    expect(folded.open()).toBe(false);
+    expect(within(folded.root).getByText("Limits, outbound proxies and credential certificates")).toBeDefined();
+    expect(within(folded.root).getByRole("region", { name: S.capsHeading, hidden: true })).toBeDefined();
+    expect(within(folded.root).getByText(S.replicasHeading)).toBeDefined();
+    expect(within(folded.root).getByRole("region", { name: S.keysHeading, hidden: true })).toBeDefined();
     // Judged once, as the read lands: ninety seconds on, a healthy replica hasn't grown old on this page.
     const real = Date.now;
     try {
       Date.now = () => real() + 90_000;
-      fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "31" } });
-      expect(folded.open).toBe(false);
-      expect(within(folded).getByText(S.replicaCurrent)).toBeDefined();
+      fireEvent.change(within(folded.root).getByRole("spinbutton", { name: S.capNewNames, hidden: true }), { target: { value: "31" } });
+      expect(folded.open()).toBe(false);
+      expect(within(folded.root).getByText(S.replicaCurrent)).toBeDefined();
     } finally { Date.now = real; }
     cleanup();
     answering({ ...admin, replicas: [{ replica: "canyon-egress-b", have: "e:39", seen_at: at(0), current_at: at(47 * 60_000) }] });
     folded = await advanced();
-    expect(folded.open).toBe(true);
+    expect(folded.open()).toBe(true);
   });
 
   // D16: one section's save never takes another's typing. A limit typed and not saved stays typed when credentials are
@@ -1107,8 +1114,7 @@ describe("Settings › Outbound calls' replicas", () => {
     });
     vi.stubGlobal("fetch", fetch);
     const page = within(await open());
-    const folded = (await page.findByText("Advanced")).closest("details") as HTMLDetailsElement;
-    folded.open = true; fireEvent(folded, new Event("toggle"));
+    (await fold(page)).toggle();
     fireEvent.change(page.getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "31" } });
     fireEvent.click(page.getByRole("checkbox", { name: S.routesAdd }));
     const ask = within(page.getByRole("group", { name: admin.credential_routes ? S.routesAskOff : S.routesAskOn }));
@@ -1123,18 +1129,18 @@ describe("Settings › Outbound calls' replicas", () => {
   // the limit is the saved one again.
   it("says on a folded Advanced that a typed limit isn't saved", async () => {
     answering(admin);
-    const folded = (await within(await open()).findByText("Advanced")).closest("details") as HTMLDetailsElement;
-    const summary = folded.querySelector("summary")!;
-    const fold = (open: boolean) => { folded.open = open; fireEvent(folded, new Event("toggle")); };
+    const folded = await fold(within(await open()));
+    const summary = folded.button;
+    const limit = () => within(folded.root).getByRole("spinbutton", { name: S.capNewNames, hidden: true });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull();
-    fold(true);
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "31" } });
+    folded.toggle();
+    fireEvent.change(limit(), { target: { value: "31" } });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull(); // open, the Save beside the limits says it
-    fold(false);
+    folded.toggle();
     expect(within(summary).getByText(S.capsUnsaved)).toBeDefined();
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "0" } }); // out of range: Save won't send it
+    fireEvent.change(limit(), { target: { value: "0" } }); // out of range: Save won't send it
     expect(within(summary).getByText(S.capsUnsaved)).toBeDefined();
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: String(admin.caps!.new_names) } });
+    fireEvent.change(limit(), { target: { value: String(admin.caps!.new_names) } });
     expect(within(summary).queryByText(S.capsUnsaved)).toBeNull();
   });
 
@@ -1149,12 +1155,12 @@ describe("Settings › Outbound calls' replicas", () => {
       return { ok: true, status: 200, json: async () => body } as unknown as Response;
     });
     vi.stubGlobal("fetch", fetch);
-    const folded = (await within(await open()).findByText("Advanced")).closest("details") as HTMLDetailsElement;
-    expect(folded.open).toBe(true);
-    fireEvent.change(within(folded).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "60" } });
-    fireEvent.click(within(folded).getByRole("button", { name: "Save limits" }));
-    expect(await within(folded).findByText(SAVE.saved)).toBeDefined();
-    expect(folded.open).toBe(true);
+    const folded = await fold(within(await open()));
+    expect(folded.open()).toBe(true);
+    fireEvent.change(within(folded.root).getByRole("spinbutton", { name: S.capNewNames }), { target: { value: "60" } });
+    fireEvent.click(within(folded.root).getByRole("button", { name: "Save limits" }));
+    expect(await within(folded.root).findByText(SAVE.saved)).toBeDefined();
+    expect(folded.open()).toBe(true);
   });
 });
 
@@ -1593,10 +1599,11 @@ describe("Settings › Patching", () => {
   // While patching is off, nothing plans: a card's counts are the last plan's from before, so it says so and offers no
   // Resume or Approve for every app, which the server refuses (#323).
   it("while patching is off, a card says its counts are from before, with no Resume or Approve for every app", async () => {
-    const sent = patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [paused], run_image: null } });
+    const sent = patching({ ...admin, patching: "off" }, { status: 200, body: { identities: [paused], run_image: null, plan: { at: "2026-11-30T15:00:00Z", identity: null, why: "org_off", apps: [] } } });
     render(<Settings />);
     const card = within(await screen.findByRole("group", { name: NEWEST }));
-    expect(card.getByText(PATCHING.offCard)).toBeDefined();
+    expect(card.getByText("These counts are from before patching was turned off.")).toBeDefined();
+    expect(screen.getAllByText(/Patching is off/)).toHaveLength(1); // said once, above the cards (#426)
     expect(card.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`)).toBeDefined(); // what happened stays
     expect(card.queryByRole("button", { name: /^Resume/ })).toBeNull();
     expect(card.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
@@ -1716,8 +1723,9 @@ describe("Settings › Patching", () => {
     expect(card("2b").getByText("2 patched in production · 1 turned down for production")).toBeDefined();
     expect(card("1a").getByText("1 held")).toBeDefined();
     expect(section.queryByText(/Step 1 of 4/)).toBeNull();
-    const earlier = section.getByText("2 earlier fixes, nothing left to do").closest("details")!;
-    expect(earlier.open).toBe(false);
+    const button = section.getByRole("button", { name: "2 earlier fixes, nothing left to do" }); // the one fold (#426)
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const earlier = button.closest("[data-disclosure]") as HTMLElement;
     expect([...earlier.querySelectorAll('[role="group"]')].map((group) => group.getAttribute("aria-label"))).toEqual([earlierOf("2026-10-18T10:00:00Z"), earlierOf("2026-10-18T10:00:00Z")]);
     expect(card("2b")).toBeDefined();
   });

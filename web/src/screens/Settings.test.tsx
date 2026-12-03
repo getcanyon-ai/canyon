@@ -1605,6 +1605,7 @@ describe("Settings › Patching", () => {
     const card = within(await screen.findByRole("group", { name: NEWEST }));
     expect(card.getByText("These counts are from before patching was turned off.")).toBeDefined();
     expect(screen.getAllByText(/Patching is off/)).toHaveLength(1); // said once, above the cards (#426)
+    expect(screen.queryByText(/which system libraries/)).toBeNull(); // while it's off Canyon looks at nothing: the off line says why (#426)
     expect(card.getByText(`Canyon paused patching with ${THESE}: 2 apps reverted after the patch.`)).toBeDefined(); // what happened stays
     expect(card.queryByRole("button", { name: /^Resume/ })).toBeNull();
     expect(card.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
@@ -1691,7 +1692,7 @@ describe("Settings › Patching", () => {
     render(<Settings />);
     expect(await screen.findByText(`Approved for every app by Dana Whitfield, ${stamp("2026-10-20T09:00:00Z")}: USN-7001`)).toBeDefined();
     expect(screen.queryByRole("button", { name: /^Approve for every app/ })).toBeNull();
-    expect(screen.getByText("Canyon can't tell which system libraries it uses now, or whether apps wait for newer ones.")).toBeDefined();
+    expect(screen.getByText("Canyon doesn't know yet which system libraries it builds apps on, or whether any app is waiting for newer ones.")).toBeDefined();
   });
 
   // The test cluster at 611ca7f2 (#2582): the system libraries image Canyon uses now with no app to patch, one patched, one whose canary is

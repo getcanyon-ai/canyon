@@ -109,7 +109,7 @@ describe("Guardrails › Rules", () => {
     expect(stages.map((one) => [...one.children].map((part) => part.textContent))).toEqual([["Upload", "agent or person"], ["Preview", "agents deploy"], ["Production", "people promote"]]);
     expect(screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual(["Before preview", "Before production", "Custom rules"]);
     expect(gate("Before preview").getByText(S.beforePreview)).toBeDefined();
-    expect(gate("Before production").getByText(S.beforeProduction)).toBeDefined();
+    expect(gate("Before production").getByText("Checked when someone promotes, in Canyon or through an agent. A rule set to Block stops the promotion.")).toBeDefined();
     const gates = { "Before preview": gate("Before preview"), "Before production": gate("Before production") };
     fireEvent.click(gates["Before preview"].getByRole("button", { name: new RegExp(`^${RULES.otherScanners}`) })); // the scanners' leftovers, folded
     for (const one of golden.policies.policies) {
@@ -452,6 +452,7 @@ describe("Guardrails › Rules", () => {
     const one = added.additions![0]!;
     server({ ...routes, [`GET ${POLICIES}`]: reading(added) });
     await drawn();
+    fireEvent.click(gate("Before production").getByRole("button", { name: `${RULES.addedByApps} (1)` })); // the fold they sit in (#426)
     const name = `${added.name}, ${one.project} only`;
     const addition = gate("Before production").getByRole("region", { name });
     expect(addition.className).toContain("border-dashed");
@@ -472,8 +473,10 @@ describe("Guardrails › Rules", () => {
     const line = within(screen.getByRole("navigation", { name: "Gates" }));
     expect(line.getByRole("button", { name: `Before production (${goLive})` })).toBeDefined();
     expect(line.getByRole("button", { name: `Before preview (${golden.policies.policies.length - goLive})` })).toBeDefined();
-    const group = gate("Before production").getByText(`${RULES.addedByApps} (1)`).closest("details")!;
-    expect(group.open).toBe(false);
+    // The one fold (#426): a button that says it's closed, the additions hidden under it.
+    const button = gate("Before production").getByRole("button", { name: `${RULES.addedByApps} (1)` });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    const group = button.closest("[data-disclosure]") as HTMLElement;
     expect(within(group).getByRole("region", { name: `${added.name}, ${one.project} only`, hidden: true })).toBeDefined();
     expect(gate("Before preview").queryByText(new RegExp(RULES.addedByApps))).toBeNull(); // no addition there, no group
   });
@@ -827,6 +830,8 @@ describe("the control column", () => {
     const groups = screen.getAllByRole("radiogroup");
     expect(groups.length).toBeGreaterThan(10);
     for (const group of groups) expect(group.parentElement!.className, group.getAttribute("aria-label") ?? "").toContain("w-[184px]");
+    // the locked rule's line too (#426)
+    expect(within(gate("Before preview").getByRole("region", { name: "Files Canyon can't read" })).getByText("Always blocks until a person approves").closest("[class*='w-[184px]']")).not.toBeNull();
   });
 });
 

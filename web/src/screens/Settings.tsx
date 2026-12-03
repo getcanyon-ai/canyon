@@ -24,6 +24,7 @@ import { PatchingSettings } from "./Patching";
 import { TelemetrySettings } from "./Telemetry";
 import { LicenceSettings } from "./Licence";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
+import { Disclosure } from "../ui/Disclosure";
 
 const LABEL = "mt-3 mb-1 block text-md font-medium text-text-dim";
 const FIELD = "w-full max-w-[520px] rounded-lg border border-border bg-surface px-2.5 py-1.5 text-base";
@@ -735,9 +736,9 @@ function OutboundSettings() {
       {/* Advanced (#118): the limits, the gateway replicas and the certificates, an admin's, folded away until a read needs
           a person, so a warning is never folded by itself. */}
       {read !== null && ((caps !== null && read.caps !== undefined) || proxiesShown(read) || caOf(read) !== null) && (
-        <details className="mt-6 rounded-[10px] border border-border bg-surface px-4 py-3" open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
-          <summary className="cursor-pointer text-lg font-semibold">{S.advanced}<span className="ml-2 font-regular text-text-dim">{S.advancedWhat}</span>
-            {!advanced && capsUnsaved() && <span className="ml-2 font-regular text-amber">{S.capsUnsaved}</span>}</summary>
+        <Disclosure className="mt-6 rounded-[10px] border border-border bg-surface px-4 py-3" open={advanced} onToggle={setAdvanced} label={S.advanced} summaryClass="text-lg font-semibold"
+          summary={<>{S.advanced}<span className="ml-2 font-regular text-text-dim">{S.advancedWhat}</span>
+            {!advanced && capsUnsaved() && <span className="ml-2 font-regular text-amber">{S.capsUnsaved}</span>}</>}>
           <fieldset disabled={busy !== null} className="min-w-0">
             {/* The limits, an admin's (#2691): a server from before them names none, and then none is shown. */}
             {caps !== null && read.caps !== undefined && (() => {
@@ -778,7 +779,7 @@ function OutboundSettings() {
             </>)}
           </fieldset>
           <OutboundKeys setting={read} adopt={adopt} />
-        </details>
+        </Disclosure>
       )}
     </section>
   );

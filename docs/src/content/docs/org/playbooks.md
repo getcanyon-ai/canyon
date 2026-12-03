@@ -166,7 +166,7 @@ Each playbook's card shows two counts, neither naming anyone:
 - **On N machines**, for a skill: the agent sessions whose skill holds the playbook's current version,
   over the last 30 days.
 
-Canyon can't see an agent reading its local copy of a skill, so "on N machines" says where the current
+Canyon can't see an agent reading its local copy of a skill, so the machine count says where the current
 version is, not how often it's read. A machine is counted by a keyed hash of its session, under a key
 that changes every 30 days and is never stored, so a count can't be traced back to a person. The rows
 behind it are deleted after 30 days.

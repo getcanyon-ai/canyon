@@ -5,6 +5,7 @@ import { ago, stamp } from "../ui/Age";
 import { AskFirst } from "../ui/AskFirst";
 import { Switch } from "../ui/Switch";
 import { useSaveChoice } from "../ui/Saved";
+import { Disclosure } from "../ui/Disclosure";
 
 // Telemetry (#2807; contracts/routes.md, Telemetry): Settings › Telemetry, an admin's alone: a member's screen never asks
 // the routes, which would answer 403. It is on by default, and no screen marks it seen (the owner, 2026-11-12).
@@ -67,8 +68,7 @@ export function TelemetrySettings() {
       )}
       {turn.line()}
       {/* The reports themselves, folded under the summary that says what they hold (big move C). */}
-      <details className="grid gap-3">
-        <summary className="cursor-pointer text-md text-link">{S.telemetryShow}</summary>
+      <Disclosure summary={S.telemetryShow} summaryClass="text-md text-link">
         <div className={`${CARD} mt-3`}>
           <p className="text-md text-text-dim">{S.telemetryNext}</p>
           <Report sent={state.report} />
@@ -79,7 +79,7 @@ export function TelemetrySettings() {
             <Report sent={state.last_report} />
           </div>
         )}
-      </details>
+      </Disclosure>
       <p className="text-md text-text-dim"><a className="text-link" href={FIELDS}>{S.telemetryFields}</a></p>
     </section>
   );

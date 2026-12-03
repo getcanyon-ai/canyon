@@ -8,6 +8,7 @@ import { Button } from "../ui/Button";
 import { ago, stamp } from "../ui/Age";
 import { hex12 } from "../ui/Patched";
 import { EnterpriseLine, unlocks, useLicence } from "../ui/Enterprise";
+import { Disclosure } from "../ui/Disclosure";
 
 const NOTE = "mt-1 text-md text-text-dim";
 const CARD = "mt-3 rounded-xl border border-border bg-surface-2 px-3.5 py-3";
@@ -103,16 +104,16 @@ export function PatchingSettings({ record, adopt }: { record: Preferences; adopt
         </fieldset>
       )}
       {failure !== null && <p className="mt-1 text-base text-critical">{failure}</p>}
-      {identities !== null && <RunImage read={identities} />}
+      {/* While patching is off Canyon looks at nothing, and the off line says so: no can't-tell line under it (#426). */}
+      {identities !== null && record.patching !== "off" && identities.plan?.why !== "server_off" && <RunImage read={identities} />}
       {plan !== null && beside === null && <LastCheck plan={plan} on={record.patching === "ask"} />}
       {identities?.identities.filter(shown).map((identity) => (
         <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={identity.id === beside ? plan : null} off={record.patching === "off"} reload={() => void load()} />
       ))}
       {folded.length > 0 && (
-        <details className="mt-3">
-          <summary className="cursor-pointer text-md text-text-dim">{plural(folded.length, PATCHING.earlierOne, PATCHING.earlier)}</summary>
+        <Disclosure className="mt-3" summary={plural(folded.length, PATCHING.earlierOne, PATCHING.earlier)} summaryClass="text-md text-text-dim">
           {folded.map((identity) => <IdentityCard key={identity.id} identity={identity} newest={newest(identity)} plan={null} off={record.patching === "off"} reload={() => void load()} />)}
-        </details>
+        </Disclosure>
       )}
     </section>
   );

@@ -38,6 +38,11 @@ describe("Settings › Licence", () => {
     expect(screen.getByText(S.licenceValidUntil).nextElementSibling?.textContent).toBe("14 Nov 2027");
     for (const name of [S.featureOutbound, S.featurePatching, S.featureGroups]) expect(screen.getByText(name)).toBeDefined();
     expect(screen.getByLabelText(S.licencePaste)).toBeDefined();
+    // Sentence-case bold labels, as every other form's (#426)
+    for (const label of [S.licenceSeats, S.licenceValidUntil, S.licenceFeatures, S.licencePaste]) {
+      expect(screen.getByText(label).className).not.toContain("uppercase");
+      expect(screen.getByText(label).className).toContain("font-semibold");
+    }
     // Its Save shows once something is pasted, and nothing typed asks nothing on leaving (D16).
     expect(screen.queryByRole("button", { name: S.licenceSave })).toBeNull();
     fireEvent.change(screen.getByLabelText(S.licencePaste), { target: { value: "canyon-licence-v1 x" } });

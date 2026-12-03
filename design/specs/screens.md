@@ -733,7 +733,8 @@ and someone with no access is sent to the no-access screen, drawn in the app she
 - **Tabs**, each its own address, `#/apps/<id>/<tab>`, which the hash router serves without drawing the page anew; `#/apps/<id>`
   is Overview and `#/apps/<id>?run=<run>` opens Review on that run; `#/apps/<id>/outbound` (an egress refusal's link) and
   `#/apps/<id>/secrets?name=&env=` (`canyon_secret_link`'s) open their tabs, as before at their cards. The bar is labelled
-  `This app's sections`; the arrow keys move between tabs. A badge beside a tab counts what waits there:
+  `This app's sections`; the arrow keys move between tabs. Where its tabs don't fit their column it wraps onto a
+  second line, never cutting a tab off at the rail or hiding one past an edge (amended 2026-12-04, #432). A badge beside a tab counts what waits there:
 
   | Tab | Badge | Holds |
   |---|---|---|

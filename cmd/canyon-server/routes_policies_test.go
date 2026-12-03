@@ -124,6 +124,15 @@ INSERT INTO timeline_rows (scope, run_id, project_id, kind, data) VALUES ('run',
 	}
 }
 
+// namedAsGolden names the apps the contract's samples hold as the samples do: a would_block row says the app's name
+// (#418), and a project the tests create by its id alone is named its id.
+func namedAsGolden(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+	t.Helper()
+	if _, err := pool.Exec(ctx, `UPDATE projects SET name = CASE id WHEN 'claims-portal' THEN 'Claims portal' ELSE 'Quote engine' END WHERE id IN ('claims-portal', 'quote-engine')`); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The preview counts at the target state, never the current one: the rule is advisory today, so
 // at its current state nothing would block. Only the latest verdict per project counts, only
 // high and critical findings under this rule count, and a project with none is left out.
@@ -465,6 +474,7 @@ func TestThePolicyRoutesAnswerTheGolden(t *testing.T) {
 		t.Fatalf("GET /policies answered %d %s,\nwant the golden's policies", code, lastBody)
 	}
 	path := base + "/api/v1/policies/" + fmt.Sprint(want["preview"]["rule"])
+	namedAsGolden(t, ctx, pool)
 	if code, got, _ := do(t, dana, http.MethodPut, path, string(mustJSON(want["preview"]["request"]))); code != 200 || !reflect.DeepEqual(got, want["preview"]["response"]) {
 		t.Fatalf("the preview answered %d %s,\nwant the golden's preview", code, lastBody)
 	}
@@ -747,6 +757,7 @@ func TestPolicyGateBeforeProductionAnswersTheGolden(t *testing.T) {
 		t.Fatalf("quote-engine's promote_run: %s", lastBody)
 	}
 	pa, ps := want["production_apply"], want["production_scheduled"]
+	namedAsGolden(t, ctx, pool)
 	path := base + "/api/v1/policies/" + fmt.Sprint(pa["rule"]) + "?apply=true"
 	code, got, _ := do(t, dana, http.MethodPut, path, string(mustJSON(ps["request"]))) // pending first, then superseded by the apply in force now
 	sres, _ := ps["response"].(map[string]any)

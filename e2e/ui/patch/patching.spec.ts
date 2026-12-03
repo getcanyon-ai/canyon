@@ -18,7 +18,7 @@ test.beforeEach(async ({ context }) => {
 test("the admin reads why Canyon's last check patched none of the apps", async ({ page }) => {
   await page.goto("/#/settings/patching");
   const patching = page.getByRole("region", { name: "Patching" });
-  await expect(patching.getByText("Canyon can't tell which system libraries it uses now, or whether apps wait for newer ones.")).toBeVisible();
+  await expect(patching.getByText("Canyon doesn't know yet which system libraries it builds apps on, or whether any app is waiting for newer ones.")).toBeVisible();
   await expect(patching.getByText(/^Canyon's last check, /)).toBeVisible();
   const cause = patching.getByRole("listitem").filter({ hasText: "Canyon couldn't check its image yet" });
   for (const app of env("PATCH_APPS").split(",")) {

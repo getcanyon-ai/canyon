@@ -645,6 +645,7 @@ func TestSetupProposal(t *testing.T) {
 	do(t, c, http.MethodPost, base+"/api/v1/projects", `{"id":"quote-engine"}`)
 	seedVerdict(t, ctx, pool, "claims-portal", "gr_pp1", "auth.unauthenticated-route@high", "auth.unauthenticated-route@critical", "auth.unauthenticated-route@high", "auth.unauthenticated-route@low")
 	seedVerdict(t, ctx, pool, "quote-engine", "gr_pp2", "auth.unauthenticated-route@high", "secrets.client-bundle@critical")
+	namedAsGolden(t, ctx, pool)
 	audited := count(t, ctx, pool, "SELECT count(*) FROM audit_events")
 	if code, _ := postSetup(t, c, base, string(mustJSON(golden["request"]))); code != 200 {
 		t.Fatalf("the golden turn: %d %s", code, lastBody)

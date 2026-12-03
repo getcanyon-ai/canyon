@@ -241,7 +241,7 @@ func evaluate(in receiptInput) receipt {
 		case "prod.clean-gate":
 			passed, why = cleanGateRule(in)
 		case "prod.human-approval": // EXPERIENCE.md: a person clicks promote, solo click OK; the org's prod_approval decides where (design/AUTH.md §4.5)
-			passed, why = in.actor.Kind == "person", "a person promotes, or an agent they ask, signed in as them" // the rule, never who is reading
+			passed, why = in.actor.Kind == "person", "Only a person, or an agent signed in as them, can promote." //nolint:gosec // G101: the rule's words, never who is reading; "passed" is no credential
 			if in.approvalOn {
 				passed, why = passed && (in.dashboard || in.fleet), "a person approves it in Canyon's dashboard; an agent or the CLI only asks"
 			}

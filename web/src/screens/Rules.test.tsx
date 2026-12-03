@@ -40,9 +40,9 @@ const impact = golden.production_apply.response.would_block;
 const scheduled = golden.policies.policies.find((one) => one.scheduled !== undefined)!;
 // The sample preview's line: the apps it would hold, then how many more no review checked with the rule on (#155).
 const { would_block: held, unchecked } = golden.preview.response;
-const IMPACT = `${held.length} apps could not reach preview today: ${held.map((one) => one.project).join(", ")}. `
+const IMPACT = `${held.length} apps could not reach preview today: ${held.map((one) => one.name).join(", ")}. `
   + `Canyon can't tell yet whether this affects ${unchecked.length} more app${unchecked.length === 1 ? "" : "s"}: ${unchecked.length === 1 ? "its" : "their"} latest review ran while this rule was Off.`;
-const DEPS_IMPACT = `${impact.length} app could not promote today: ${impact.map((one) => one.project).join(", ")}`;
+const DEPS_IMPACT = `${impact.length} app could not promote today: ${impact.map((one) => one.name).join(", ")}`;
 
 // The server answers "<METHOD> <url>" from a table and 404s anything else; the reader lists every request as
 // "<METHOD> <url>", with its body when it has one. A preview of any rule the table doesn't name blocks no app.
@@ -456,8 +456,8 @@ describe("Guardrails › Rules", () => {
     const addition = gate("Before production").getByRole("region", { name });
     expect(addition.className).toContain("border-dashed");
     expect(within(addition).getByText(`${one.project} only · added by ${one.set_by.display}`)).toBeDefined();
-    expect(shown("Before production", name)).toBe(one.production);
-    for (const radio of within(addition).getAllByRole("radio") as HTMLInputElement[]) expect(radio.disabled).toBe(true);
+    expect(within(addition).getByText(WORD[one.production!])).toBeDefined(); // its value, a pill with nothing to press (#418)
+    expect(within(addition).queryByRole("radio")).toBeNull();
     expect(gate("Before preview").queryByRole("region", { name })).toBeNull();
   });
 
@@ -635,7 +635,7 @@ describe("Custom rules", () => {
     expect(card(email.name).queryByRole("radiogroup")).toBeNull(); // one control a gate: the row's
     expect(card(email.name).getByText(`Written by ${email.set_by.display} · version ${email.version} · changed ${stamp(email.set_at)}`)).toBeDefined();
     expect(card(email.name).getByText(email.instructions, { normalizer: (text) => text })).toBeDefined();
-    expect(screen.getByText(/start at Warn to see what it finds/)).toBeDefined();
+    expect(screen.getByText(/set one to Warn first to see what it finds/)).toBeDefined();
   });
 
   it("writes a new rule in the editor and lists it, Off", async () => {
@@ -769,18 +769,21 @@ describe("Approvers of a push must link GitHub", () => {
 // server's PUT is an admin's — the switches shown and locked, and the custom rules without their admin's controls.
 describe("a member's Rules", () => {
   it("draws every rule read-only and asks the server nothing but its reads", async () => {
-    const sent = server({ ...routes, [`GET ${CUSTOM}`]: { body: (golden as unknown as { custom_rules: unknown }).custom_rules } });
+    const sent = server({ ...routes, [`GET ${CUSTOM}`]: { body: (golden as unknown as { custom_rules: unknown }).custom_rules }, "undefined /auth/config": { body: { org: "Meridian", auth: "oidc" } } });
     await drawn({ record: { ...prefs.preferences_member, design_system: null } });
-    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
-    expect(radios.length).toBeGreaterThan(10);
-    expect(radios.every((one) => one.disabled)).toBe(true);
-    expect(screen.queryAllByRole("checkbox", { name: /^Also before production/ })).toHaveLength(0);
-    expect((screen.getByRole("checkbox", { name: "A person approves each promotion to production, here in Canyon" }) as HTMLInputElement).disabled).toBe(true);
+    // Each rule's value as a pill in its Dial's words, and no control anywhere: no radio, no checkbox (#418).
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(screen.queryAllByRole("radiogroup")).toHaveLength(0);
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    for (const rule of golden.policies.policies.filter((one) => one.risk === undefined && !one.id.startsWith("sarif.") && !(GO_LIVE as readonly string[]).includes(one.id))) {
+      expect(row("Before preview", rule.name).getByText(WORD[rule.state])).toBeDefined();
+    }
+    const approval = within(gate("Before production").getByRole("region", { name: "A person approves each promotion to production, here in Canyon" }));
+    expect(approval.getByText("Off")).toBeDefined();
+    expect(await within(gate("Before preview").getByRole("region", { name: S.pushApproversTitle })).findByText(/^(On|Off)$/)).toBeDefined();
     const blessed = within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
-    fireEvent.click(blessed.getByRole("button", { name: RULES.advanced }));
-    const boxes = blessed.getAllByRole("checkbox") as HTMLInputElement[];
-    expect(boxes.map((box) => box.closest("label")?.textContent)).toContain("Node.js");
-    expect(boxes.every((box) => box.disabled)).toBe(true);
+    expect(blessed.getByText("Approved: Node.js.")).toBeDefined();
+    expect(blessed.queryByRole("button", { name: RULES.advanced })).toBeNull();
     expect(screen.getByText(RULES.designMember)).toBeDefined();
     expect(screen.queryByRole("link", { name: "pick a default design system" })).toBeNull();
     expect(await screen.findByRole("region", { name: "No lodash" })).toBeDefined();
@@ -790,6 +793,21 @@ describe("a member's Rules", () => {
     expect(screen.queryByRole("button", { name: /^Try it on your apps/ })).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
     expect(sent().filter((one) => /^(PUT|POST|DELETE) /.test(one))).toEqual([]); // reads alone, no preview: a preview is the admin's PUT
+  });
+
+  // Approved stacks to a member (#418): each language whole, one only partly approved said so, a buildpack the table names
+  // no language for by its name, or none.
+  it("reads the approved stacks as words", async () => {
+    server(routes);
+    const seen = [{ id: "paketo-buildpacks/node-engine" }, { id: "paketo-buildpacks/nodejs" }, { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" }];
+    const member = { ...prefs.preferences_member, design_system: null, buildpacks_seen: seen };
+    await drawn({ record: { ...member, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] } });
+    const blessed = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
+    expect(blessed().getByText("Approved: Node.js (some buildpacks), Python, paketo-buildpacks/pip.")).toBeDefined();
+    cleanup();
+    server(routes);
+    await drawn({ record: { ...member, approved_buildpacks: [] } });
+    expect(blessed().getByText("No stack approved yet.")).toBeDefined();
   });
 });
 
@@ -801,7 +819,8 @@ describe("Rules by risk", () => {
     server(routes);
     await drawn();
     const secrets = within(gate("Before preview").getByRole("region", { name: RULES.risks.secrets }));
-    expect(secrets.getByText(RULES.stricter)).toBeDefined();
+    expect(secrets.getByText("Two rules cover this. The stricter one applies.")).toBeDefined();
+    expect(gate("Before preview").getByRole("region", { name: "Infrastructure config" })).toBeDefined();
     for (const [label, from] of [["No secrets in the code", "Gitleaks"], ["Gitleaks' findings", "Gitleaks"]]) {
       const one = within(secrets.getByRole("region", { name: label }));
       expect(one.getByRole("radiogroup", { name: label })).toBeDefined();

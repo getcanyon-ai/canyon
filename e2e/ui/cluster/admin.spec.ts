@@ -147,7 +147,7 @@ test("A3 the front door, outbound and playbooks refuse a member", async ({ page 
   // The org's playbooks are every member's to read, on Guardrails read-only and through the API an agent reads them by,
   // and an admin's to write (design/specs/mcp.md §3.2; design/PERMISSIONS.md, Playbooks; wave 2).
   await page.goto("/#/guardrails/playbooks");
-  await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
+  await expect(page.getByText("Only an admin can change Guardrails.")).toBeVisible();
   await expect(page.getByRole("button", { name: "New playbook" })).toHaveCount(0);
   const list = await raw(session, "GET", "/api/v1/playbooks");
   expect(list.status, list.text).toBe(200);

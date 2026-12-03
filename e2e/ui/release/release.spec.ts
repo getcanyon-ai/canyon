@@ -23,7 +23,7 @@ const deciders = ["owner", "contributor", "admin"];
 async function playbooks(page: Page, who: string) {
   await page.goto("/#/guardrails/playbooks");
   if (who !== "admin") {
-    await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
+    await expect(page.getByText("Only an admin can change Guardrails.")).toBeVisible();
     await expect(page.getByRole("button", { name: "New playbook" })).toHaveCount(0);
     const card = page.getByRole("region", { name: env("RELEASE_PLAYBOOK"), exact: true });
     await expect(card).toBeVisible();
@@ -160,8 +160,8 @@ async function sessions(page: Page, who: string) {
   await expect(page.getByRole("navigation", { name: "Canyon" }).getByRole("link", { name: "Guardrails" })).toHaveCount(1);
   if (who !== "admin") {
     await page.goto("/#/guardrails");
-    await expect(page.getByText("Only an admin changes Guardrails.")).toBeVisible();
-    await expect(page.getByRole("radio").first()).toBeDisabled();
+    await expect(page.getByText("Only an admin can change Guardrails.")).toBeVisible();
+    await expect(page.getByRole("radio")).toHaveCount(0); // each rule's value a pill, nothing to press (#418)
     await page.goto("/#/connect");
   }
 

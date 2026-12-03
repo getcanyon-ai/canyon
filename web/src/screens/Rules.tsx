@@ -6,6 +6,7 @@ import { Chip } from "../ui/Chip";
 import { Dial } from "../ui/Dial";
 import { Disclosure } from "../ui/Disclosure";
 import { Icon } from "../ui/Icon";
+import { Pill } from "../ui/Pill";
 import { useSaveChoice } from "../ui/Saved";
 import { languageOf } from "../ui/Verdict";
 import { CustomRules } from "./CustomRules";
@@ -38,6 +39,10 @@ const GATE = { "Before preview": "gate-preview", "Before production": "gate-prod
 const CARD = "relative flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-surface px-3.5 py-3";
 const ROW = "flex items-start gap-2.5 rounded-lg border px-3 py-2.5 max-[520px]:flex-wrap";
 const TEXT = "grid min-w-0 flex-1 gap-0.5 max-[520px]:basis-[calc(100%-24px)]";
+// Every row's control in one column of one width, so the controls line up down the page (#418).
+const CONTROL = "flex w-[184px] flex-none flex-col items-start gap-1 max-[520px]:w-auto";
+// A switch's value to a reader who can't change it (#418).
+const onOff = (on: boolean) => <Pill tone={on ? "ok" : "neutral"}>{on ? "On" : "Off"}</Pill>;
 // The row a link names (?rule=): marked, so the reader sees which of the rows they were sent to.
 const LINKED = "bg-accent-dim shadow-[inset_3px_0_0_var(--color-accent)]";
 
@@ -58,8 +63,8 @@ const TOOL: Record<string, string> = { gitleaks: "Gitleaks", opengrep: "Opengrep
 const joined = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`);
 const fromOf = (rule: Policy) => (rule.sources === undefined ? undefined : RULES.from.replace("<sources>", () => joined(rule.sources!.map((tool) => TOOL[tool] ?? tool))));
 
-// One row per risk (wave 2): a gate's rules in order, each risk two rules share drawn once, under its title and the
-// line saying the stricter setting wins, with each rule under it as `draw` draws it; a rule alone as itself; and the
+// One row per risk (wave 2): a gate's rules in order, each risk two rules share drawn once, a header row of its title and
+// the line saying the stricter one applies with no card of its own (#418), each rule under it as `draw` draws it; a rule alone as itself; and the
 // leftovers of tools with mixed results (a sarif rule that shares no risk) folded after the rest, closed.
 function byRisk(list: Policy[], draw: (rule: Policy) => ReactNode): ReactNode[] {
   const out: ReactNode[] = [];
@@ -72,12 +77,12 @@ function byRisk(list: Policy[], draw: (rule: Policy) => ReactNode): ReactNode[] 
     drawn.add(rule.risk);
     const shared = list.filter((one) => one.risk === rule.risk);
     out.push(shared.length < 2 ? draw(rule) : (
-      <section key={`risk-${rule.risk}`} aria-label={RULES.risks[rule.risk]} className="grid gap-2 rounded-lg border border-border-strong px-3 py-2.5">
-        <span className="grid gap-0.5">
+      <section key={`risk-${rule.risk}`} aria-label={RULES.risks[rule.risk]} className="grid gap-2">
+        <span className="grid gap-0.5 px-3 pt-1">
           <h3 className="text-base font-semibold">{RULES.risks[rule.risk]}</h3>
           <span className="text-md text-text-dim">{RULES.stricter}</span>
         </span>
-        {shared.map(draw)}
+        <div className="ml-4 grid gap-2">{shared.map(draw)}</div>
       </section>
     ));
   }
@@ -121,7 +126,7 @@ function Check({ rule, gate, label, flow, today, linked, here, place, more, admi
         {asked === undefined && first && today !== undefined && (typeof today === "string" || today.would_block.length > 0) && <Impact flow={flow} rule={rule} today={today} />}
         <RuleQuestion flow={flow} rule={rule} here={here} />
       </span>
-      <span className="flex flex-col items-start gap-1">
+      <span className={CONTROL}>
         <Dial name={label} value={flow.state(rule, gate)} change={admin ? (state) => void flow.ask(rule, { [gate]: state }) : undefined} />
         {/* A checkbox, ticked while the check is there (#118). */}
         {admin && place !== undefined && (
@@ -144,7 +149,7 @@ function Added({ rule, one, state }: { rule: Policy; one: Addition; state: Polic
         <span className="text-base font-medium">{rule.name}</span>
         <span className="text-md text-text-dim">{`${one.project} only · added by ${one.set_by.display}`}</span>
       </span>
-      <Dial name={name} value={state} />
+      <span className={CONTROL}><Dial name={name} value={state} /></span>
     </section>
   );
 }
@@ -301,10 +306,19 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
   const production = useSaveChoice();
   const [approving, setApproving] = useState<boolean | null>(null); // the state asked about, before yes
   const approve = (on: boolean) => void production.save(() => putPreferences({ prod_approval: on }).then((answer) => { adopt(answer); setApproving(null); }));
+  if (!admin) return ( // a member reads it, with nothing to press (#418)
+    <section aria-label={APPROVAL.switchLabel} className={`${ROW} border-border bg-surface`}>
+      <span className={TEXT}>
+        <span className="text-base font-medium">{APPROVAL.switchLabel}</span>
+        <span className="text-md text-text-dim">{APPROVAL.switchNote}</span>
+      </span>
+      <span className={CONTROL}>{onOff(record.prod_approval)}</span>
+    </section>
+  );
   return (
     <section aria-label={APPROVAL.switchLabel} className={`${ROW} flex-col border-border bg-surface`}>
       <label className="flex items-center gap-2 text-base font-medium">
-        <input type="checkbox" checked={approving ?? record.prod_approval} disabled={!admin || production.sending}
+        <input type="checkbox" checked={approving ?? record.prod_approval} disabled={production.sending}
           onChange={(event) => { production.clear(); setApproving(event.target.checked === record.prod_approval ? null : event.target.checked); }} />
         {APPROVAL.switchLabel}
       </label>
@@ -331,13 +345,24 @@ function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (nex
   const offered = [...new Set([...(record.buildpacks_seen ?? []).map((bp) => bp.id), ...approved])].sort();
   const languages = [...new Set(offered.flatMap((id) => languageOf(id) ?? []))].sort();
   const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: [...new Set(next)].sort() }).then(adopt));
+  if (!admin) { // a member reads what is approved, as words (#418)
+    const said = [
+      ...languages.flatMap((language) => {
+        const ids = offered.filter((id) => languageOf(id) === language);
+        const on = ids.filter((id) => approved.includes(id)).length;
+        return on === 0 ? [] : [on === ids.length ? language : RULES.partly.replace("<language>", () => language)];
+      }),
+      ...approved.filter((id) => languageOf(id) === undefined).map((id) => named.get(id) ?? id),
+    ];
+    return <span className="mt-2 text-md text-text-dim">{said.length === 0 ? RULES.noneApproved : RULES.approvedList.replace("<list>", () => said.join(", "))}</span>;
+  }
   const box = (label: string, ids: string[]) => {
     const on = ids.filter((id) => approved.includes(id)).length;
     const mixed = on > 0 && on < ids.length;
     return (
       <span key={label} className="grid gap-0.5">
         <label className="flex items-center gap-2 text-md">
-          <input type="checkbox" checked={on === ids.length} ref={(el) => { if (el) el.indeterminate = mixed; }} disabled={!admin || choice.sending}
+          <input type="checkbox" checked={on === ids.length} ref={(el) => { if (el) el.indeterminate = mixed; }} disabled={choice.sending}
             onChange={(event) => choose(event.target.checked ? [...approved, ...ids] : approved.filter((one) => !ids.includes(one)))} />
           {label}
         </label>
@@ -383,12 +408,12 @@ function PushApprovers({ admin }: { admin: boolean }) {
         {failure !== null && <span className="text-md text-critical">{failure}</span>}
         {choice.line()}
       </span>
-      {on === null ? <span /> : !signIn && !on ? <span className="text-md text-text-dim">Needs sign-in</span> : (
+      {on === null ? <span /> : !signIn && !on ? <span className="text-md text-text-dim">Needs sign-in</span> : !admin ? <span className={CONTROL}>{onOff(on)}</span> : (
         // Off or On, drawn as a rule's Dial is drawn: one segmented choice, a radio group under the row's name
         <span role="radiogroup" aria-label={S.pushApproversTitle} className="inline-flex flex-none self-start justify-self-start rounded-[7px] border border-border-strong bg-surface p-0.5">
           {([false, true] as const).map((state) => (
             <label key={String(state)} className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent max-[860px]:py-2 ${state === on ? `font-semibold ${state ? "bg-accent-dim text-accent" : "bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--color-border-strong)]"}` : "font-medium text-text-faint hover:text-text"}`}>
-              <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={!admin || choice.sending} onChange={() => choose(state)} />
+              <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={choice.sending} onChange={() => choose(state)} />
               {state ? "On" : "Off"}
             </label>
           ))}

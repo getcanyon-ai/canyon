@@ -78,7 +78,7 @@ function Proposal({ p, name }: { p: SetupProposal; name: string }) {
         <>
           <p className={`${LABEL} mt-3`}>Would block today</p>
           {p.would_block.map((one) => (
-            <p key={one.project} className="text-base">{`${one.project} — ${one.findings} finding${one.findings === 1 ? "" : "s"}`}</p>
+            <p key={one.project} className="text-base">{`${one.name} — ${one.findings} finding${one.findings === 1 ? "" : "s"}`}</p>
           ))}
         </>
       )}

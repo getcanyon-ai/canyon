@@ -38,7 +38,7 @@ canyon status
   ✓ Production needs a passing review
       e87c28 passed review: no blocking finding
   ✓ A person promotes
-      a person promotes, or an agent they ask, signed in as them
+      Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
       no approved stacks set
   ! Every app has an owner             warning

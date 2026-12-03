@@ -105,7 +105,7 @@ export const S = {
   // Who approves a blocking finding, in place of its button for anyone else (design/PERMISSIONS.md, #2204).
   approvers: "Only an admin or a security responder can approve a blocking finding, and never their own.",
   // Guardrails to a member, read-only (wave 2): who changes it, beside the admins line.
-  guardrailsAdmin: "Only an admin changes Guardrails.",
+  guardrailsAdmin: "Only an admin can change Guardrails.",
   // A tool a member reads on Scanners that Canyon doesn't run.
   scannerNotRun: "Canyon doesn't run <tool>",
   // A push's blocking finding, to a reader who would approve it but linked no GitHub account while the org asks it (#2342).
@@ -1519,9 +1519,9 @@ export const RULES = {
     secrets: "Secrets in the code",
     sql: "Hand-built SQL from user input",
     injection: "User input reaching commands, files, pages or URLs",
-    iac: "Infrastructure config that fails its benchmark checks",
+    iac: "Infrastructure config",
   },
-  stricter: "Two checks cover this. The stricter setting wins.",
+  stricter: "Two rules cover this. The stricter one applies.",
   from: "From <sources>",
   ai: "Canyon's AI review",
   otherScanners: "Other findings from each scanner",
@@ -1529,6 +1529,11 @@ export const RULES = {
   languages: "Languages this rule accepts. Canyon lists the ones it has seen apps build with.",
   someApproved: "Some of its buildpacks are approved. See Advanced.",
   advanced: "Advanced: buildpacks",
+  // Approved stacks only's stacks to a member, as words (#418): `<list>` each language whole, a partly approved one as
+  // `partly`, a buildpack with no language by its name.
+  approvedList: "Approved: <list>.",
+  partly: "<language> (some buildpacks)",
+  noneApproved: "No stack approved yet.",
   // design.org-system's line to a member while no default design system is picked (wave 2): the admin's carries the link.
   designMember: "Checks nothing until an admin picks a default design system.",
   ask: "Change \"<rule>\"?",

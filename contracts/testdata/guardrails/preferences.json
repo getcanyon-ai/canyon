@@ -234,8 +234,8 @@
         "state": "blocking",
         "grace_days": 14,
         "would_block": [
-          { "project": "claims-portal", "findings": 3 },
-          { "project": "quote-engine", "findings": 1 }
+          { "project": "claims-portal", "name": "Claims portal", "findings": 3 },
+          { "project": "quote-engine", "name": "Quote engine", "findings": 1 }
         ]
       }
     }

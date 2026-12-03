@@ -201,7 +201,7 @@ export interface ManifestPlaybook { slug: string; name: string; kind: PlaybookKi
 // `after` are typed JSON the panel prints as typed JSON — nothing here reads inside them.
 export interface SetupMessage { role: "user" | "assistant"; content: string }
 export interface SetupWrite { tool: string; before: unknown; after: unknown }
-export interface SetupProposal { rule: string; state: "off" | "advisory" | "blocking"; grace_days?: number; would_block: { project: string; findings: number }[] }
+export interface SetupProposal { rule: string; state: "off" | "advisory" | "blocking"; grace_days?: number; would_block: Blocked[] }
 export interface SetupAnswer { message: string; writes: SetupWrite[]; proposal?: SetupProposal }
 // The org's policies (contracts/routes.md, the policies row). `state` is the effective state now
 // before preview — a go-live rule's before production, its only gate — and `production` its state
@@ -221,7 +221,7 @@ export interface Policy {
   // results it reads (ai for Canyon's AI review).
   risk?: "secrets" | "sql" | "injection" | "iac"; sources?: string[];
 }
-export interface Blocked { project: string; findings: number }
+export interface Blocked { project: string; name: string; findings: number }
 // A preview's answer: the apps a target of blocking would hold and, before preview at blocking, the apps whose latest
 // review ran with the rule off, absent when none (contracts/routes.md, the policies row; #155).
 export interface Preview { would_block: Blocked[]; unchecked?: string[] }

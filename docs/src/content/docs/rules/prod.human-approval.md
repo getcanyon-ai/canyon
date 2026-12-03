@@ -16,7 +16,7 @@ go-live checks says what that covers:
 
 ```text wrap
 ✓ A person promotes
-    a person promotes, or an agent they ask, signed in as them
+    Only a person, or an agent signed in as them, can promote.
 ```
 
 An org can go further. With **A person approves each promotion to production, here in Canyon** turned on, in the

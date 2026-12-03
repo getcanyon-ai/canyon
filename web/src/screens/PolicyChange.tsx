@@ -170,10 +170,10 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
       : <span className="text-md text-text-dim" title={names}>{`${unknown(unchecked, false)} No other app is affected today.`}</span>;
   }
   const cut = !all && blocked.length > NAMED;
-  const shown = (cut ? blocked.slice(0, NAMED) : blocked).map((app) => app.project).join(", ");
+  const shown = (cut ? blocked.slice(0, NAMED) : blocked).map((app) => app.name).join(", ");
   const held = `${plural(blocked.length, "app")} ${RULES.held[where]} ${shown}${cut ? RULES.andMore.replace("<n>", () => String(blocked.length - NAMED)) : ""}`;
   return (
-    <span className="text-md font-medium text-critical" title={[...blocked.map((app) => `${app.project}: ${plural(app.findings, "finding")}`), ...(names === undefined ? [] : [names])].join("\n")}>
+    <span className="text-md font-medium text-critical" title={[...blocked.map((app) => `${app.name}: ${plural(app.findings, "finding")}`), ...(names === undefined ? [] : [names])].join("\n")}>
       {held}
       {cut && <> <button type="button" className="font-regular text-link hover:underline" onClick={() => setAll(true)}>{RULES.showAll.replace("<n>", () => String(blocked.length))}</button></>}
       {unchecked.length > 0 && `. ${unknown(unchecked, true)}`}

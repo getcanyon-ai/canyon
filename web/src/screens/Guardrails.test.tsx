@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DesignSystemRow, Manifest, Preferences, SetupAnswer, SetupMessage } from "../api";
-import { S } from "../strings";
 import { Guardrails } from "./Guardrails";
 import { handed } from "./SkillSection";
 
@@ -405,7 +404,7 @@ describe("the guardrails screen", () => {
     expect(screen.queryByText(new RegExp(card.rule.replace(".", "\\.") + " →"))).toBeNull();
     expect(screen.getByText("Would block today")).toBeDefined();
     for (const row of card.would_block) {
-      expect(screen.getByText(`${row.project} — ${row.findings} finding${row.findings === 1 ? "" : "s"}`)).toBeDefined();
+      expect(screen.getByText(`${row.name} — ${row.findings} finding${row.findings === 1 ? "" : "s"}`)).toBeDefined();
     }
     expect(screen.queryAllByText(/^wrote: /)).toHaveLength(0);
     // Showing the card writes nothing; one button, the proposal's own state and grace.
@@ -457,7 +456,7 @@ describe("the guardrails screen", () => {
     window.location.hash = "#/guardrails/instructions";
     const sent = server({ ...reads, [`GET ${PREFERENCES}`]: { body: { ...golden.preferences_member, stacks: golden.preferences.stacks, design_system: golden.preferences.design_system } } });
     render(<Guardrails />);
-    expect(await screen.findByText(S.guardrailsAdmin)).toBeDefined();
+    expect(await screen.findByText("Only an admin can change Guardrails.")).toBeDefined();
     expect(screen.queryByText("Only an admin can open Guardrails.")).toBeNull();
     expect(within(screen.getByRole("navigation", { name: "Guardrails" })).getAllByRole("link")).toHaveLength(4);
     const stacks = region("Stacks to build with");

@@ -2002,9 +2002,12 @@ writes, in this order, so that no pod of the app exists before its policy:
   and nothing else in its environment, ready once a
   TCP connect to its port 3000 succeeds, tried every second — and, when the
   `/run` carries `database_ca`, `canyon-db-ca` mounted read-only at `/etc/canyon-db`; as on Docker,
-  every capability dropped and no privilege escalation; the sidecars, Canyon's images, also run as no
-  root (`runAsNonRoot`), on a read-only root file system and under the runtime's seccomp profile
-  (`RuntimeDefault`), which the app, any image an agent built, does not (**amended 2026-10-23**, #2451). Limits: the app 1 CPU and 1 Gi, each sidecar
+  every capability dropped and no privilege escalation; the pod, the app and every sidecar, under the
+  runtime's seccomp profile (`RuntimeDefault`, set on the pod: the profile Docker gives every container,
+  so it confines what a cluster whose kubelet leaves `seccompDefault` off runs unconfined; **amended
+  2026-12-03**, #424); the sidecars, Canyon's images, also run as no root (`runAsNonRoot`) and on a
+  read-only root file system, which the app, any image an agent built, does not: it may run as root and
+  write files (**amended 2026-10-23**, #2451). Limits: the app 1 CPU and 1 Gi, each sidecar
   100m and 64 Mi; processes, the node's `podPidsLimit` (Kubernetes has no per-pod setting). The app
   requests `CANYON_KUBE_APP_CPU_REQUEST` CPU and `CANYON_KUBE_APP_MEMORY_REQUEST` memory, each a
   Kubernetes quantity at or below its limit (an executor whose settings are not does not start): 10m

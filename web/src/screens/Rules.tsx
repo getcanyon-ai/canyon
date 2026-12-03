@@ -121,7 +121,7 @@ function Check({ rule, gate, label, flow, today, linked, here, place, more, admi
         {POLICY_MEANING[rule.id] !== undefined && <span className="text-md text-text-dim">{POLICY_MEANING[rule.id]}</span>}
         {fromOf(rule) !== undefined && <span className="text-sm text-text-faint">{fromOf(rule)}</span>}
         {more}
-        <Scheduled rule={rule} gate={gate} flow={flow} />
+        <Scheduled rule={rule} gate={gate} flow={flow} admin={admin} />
         {/* What it blocks today, said once it has something to say (#118): a column of "No app is affected today." is noise. */}
         {asked === undefined && first && today !== undefined && (typeof today === "string" || today.would_block.length > 0) && <Impact flow={flow} rule={rule} today={today} />}
         <RuleQuestion flow={flow} rule={rule} here={here} />
@@ -409,15 +409,15 @@ function PushApprovers({ admin }: { admin: boolean }) {
         {choice.line()}
       </span>
       {on === null ? <span /> : !signIn && !on ? <span className="text-md text-text-dim">Needs sign-in</span> : !admin ? <span className={CONTROL}>{onOff(on)}</span> : (
-        // Off or On, drawn as a rule's Dial is drawn: one segmented choice, a radio group under the row's name
-        <span role="radiogroup" aria-label={S.pushApproversTitle} className="inline-flex flex-none self-start justify-self-start rounded-[7px] border border-border-strong bg-surface p-0.5">
+        // Off or On, drawn as a rule's Dial is drawn: one segmented choice, a radio group under the row's name, in the column
+        <span className={CONTROL}><span role="radiogroup" aria-label={S.pushApproversTitle} className="inline-flex flex-none self-start justify-self-start rounded-[7px] border border-border-strong bg-surface p-0.5">
           {([false, true] as const).map((state) => (
             <label key={String(state)} className={`cursor-pointer rounded-[5px] px-2.5 py-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent max-[860px]:py-2 ${state === on ? `font-semibold ${state ? "bg-accent-dim text-accent" : "bg-surface-2 text-text shadow-[inset_0_0_0_1px_var(--color-border-strong)]"}` : "font-medium text-text-faint hover:text-text"}`}>
               <input type="radio" className="sr-only" name="push-approvers-linked" value={state ? "on" : "off"} checked={state === on} disabled={choice.sending} onChange={() => choose(state)} />
               {state ? "On" : "Off"}
             </label>
           ))}
-        </span>
+        </span></span>
       )}
     </section>
   );

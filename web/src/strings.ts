@@ -359,7 +359,6 @@ export const S = {
   signInOff: "Sign-in is off on this Canyon, so anyone who can reach it can open every app and change every setting. Whoever installed Canyon turns it on.",
   aiOn: "AI review is on: a model is set up on this Canyon.",
   aiOff: "AI review is off: no model is set up on this Canyon. Scanners still run.",
-  frontDoorAdmin: "Only an admin can change how people reach apps.",
   // The refusal on General, People and above Hosting's sections, before the admins (#415).
   settingsAdmin: "Only an admin can change these settings.",
   frontDoorSetBy: "Set by <who>, <ago>",
@@ -643,7 +642,6 @@ export const S = {
   runCanyon: "Canyon runs apps on this cluster",
   runOrg: "Your platform runs apps",
   runOrgNote: "Canyon reviews and builds each app, then hands the image to your own platform, which runs it and reports back.",
-  runAdmin: "Only an admin can change where apps run.",
   stepServer: "Canyon's server settings",
   reloadAfter: "Reload this page after the restart.",
   stepWebhook: "Your platform's webhook",

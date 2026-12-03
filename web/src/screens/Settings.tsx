@@ -158,7 +158,7 @@ export function Settings() {
         </nav>
         <div className="grid min-w-0 content-start gap-4">
         {/* Every page opens with its name as the column says it, Beta beside it where the column has it (#415). */}
-        <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-semibold">{NAMES[page]}{BETA.includes(page) && <>{" "}<Chip tone="beta">{S.beta}</Chip></>}</h2>
+        <h2 className="flex flex-wrap items-center gap-x-2 text-xl font-semibold">{NAMES[page]}{BETA.includes(page) && <>{" "}<Chip tone="beta">{S.beta}</Chip></>}</h2>
         {failure !== null && (
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-base text-critical">{failure}</span>
@@ -197,7 +197,6 @@ export function Settings() {
               : (
                 <>
                   <p className={NOTE}>{S.frontDoor}</p>
-                  {!admin && <p className={NOTE}>{S.frontDoorAdmin}</p>}
                   {read.front_door === null
                     ? <p className={NOTE}>{S.frontDoorNone}</p>
                     : <p className={NOTE}>{S.frontDoorSetBy.replace("<who>", () => actorName(read.front_door!.set_by)).replace("<ago>", () => ago(read.front_door!.set_at))}</p>}

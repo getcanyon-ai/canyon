@@ -407,8 +407,8 @@ describe("a member", () => {
     it(`${who} reads where apps run, the webhook and the card, and is offered nothing`, async () => {
       const sent = server({ "GET /api/v1/platform-webhook": { body: release.webhook_get } });
       draw({ admin: false, record, read: { ...none, hand_off_needs: [...needs] } });
-      expect(await screen.findByText(S.runAdmin)).toBeDefined();
-      expect(screen.getByText(record.run_by === "org" ? S.runOrg : S.runCanyon)).toBeDefined();
+      expect(await screen.findByText(record.run_by === "org" ? S.runOrg : S.runCanyon)).toBeDefined();
+      expect(screen.queryByText("Only an admin can change where apps run.")).toBeNull(); // Hosting's top line names the admins (#422)
       expect(await screen.findByText(release.webhook_get.url)).toBeDefined();
       expect(screen.getByRole("region", { name: S.teamTitle })).toBeDefined();
       expect(screen.queryByText(S.handOffNeeds)).toBeNull();

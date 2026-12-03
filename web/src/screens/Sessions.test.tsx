@@ -72,6 +72,8 @@ describe("the sessions list", () => {
         expect(cell!.className).toContain("whitespace-nowrap");
         expect(cell!.querySelector(`[title="${stamp(when)}"]`) ?? (cell!.getAttribute("title") === stamp(when) ? cell : null)).not.toBeNull();
       }
+      // A gap after every column but the last, so a long "How" never runs into "Since".
+      for (const cell of cells.slice(0, -1)) expect(cell.className, cell.textContent ?? "").toMatch(/(^| )pr-\d/);
       const person = within(list).getByText(email);
       expect(person.className).toContain("truncate");
       expect(person.getAttribute("title")).toBe(email);

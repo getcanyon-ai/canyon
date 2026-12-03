@@ -423,7 +423,7 @@ export function Sessions({ admin }: { admin: boolean }) {
                 <Fragment key={s.id}>
                 <tr className="border-t border-border max-[600px]:grid max-[600px]:grid-cols-[minmax(0,1fr)_auto] max-[600px]:items-center max-[600px]:gap-x-3 max-[600px]:py-2">
                   {admin && <td className="py-2 pr-3 max-[600px]:col-start-1 max-[600px]:py-0 max-[600px]:font-medium"><span className="block max-w-[16rem] truncate" title={s.person?.email}>{s.person?.email ?? ""}</span></td>}
-                  <td className="py-2 max-[600px]:col-start-1 max-[600px]:py-0">
+                  <td className="py-2 pr-3 max-[600px]:col-start-1 max-[600px]:py-0">
                     <span className="max-[600px]:block">{how}{own && <span className="hidden max-[600px]:inline">{` · ${SESSIONS.current.toLowerCase()}`}</span>}</span>
                     <span className="hidden text-sm text-text-dim max-[600px]:block">{dates.join(" · ")}</span>
                   </td>

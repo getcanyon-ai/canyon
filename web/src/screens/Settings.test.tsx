@@ -158,6 +158,9 @@ describe("Settings' pages", () => {
         expect(column.querySelector("h2")).toBe(heading);
         await new Promise((r) => setTimeout(r, 20)); // every read in
         expect(screen.getAllByRole("heading", { level: 2, name })).toHaveLength(1);
+        // One step up the type scale from the page's section headings, so it reads as the page's title.
+        expect(heading.className).toContain("text-xl");
+        for (const section of [...column.querySelectorAll("h2, legend")].filter((one) => one !== heading)) expect(section.className).not.toContain("text-xl");
       });
     }
   }
@@ -292,15 +295,17 @@ describe("Settings' refusals to a member", () => {
   }
 
   // Hosting has an admin's line in each of its sections: the admins are named once, above them.
-  it("hosting: names the admins once, above its sections' lines", async () => {
+  // The line at the top says it once, with the admins; its sections say nothing more of it.
+  it("hosting: names the admins once, at the top, and its sections don't repeat it", async () => {
     window.location.hash = "#/settings/hosting";
     server(golden.get, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    for (const line of [S.runAdmin, S.frontDoorAdmin]) expect((await screen.findByText(line)).textContent).toBe(line);
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined();
     expect(screen.queryByRole("heading", { name: DATABASES.title })).toBeNull(); // its own page now, under Organization
     const named = screen.getAllByText((_, el) => el?.tagName === "P" && el.textContent === `${ONLY} ${ADMINS}`);
     expect(named).toHaveLength(1);
-    expect(named[0]!.compareDocumentPosition(screen.getByText(S.runAdmin)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20)); // every read in
+    for (const line of ["Only an admin can change where apps run.", "Only an admin can change how people reach apps."]) expect(screen.queryByText(line)).toBeNull();
   });
 });
 
@@ -500,7 +505,7 @@ describe("Settings › Hosting", () => {
   it("a member reads the front door and changes nothing", async () => {
     const sent = server(golden.get, { status: 403, body: { error: "admin_required", message: "only an admin can do this: ask dana@meridian.example" } }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect(screen.getByText(S.proxy)).toBeDefined();
     expect(screen.getByText("Client ID: canyon-apps")).toBeDefined();
     expect(screen.getByText("App addresses: https://<app>.preview.canyon.meridian.example")).toBeDefined(); // labelled, as each line above it is
@@ -585,7 +590,7 @@ describe("Settings › Hosting", () => {
     cleanup();
     server({ ...golden.get, warning: "", discovery_note: DISCOVERY_NOTE }, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect((await screen.findByRole("note")).textContent).toBe(DISCOVERY_NOTE);
   });
 
@@ -597,7 +602,7 @@ describe("Settings › Hosting", () => {
     const alb = { ...golden.get, warning: "", grants_note: ALB_ONLY, front_door: { choice: 1, gateway: "alb", alb_arn: ARN, domain: "canyon.meridian.example", form: "app.env.domain", set_by: golden.get.front_door!.set_by, set_at: golden.get.front_door!.set_at, probed: true, enforcing: true } } as FrontDoorRead;
     server(alb, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect((await screen.findByRole("note")).textContent).toBe(ALB_ONLY);
     expect(screen.getByText("Sign-in proxy: AWS load balancer sign-in")).toBeDefined();
     expect(screen.queryByText(/arn:aws|123456789012|AWSELBAuthSessionCookie|Load balancer ARN|Session cookie/)).toBeNull();
@@ -621,7 +626,7 @@ describe("Settings › Hosting", () => {
     const note = "Not checked on this cluster: your platform can run apps behind this front door, but Canyon won't until a save passes the check. " + NETWORK_POLICY;
     server({ ...golden.get, warning: "", probe_note: note }, { status: 404 }, prefs.preferences_member);
     render(<Settings />);
-    expect(await screen.findByText(S.frontDoorAdmin)).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "How people reach apps" })).toBeDefined(); // the admins are named once, at the top (#422)
     expect((await screen.findByRole("note")).textContent).toBe(note);
   });
 

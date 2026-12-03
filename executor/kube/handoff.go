@@ -88,7 +88,7 @@ func HandOffDeployment(p HandOffPod) *appsv1.Deployment {
 			Template: corev1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{Labels: labels(p.App, p.Env), Annotations: maps.Clone(p.Annotations)},
 				Spec: corev1.PodSpec{
-					AutomountServiceAccountToken: new(false), EnableServiceLinks: new(false),
+					AutomountServiceAccountToken: new(false), EnableServiceLinks: new(false), SecurityContext: runPod, // as a /run's pod (#430)
 					InitContainers: []corev1.Container{sidecar}, Containers: []corev1.Container{app}, Volumes: volumes,
 					NodeSelector: nodes,
 				},

@@ -26,7 +26,8 @@ export const goTab = (id: string, tab: TabId, run: string | null) => { window.lo
 export type Tab = { id: TabId; badge?: string; tone?: "critical" | "amber" };
 
 // The tab bar: links, so each tab is an address a person can share or open in a new window, marked as tabs for a screen
-// reader; the arrow keys move between them as the tabs pattern does.
+// reader; the arrow keys move between them as the tabs pattern does. Where its tabs don't fit their column it wraps onto a
+// second line: a bar that scrolled cut its last tab off under the rail at 1280, with nothing to say it scrolled (#432).
 export function Tabs({ id, tab, tabs, pinned }: { id: string; tab: TabId; tabs: Tab[]; pinned: string | null }) {
   const bar = useRef<HTMLDivElement>(null);
   const step = (from: number, by: number) => {
@@ -35,7 +36,7 @@ export function Tabs({ id, tab, tabs, pinned }: { id: string; tab: TabId; tabs: 
     bar.current?.querySelector<HTMLElement>(`#app-tab-${next.id}`)?.focus();
   };
   return (
-    <div ref={bar} role="tablist" aria-label={S.appTabs} className="flex gap-5 overflow-x-auto border-b border-border">
+    <div ref={bar} role="tablist" aria-label={S.appTabs} className="flex flex-wrap gap-x-4 border-b border-border">
       {tabs.map((one, at) => (
         <a key={one.id} id={`app-tab-${one.id}`} role="tab" href={tabHref(id, one.id, pinned)} aria-selected={tab === one.id} aria-describedby={one.id === "outbound" ? "app-tab-outbound-beta" : undefined} aria-controls={`app-panel-${one.id}`} tabIndex={tab === one.id ? 0 : -1}
           onKeyDown={(event) => { if (event.key === "ArrowRight") { event.preventDefault(); step(at, 1); } else if (event.key === "ArrowLeft") { event.preventDefault(); step(at, -1); } }}

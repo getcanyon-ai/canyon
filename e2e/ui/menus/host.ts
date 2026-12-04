@@ -91,6 +91,7 @@ function answer(method: string, path: string, query: URLSearchParams, role: stri
       { repo_id: 81723, full_name: "meridian-apps/platform", org: "meridian-apps", default_branch: "main", apps: [{ folder: "apps/billing", id: "funny-snake-4k2", name: "billing", state: "linked" }] },
     ] });
     case "/db-sessions": return ok(golden("db-session/meridian.json").list);
+    case "/people": return ok(golden("people/meridian.json").read);
   }
   return { status: 404, body: { error: "not_found", message: "not found" } };
 }

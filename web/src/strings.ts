@@ -1379,6 +1379,7 @@ export const SECRETS = {
 // item and the fleet's card. Each step by the id the read answers it under, in its order.
 // Settings › People's table (big move C; contracts/routes.md, People): who may sign in, an admin's view.
 export const PEOPLE = {
+  actionsColumn: "Actions", // the menu column's header, read aloud alone (#439)
   person: "Person",
   role: "Role",
   lastSignIn: "Last sign-in",

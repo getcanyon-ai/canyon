@@ -102,7 +102,7 @@ describe("Settings › General and People", () => {
     server({ body: ADMIN });
     show(withBoth());
     const table = within(await region("Who may sign in").findByRole("table"));
-    expect(table.getAllByRole("columnheader").map((one) => one.textContent)).toEqual([PEOPLE.person, PEOPLE.role, PEOPLE.lastSignIn, ""]);
+    expect(table.getAllByRole("columnheader").map((one) => one.textContent)).toEqual([PEOPLE.person, PEOPLE.role, PEOPLE.lastSignIn, "Actions"]); // the menu column, named (#439)
     const row = (email: string) => within(table.getByText(email).closest("tr")!);
     expect(row(MINE).getByText("Dana Whitfield")).toBeTruthy();
     expect(row(MINE).getByText(AUTH.role.admin)).toBeTruthy();

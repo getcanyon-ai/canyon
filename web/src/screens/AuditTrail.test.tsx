@@ -98,15 +98,15 @@ describe("the audit screen", () => {
     window.location.hash = "#/audit?range=7d";
     const asked = server(EMPTY, EMPTY);
     render(<AuditTrail query="range=7d" />);
-    const chip = await screen.findByRole("link", { name: "Approved blocking problems" });
+    const chip = await screen.findByRole("link", { name: "Blocking findings a person approved" });
     expect(chip.getAttribute("href")).toBe("#/audit?range=7d&question=approvals");
     cleanup();
     render(<AuditTrail query="question=approvals&category=governance" />);
     await screen.findByText(/^Nothing happened/);
     expect(asked()[1]!.get("action")).toBe("POST /api/v1/gate-runs/{run}/findings/{fingerprint}/approve,POST /api/v1/gate-runs/{run}/findings/approve");
     expect(asked()[1]!.get("category")).toBe("governance");
-    expect(screen.getByRole("link", { name: "Approved blocking problems" }).getAttribute("aria-current")).toBe("true");
-    expect(screen.getByRole("link", { name: "Approved blocking problems" }).getAttribute("href")).toBe("#/audit?category=governance"); // pressed again, it lets go
+    expect(screen.getByRole("link", { name: "Blocking findings a person approved" }).getAttribute("aria-current")).toBe("true");
+    expect(screen.getByRole("link", { name: "Blocking findings a person approved" }).getAttribute("href")).toBe("#/audit?category=governance"); // pressed again, it lets go
     fireEvent.change(screen.getByRole("combobox", { name: "Kind" }), { target: { value: "access" } });
     expect(window.location.hash).toBe("#/audit?question=approvals&category=access");
   });
@@ -177,7 +177,7 @@ describe("the audit screen", () => {
     render(<AuditTrail query="" />);
     expect(await screen.findByText("Your apps' changes and your own sign-ins, newest first.", { exact: false })).toBeDefined();
     const questions = within(screen.getByRole("navigation", { name: "Common questions" }));
-    expect(questions.getAllByRole("link").map((one) => one.textContent)).toEqual(["Production changes", "Access changes", "Approved blocking problems", "Secrets", "Deletions", "Denied and failed"]);
+    expect(questions.getAllByRole("link").map((one) => one.textContent)).toEqual(["Production changes", "Access changes", "Blocking findings a person approved", "Secrets", "Deletions", "Denied and failed"]);
     cleanup();
     server(EMPTY);
     render(<AuditTrail query="" />);

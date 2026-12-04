@@ -547,6 +547,23 @@ describe("the shell", () => {
     expect(sent().filter((one) => one.includes("device"))).toEqual([]);
   });
 
+  // On the fleet the rail asks nothing of its own: the fleet reads the same counts every ten seconds and hands them over,
+  // and its first read is the view's, with the role the preferences read gave (#444: one more read ahead of the fleet's).
+  // Leaving the fleet, the rail reads its own at once.
+  it("takes the rail's count and name from the fleet's own read on the fleet, and reads its own off it", async () => {
+    window.location.hash = "#/fleet";
+    const sent = server(prefs, (url) => answer(200, sectioned(signedIn, url)));
+    render(<Shell />);
+    const rail = within(await screen.findByRole("navigation", { name: "Canyon" }));
+    expect(await rail.findByText("Dana Whitfield")).toBeDefined(); // the foot's name, from the fleet's read
+    expect(rail.getByRole("link", { name: /^Fleet/ }).textContent).toContain(String(signedIn.tiles.needs_you));
+    const fleet = () => sent().filter((line) => line.startsWith("GET /api/v1/fleet") && !line.includes("needs_you"));
+    expect(fleet()).toEqual(["GET /api/v1/fleet?sections=true&limit=25"]); // the view's one read, no rail's, no first read for the role
+    window.location.hash = "#/audit";
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() => expect(sent()).toContain("GET /api/v1/fleet?limit=1"));
+  });
+
   // A read still on its way when the person moves to the device page is not the end of the foot.
   it("asks again on the next page when the first read never came back", async () => {
     window.location.hash = "#/audit";

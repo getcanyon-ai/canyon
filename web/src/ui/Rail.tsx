@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from "react";
-import { signOut, type Viewer } from "../api";
+import { signOut, type FleetPage, type Viewer } from "../api";
 import { AUTH, S } from "../strings";
 import { Avatar } from "./Avatar";
 import { Icon, Mark, Wordmark } from "./Icon";
@@ -16,7 +16,12 @@ import { Icon, Mark, Wordmark } from "./Icon";
 // it; the default is only a tree rendered without the shell's.
 // publicURL is the host's (/auth/config's public), unknown until read: an app's link is made from it, never the page's address.
 // start is whether the rail offers Get started: the reader's checklist incomplete and not dismissed (big move C).
-export const RailContext = createContext<{ org: string | null; viewer: Viewer | null; admin: boolean; needs?: number | "?" | "unread"; publicURL?: string | null; start?: boolean }>({ org: null, viewer: null, admin: true });
+// role is the reader's, as the shell knew it before drawing a page (the preferences read; every caller an admin with sign-in
+// off), null until known; fleet is how the fleet, while it is shown, hands the shell its own reads for the rail's count, so
+// the shell asks for none of its own (#444).
+export interface FleetHook { read: (page: FleetPage) => void }
+export const RailContext = createContext<{ org: string | null; viewer: Viewer | null; admin: boolean; needs?: number | "?" | "unread"; publicURL?: string | null; start?: boolean;
+  role?: Viewer["role"] | null; fleet?: FleetHook }>({ org: null, viewer: null, admin: true });
 
 // Canyon's source: the AGPL-3.0's offer to the people who use it over a network (LICENSE, section 13), on every host.
 export const SOURCE = "https://github.com/getcanyon-ai/canyon";

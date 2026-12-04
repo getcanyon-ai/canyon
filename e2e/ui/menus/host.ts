@@ -18,7 +18,7 @@ const row = (id: string) => structuredClone(fleet.apps.find((one: { id: string }
 const NEEDS = fleet.apps.flatMap((one: { needs: unknown[] }) => one.needs);
 export const unbroken = (length: number) => "m".repeat(length);
 for (const length of [30, 48]) fleet.apps.unshift({ ...row("premium-ledger"), id: unbroken(length), name: unbroken(length), envs: { ...row("claims-portal").envs, ...row("premium-ledger").envs }, needs: NEEDS, gate_state: row("claims-portal").gate_state, latest: row("claims-portal").latest, status: row("claims-portal").status });
-// Its changes, among the golden's: the fleet's Recent activity and the audit trail tell them.
+// Its changes, among the golden's: the audit trail tells them.
 const audit = structuredClone(app.audit[0]);
 for (const one of [...audit.events]) audit.events.push({ ...one, id: `${one.id}_long`, project: unbroken(48), ...(one.run === undefined ? {} : { run: `${one.run}_long` }) });
 const status = (id: string) => ({ ...app.status, project: id, envs: row(id).envs, last_run: null, promote_run: null, needs: [] });
@@ -96,9 +96,11 @@ function answer(method: string, path: string, query: URLSearchParams, role: stri
   return { status: 404, body: { error: "not_found", message: "not found" } };
 }
 
-export async function answered(page: Page, role = "admin", banner = "none") {
+// late: how long the fleet's reads take to answer, as a large fleet's do (about a second each on the bed, #444).
+export async function answered(page: Page, role = "admin", banner = "none", late = 0) {
   await page.route((url) => /^\/(api|auth)\//.test(url.pathname), async (route) => {
     const url = new URL(route.request().url());
+    if (late > 0 && url.pathname === "/api/v1/fleet") await new Promise((done) => setTimeout(done, late));
     const { status: code, body } = answer(route.request().method(), url.pathname, url.searchParams, role, banner);
     await route.fulfill({ status: code, contentType: "application/json", body: JSON.stringify(body) });
   });

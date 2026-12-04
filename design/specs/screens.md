@@ -40,7 +40,7 @@ Three constraints on the handoff, because they determine my first screen:
 ## Shared vocabulary
 
 **An app is named by its display name** wherever a list or a sentence names apps: Needs you,
-recent activity, the audit table, the CLI's fleet. Two apps in one list that share a name say their
+the audit table, the CLI's fleet. Two apps in one list that share a name say their
 ids too, `claims-app (tidy-finch-euk), claims-app (funny-cloud-xij)`, and activity says `created
 claims-app (snappy-otter-0fz)` when another app has that name. An app no list holds any more (deleted)
 is named by its id. The app's own page and the fleet table show its id beside its name whenever the two
@@ -530,14 +530,14 @@ the drafts below:
   `claimable` (amended 2026-10-12: never on an app the server would refuse the claim on). Updated gives
   way below 1360px and while the details panel is open, which says it (amended 2026-11-23). A row click
   opens the details panel; so does the chevron at the row's end, for the keyboard.
-- `Recent activity` under the table, `Open audit` beside its title; empty, it reads `Nothing
-  recorded yet. Deploys, reviews and promotions appear here.` Each line names who acted, `Canyon` on a run only
-  its own steps wrote, as a patch's, and says where a version went, never "shipped": `deployed <app> <version> to
-  preview`, `sent <app> <version> for review` with its verdict under it, a run Canyon alone ran `reviewed <app> <version>:
-  <verdict>` on one line with the Canyon mark where a person has initials (**amended 2026-12-02**, #405), `promoted <app> <version> to production`; a
-  rule by its name, never its id, and an approval by its reason and expiry (**amended 2026-12-01**, the UX review) A member's is what the audit read
-  answers them: an org's policy or settings change is an admin's to see
-  (**amended 2026-10-07**, contracts/routes.md, the audit read).
+- No feed under the table (**amended 2026-12-04**, #444, the owner's review: it loaded first and the fleet then pushed
+  it far down the page, and Audit already is the record): what changed is the Audit page's, and an app's own Recent
+  activity is its Overview's.
+- **Loading** (#444): the fleet's reads start together once the shell knows the reader, never one after another, and none
+  repeats another: the Risk view's one `sections=true` read, Needs you's `needs_you=true` read, the reader's Get started,
+  and nothing for the rail, whose count the fleet's own read gives it. Until each answers, its section holds its place
+  with a skeleton the size it will be: the bar, Needs you's heading and three lines, and the table's first rows, so
+  nothing above the fold moves when the data lands.
 - Under 700px each app is a two-line card: name and review, then what runs and who owns it.
 
 **Emotional beat:** *"oh shit, that's us."* Then, half a beat later: *"and something is on fire right now."*

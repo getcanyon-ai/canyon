@@ -11,6 +11,8 @@ describe("Table", () => {
     );
     const wrap = container.firstElementChild;
     expect(wrap?.className).toContain("overflow-x-auto");
+    // positioned, so what a table holds absolutely (an sr-only label) is clipped by its box, never the page's (#439)
+    expect(wrap?.className.split(" ")).toContain("relative");
     expect(wrap?.firstElementChild?.getAttribute("style")).toBe("min-width: 1080px;");
     expect(wrap?.querySelector("table")).not.toBeNull();
     expect(screen.getByText("claims-portal")).toBeDefined();

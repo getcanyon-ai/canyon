@@ -191,6 +191,24 @@ for (const [width, height] of WINDOWS) {
   });
 }
 
+// A table on a phone scrolls inside its own box, and nothing in it widens the page (#439): Settings › People's menu
+// column held an sr-only label whose containing block was the body, so the whole page scrolled sideways.
+test.describe("a table on a phone", () => {
+  test.beforeEach(async ({ page }) => { await answered(page); });
+  for (const width of [390, 320]) {
+    test(`Settings › People at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/#/settings/people");
+      const box = page.getByRole("table").first().locator("xpath=ancestor::div[contains(@class, 'overflow-x-auto')][1]");
+      await expect(box).toBeVisible();
+      const escaped = await box.evaluate((el) => [...el.querySelectorAll("*")].filter((one) => getComputedStyle(one).position === "absolute")
+        .filter((one) => !(one as HTMLElement).offsetParent || !el.contains((one as HTMLElement).offsetParent) && (one as HTMLElement).offsetParent !== el).length);
+      expect(escaped, "absolutely positioned things in the table placed outside its box").toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(width);
+    });
+  }
+});
+
 // Menus, at every width and on a scrolled page (harness/menu.ts): the dialogs above cover their buttons, so not they.
 test.describe("a menu at every width", () => {
   test.use({ viewport: { width: 390, height: 844 } });

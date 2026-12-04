@@ -487,7 +487,7 @@ function PeopleTable({ record, adopt }: { record: Preferences; adopt: (answer: P
               <th className={HEAD}>{PEOPLE.person}</th>
               <th className={HEAD}>{PEOPLE.role}</th>
               <th className={HEAD}>{PEOPLE.lastSignIn}</th>
-              <th className={HEAD}><span className="sr-only">{""}</span></th>
+              <th className={HEAD}><span className="sr-only">{PEOPLE.actionsColumn}</span></th>
             </tr>
           </thead>
           <tbody>

@@ -9,7 +9,8 @@ export const CELL = `${WRAP_CELL} whitespace-nowrap`;
 // unwrapped table breaks the page sideways at 820px. The body never scrolls sideways; tables do.
 export function TableWrap({ minWidth, children }: { minWidth: number; children: ReactNode }) {
   return (
-    <div className="mt-2.5 overflow-x-auto rounded-xl border border-border">
+    // relative: what a table holds absolutely, an sr-only label, is clipped by this box and never widens the page (#439)
+    <div className="relative mt-2.5 overflow-x-auto rounded-xl border border-border">
       <div style={{ minWidth }}>{children}</div>
     </div>
   );

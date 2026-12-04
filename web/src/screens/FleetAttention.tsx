@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { getFleet, said, type FleetPage, type FleetRow, type Need, type Reduced } from "../api";
 import { FAST, S } from "../strings";
 import { Icon } from "../ui/Icon";
@@ -20,27 +20,38 @@ const count = (n: number) => n.toLocaleString("en-US");
 const allPassed = (n: number, admin: boolean) =>
   (n === 1 ? (admin ? S.needsNoneOne : S.needsNoneOneYours) : (admin ? S.needsNoneAll : S.needsNoneAllYours)).replace("<n>", count(n));
 
-export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPage; query: string; signedIn: boolean; lift: (app: App) => void }) {
+// What a needs_you read answered: the rows that carry needs and the org's own, or why it couldn't be read.
+export type NeedsRead = { apps: App[]; org: Need[] } | { failed: string };
+// The lines' read, which the fleet starts with its own so the two come together (#444), and asks again when the counts
+// move or a line is acted on.
+export const readNeeds = (): Promise<NeedsRead> => getFleet(new URLSearchParams({ needs_you: "true", limit: String(LISTED) }).toString()).then(
+  (answer) => ({ apps: answer.apps, org: answer.org_needs ?? [] }),
+  (err: unknown) => ({ failed: said(err).replace(/\.$/, "") }), // the count stands, and the line says why
+);
+
+// Needs you's place while the fleet's first reads are out: its title and the line saying what it waits on, as tall as
+// its first lines will be, so nothing under it moves when they come (#444).
+export function NeedsSkeleton() {
+  return (
+    <div aria-hidden="true" className="rounded-[10px] border border-border bg-surface">{/* the page says it is busy; this only holds the place */}
+      <div className="border-b border-border px-4 py-2.5"><p className="text-lg font-semibold">Needs you</p></div>
+      <p className="border-b border-border px-4 py-3 text-base text-text-dim">{FAST.needsReading}</p>
+      {[0, 1].map((at) => <div key={at} className="border-b border-border px-4 py-3 last:border-b-0"><div className="h-5 w-2/3 animate-pulse rounded bg-surface-2" /></div>)}
+    </div>
+  );
+}
+
+export function NeedsAttention({ page, read: answered, again, query, signedIn, lift }: {
+  page: FleetPage; read: NeedsRead | null; again: () => void; query: string; signedIn: boolean; lift: (app: App) => void;
+}) {
   const total = page.tiles.needs_you ?? 0;
   const unchecked = page.unchecked ?? 0;
-  const [asked, setAsked] = useState(0); // read again after a click, whatever the count says
-  const [rows, setRows] = useState<{ key: string; apps: App[]; org: Need[] } | { key: string; failed: string } | null>(null);
   const [done, setDone] = useState<Done[]>([]);
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState<string[]>([]); // the kinds whose lines are open
-  const key = `${JSON.stringify(page.tiles)}|${asked}`;
-  useEffect(() => {
-    if (total === 0) return;
-    let live = true;
-    void getFleet(new URLSearchParams({ needs_you: "true", limit: String(LISTED) }).toString()).then(
-      (answer) => { if (live) setRows({ key, apps: answer.apps, org: answer.org_needs ?? [] }); },
-      (err: unknown) => { if (live) setRows({ key, failed: said(err).replace(/\.$/, "") }); }, // the count stands, and the line says why
-    );
-    return () => { live = false; };
-  }, [key, total]);
   // Most urgent first across apps: the server's rank, then the oldest first, none last; a tie keeps the server's order.
   // Only this read's rows: a line just acted on is gone until the list is read again, its done line in its place.
-  const read = total === 0 || rows === null || rows.key !== key ? null : rows;
+  const read = total === 0 ? null : answered;
   const failed = read !== null && "failed" in read ? read.failed : null;
   // the org's own needs (org_needs, an admin's) rank among the apps' by the same rank and since
   const lines = (read === null || "failed" in read ? [] : [...read.org.map((need) => ({ app: null as App | null, need })), ...read.apps.flatMap((app) => (app.needs ?? []).map((need) => ({ app: app as App | null, need })))])
@@ -59,7 +70,7 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
   const shown = all ? items : items.slice(0, SHOWN);
   const more = Math.max(total, lines.length) - shown.reduce((n, item) => n + item.length, 0);
   const title = "Needs you"; // everyone's, an admin's too (the UX review, 2026-12-01)
-  const did = (what: Done) => { setDone((was) => [what, ...was]); setAsked((n) => n + 1); };
+  const did = (what: Done) => { setDone((was) => [what, ...was]); again(); };
   return (
     <section aria-label={title} className="rounded-[10px] border border-border bg-surface">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-border px-4 py-2.5">
@@ -79,7 +90,7 @@ export function NeedsAttention({ page, query, signedIn, lift }: { page: FleetPag
         )
       ) : (
         <ul>
-          {done.map((what, i) => <DoneLine key={`done-${done.length - i}`} what={what} clear={() => { setDone((was) => was.filter((one) => one !== what)); setAsked((n) => n + 1); }} />)}
+          {done.map((what, i) => <DoneLine key={`done-${done.length - i}`} what={what} clear={() => { setDone((was) => was.filter((one) => one !== what)); again(); }} />)}
           {shown.map((item) => {
             const one = ({ app, need }: Line, i: number) => app === null
               ? <OrgNeedLine key={`org-${need.kind}-${need.channel_id ?? i}`} need={need} />

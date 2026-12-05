@@ -59,8 +59,8 @@ shows its addresses and whether each runs; for one you can't open, it shows the 
 Enter opens the app, Esc closes the peek, `/` jumps to the search, `[` and `]` go to the previous or next
 group, and `?` lists the keys.
 
-**Recent activity.** Under the list, the org's latest deploys, reviews and promotions, with failures
-from the last 24 hours first. "Open audit" opens the [audit trail](/org/audit-trail/).
+What changed, and who changed it, is on the [audit trail](/org/audit-trail/), and each app's page lists its own
+recent changes.
 
 ## An app's page
 

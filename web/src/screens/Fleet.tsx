@@ -250,7 +250,7 @@ const keptCompact = () => { try { return localStorage.getItem(COMPACT) === "1"; 
 // request, and the screen never narrows or reorders rows itself. Under Risk the list is the health bar's sections, one read
 // of them all (sections=true, 25 rows each); a member's Your apps adds the apps shared with them.
 // The heading is the org's name, from the /auth/config read the shell makes before drawing anything.
-export function Fleet({ org }: { org: string | null }) {
+export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" | "off" | null }) {
   const [query, setQuery] = useState(hashQuery);
   const [view, setView] = useState<{ page: FleetPage; sections: Section[]; split: boolean } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -410,7 +410,9 @@ export function Fleet({ org }: { org: string | null }) {
   // Found in the view the server last answered, never a copy taken at click time: a poll that moves the row moves the
   // peek with it, and an answer without that id leaves no peek.
   const open = apps.find((app) => app.id === selected);
-  const signedIn = banner === "none";
+  // Whether people sign in here, from the shell's own read before the first fleet read answers, so the header's controls
+  // (Your apps or All apps) are drawn from the first paint and never push the page down when the data lands (#444).
+  const signedIn = banner !== null ? banner === "none" : auth === "oidc";
   // A responder off every team reads an app's name, owner and production, and stops or lifts it there (the UX review:
   // their fleet was mostly "—"); a page with a team row on it keeps every column.
   const offTeams = page !== null && page.viewer.role === "responder" && apps.length > 0 && apps.every(reduced);

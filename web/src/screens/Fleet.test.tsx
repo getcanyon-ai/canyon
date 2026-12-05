@@ -343,6 +343,15 @@ describe("the fleet screen", () => {
     expect(asked.filter((url) => url.startsWith("/api/v1/fleet"))).toHaveLength(2); // no first read to learn the role, no count of the rail's own
   });
 
+  // The header's controls are drawn from the first paint where the shell knows people sign in: at a phone's width Your apps
+  // or All apps takes a row of its own, which appearing with the data pushed the page down 42px (#444, the oidc suite at 390).
+  it("draws Your apps or All apps before the fleet's read answers, where people sign in", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {}))); // nothing answers
+    render(<Fleet org="Meridian Insurance" auth="oidc" />);
+    expect(await screen.findByRole("button", { name: "Your apps" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "All apps" })).toBeDefined();
+  });
+
   // Until the fleet's read and Needs you's have both answered, the bar, Needs you and the table hold their places with
   // skeletons, then come together, so nothing moves when the data lands (#444); the page says it is busy meanwhile.
   it("holds each section's place until its data lands, then draws them together", async () => {

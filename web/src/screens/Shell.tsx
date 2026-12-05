@@ -156,7 +156,7 @@ function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "
     const query = new URLSearchParams(hashQuery());
     return <Consent key={hash} request={query.get("request") ?? ""} invalid={query.get("invalid")} org={org} />;
   }
-  return <Fleet org={org} />;
+  return <Fleet org={org} auth={auth} />;
 }
 
 // #/apps/<id> is one app, keyed on the whole hash so a new id is a fresh page, and ?run= shows that

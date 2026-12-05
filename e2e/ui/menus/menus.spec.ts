@@ -102,7 +102,7 @@ for (const [width, height] of WINDOWS) {
         expect(at.x + at.width, "the ⋯'s right edge").toBeLessThanOrEqual(width);
       });
     }
-    // The fleet names every app in its list, in Needs you and in Recent activity, and on a host with sign-in off the first
+    // The fleet names every app in its list and in Needs you, and on a host with sign-in off the first
     // blocked one in its Start here; the audit in its rows and its App filter.
     for (const [at, role, banner] of [["fleet", "admin", "none"], ["fleet", "admin", "exposed"], ["fleet", "responder", "none"], ["fleet", "member", "none"], ["audit", "admin", "none"]] as const) {
       test(`an app's name of 48 unbroken letters leaves the ${at} its width, as ${role}${banner === "none" ? "" : ", told where to start"}`, async ({ page }) => {
@@ -110,7 +110,6 @@ for (const [width, height] of WINDOWS) {
         await page.goto(`/#/${at}`);
         await expect(page.getByText(unbroken(48)).first()).toBeAttached();
         if (at === "fleet") {
-          await expect(page.getByRole("region", { name: "Recent activity" }).getByText(unbroken(48)).first()).toBeVisible();
           const needs = page.getByRole("region", { name: "Needs you" }); // everyone's title (the UX review, 2026-12-01)
           await needs.getByRole("button", { name: /^Show \d+ more/ }).click();
           await expect(needs.getByText(unbroken(48)).first()).toBeVisible();
@@ -229,6 +228,28 @@ test.describe("a menu at every width", () => {
 });
 
 // Settings › Hosting at 320px, an admin's narrowest window or a laptop at 400%: the page is no wider than the window (#129).
+// The fleet holds its layout while it loads (#444, the owner's review: the page drew its feed first, then the fleet's
+// sections pushed it far down): its header stays where it is first drawn, and the first section lands where its place was
+// held, with the fleet's reads answering late, as a large fleet's do.
+test.describe("the fleet while it loads", () => {
+  for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+    test(`holds its header and first section in place at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await answered(page, "admin", "none", 1500);
+      await page.goto("/#/fleet");
+      const header = page.getByRole("heading", { level: 1 });
+      const first = page.locator("main > :nth-child(2)"); // under the header: the bar's place, then the bar
+      await expect(header).toBeVisible();
+      await expect(page.locator("main[aria-busy='true']")).toBeAttached(); // still loading: the places are held
+      const held = { header: (await header.boundingBox())!.y, first: (await first.boundingBox())!.y };
+      await expect(page.getByRole("region", { name: "Apps by status" })).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator("main[aria-busy='true']")).toHaveCount(0);
+      expect((await header.boundingBox())!.y, "the header's top once the data landed").toBe(held.header);
+      expect((await page.getByRole("region", { name: "Apps by status" }).boundingBox())!.y, "the bar's top where its place was held").toBe(held.first);
+    });
+  }
+});
+
 test.describe("Settings › Hosting at 320px", () => {
   test.use({ viewport: { width: 320, height: 640 } });
   test.beforeEach(async ({ page }) => { await answered(page); });

@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { getFleet, reduced, version, waiting, type FleetPage, type FleetRow, type Need, type Reduced, type AppStatus } from "../api";
 import { FAST, FLEET, S, STATUS } from "../strings";
 import { actorName, anonymous } from "../ui/Actor";
 import { Age } from "../ui/Age";
-import { labels } from "../ui/AppName";
 import { Avatar } from "../ui/Avatar";
 import { checkIn, EnvOpen, EnvVersion, notRunning, shortPending } from "../ui/EnvLink";
 import { Icon } from "../ui/Icon";
@@ -11,14 +10,13 @@ import { needInk, needShort } from "../ui/Need";
 import { StatusPill, statusLabel, statusRed } from "../ui/StatusPill";
 import { useMedia } from "../ui/media";
 import { PAGE_SIZE, Pager } from "../ui/Pager";
-import { Rail } from "../ui/Rail";
+import { Rail, RailContext } from "../ui/Rail";
 import { HEAD } from "../ui/Table";
 import { Patched } from "../ui/Patched";
 import { Assign, Claim } from "./Claim";
-import { POLL_MS, RecentActivity } from "./FleetActivity";
-import { NeedsAttention } from "./FleetAttention";
+import { NeedsAttention, NeedsSkeleton, readNeeds, type NeedsRead } from "./FleetAttention";
 import { FleetFilters } from "./FleetFilters";
-import { HealthBar, type Group } from "./FleetHealth";
+import { HealthBar, HealthSkeleton, type Group } from "./FleetHealth";
 import { HoldCell } from "./FleetHold";
 import { GetStartedCard } from "./GetStarted";
 import { HoldDialog, type Acting } from "./HoldDialog";
@@ -228,6 +226,22 @@ function Card({ app, page, act }: { app: FleetRow | Reduced; page: FleetPage; ac
 interface Section { key: Group | "shared" | "all"; rows: (FleetRow | Reduced)[]; total: number }
 type Item = { kind: "head" | "more"; section: Section } | { kind: "row"; section: Section; app: FleetRow | Reduced };
 const SECTION_ROWS = 25;
+// The fleet is read again every ten seconds while the tab shows (poll; #87).
+const POLL_MS = 10_000;
+// The table's place while its rows are read: its header and a screenful of one-line rows, so the rows land where it stood.
+function TableSkeleton({ columns, height }: { columns: { key: string; label: string; width: string; hide: string }[]; height: number }) {
+  return (
+    <div aria-hidden="true" className="rounded-[10px]">
+      <table className="w-full table-fixed border-separate border-spacing-0 rounded-xl border border-border bg-surface text-base">
+        <thead><tr>{columns.map(({ key, label, width, hide }) => <th key={key} className={`${HEAD} ${width} ${hide} first:rounded-tl-xl last:rounded-tr-xl`}>{label}</th>)}</tr></thead>
+        <tbody>{Array.from({ length: 8 }, (_, at) => (
+          <tr key={at} style={{ height }}><td colSpan={columns.length} className="border-b border-border px-2.5"><div className="h-3 w-1/2 animate-pulse rounded bg-surface-2" /></td></tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
 // Compact rows, as this reader last chose (D16: a per-viewer convenience, never "Saved.").
 const COMPACT = "canyon.fleet.compact";
 const keptCompact = () => { try { return localStorage.getItem(COMPACT) === "1"; } catch { return false; } };
@@ -236,7 +250,7 @@ const keptCompact = () => { try { return localStorage.getItem(COMPACT) === "1"; 
 // request, and the screen never narrows or reorders rows itself. Under Risk the list is the health bar's sections, one read
 // of them all (sections=true, 25 rows each); a member's Your apps adds the apps shared with them.
 // The heading is the org's name, from the /auth/config read the shell makes before drawing anything.
-export function Fleet({ org }: { org: string | null }) {
+export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" | "off" | null }) {
   const [query, setQuery] = useState(hashQuery);
   const [view, setView] = useState<{ page: FleetPage; sections: Section[]; split: boolean } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -267,7 +281,12 @@ export function Fleet({ org }: { org: string | null }) {
   // new page's first, never the top of the document.
   const heading = useRef<HTMLHeadingElement>(null);
   const paged = useRef(false);
-  const role = useRef<FleetPage["viewer"]["role"] | null>(null); // the reader's role, once a read said it: whether Risk splits
+  // The reader's role, whether Risk splits: the shell's, known before this page was drawn, so the first read is the one
+  // the view needs (#444: it was a whole read of its own first), else the first read's.
+  const rail = useContext(RailContext);
+  const role = useRef<FleetPage["viewer"]["role"] | null>(rail.role ?? null);
+  const hand = useRef(rail.fleet);
+  hand.current = rail.fleet;
   const list = useRef<HTMLDivElement>(null);
   const narrow = useMedia(NARROW);
 
@@ -279,8 +298,12 @@ export function Fleet({ org }: { org: string | null }) {
 
   // The current view is read again every ten seconds while the tab shows, one read at a time (poll; #87). An answer to an
   // older query is dropped, and the view it answered goes with it, so one query's rows are never shown under another.
+  // The view a member's first read already answered as Your apps, kept for the address that read leads to (below).
+  const adopted = useRef<{ query: string; view: { page: FleetPage; sections: Section[]; split: boolean } } | null>(null);
   useEffect(() => {
-    setView(null);
+    const ready = adopted.current?.query === query ? adopted.current.view : null;
+    adopted.current = null;
+    setView(ready);
     // Your apps or All apps, as this reader last chose: a URL scope= wins.
     const kept = keptScope();
     const asked = new URLSearchParams(query);
@@ -290,45 +313,83 @@ export function Fleet({ org }: { org: string | null }) {
       return;
     }
     let live = true;
+    let skip = ready !== null; // the view is the read just made: the next is ten seconds on
     const { stop } = poll(async () => {
+      if (skip) { skip = false; return; }
       try {
         // A cursor from an older link is never sent: the screen pages by number (contracts/routes.md, the fleet read).
         const sent = new URLSearchParams(query);
         sent.delete("cursor");
         if (sent.get("scope") === "all") sent.delete("scope"); // All apps, chosen: to the server, all is the key left out
-        const split = (r: FleetPage["viewer"]["role"] | null) => r !== null && !sent.has("group") && !sent.has("owner") && (sent.get("sort") ?? "risk") === "risk"
-          && (r === "admin" || sent.get("scope") === "team"); // only where every row is read whole: an admin's, or Your apps
-        let flat: FleetPage | null = null;
-        if (!split(role.current)) {
-          flat = await getFleet(sent.toString());
-          role.current = flat.viewer.role;
-          // A member opens on their own apps (the UX review, 2026-12-01: hundreds of rows they can't open), so a view with no
-          // scope of theirs is read again as Your apps, where they have one (stats counts them); All apps stays theirs to choose.
-          if (live && !sent.has("scope") && !sent.has("owner") && !new URLSearchParams(query).has("scope") && flat.banner === "none" && flat.viewer.role === "member" && flat.stats.apps > 0) {
+        const risk = !sent.has("group") && !sent.has("owner") && (sent.get("sort") ?? "risk") === "risk";
+        // The Risk view is one read (contracts/routes.md, the fleet read's sections): each group's first 25 and its count.
+        const sections = async (scope: string | null) => {
+          const one = new URLSearchParams(sent);
+          if (scope !== null) one.set("scope", scope);
+          one.set("sections", "true");
+          one.set("limit", String(SECTION_ROWS));
+          one.delete("page");
+          const answer = await getFleet(one.toString());
+          return { page: answer, split: true, sections: (answer.sections ?? []).map((part) => ({ key: part.group, rows: part.apps, total: part.total })).filter((part) => part.total > 0) };
+        };
+        const flat = (answer: FleetPage) => ({ page: answer, split: false, sections: [{ key: "all" as const, rows: answer.apps, total: answer.total }] });
+        // A member opens on their own apps (the UX review, 2026-12-01: hundreds of rows they can't open), where they have
+        // one (stats counts them); All apps stays theirs to choose. With the role known that is the first read itself (#444).
+        const unscoped = !sent.has("scope") && !sent.has("owner") && !asked.has("scope");
+        let next: { page: FleetPage; sections: Section[]; split: boolean };
+        if (role.current === "member" && unscoped && risk) {
+          next = await sections("team");
+          if (live && next.page.banner === "none" && next.page.stats.apps > 0) {
+            hand.current?.read(next.page);
+            window.history.replaceState(null, "", fleetHref(query, { scope: "team" }));
+            adopted.current = { query: hashQuery(), view: next };
+            setQuery(hashQuery());
+            return;
+          }
+          next = flat(await getFleet(sent.toString()));
+        } else if (role.current !== null && risk && (role.current === "admin" || sent.get("scope") === "team")) { // every row read whole
+          next = await sections(null);
+        } else {
+          const answer = await getFleet(sent.toString()); // the role unknown, or a flat view
+          role.current = answer.viewer.role;
+          if (live && unscoped && answer.banner === "none" && answer.viewer.role === "member" && answer.stats.apps > 0) {
             window.history.replaceState(null, "", fleetHref(query, { scope: "team" }));
             setQuery(hashQuery());
             return;
           }
+          next = risk && (answer.viewer.role === "admin" || sent.get("scope") === "team") ? await sections(null) : flat(answer);
         }
-        let next: { page: FleetPage; sections: Section[]; split: boolean };
-        if (split(role.current)) {
-          // The Risk view is one read (contracts/routes.md, the fleet read's sections): each group's first 25 and its count.
-          sent.set("sections", "true");
-          sent.set("limit", String(SECTION_ROWS));
-          sent.delete("page");
-          const answer = await getFleet(sent.toString());
-          role.current = answer.viewer.role;
-          next = { page: answer, split: true, sections: (answer.sections ?? []).map((one) => ({ key: one.group, rows: one.apps, total: one.total })).filter((one) => one.total > 0) };
-        } else {
-          next = { page: flat!, split: false, sections: [{ key: "all", rows: flat!.apps, total: flat!.total }] };
-        }
-        if (live) { setView(next); setBanner(next.page.banner); setTop(next.page); setFailure(null); }
+        role.current = next.page.viewer.role;
+        if (live) { setView(next); setBanner(next.page.banner); setTop(next.page); setFailure(null); hand.current?.read(next.page); }
       } catch (err) {
         if (live) { setView(null); setFailure((err as Error).message); }
       }
     }, POLL_MS);
     return () => { live = false; stop(); };
   }, [query]);
+
+  // Needs you's lines, read with the fleet's own from the start, never after it (#444), and again when the counts move or a
+  // line is acted on; one person's view has none.
+  const [needGen, setNeedGen] = useState(0);
+  const [needs, setNeeds] = useState<{ gen: number; read: NeedsRead } | null>(null);
+  const counts = useRef<string | null>(null);
+  const tiles = top === null ? null : JSON.stringify(top.tiles);
+  useEffect(() => {
+    if (tiles === null) return;
+    if (counts.current !== null && counts.current !== tiles) setNeedGen((n) => n + 1);
+    counts.current = tiles;
+  }, [tiles]);
+  const ownerView = new URLSearchParams(query).has("owner");
+  useEffect(() => {
+    if (ownerView) return;
+    let live = true;
+    void readNeeds().then((read) => { if (live) setNeeds({ gen: needGen, read }); });
+    return () => { live = false; };
+  }, [needGen, ownerView]);
+  // The bar, Needs you and the table hold their places with skeletons until the fleet's read and Needs you's have both
+  // answered, then come together, so nothing on the page moves when the data lands (#444).
+  const settled = useRef(false);
+  if (top !== null && (needs !== null || ownerView)) settled.current = true;
 
   useEffect(() => {
     if (view === null || !paged.current) return;
@@ -349,7 +410,9 @@ export function Fleet({ org }: { org: string | null }) {
   // Found in the view the server last answered, never a copy taken at click time: a poll that moves the row moves the
   // peek with it, and an answer without that id leaves no peek.
   const open = apps.find((app) => app.id === selected);
-  const signedIn = banner === "none";
+  // Whether people sign in here, from the shell's own read before the first fleet read answers, so the header's controls
+  // (Your apps or All apps) are drawn from the first paint and never push the page down when the data lands (#444).
+  const signedIn = banner !== null ? banner === "none" : auth === "oidc";
   // A responder off every team reads an app's name, owner and production, and stops or lifts it there (the UX review:
   // their fleet was mostly "—"); a page with a team row on it keeps every column.
   const offTeams = page !== null && page.viewer.role === "responder" && apps.length > 0 && apps.every(reduced);
@@ -474,7 +537,7 @@ export function Fleet({ org }: { org: string | null }) {
   return (
     <div className="flex min-h-screen items-start max-[860px]:block">
       <Rail current="fleet" />
-      <main className="mx-auto grid max-w-[1280px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
+      <main aria-busy={!settled.current && failure === null && owner === null ? true : undefined} className="mx-auto grid max-w-[1280px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-5 px-8 pt-7 pb-24 max-[860px]:px-4 max-[860px]:pt-4">
         {page !== null && page.banner !== "none" && (
           <div className={`flex flex-wrap items-center gap-2.5 rounded-[9px] px-3.5 py-2.5 text-base font-medium ${BANNER[page.banner].tone}`}>
             <Icon name="alert" />
@@ -495,17 +558,29 @@ export function Fleet({ org }: { org: string | null }) {
             apps, so one person's view leaves it out. */}
         {owner !== null ? (page !== null && <OwnerApps apps={apps} />) : (
           <>
-            {top !== null && !offTeams && !none && !directory && <HealthBar page={top} query={query} />}{/* a responder off every team has no team counts: zeros help no one */}
-            {page !== null && <DemoStrip page={{ ...page, apps }} />}
-            {top !== null && !(none && (top.org_needs ?? []).length === 0) && <NeedsAttention page={top} query={query} signedIn={signedIn} lift={(app) => act({ app, kind: "lift" })} />}
-            {none && <EmptyFleet admin={page.viewer.role === "admin"} />}
-            {page !== null && narrow && !none && (
+            {!settled.current && failure === null ? (
+              <>
+                {!(role.current === "member" && params.get("scope") !== "team") && <HealthSkeleton />}
+                <NeedsSkeleton />
+                {!narrow && <TableSkeleton columns={columns} height={height} />}
+              </>
+            ) : (
+              <>
+                {top !== null && !offTeams && !none && !directory && <HealthBar page={top} query={query} />}{/* a responder off every team has no team counts: zeros help no one */}
+                {page !== null && <DemoStrip page={{ ...page, apps }} />}
+                {top !== null && !(none && (top.org_needs ?? []).length === 0) && <NeedsAttention page={top} read={needs !== null && needs.gen === needGen ? needs.read : null}
+                  again={() => setNeedGen((n) => n + 1)} query={query} signedIn={signedIn} lift={(app) => act({ app, kind: "lift" })} />}
+              </>
+            )}
+            {settled.current && page === null && failure === null && !narrow && <TableSkeleton columns={columns} height={height} />}{/* a new view's rows on their way */}
+            {settled.current && none && <EmptyFleet admin={page.viewer.role === "admin"} />}
+            {settled.current && page !== null && narrow && !none && (
               <ul aria-label="Apps" className="rounded-[10px] border border-border bg-surface">
                 {apps.length === 0 ? <li className="px-3.5 py-3 text-text-faint">{unfiltered ? "No apps yet" : "No apps match"}</li>
                   : apps.map((app) => <Card key={app.id} app={app} page={page} act={act} />)}
               </ul>
             )}
-            {page !== null && !narrow && !none && (
+            {settled.current && page !== null && !narrow && !none && (
               <div ref={list} role="group" aria-label="Apps" aria-describedby={keyed ? "fleet-keys" : undefined} tabIndex={keyed ? 0 : undefined} onKeyDown={keys}
                 className="rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
                 <table className="w-full table-fixed border-separate border-spacing-0 rounded-xl border border-border bg-surface text-base">
@@ -557,7 +632,6 @@ export function Fleet({ org }: { org: string | null }) {
             }} />
         )}
         {acting !== null && <HoldDialog key={acting.asked} acting={acting} now={apps.find((app) => app.id === acting.app.id)} close={answered(acting)} />}
-        {owner === null && <RecentActivity org={org ?? "Your org"} names={page === null ? undefined : labels(apps)} />}
       </main>
     </div>
   );

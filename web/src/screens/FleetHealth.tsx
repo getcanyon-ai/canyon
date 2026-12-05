@@ -50,3 +50,13 @@ export function HealthBar({ page, query }: { page: FleetPage; query: string }) {
     </section>
   );
 }
+
+// The bar's place while the fleet's first read is out: the same box, bar and line, with nothing in them yet (#444).
+export function HealthSkeleton() {
+  return (
+    <div aria-hidden="true" className="grid gap-2 rounded-[10px] border border-border bg-surface px-4 py-3">
+      <div className="h-2.5 animate-pulse rounded-full bg-surface-2" />
+      <div className="flex py-0.5 text-md"><span className="w-1/2 animate-pulse rounded bg-surface-2">&nbsp;</span></div>
+    </div>
+  );
+}

@@ -6,6 +6,7 @@ import { stamp } from "../ui/Age";
 import type { AuditPage, FleetPage, FleetRow, Need } from "../api";
 import { FLEET, S } from "../strings";
 import { needInk } from "../ui/Need";
+import { RailContext } from "../ui/Rail";
 import { Fleet } from "./Fleet";
 import { sectioned } from "./fleet-sections.testing";
 
@@ -311,28 +312,65 @@ describe("the fleet screen", () => {
     expect(theirs.getByText("1 deploy this week · 0 to production")).toBeDefined();
   });
 
-  // The approved redesign: one line per run under a day, "You" for the reader, asked of the server by
-  // the actions it shows — never 40 rows read and thinned in the browser.
-  it("tells each run in one line under its day, asking the server for exactly what it shows", async () => {
-    vi.setSystemTime(new Date("2026-09-02T10:00:00Z"));
-    const sent = server(() => ({ ...golden, banner: "none", viewer: { display: "Dana's agent", role: "admin", github_logins: [], github_link: false } }));
+  // The fleet draws no feed (#444, the owner's review: it loaded first, then the fleet pushed it far down; Audit is the
+  // record): no Recent activity, and nothing asked of the trail.
+  it("draws no feed and asks nothing of the trail", async () => {
+    const sent = server(() => golden);
     render(<Fleet org="Meridian Insurance" />);
-    const strip = within(await screen.findByRole("region", { name: "Recent activity" }));
-    expect(strip.getAllByRole("heading", { level: 3 }).map((one) => one.textContent)).toEqual(["Today", "Yesterday"]);
-    expect(strip.getAllByRole("listitem").map((row) => [...row.querySelectorAll("p")].map((one) => one.textContent).join(" — "))).toEqual([
-      "Dana's agent sent claims-portal v1.4 for review. — Blocked · 1 blocking",
-      "Dana's agent deployed claims-portal v1.3 to preview.",
-    ]);
-    const first = strip.getAllByRole("listitem")[0]!.lastElementChild!; // how long ago on the right, the moment on hover (#404)
-    expect(first.textContent).toMatch(/ ago$/);
-    expect(first.getAttribute("title")).toMatch(/^\d{1,2} \w{3,4}( \d{4})?, \d\d:\d\d$/);
-    expect(strip.getByText(/^Sign-ins, log reads and resource steps are on the audit page/)).toBeDefined();
-    const asked = new URL(sent().find((url) => url.startsWith("/api/v1/audit"))!, "http://canyon").searchParams;
-    expect(asked.get("action")?.split(",")).toContain("verdict");
-    expect(asked.get("action")?.split(",")).not.toContain("sign in");
-    expect(asked.get("limit")).toBe("100");
+    await screen.findByText("commission-calc");
+    expect(screen.queryByRole("region", { name: "Recent activity" })).toBeNull();
+    expect(sent().filter((url) => url.startsWith("/api/v1/audit") || url.startsWith("/api/v1/policies"))).toEqual([]);
   });
 
+  // The fleet's reads start together (#444: on the bed they ran one after another, about 3.9s to the first full page): with
+  // the reader's role from the shell, the Risk view's one read and Needs you's go out at once, before either answers, and
+  // nothing else of the fleet; each answer goes to the rail, which asks nothing of its own here.
+  it("starts its reads together, and hands the rail its count", async () => {
+    const asked: string[] = [];
+    const answers: (() => void)[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      asked.push(url);
+      const query = new URL(url, "http://canyon").searchParams;
+      return new Promise<Response>((done) => { answers.push(() => done(answering(sectioned(golden, query)))); });
+    }));
+    const read = vi.fn();
+    render(<RailContext value={{ org: "Meridian Insurance", viewer: null, admin: true, role: "admin", fleet: { read } }}><Fleet org="Meridian Insurance" /></RailContext>);
+    await waitFor(() => expect(asked.filter((url) => url.startsWith("/api/v1/fleet")).sort()).toEqual(["/api/v1/fleet?needs_you=true&limit=50", "/api/v1/fleet?sections=true&limit=25"].sort()));
+    expect(read).not.toHaveBeenCalled(); // nothing answered yet: both out at once
+    await act(async () => { for (const answer of answers) answer(); await new Promise((done) => setTimeout(done, 0)); });
+    expect(await screen.findByText("commission-calc")).toBeDefined();
+    expect(read).toHaveBeenCalledWith(expect.objectContaining({ tiles: golden.tiles }));
+    expect(asked.filter((url) => url.startsWith("/api/v1/fleet"))).toHaveLength(2); // no first read to learn the role, no count of the rail's own
+  });
+
+  // The header's controls are drawn from the first paint where the shell knows people sign in: at a phone's width Your apps
+  // or All apps takes a row of its own, which appearing with the data pushed the page down 42px (#444, the oidc suite at 390).
+  it("draws Your apps or All apps before the fleet's read answers, where people sign in", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {}))); // nothing answers
+    render(<Fleet org="Meridian Insurance" auth="oidc" />);
+    expect(await screen.findByRole("button", { name: "Your apps" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "All apps" })).toBeDefined();
+  });
+
+  // Until the fleet's read and Needs you's have both answered, the bar, Needs you and the table hold their places with
+  // skeletons, then come together, so nothing moves when the data lands (#444); the page says it is busy meanwhile.
+  it("holds each section's place until its data lands, then draws them together", async () => {
+    let release: () => void = () => {};
+    const waited = new Promise<void>((done) => { release = done; });
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const query = new URL(url, "http://canyon").searchParams;
+      return query.get("needs_you") === "true" ? waited.then(() => answering(golden)) : answering(sectioned(golden, query));
+    }));
+    render(<Fleet org="Meridian Insurance" />);
+    await waitFor(() => expect(document.querySelector("main")!.getAttribute("aria-busy")).toBe("true"));
+    expect(screen.getByText("Checking what needs you…")).toBeDefined(); // Needs you's place
+    expect(screen.queryByRole("region", { name: "Apps by status" })).toBeNull(); // the bar waits for Needs you
+    expect(screen.queryByText("commission-calc")).toBeNull(); // and so do the rows
+    await act(async () => { release(); await waited; });
+    expect(await screen.findByRole("region", { name: "Apps by status" })).toBeDefined();
+    expect(screen.getByText("commission-calc")).toBeDefined();
+    expect(document.querySelector("main")!.hasAttribute("aria-busy")).toBe(false);
+  });
 
   // Pagination once showed no total, no page count and no page size.
   it("says where the page sits in the server's total and asks for exactly the page pressed", async () => {
@@ -397,28 +435,28 @@ describe("the fleet screen", () => {
     expect(names()).toEqual(["claims-portal"]);
   });
 
-  // The fleet read costs seconds on a large fleet (#87): the table and its activity are read again every ten seconds,
-  // never two seconds after each answer, which kept one read always in flight; none while the tab is hidden; and the
-  // trail's last day, for what is pinned, once a minute.
-  it("reads the fleet and its activity again every ten seconds, and not while the tab is hidden", async () => {
+  // The fleet read costs seconds on a large fleet (#87): the table is read again every ten seconds, never two seconds after
+  // each answer, which kept one read always in flight; none while the tab is hidden; Needs you's lines only when the
+  // counts move.
+  it("reads the fleet again every ten seconds, and not while the tab is hidden", async () => {
     vi.useFakeTimers();
     const sent = server(() => golden);
     render(<Fleet org="Meridian Insurance" />);
     const table = () => sent().filter((url) => url.startsWith("/api/v1/fleet") && !url.includes("needs_you")).length;
-    const trail = () => sent().filter((url) => url.startsWith("/api/v1/audit")).length;
+    const needs = () => sent().filter((url) => url.includes("needs_you")).length;
     await vi.advanceTimersByTimeAsync(100);
-    const [first, firstTrail] = [table(), trail()];
+    const first = table();
     await vi.advanceTimersByTimeAsync(9_800);
-    expect([table(), trail()]).toEqual([first, firstTrail]); // nothing again inside ten seconds
+    expect([table(), needs()]).toEqual([first, 1]); // nothing again inside ten seconds
     await vi.advanceTimersByTimeAsync(20_200);
-    expect([table(), trail()]).toEqual([first + 3, firstTrail + 3]); // the sections' one read at 10, 20 and 30 seconds: the trail's newest rows, its last day's once a minute
+    expect([table(), needs()]).toEqual([first + 3, 1]); // the sections' one read at 10, 20 and 30 seconds; the counts never moved
     const hidden = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
     await vi.advanceTimersByTimeAsync(30_000);
-    expect([table(), trail()]).toEqual([first + 3, firstTrail + 3]);
+    expect(table()).toBe(first + 3);
     hidden.mockReturnValue("visible");
     document.dispatchEvent(new Event("visibilitychange"));
     await vi.advanceTimersByTimeAsync(100);
-    expect([table(), trail()]).toEqual([first + 4, firstTrail + 5]); // shown again, read at once, the last day's too a minute on
+    expect(table()).toBe(first + 4); // shown again, read at once
   });
 
   it("stops asking the server once the screen is gone", async () => {
@@ -426,13 +464,12 @@ describe("the fleet screen", () => {
     const sent = server(() => golden);
     const { unmount } = render(<Fleet org="Meridian Insurance" />);
     await vi.advanceTimersByTimeAsync(10_000);
-    // at once the fleet (which says the reader's role), its sections' one read, the trail's two reads, the org's rules (which
-    // name a rule an older trail row doesn't), what needs a person and the reader's Get started checklist; ten seconds on
-    // the sections and the trail's newest
-    expect(sent()).toHaveLength(9);
+    // at once the fleet (which, with no shell here, says the reader's role), its sections' one read, Needs you's lines and
+    // the reader's Get started checklist; ten seconds on the sections again
+    expect(sent()).toHaveLength(5);
     unmount();
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(sent()).toHaveLength(9);
+    expect(sent()).toHaveLength(5);
   });
 
   for (const [banner, shown, hidden] of [
@@ -617,7 +654,7 @@ describe("the fleet screen", () => {
     expect(screen.getByText("app-199")).toBeDefined();
     expect(rows()).toHaveLength(200);
     box.mockRestore();
-  });
+  }, 20_000); // 200 whole rows in jsdom
 
   // The keys (D4): / searches, ] and [ go to the next and previous section, ? lists the keys, Esc closes the list.
   it("searches on /, moves by section on [ and ], and lists the keys on ?", async () => {
@@ -888,13 +925,13 @@ describe("what needs a person, on the fleet", () => {
     const waited = new Promise<void>((done) => { release = done; });
     host((query) => (query.get("needs_you") === "true" ? waited.then(() => answering(golden)) : golden));
     render(<Fleet org="Meridian Insurance" />);
+    expect(await screen.findByText("Checking what needs you…")).toBeDefined(); // its place held, no count of more
+    expect(screen.queryByText(/^Show \d+ more/)).toBeNull();
+    await act(async () => { release(); await waited; });
     const needs = await screen.findByRole("region", { name: "Needs you" });
     expect(within(needs).getByRole("heading").textContent).toBe("Needs you · 4");
-    expect(within(needs).getByRole("status").textContent).toBe("Checking what needs you…");
-    expect(within(needs).queryByText(/^Show \d+ more/)).toBeNull();
-    await act(async () => { release(); await waited; });
-    expect(await within(needs).findByText("2 apps have a secret in their code")).toBeDefined();
-    expect(within(needs).queryByText("Checking what needs you…")).toBeNull();
+    expect(within(needs).getByText("2 apps have a secret in their code")).toBeDefined();
+    expect(screen.queryByText("Checking what needs you…")).toBeNull();
   });
 
   // Two or more apps carrying one kind read as one line, counted over every page (needs_kinds), in the place of the first,

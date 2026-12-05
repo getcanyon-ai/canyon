@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { getAuthConfig, getFleet, getGettingStarted, getPreferences, UNAUTHENTICATED, type Preferences, type Viewer } from "../api";
+import { getAuthConfig, getFleet, getGettingStarted, getPreferences, UNAUTHENTICATED, type FleetPage, type Preferences, type Viewer } from "../api";
 import { S } from "../strings";
-import { RailContext } from "../ui/Rail";
+import { RailContext, type FleetHook } from "../ui/Rail";
 import { discarded, DiscardQuestion, guardUnload, unsaved } from "../ui/Unsaved";
 import { App } from "./App";
 import { tabOf } from "./AppTabs";
@@ -84,21 +84,26 @@ function Dashboard({ hash, answered }: { hash: string; answered: () => void }) {
   // ? while nothing is counted and some deployments couldn't be checked, and ? while the read fails: never the last
   // number, nor no count, which reads as all clear.
   const [needs, setNeeds] = useState<number | "?" | "unread">(0);
+  const counted = (page: FleetPage) => {
+    const n = page.tiles.needs_you ?? 0;
+    setNeeds(n > 0 ? n : (page.unchecked ?? 0) > 0 ? "?" : 0);
+    if (auth === "oidc") setViewer(page.viewer);
+  };
+  // While the fleet is shown it reads the same counts every ten seconds and hands each answer here, so the shell asks for
+  // none of its own (#444: on the fleet this read was one more, ahead of the fleet's own); leaving it, the shell reads at once.
+  const handed = useRef<(page: FleetPage) => void>(() => {});
+  handed.current = counted;
+  const hook = useRef<FleetHook>({ read: (page) => handed.current(page) }); // one object for the page's life
   useEffect(() => {
-    if (setup !== null || !railed) return;
+    if (setup !== null || !railed || fleet) return;
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = () => {
-      getFleet("limit=1").then((page) => {
-        if (!live) return;
-        const counted = page.tiles.needs_you ?? 0;
-        setNeeds(counted > 0 ? counted : (page.unchecked ?? 0) > 0 ? "?" : 0);
-        if (auth === "oidc") setViewer(page.viewer);
-      }, () => { if (live) setNeeds("unread"); }).finally(() => { if (live) timer = setTimeout(read, 30_000); });
+      getFleet("limit=1").then((page) => { if (live) counted(page); }, () => { if (live) setNeeds("unread"); }).finally(() => { if (live) timer = setTimeout(read, 30_000); });
     };
     read();
     return () => { live = false; clearTimeout(timer); };
-  }, [setup, railed, auth]);
+  }, [setup, railed, auth, fleet]);
   // Whether the rail offers Get started (big move C): the reader's checklist incomplete and not dismissed, read on each
   // page shown and again when the page changes it. Never offered while unread or when the read fails.
   const [start, setStart] = useState(false);
@@ -118,7 +123,8 @@ function Dashboard({ hash, answered }: { hash: string; answered: () => void }) {
   // Finishing writes the row, so the host has left the setup state and the fleet is served.
   if (setup !== null) return <Onboarding record={setup} done={() => setSetup(null)} />;
   // Guardrails is offered once the reader is known to be an admin: everyone is, on a host with sign-in off.
-  return <RailContext value={{ org, viewer, admin: auth === "off" || (viewer?.role ?? role) === "admin", needs, publicURL, start }}><Screen hash={hash} org={org} auth={auth} /></RailContext>;
+  return <RailContext value={{ org, viewer, admin: auth === "off" || (viewer?.role ?? role) === "admin", needs, publicURL, start,
+    role: auth === "off" ? "admin" : ((viewer?.role ?? role) as Viewer["role"] | null), fleet: hook.current }}><Screen hash={hash} org={org} auth={auth} /></RailContext>;
 }
 
 function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "oidc" | "off" | null }) {
@@ -150,7 +156,7 @@ function Screen({ hash, org, auth }: { hash: string; org: string | null; auth: "
     const query = new URLSearchParams(hashQuery());
     return <Consent key={hash} request={query.get("request") ?? ""} invalid={query.get("invalid")} org={org} />;
   }
-  return <Fleet org={org} />;
+  return <Fleet org={org} auth={auth} />;
 }
 
 // #/apps/<id> is one app, keyed on the whole hash so a new id is a fresh page, and ?run= shows that

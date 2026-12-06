@@ -250,6 +250,53 @@ test.describe("the fleet while it loads", () => {
   }
 });
 
+// Every word in the fleet's table is whole in its cell, or says it was cut with an ellipsis: at a laptop's 1280 the demo cut
+// "Dana Whitfield", "3 months ago" and "Not reviewed yet" mid-word with no mark (#453). Hidden columns and words a screen
+// reader alone reads are not on screen to cut.
+test.describe("the fleet's cells", () => {
+  test("cut no word without an ellipsis at 1280x900", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await answered(page);
+    await page.goto("/#/fleet");
+    const table = page.getByRole("group", { name: "Apps" }).locator("table");
+    await expect(table.locator("tr[data-app]").first()).toBeVisible();
+    await page.evaluate(async () => { await document.fonts.ready; });
+    const cut = await table.evaluate((el) => {
+      const cut: string[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const text = node.textContent?.trim() ?? "";
+        const cell = node.parentElement!.closest("td, th");
+        if (text === "" || cell === null || cell.getClientRects().length === 0) continue;
+        // the nearest box that clips it, or its cell, past which it would run into the next
+        let clip = node.parentElement!;
+        while (clip !== cell && getComputedStyle(clip).overflowX === "visible") clip = clip.parentElement!;
+        const box = clip.getBoundingClientRect();
+        if (box.width <= 1) continue; // a screen reader's words
+        const words = document.createRange();
+        words.selectNodeContents(node);
+        const at = words.getBoundingClientRect();
+        if (at.left >= box.left - 0.5 && at.right <= box.right + 0.5) continue;
+        // cut: shown so only where the box that clips it ends in an ellipsis, and the words are its own line's
+        let marked = getComputedStyle(clip).textOverflow === "ellipsis";
+        for (let up = node.parentElement!; marked && up !== clip; up = up.parentElement!) marked = getComputedStyle(up).display === "inline";
+        if (!marked) cut.push(text);
+      }
+      return cut;
+    });
+    expect(cut, "words cut in the fleet's cells with no ellipsis").toEqual([]);
+  });
+
+  // At a phone's width the fleet is its cards; at 320 too they leave the page its width.
+  test("leave the page its width at 320x640", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await answered(page);
+    await page.goto("/#/fleet");
+    await expect(page.getByRole("list", { name: "Apps" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(320);
+  });
+});
+
 test.describe("Settings › Hosting at 320px", () => {
   test.use({ viewport: { width: 320, height: 640 } });
   test.beforeEach(async ({ page }) => { await answered(page); });

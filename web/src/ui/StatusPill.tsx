@@ -51,11 +51,12 @@ export function statusLabel({ status, needs = [], stage }: StatusOf): string {
 export const statusRed = (status: AppStatus) => (LOOK[status.state] ?? UNKNOWN).tone === "critical";
 
 // The pill's look on its own, for a word that is no app's status: a finding's Warning (the second pass, 2026-12-02).
+// One line, never wider than where it stands: words that don't fit end in an ellipsis (#453), whole where it is read.
 export function Pill({ icon, tone, children }: Look & { children: string }) {
   return (
-    <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full border pr-2.5 pl-2 text-sm font-medium whitespace-nowrap ${INK[tone]}`}>
+    <span className={`inline-flex h-6 max-w-full shrink-0 items-center gap-1.5 rounded-full border pr-2.5 pl-2 text-sm font-medium whitespace-nowrap ${INK[tone]}`}>
       <Icon name={icon} size={14} />
-      {children}
+      <span className="min-w-0 truncate">{children}</span>
     </span>
   );
 }

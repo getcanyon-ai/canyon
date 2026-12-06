@@ -142,9 +142,9 @@ export function EnvVersion({ env, name }: { env: Env | Waiting | undefined; name
   const url = opens(env);
   return (
     <>
-      {url === undefined ? <span className="tnum inline-flex items-center gap-1.5 text-text-dim">{shown}</span> : (
-        <a className="tnum inline-flex items-center gap-1.5 text-text no-underline hover:underline" href={url} target="_blank" rel="noreferrer" aria-label={`${shown}, open ${name}`}>
-          <span aria-hidden="true" className={`size-2 rounded-full ${mark(env)}`} />{shown}<span className="text-text-faint"><Icon name="external" size={14} /></span>
+      {url === undefined ? <span className="tnum text-text-dim">{shown}</span> : (
+        <a className="tnum inline-flex min-w-0 items-center gap-1.5 text-text no-underline hover:underline" href={url} target="_blank" rel="noreferrer" aria-label={`${shown}, open ${name}`} title={shown}>
+          <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${mark(env)}`} /><span className="min-w-0 truncate">{shown}</span><span className="text-text-faint"><Icon name="external" size={14} /></span>
         </a>
       )}
       <NoCheckIn env={env} short />

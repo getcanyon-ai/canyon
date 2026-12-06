@@ -515,8 +515,10 @@ the drafts below:
   All apps a directory (App, Summary, Owner, the way to ask); Name and Recently changed one flat, paged list. Rows are one
   line, 40px or 32px compact, under a header that stays in view, every row drawn, so a find in the page finds any app
   (**amended 2026-12-02**, #405); the columns `App · Status · Version · Preview · Production · Owner · Changed`, App at
-  least 240px and Status 120px (its chip's words cut there, whole in its title and the peek), the rest shares of the table
-  so it never scrolls sideways, Version and Changed giving way below 1280px and Owner below 1000px; the id beside a name
+  least 240px and the rest shares of the table so it never scrolls sideways, Version giving way below 1440px, Changed below
+  1280px and Owner below 1000px; at 1280px Status, Owner and Changed hold their words whole, and narrower, as wherever a
+  cell runs out, what doesn't fit ends in an ellipsis, whole in its title and the peek: no cell cuts a word without one
+  (**amended 2026-12-06**, #453); the id beside a name
   whenever `name_shared`, never cut by the line after it. A row click, the chevron at its end, or `Space` opens the peek, a drawer on the
   right (D5's blocks: Needs, Environments, Latest review, Go-live and its actions; read-only and no-access peeks of their
   own); `j` `k` `Enter` `Esc` as before, `/` search, `[` `]` previous or next section, `?` the shortcuts.

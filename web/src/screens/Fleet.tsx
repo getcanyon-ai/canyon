@@ -304,6 +304,8 @@ export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" 
     const ready = adopted.current?.query === query ? adopted.current.view : null;
     adopted.current = null;
     setView(ready);
+    // An answer is a whole one, counts and sign-in with its rows, or the page waits on the next read (#447: ten seconds).
+    if (ready !== null) { setBanner(ready.page.banner); setTop(ready.page); setFailure(null); }
     // Your apps or All apps, as this reader last chose: a URL scope= wins.
     const kept = keptScope();
     const asked = new URLSearchParams(query);

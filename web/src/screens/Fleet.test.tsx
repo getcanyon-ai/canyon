@@ -372,6 +372,21 @@ describe("the fleet screen", () => {
     expect(document.querySelector("main")!.hasAttribute("aria-busy")).toBe(false);
   });
 
+  // With the shell's role, a member's first read is already Your apps (#444), and that answer is the page: the bar, Needs
+  // you and the rows land with it, never on the skeletons until the read ten seconds on (#447: 11s on the bed). An admin's
+  // first read, no scope, lands the same way.
+  it.each([
+    { role: "member" as const, page: memberPage, row: "claims-portal", read: "/api/v1/fleet?scope=team&sections=true&limit=25" },
+    { role: "admin" as const, page: golden, row: "commission-calc", read: "/api/v1/fleet?sections=true&limit=25" },
+  ])("shows a $role's first answers as they land, with the shell's role", async ({ role, page, row, read }) => {
+    const asked = server(() => page);
+    render(<RailContext value={{ org: "Meridian", viewer: null, admin: role === "admin", role, fleet: { read: () => {} } }}><Fleet org="Meridian" auth="oidc" /></RailContext>);
+    expect(await screen.findByText(row)).toBeDefined();
+    await waitFor(() => expect(document.querySelector("main")!.hasAttribute("aria-busy")).toBe(false));
+    expect(screen.queryByText("Checking what needs you…")).toBeNull();
+    expect(asked().filter((url) => url.includes("sections=true"))).toEqual([read]); // the one read, never a second to show it
+  });
+
   // Pagination once showed no total, no page count and no page size.
   it("says where the page sits in the server's total and asks for exactly the page pressed", async () => {
     const sent = server((query) => ({ ...golden, total: 1284, page: Number(query.get("page") ?? 1) }));

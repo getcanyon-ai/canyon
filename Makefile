@@ -205,7 +205,7 @@ docs-cli: ## rewrite the docs site's CLI reference from every command's --help; 
 telemetry-docs: ## rewrite TELEMETRY.md from contracts/schema/telemetry.schema.json; go test fails while it differs (internal/tools/telemetrydoc)
 	CANYON_UPDATE_DOCS=1 go test ./internal/tools/telemetrydoc -run TestTelemetryMDIsTheSchema -count=1
 
-docs-screens: ## retake the admin guides' dashboard screenshots (docs/public/screens) from the laptop demo running at localhost:7777 (docs/README.md)
+docs-screens: cli ## retake the admin guides' dashboard screenshots (docs/public/screens) and the README's, with its fix-loop GIF (.github/assets), from a laptop demo just started at localhost:7777: it deploys claims-portal's fix (docs/README.md)
 	cd e2e/ui && npm ci --silent && npx playwright install chromium
 	cd docs && npm ci --silent && node scripts/screens.mjs
 

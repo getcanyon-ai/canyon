@@ -24,7 +24,8 @@
 #   build-arch        build-arch.yml's arm64 job: a real build and /run through the executor, on kind
 # and, by hand alone (private-ci.yml's measure, never a pull request's run):
 #   docs-screens      make docs-screens on the laptop demo built from this tree, its sample apps deployed: the docs'
-#                     dashboard screenshots, left in docs/public/screens for the run to hand back (#392)
+#                     dashboard screenshots, left in docs/public/screens, and the README's with its GIF, left in
+#                     .github/assets, for the run to hand back (#392, #450)
 # and the rest of a pull request's checks, the jobs GitHub runs on its own runners, for when it can't (the owner,
 # 2026-11-25: Actions turned off on the repository). Each runs its job's own make targets and scripts:
 #   test-rest         ci.yml's test-rest: every package but the sharded ones, the installer, govulncheck
@@ -431,7 +432,8 @@ helm_chart() {
 
 # docs_screens is make docs-screens on the laptop demo as `make demo` starts it, from this tree, sending no usage report
 # as Canyon's other runs of it send none (e2e/compose.telemetry-off.yml): the stack built, its one-shot demo-apps waited
-# for until it has deployed the sample apps and blocked claims-portal's next version, then the screenshots taken
+# for until it has deployed the sample apps and blocked claims-portal's next version, then the screenshots taken, and
+# claims-portal fixed with the CLI between the README's blocked shots and its passed ones
 docs_screens() {
   local rc=0
   export COMPOSE_FILE=docker-compose.yml:e2e/compose.telemetry-off.yml

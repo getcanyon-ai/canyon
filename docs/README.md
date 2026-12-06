@@ -113,8 +113,11 @@ which GitHub hands no secrets, it skips the names and says so, and the published
 The admin guides show the dashboard: `public/screens/*-light.webp` and `*-dark.webp`, one of each
 picked by the site's theme. They come from the laptop demo
 (`docker compose --profile demo-apps up --build`), taken by `make docs-screens`
-(`scripts/screens.mjs`). Retake them in the same pull request as a change to Fleet, an app's page,
-Guardrails › Rules or the audit trail.
+(`scripts/screens.mjs`). The same run takes the repository README's screenshots and its terminal
+GIF (`.github/assets/0*`): between the two it fixes claims-portal's blocked version with the CLI, so
+it needs a demo just started. Retake them in the same pull request as a change to Fleet, an app's
+page, Guardrails › Rules, the audit trail or what `canyon deploy` and `canyon check` print. The
+private runners take them: their `docs-screens` measure hands every image back.
 
 ## The theme
 

@@ -27,26 +27,31 @@ import { poll } from "../ui/poll";
 
 // Each column answers one question (the big-moves design, D4), on one line: its status, which app, which version, what runs
 // in preview and in production, who owns it, when it last moved; the last cell is the row's own way into its peek.
-// App first, taking what the others leave, at least 240px at every width (#405); Status 120px, its chip's words cut there and
-// whole in its title and the peek; the rest shares of the table, never pixels, so the table is never wider than the page,
-// a cell cutting what doesn't fit on its line. Version and Changed give way below 1280px and Owner below 1000px (the rail
-// takes 224px), all three said by the peek. The shares leave App 240px or more: 42% of a 992px table less 160px, 58% of
-// 712px less 160px, 72% of 572px less 160px.
-const COLUMNS = [
-  { key: "app", label: "App", width: "", hide: "" },
-  { key: "status", label: "Status", width: "w-[120px]", hide: "" },
-  { key: "version", label: "Version", width: "w-[7%]", hide: "max-[1280px]:hidden" },
-  { key: "preview", label: "Preview", width: "w-[14%]", hide: "" },
-  { key: "prod", label: "Production", width: "w-[14%]", hide: "" },
-  { key: "owner", label: "Owner", width: "w-[14%]", hide: "max-[1000px]:hidden" },
-  { key: "changed", label: FAST.changed, width: "w-[9%]", hide: "max-[1280px]:hidden" },
-  { key: "details", label: "", width: "w-[40px]", hide: "" },
+// App first, taking what the others leave, at least 240px at every width (#405); the rest shares of the table, never pixels,
+// so the table is never wider than the page. At 1280px (a 992px table) Status, Owner and Changed hold what they say whole:
+// the longest chips most rows carry, a name, an age (#453); narrower, a chip, a name or an age that doesn't fit ends in an
+// ellipsis, whole in its title and the peek, and no cell cuts a word without one. Version gives way below 1440px, Changed
+// below 1280px and Owner below 1000px (the rail takes 224px), all three said by the peek, Status taking a larger share of
+// what they leave. The shares leave App 240px or more: 25% of a 1152px table less 40px, 32% of 992px less 40px, 40% of
+// 712px less 40px, 50% of 572px less 40px.
+// A column gives way below its `under` by leaving the table, never by CSS hiding it: a section's heading spans the table's
+// columns, and one hidden by CSS stayed in that span as an empty column, taking half of what App was left (#453).
+type Column = { key: string; label: string; width: string; under?: 1000 | 1280 | 1440 };
+const COLUMNS: Column[] = [
+  { key: "app", label: "App", width: "" },
+  { key: "status", label: "Status", width: "w-[20%] max-[1280px]:w-[24%] max-[1000px]:w-[28%]" },
+  { key: "version", label: "Version", width: "w-[7%]", under: 1440 },
+  { key: "preview", label: "Preview", width: "w-[11%]" },
+  { key: "prod", label: "Production", width: "w-[11%]" },
+  { key: "owner", label: "Owner", width: "w-[15%]", under: 1000 },
+  { key: "changed", label: FAST.changed, width: "w-[11%]", under: 1280 },
+  { key: "details", label: "", width: "w-[40px]" },
 ];
 const RESPONDER = new Set(["app", "prod", "owner", "details"]); // a responder off every team: the name, production and its owner
 // A member's All apps is a directory (D1): what each app is, whose, and the one way to ask for more.
-const DIRECTORY = [
-  { key: "app", label: "App", width: "w-[30%]", hide: "" }, { key: "summary", label: "Summary", width: "", hide: "max-[1000px]:hidden" },
-  { key: "owner", label: "Owner", width: "w-[24%]", hide: "" }, { key: "ask", label: "", width: "w-[180px]", hide: "" },
+const DIRECTORY: Column[] = [
+  { key: "app", label: "App", width: "w-[30%]" }, { key: "summary", label: "Summary", width: "", under: 1000 },
+  { key: "owner", label: "Owner", width: "w-[24%]" }, { key: "ask", label: "", width: "w-[180px]" },
 ];
 
 const KBD = "rounded border border-b-2 border-border-strong bg-surface px-1.5 font-mono text-sm text-text";
@@ -148,8 +153,8 @@ function Owner({ app, page }: { app: FleetRow | Reduced; page: FleetPage }) {
   const first = app.owners[0];
   if (first !== undefined) {
     return (
-      <a className="inline-flex items-center gap-2 text-text no-underline hover:underline" href={ownerHref(first.subject)}>
-        {!anonymous(first) && <Avatar name={actorName(first)} size="sm" />}{actorName(first)}
+      <a className="inline-flex min-w-0 max-w-full items-center gap-2 text-text no-underline hover:underline" href={ownerHref(first.subject)} title={actorName(first)}>
+        {!anonymous(first) && <Avatar name={actorName(first)} size="sm" />}<span className="min-w-0 truncate">{actorName(first)}</span>
       </a>
     );
   }
@@ -228,12 +233,15 @@ type Item = { kind: "head" | "more"; section: Section } | { kind: "row"; section
 const SECTION_ROWS = 25;
 // The fleet is read again every ten seconds while the tab shows (poll; #87).
 const POLL_MS = 10_000;
+// A column's name, ending in an ellipsis where its column is narrower than it, whole in its title (#453).
+const Head = ({ label }: { label: string }) => <span className="block truncate" title={label || undefined}>{label}</span>;
+
 // The table's place while its rows are read: its header and a screenful of one-line rows, so the rows land where it stood.
-function TableSkeleton({ columns, height }: { columns: { key: string; label: string; width: string; hide: string }[]; height: number }) {
+function TableSkeleton({ columns, height }: { columns: Column[]; height: number }) {
   return (
     <div aria-hidden="true" className="rounded-[10px]">
       <table className="w-full table-fixed border-separate border-spacing-0 rounded-xl border border-border bg-surface text-base">
-        <thead><tr>{columns.map(({ key, label, width, hide }) => <th key={key} className={`${HEAD} ${width} ${hide} first:rounded-tl-xl last:rounded-tr-xl`}>{label}</th>)}</tr></thead>
+        <thead><tr>{columns.map(({ key, label, width }) => <th key={key} className={`${HEAD} ${width} first:rounded-tl-xl last:rounded-tr-xl`}><Head label={label} /></th>)}</tr></thead>
         <tbody>{Array.from({ length: 8 }, (_, at) => (
           <tr key={at} style={{ height }}><td colSpan={columns.length} className="border-b border-border px-2.5"><div className="h-3 w-1/2 animate-pulse rounded bg-surface-2" /></td></tr>
         ))}</tbody>
@@ -289,6 +297,7 @@ export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" 
   hand.current = rail.fleet;
   const list = useRef<HTMLDivElement>(null);
   const narrow = useMedia(NARROW);
+  const below = { 1000: useMedia("(width < 1000px)"), 1280: useMedia("(width < 1280px)"), 1440: useMedia("(width < 1440px)") };
 
   useEffect(() => {
     const follow = () => setQuery(hashQuery());
@@ -423,7 +432,7 @@ export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" 
   // An org with no apps: No apps yet comes first, with no bar of zeros and no empty Needs panel above it (the UX review);
   // the org's own needs, an admin's, still show.
   const none = page !== null && unfiltered && apps.length === 0;
-  const columns = directory ? DIRECTORY : offTeams ? COLUMNS.filter(({ key }) => RESPONDER.has(key)) : COLUMNS;
+  const columns = (directory ? DIRECTORY : offTeams ? COLUMNS.filter(({ key }) => RESPONDER.has(key)) : COLUMNS).filter(({ under }) => under === undefined || !below[under]);
   const height = compact ? 32 : 40;
   const items: Item[] = (view?.sections ?? []).flatMap((section) => [
     ...(view!.split ? [{ kind: "head" as const, section }] : []),
@@ -481,11 +490,12 @@ export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" 
   const row = (app: FleetRow | Reduced) => {
     const needs = app.needs ?? [];
     const cell = (key: string, content: ReactNode) => (
-      <td key={key} className={`border-b border-border px-2.5 align-middle ${columns.find((one) => one.key === key)?.hide ?? ""}`}>
+      <td key={key} className="border-b border-border px-2.5 align-middle">
         <span className="flex items-center overflow-hidden whitespace-nowrap">{content}</span>{/* one line: what doesn't fit is cut, the peek says it whole */}
       </td>
     );
-    const link = <a className="shrink-0 font-semibold text-text no-underline hover:underline" href={"#/apps/" + app.id}><Name app={app} /></a>; // the id beside it, never cut by the line after it
+    // the id beside it, never cut by the line after it; a name wider than its cell ends in an ellipsis, whole in its title
+    const link = <a className="max-w-full shrink-0 truncate font-semibold text-text no-underline hover:underline" href={"#/apps/" + app.id} title={app.name}><Name app={app} /></a>;
     const details = (
       <button type="button" className="grid size-7 place-items-center rounded-[7px] text-text-faint hover:bg-surface" aria-label={"Details for " + app.name} onClick={(event) => { opener.current = event.currentTarget; setSelected(app.id); }}>
         <Icon name="chevron" />
@@ -512,18 +522,25 @@ export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" 
       // An environment's refused calls, in a word beside what it runs, so colour is never the only signal.
       const refused = (env: "preview" | "prod") => {
         const refusing = needs.filter((need) => need.kind === "refused" && need.env === env);
-        return refusing.length === 0 ? null : <span className={`ml-1.5 text-md font-medium ${needInk(refusing[0]!)}`}>{S.needEnvRefused.replace("<n>", String(refusing.length))}</span>;
+        return refusing.length === 0 ? null : <span className={`text-md font-medium ${needInk(refusing[0]!)}`}>{S.needEnvRefused.replace("<n>", String(refusing.length))}</span>;
       };
+      // What runs, then its words (not running, patched, refused) after it on the line, the version too ending in an ellipsis
+      // where the cell runs out, whole in its title (#453).
+      const runs = (env: "preview" | "prod", name: string) => (
+        <span className="flex min-w-0 items-center gap-1.5 [&>span]:min-w-0 [&>span]:truncate">
+          <EnvVersion env={app.envs[env]} name={name} /><Patched env={app.envs[env]} />{refused(env)}
+        </span>
+      );
       cells = {
-        status: <span className="min-w-0" title={statusLabel({ status, needs, stage: app.latest.stage })}><StatusPill status={status} needs={needs} stage={app.latest.stage} /></span>,
+        status: <span className="flex min-w-0" title={statusLabel({ status, needs, stage: app.latest.stage })}><StatusPill status={status} needs={needs} stage={app.latest.stage} /></span>,
         app: <>{link}{said}</>,
         version: <span className="tnum text-text-dim">{app.latest.package === null ? DASH : version(app.latest.package, app.latest.label)}</span>,
-        preview: <><EnvVersion env={app.envs.preview} name="preview" /><Patched env={app.envs.preview} className="ml-1.5" />{refused("preview")}</>,
+        preview: runs("preview", "preview"),
         // Held, the mark alone: stopping and lifting are the row's peek's, never every row's (the UX review)
         prod: app.hold !== undefined ? <span className="inline-flex items-center gap-1 font-medium text-critical"><Icon name="blocked" size={14} />{S.heldMark}</span>
-          : <><EnvVersion env={app.envs.prod} name="production" /><Patched env={app.envs.prod} className="ml-1.5" />{refused("prod")}</>,
+          : runs("prod", "production"),
         owner: <Owner app={app} page={page!} />,
-        changed: <Age at={app.latest.since} long />,
+        changed: <span className="min-w-0 truncate"><Age at={app.latest.since} long /></span>,
         details,
       };
     }
@@ -587,7 +604,7 @@ export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" 
                 className="rounded-[10px] outline-none focus-visible:ring-2 focus-visible:ring-accent">
                 <table className="w-full table-fixed border-separate border-spacing-0 rounded-xl border border-border bg-surface text-base">
                   <thead className="sticky top-0 z-[5]">
-                    <tr>{columns.map(({ key, label, width, hide }) => <th key={key} scope="col" className={`${HEAD} ${width} ${hide} first:rounded-tl-xl last:rounded-tr-xl`}>{label}</th>)}</tr>
+                    <tr>{columns.map(({ key, label, width }) => <th key={key} scope="col" className={`${HEAD} ${width} first:rounded-tl-xl last:rounded-tr-xl`}><Head label={label} /></th>)}</tr>
                   </thead>
                   <tbody>
                     {items.length === 0 && <tr><td colSpan={columns.length} className="px-2.5 py-3 text-text-faint">{unfiltered ? "No apps yet" : "No apps match"}</td></tr>}

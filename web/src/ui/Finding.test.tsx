@@ -37,7 +37,7 @@ describe("Finding", () => {
       const button = fold.querySelector("button")!;
       expect(button.getAttribute("aria-expanded")).toBe("false");
       expect(button.textContent).toBe(`${S.warning}High${high.properties.canyon.title}apps/web/src/app/api/admin/policies/route.ts:8`);
-      expect(screen.getByText(S.warning).className).toMatch(/border-amber/); // the pill
+      expect(screen.getByText(S.warning).parentElement!.className).toMatch(/border-amber/); // the pill, around its words
       expect(screen.getByText("High").className).toMatch(/text-text-dim/);
       expect(screen.getByText("High").querySelector("svg")).not.toBeNull(); // its bars
       const title = screen.getByTitle(high.properties.canyon.title);

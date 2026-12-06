@@ -34,11 +34,11 @@ An agent's deploy is blocked, it fixes the line, and the next check passes.
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/01-blocked-dark.png">
-    <img src=".github/assets/01-blocked-light.png" width="49%" alt="Canyon's app page: the version is blocked by one finding, SQL built from the request in server.js, with the fix to make">
+    <img src=".github/assets/01-blocked-light.png" width="49%" alt="Canyon's app page: the newest version is blocked by one finding, hand-built SQL from user input, with the fix to copy for an agent, and the version before it keeps running in preview">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/02-passed-dark.png">
-    <img src=".github/assets/02-passed-light.png" width="49%" alt="Canyon's app page: the next version passed review and is ready for production">
+    <img src=".github/assets/02-passed-light.png" width="49%" alt="Canyon's app page: the next version passed review, runs in preview and is ready for production">
   </picture>
 </p>
 
@@ -52,10 +52,12 @@ Blocked: the agent built SQL from the request. · Passed: after the agent's one-
   ✗ Review blocked · 1 blocking finding
     · AI review          off (no AI model set up on this Canyon)
     · not checked on this host: deps.known-vuln
+    · design.org-system: no package.json in this app lists a UI framework, so there was no UI to check
     ✓ checkov            clean
     ✓ eslint             clean
     ✓ gitleaks           clean
     ✗ opengrep           1 blocking finding
+    – trivy              no report for this package
     · trivy              skipped: off in the laptop demo; canyon demo up --with-trivy turns it on
 
   ────────────────────────────────────────────────────────────────────────────
@@ -93,11 +95,11 @@ a passing review and a person's say-so, and every app keeps its review history a
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/03-promote-dark.png">
-    <img src=".github/assets/03-promote-light.png" width="49%" alt="Canyon's app page: a version that passed review and meets the go-live checks, with the button a person uses to promote it">
+    <img src=".github/assets/03-promote-light.png" width="49%" alt="Canyon's app page: a version that passed review and meets every go-live check that's set up, with Promote's question and the button a person uses to promote it">
   </picture>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/04-fleet-dark.png">
-    <img src=".github/assets/04-fleet-light.png" width="49%" alt="Canyon's fleet: every app in the org, what needs attention first, and each app's review, preview and production">
+    <img src=".github/assets/04-fleet-light.png" width="49%" alt="Canyon's fleet: every app in the org, where to start, what needs a person, and each app's status, preview and production">
   </picture>
 </p>
 

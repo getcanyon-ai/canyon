@@ -433,9 +433,15 @@ helm_chart() {
 # docs_screens is make docs-screens on the laptop demo as `make demo` starts it, from this tree, sending no usage report
 # as Canyon's other runs of it send none (e2e/compose.telemetry-off.yml): the stack built, its one-shot demo-apps waited
 # for until it has deployed the sample apps and blocked claims-portal's next version, then the screenshots taken, and
-# claims-portal fixed with the CLI between the README's blocked shots and its passed ones
+# claims-portal fixed with the CLI between the README's blocked shots and its passed ones. That CLI says it is the
+# newest release, the one the README's visitor installs, as release-smoke.sh finds it: this checkout has no git for the
+# Makefile's VERSION to describe, and the README's GIF never shows "canyon dev".
 docs_screens() {
-  local rc=0
+  local rc=0 tag
+  tag=$(curl -fsS -o /dev/null -w '%{redirect_url}' https://github.com/getcanyon-ai/canyon-releases/releases/latest) || return
+  tag=${tag##*/}
+  case $tag in v[0-9]*[!0-9A-Za-z.-]* | v[!0-9]* | [!v]* | '') echo "docs-screens: the newest release resolves to '$tag', not a release tag" >&2; return 1 ;; esac
+  export VERSION=$tag
   export COMPOSE_FILE=docker-compose.yml:e2e/compose.telemetry-off.yml
   docker compose --profile demo-apps build ${GOPROXY:+--build-arg "GOPROXY=$GOPROXY"} server executor demo-apps || return
   docker compose --profile demo-apps up -d || return

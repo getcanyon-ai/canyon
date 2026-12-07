@@ -794,8 +794,9 @@ preview* can be promoted, never how the app is doing, so it reads as nothing els
   approval rather than a refusal.
 - **An advisory rule that did not pass shows an amber `!`**, never a ✗: a ✗ is a rule that stops
   the promotion. A rule that blocks and did not pass is the ✗.
-- An unset `stack.blessed`'s `why` is `no approved stacks set` — the list is what is missing, not
-  the rule's state, which an admin may well have set. The list is the preferences' `approved_buildpacks`.
+- An unset `stack.blessed`'s `why` is `no stack approved yet` — the list is what is missing, not
+  the rule's state, which an admin may well have set; the words Guardrails says, `No stack approved yet.`
+  (amended 2026-12-07, #442: it read `no approved stacks set`). The list is the preferences' `approved_buildpacks`.
 
 - **A rollback review's receipt** (**amended 2026-10-11**, #2055; design/OPERATIONS.md §1): evaluated
   for a run the gate-runs row's `rollback_to` started — by `?run=` on the status read, or a promotion
@@ -883,7 +884,7 @@ preview* can be promoted, never how the app is doing, so it reads as nothing els
   so nothing was reviewed and there is nothing to fix or approve: the same deploy goes through once
   the cluster has room. A rule with
   nothing set to check against — `stack.blessed` while the snapshot carries no `approved_buildpacks` (none set), its `why`
-  `no approved stacks set`, `prod.egress-allowed` while the org's platform runs preview and a promotion goes to it
+  `no stack approved yet`, `prod.egress-allowed` while the org's platform runs preview and a promotion goes to it
   too (its row, below), and `owner.required` on a host with sign-in off while the app has no owner and the rule is at its default, Advisory, where
   no person signs in to own one (an org that turned it Blocking asked for an owner, and the block stands), its
   `why` `no owner needed: sign-in is off on this Canyon` (**amended 2026-11-15**, the tour's visitor run) — carries `unset: true`: it renders neutral (`·`, grey), never as a
@@ -977,7 +978,7 @@ preview* can be promoted, never how the app is doing, so it reads as nothing els
   `stack.blessed` reads the buildpacks that ran in the build of the
   image preview runs (executor.md, *The buildpacks that ran*; recorded on the deploys row) against the
   snapshot's `approved_buildpacks` (snapshot.md), by id — the ids the build reports, trusted as reported —
-  judged in this order: none approved (the key absent) is unset, `why` `no approved stacks set`; a
+  judged in this order: none approved (the key absent) is unset, `why` `no stack approved yet`; a
   deploy whose recorded list is absent or empty — an executor from before, a deploy or a reused image
   built before this, or a group the executor could not read whole — does not pass, `why`
   `no stack recorded`; any buildpack not approved does not pass, `why` `not approved: <buildpacks>`, the

@@ -67,7 +67,7 @@
         "name": "Approved stacks only",
         "blocks": false,
         "passed": false,
-        "why": "no approved stacks set",
+        "why": "no stack approved yet",
         "unset": true
       },
       {

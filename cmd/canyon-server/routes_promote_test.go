@@ -1065,7 +1065,7 @@ func TestStackBlessedReadsTheBuildpacksPreviewRan(t *testing.T) {
 		passed   bool
 		unset    any
 	}{
-		{`{"stacks":[{"language":"TypeScript","frameworks":["React"]}]}`, "no approved stacks set", false, true},
+		{`{"stacks":[{"language":"TypeScript","frameworks":["React"]}]}`, "no stack approved yet", false, true},
 		{`{"approved_buildpacks":["paketo-buildpacks/node-engine"]}`, "not approved: Paketo Buildpack for NPM Install", false, nil},
 		{`{"approved_buildpacks":["paketo-buildpacks/npm-install","paketo-buildpacks/node-engine"]}`, "built with Paketo Buildpack for Node Engine, Paketo Buildpack for NPM Install", true, nil},
 	} {

@@ -13,7 +13,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 production checklist:
   passed: Production needs a passing review (prod.clean-gate): v1.3 passed review: no blocking finding
   passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
-  not set: Approved stacks only (stack.blessed): no approved stacks set
+  not set: Approved stacks only (stack.blessed): no stack approved yet
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
   warning: No known-vulnerable system libraries or build tools (platform.known-vuln): 6 known-vulnerable packages with a published fix, in the system libraries and build tools Canyon adds; 18 notes: no fix published, or Canyon can't tell what put it there
     package: brace-expansion 5.0.9 · CVE-2026-102276 fixed in 5.0.10, 3.0.7, 2.1.5, 1.1.19; CVE-2026-102278 fixed in 5.0.11, 3.0.8, 2.1.6, 1.1.20

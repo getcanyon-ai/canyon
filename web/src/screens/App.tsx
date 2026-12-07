@@ -170,6 +170,12 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   // A read-only member's request for more access (#1706): asked, or the server's sentence when it refused.
   const [asked, setAsked] = useState<true | string | null>(null);
   const tick = useRef(async () => {});
+  // Past its review (#460): the reads numbered in the order they are asked or answered, the number the page's reads answered
+  // at when they first said the newest run builds, and the number each run read was asked at. Only a run read asked after
+  // that number has the run's verdict: one asked before says nothing of how its review ended.
+  const order = useRef(0);
+  const [building, setBuilding] = useState<{ run: string | null; at: number } | null>(null);
+  const askedAt = useRef(new WeakMap<RunRead, number>());
   // Whether the reader is a security responder, read once: one reads what approving needs of any app (#2204).
   const responder = useRef<Promise<boolean> | null>(null);
   const promoting = useRef(false);
@@ -193,7 +199,12 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
         // Below contributor every other read of the app is refused (contracts/routes.md, App teams), so none is made.
         const s = reduced(p) && !reviewer ? null : await getStatus(id);
         const c = reduced(p) || p.latest.package !== null ? null : (await listRuns(id, null)).runs.find((row) => row.check === true) ?? null;
-        if (live) { setProject(p); setStatus(s); setChecked(c); setFailure(null); setGone(false); }
+        const answered = ++order.current;
+        const builds = !reduced(p) && p.latest.stage === "building" ? s?.last_run ?? null : undefined;
+        if (live) {
+          setProject(p); setStatus(s); setChecked(c); setFailure(null); setGone(false);
+          setBuilding((was) => (builds === undefined ? null : was !== null && was.run === builds ? was : { run: builds, at: answered }));
+        }
       } catch (err) {
         if (!live) return;
         const gone = err instanceof ApiError && err.status === 404;
@@ -235,14 +246,18 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   useEffect(() => {
     if (lastRun === null || !reads) return;
     let live = true;
-    const read = () => getRun(lastRun).then(
-      ({ run: at }) => {
-        if (!live) return;
-        setRun(at);
-        if (ended(at)) { setSeen(at); clearInterval(timer); }
-      },
-      (err: Error) => { if (live) setRun(err); },
-    );
+    const read = () => {
+      const asked = ++order.current;
+      return getRun(lastRun).then(
+        ({ run: at }) => {
+          if (!live) return;
+          askedAt.current.set(at, asked);
+          setRun(at);
+          if (ended(at)) { setSeen(at); clearInterval(timer); }
+        },
+        (err: Error) => { if (live) setRun(err); },
+      );
+    };
     const timer = setInterval(() => void read(), POLL_MS);
     void read();
     return () => { live = false; clearInterval(timer); };
@@ -446,14 +461,16 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
       const { word, tone } = reviewOf(latest.stage, app.gate_state);
       const ours = pinned === null && reading !== null && reading.package === latest.package;
       const checks = steps.filter((step) => step.kind === "check");
+      // The newest run's read, asked after the page first read it builds: the only one that has its verdict (#460).
+      const verdicted = ours && building !== null && building.run === reading.id && (askedAt.current.get(reading) ?? 0) > building.at;
       const count = ours && reading.state === "blocked" && blockingEntries(reading) > 0 ? `${blockingEntries(reading)} blocking ${blockingEntries(reading) === 1 ? "finding" : "findings"}`
-        : ours && !ended(reading) && checks.length > 0 ? `${checks.filter((step) => step.status !== "queued" && step.status !== "running").length} of ${checks.length}` : undefined;
+        : ours && !ended(reading) && latest.stage !== "building" && checks.length > 0 ? `${checks.filter((step) => step.status !== "queued" && step.status !== "running").length} of ${checks.length}` : undefined;
       // A build or a start that failed after the review passed: the review is Passed, and the step that
       // broke says so where preview would be, in words.
       const after = pinned === null && reading !== null && reading.package === latest.package && failedAfterReview(reading) ? reading : null;
       // Every blocking finding approved: approved past review, as the headline says, never Blocked.
       // Past its review and building (#441): the review is done, as the headline says, and reads how it ended (#460).
-      const past = ours && ((reading.state === "blocked" && approved(reading) !== null) || (latest.stage === "building" && !ended(reading))) ? cleared(reading, true) : null;
+      const past = ours && ((reading.state === "blocked" && approved(reading) !== null) || (latest.stage === "building" && !ended(reading) && verdicted)) ? cleared(reading, true) : null;
       add(latest.package, latest.label, <Age at={latest.since} long />, after !== null ? cleared(after) : past ?? { mark: MARK[tone], text: word, sub: count },
         after === null ? undefined : { mark: "stop", text: STEP[after.failure_reason!] ?? "Build failed" });
     }

@@ -21,7 +21,7 @@ Canyon where none is set:
 
 ```
 · Approved stacks only
-    no approved stacks set
+    no stack approved yet
 ```
 
 The **Stacks to build with** list of languages and frameworks is a different thing: it tells coding

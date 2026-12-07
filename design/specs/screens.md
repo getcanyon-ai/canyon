@@ -267,7 +267,7 @@ wider, headed `Production approval`.
 │ │ ✓ Production needs a passing review                  │ │
 │ │   v1.4 passed review: …                              │ │
 │ │ ✓ A person promotes   …                              │ │
-│ │ · Approved stacks only   no approved stacks set      │ │
+│ │ · Approved stacks only   no stack approved yet       │ │
 │ │ ✓ Every app has an owner   owned by Dana Whitfield   │ │
 │ └──────────────────────────────────────────────────────┘ │
 │ (DW) Approving as Dana Whitfield [Admin]                 │

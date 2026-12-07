@@ -9,7 +9,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 production checklist:
   blocking: Production needs a passing review (prod.clean-gate): v1.4's review found 1 blocking finding, not approved
   passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
-  not set: Approved stacks only (stack.blessed): no approved stacks set
+  not set: Approved stacks only (stack.blessed): no stack approved yet
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
 
 NEXT STEPS:

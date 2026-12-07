@@ -40,7 +40,7 @@ canyon status
   ✓ A person promotes
       Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
-      no approved stacks set
+      no stack approved yet
   ! Every app has an owner             warning
       no owner has claimed this app
 

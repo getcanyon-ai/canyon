@@ -2011,7 +2011,7 @@ $ canyon status
   ✓ A person promotes
       Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
-      no approved stacks set
+      no stack approved yet
   ✓ Every app has an owner
       owned by Dana Whitfield
 
@@ -2040,7 +2040,7 @@ newest row, which can be a check's or a pull request's run and is never the app'
 **Amended 2026-10-01** (`canyonv2-5r11.12`): the gate row ends on its age, without the run's id —
 `gate      ✗ blocked   1 blocking finding, 3 warnings   2h ago` — and the receipt's reasons name
 versions, never runs (contracts/routes.md, *The promote receipt*). A rule nobody has set reads `·`,
-not `✗`: `· Approved stacks only   no approved stacks set` (amended again for `canyonv2-5r11.20`: the list is what is missing). With nothing in preview the receipt is one neutral line, `· Deploy a new version to preview to promote it.`, and no checklist; a rule set to Warn that did not pass is an amber `!`. The transcript above is the code's.
+not `✗`: `· Approved stacks only   no stack approved yet` (amended again for `canyonv2-5r11.20`: the list is what is missing; amended 2026-12-07, #442, to the words Guardrails says). With nothing in preview the receipt is one neutral line, `· Deploy a new version to preview to promote it.`, and no checklist; a rule set to Warn that did not pass is an amber `!`. The transcript above is the code's.
 
 **Amended 2026-10-01** (`canyonv2-5r11.13`): the receipt answers for the run behind what preview
 runs (`promote_run`, contracts/routes.md), so the gate row's newer block — v1.4, which the gate
@@ -2248,7 +2248,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 production checklist:
   passed: Production needs a passing review (prod.clean-gate): v1.3 passed review: no blocking finding
   passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
-  not set: Approved stacks only (stack.blessed): no approved stacks set
+  not set: Approved stacks only (stack.blessed): no stack approved yet
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
 ```
 
@@ -2339,7 +2339,7 @@ $ canyon status
   ✓ A person promotes
       Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
-      no approved stacks set
+      no stack approved yet
   ✓ Every app has an owner
       owned by Dana Whitfield
 
@@ -2785,7 +2785,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 production checklist:
   blocking: Production needs a passing review (prod.clean-gate): v1.4's review found 1 blocking finding, not approved
   passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
-  not set: Approved stacks only (stack.blessed): no approved stacks set
+  not set: Approved stacks only (stack.blessed): no stack approved yet
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
 
 NEXT STEPS:

@@ -153,7 +153,7 @@ type receiptInput struct {
 func blessed(approved []string, ran []executor.Buildpack) (bool, string) {
 	switch {
 	case len(approved) == 0:
-		return false, "no approved stacks set"
+		return false, "no stack approved yet"
 	case len(ran) == 0:
 		return false, "no stack recorded"
 	}

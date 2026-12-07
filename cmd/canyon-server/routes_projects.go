@@ -545,6 +545,9 @@ func (a *app) deleteProject(w http.ResponseWriter, r *http.Request) {
 		internal(err)
 		return
 	}
+	// Marked, the delete goes on to an end the contract names even when its caller stops waiting: a /stop takes as
+	// long as the app's pods take to go, and cut off it left the app stopped with its records kept (#437).
+	ctx = context.WithoutCancel(ctx)
 	runs.Cancel(a.durable, patch)
 	// a recreation of the app's network under way holds its undeploy lock and starts no env after the mark:
 	// wait for it, so the stops below stop what it started (contracts/routes.md, Egress control)

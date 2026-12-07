@@ -113,8 +113,14 @@ func runDelete(ctx context.Context, a *app, args []string) int {
 // deleteFail is the route's other answers in the person's words; anything else prints as every verb's do.
 func (a *app) deleteFail(err error, name string) int {
 	var api *APIError
+	var silent *NoAnswer
+	var cut *Interrupted
 	line, code := "", exitError
 	switch {
+	case errors.As(err, &silent) || errors.As(err, &cut): // sent, and the host may be deleting it still or have stopped partway (#437)
+		a.unpark(false)
+		a.errf("\n  %s Canyon didn't answer (%s). %s may be partly deleted, or still being deleted. Run this again to finish.\n", a.render.glyph(statePending), err, name)
+		return exitStillRunning
 	case !errors.As(err, &api):
 		return a.fail(err)
 	case api.Code == "teardown_failed":

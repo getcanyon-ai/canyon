@@ -24,7 +24,8 @@
 #   build-arch        build-arch.yml's arm64 job: a real build and /run through the executor, on kind
 # and, by hand alone (private-ci.yml's measure, never a pull request's run):
 #   docs-screens      make docs-screens on the laptop demo built from this tree, its sample apps deployed: the docs'
-#                     dashboard screenshots, left in docs/public/screens for the run to hand back (#392)
+#                     dashboard screenshots, left in docs/public/screens, and the README's with its GIF, left in
+#                     .github/assets, for the run to hand back (#392, #450)
 # and the rest of a pull request's checks, the jobs GitHub runs on its own runners, for when it can't (the owner,
 # 2026-11-25: Actions turned off on the repository). Each runs its job's own make targets and scripts:
 #   test-rest         ci.yml's test-rest: every package but the sharded ones, the installer, govulncheck
@@ -431,9 +432,16 @@ helm_chart() {
 
 # docs_screens is make docs-screens on the laptop demo as `make demo` starts it, from this tree, sending no usage report
 # as Canyon's other runs of it send none (e2e/compose.telemetry-off.yml): the stack built, its one-shot demo-apps waited
-# for until it has deployed the sample apps and blocked claims-portal's next version, then the screenshots taken
+# for until it has deployed the sample apps and blocked claims-portal's next version, then the screenshots taken, and
+# claims-portal fixed with the CLI between the README's blocked shots and its passed ones. That CLI says it is the
+# newest release, the one the README's visitor installs, as release-smoke.sh finds it: this checkout has no git for the
+# Makefile's VERSION to describe, and the README's GIF never shows "canyon dev".
 docs_screens() {
-  local rc=0
+  local rc=0 tag
+  tag=$(curl -fsS -o /dev/null -w '%{redirect_url}' https://github.com/getcanyon-ai/canyon-releases/releases/latest) || return
+  tag=${tag##*/}
+  case $tag in v[0-9]*[!0-9A-Za-z.-]* | v[!0-9]* | [!v]* | '') echo "docs-screens: the newest release resolves to '$tag', not a release tag" >&2; return 1 ;; esac
+  export VERSION=$tag
   export COMPOSE_FILE=docker-compose.yml:e2e/compose.telemetry-off.yml
   docker compose --profile demo-apps build ${GOPROXY:+--build-arg "GOPROXY=$GOPROXY"} server executor demo-apps || return
   docker compose --profile demo-apps up -d || return

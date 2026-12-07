@@ -64,8 +64,8 @@ recent changes.
 
 ## An app's page
 
-<a class="dark:sl-hidden" href="/screens/app-blocked-light.webp"><img src="/screens/app-blocked-light.webp" alt="claims-portal's page: its headline says the newest version is blocked by one finding, with the fix to copy for an agent. The previous version keeps running in preview, and its three go-live checks are met." width="1056" loading="lazy"></a>
-<a class="light:sl-hidden" href="/screens/app-blocked-dark.webp"><img src="/screens/app-blocked-dark.webp" alt="claims-portal's page: its headline says the newest version is blocked by one finding, with the fix to copy for an agent. The previous version keeps running in preview, and its three go-live checks are met." width="1056" loading="lazy"></a>
+<a class="dark:sl-hidden" href="/screens/app-blocked-light.webp"><img src="/screens/app-blocked-light.webp" alt="claims-portal's page: its headline says the newest version is blocked by one finding, with the fix to copy for an agent. The previous version keeps running in preview: three of its go-live checks are met, and one isn't set up." width="1056" loading="lazy"></a>
+<a class="light:sl-hidden" href="/screens/app-blocked-dark.webp"><img src="/screens/app-blocked-dark.webp" alt="claims-portal's page: its headline says the newest version is blocked by one finding, with the fix to copy for an agent. The previous version keeps running in preview: three of its go-live checks are met, and one isn't set up." width="1056" loading="lazy"></a>
 
 The "⋯" button ("More actions") holds "Take preview offline", "Take production offline" and, for
 the app's owners and admins, "Rename…" and "Delete app…". For security responders and admins it also

@@ -1886,6 +1886,11 @@ describe("the app page", () => {
     expect(screen.queryByRole("region", { name: "Preview" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Versions" })).toBeNull();
     expect(screen.getByLabelText(S.whereItRuns).textContent).toMatch(/^Preview: Running v1\.\d · Production: /);
+    // a phone gives each environment its own line, never a break after the dot (#442)
+    expect([...screen.getByLabelText(S.whereItRuns).children].map((one) => [one.textContent, one.className])).toEqual([
+      [expect.stringMatching(/^Preview: /), "max-[620px]:block"], [" · ", "max-[620px]:hidden"], [expect.stringMatching(/^Production: /), "max-[620px]:block"]]);
+    // and stacks the actions under the title, so the name keeps the width beside Open preview
+    expect(screen.getByRole("heading", { level: 1 }).parentElement!.parentElement!.className).toContain("max-[620px]:basis-full");
     expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toContain(S.whoCanOpen);
     expect(container.querySelector("[data-rail]")).toBe(rail); // the same rail, never drawn anew
     expect(rail.hidden).toBe(true);

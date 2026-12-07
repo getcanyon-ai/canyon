@@ -727,9 +727,10 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
             <Icon name="chevron" size={14} />
             <span aria-current="page" className="min-w-0 wrap-anywhere">{project?.name ?? id}</span>
           </nav>
-          {/* the actions stay top-right whatever grows under the title; only a phone stacks them */}
+          {/* the actions stay top-right whatever grows under the title; only a phone stacks them, under it, so the name
+              keeps the width and the id never breaks beside Open preview (#442) */}
           <div className="flex items-start justify-between gap-3 max-[860px]:flex-wrap">
-            <div className="grid min-w-0 flex-1 gap-1">
+            <div className="grid min-w-0 flex-1 gap-1 max-[620px]:basis-full">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h1 className="text-title font-semibold tracking-tight wrap-anywhere"><AppName app={project ?? { id, name: id }} /></h1>
                 {/* the app's one status, the fleet row's (the big-moves design, A); In preview refined from the receipt */}
@@ -737,8 +738,11 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                   <StatusPill status={status.status} needs={status.needs ?? []} stage={project.latest.stage} label={headerLabel(status)} />
                 )}
                 {compact && (
+                  // a phone gives each environment its own line, never a break after the dot (#442)
                   <p aria-label={S.whereItRuns} className="text-md text-text-dim">
-                    {`Preview: ${envNow(status!.envs.preview)} · Production: ${envNow(status!.envs.prod, status!.hold === undefined ? undefined : S.heldSince.replace("<date>", () => status!.hold!.at.slice(0, 10)))}`}
+                    <span className="max-[620px]:block">{`Preview: ${envNow(status!.envs.preview)}`}</span>
+                    <span className="max-[620px]:hidden">{" · "}</span>
+                    <span className="max-[620px]:block">{`Production: ${envNow(status!.envs.prod, status!.hold === undefined ? undefined : S.heldSince.replace("<date>", () => status!.hold!.at.slice(0, 10)))}`}</span>
                   </p>
                 )}
               </div>

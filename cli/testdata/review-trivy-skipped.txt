@@ -1,0 +1,3 @@
+    ✓ opengrep           clean
+    – snyk               no report for this package
+    · trivy              skipped: off in the laptop demo; canyon demo up --with-trivy turns it on

@@ -70,6 +70,30 @@ func TestASkippedScanIsALineAmongTheTools(t *testing.T) {
 	}
 }
 
+// A tool the laptop demo skipped has no report either: its row is the skipped one alone (#452). Where it ran, or
+// another tool's report is missing, no report is still said.
+func TestASkippedToolSaysNoReportOnlyOnItsSkippedLine(t *testing.T) {
+	skipped := timelineRow{ID: 70, Kind: "progress", Data: json.RawMessage(`{"step":"scan","tool":"trivy","status":"skipped","reason":"laptop_demo"}`)}
+	trivyMissing := toolRun("trivy", "", []string{"trivy · no report for this package"})
+	rows := func(timeline ...timelineRow) string {
+		var b strings.Builder
+		a, run := &app{out: &b}, &checkRun{}
+		watch, _ := a.narrate(run)
+		for _, row := range timeline {
+			watch(row)
+		}
+		b.Reset() // the rows the stage row prints, alone
+		a.reviewRows(*run)
+		return b.String()
+	}
+	if got, want := rows(skipped, verdictRow(toolRun("opengrep", "", []string{"opengrep · report attached by Canyon"}), trivyMissing, snykMissing)), golden(t, "review-trivy-skipped.txt"); got != want {
+		t.Errorf("the tools' lines rendered\n%s\ntestdata/review-trivy-skipped.txt wants\n%s", got, want)
+	}
+	if got := rows(verdictRow(trivyMissing)); got != "    – trivy              no report for this package\n" {
+		t.Errorf("trivy on and no report rendered\n%s", got)
+	}
+}
+
 // An imported tool's line counts what blocks, never what is severe (contracts/finding.md).
 const (
 	highBlocker      = `{"ruleId":"sarif.codeql.js-sql-injection",` + where + `"properties":{"canyon":{"severity":"high","blocks":true}}}`

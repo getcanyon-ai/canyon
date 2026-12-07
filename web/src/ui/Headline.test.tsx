@@ -29,6 +29,8 @@ describe("the headline", () => {
     ["production stopped outranks the rest", { prod: env("pkg_13", "v1.3", { state: "stopped", stopped: { exit_code: 1, said: "connection refused" } }), prodName: "v1.3", run: run({ state: "blocked", blocking: 1, findings: [finding("x")] }) },
       "Production is down: v1.3 stopped with exit code 1", /^Preview runs the same version and is still up\. The app's last line is below/, undefined, undefined],
     ["a review going", { run: run({ state: "running" }), ...at("reviewing") }, "Reviewing v1.4", /Nothing for you to do\.$/, undefined, "cancel"],
+    // Its review passed and the run goes on to build, a new host making its builder image first (#441): never Reviewing.
+    ["a deploy past its review, its build getting ready", { run: run({ state: "running" }), ...at("building") }, "Building v1.4", /^Its review is done, and it starts in preview when the build is done\. Nothing for you to do\.$/, undefined, "cancel"],
     // Who approves names the roles, never the team (#2204).
     ["blocked by findings", { run: run({ state: "blocked", blocking: 2, findings: [finding("a"), finding("b")] }) }, "v1.4 is blocked: 2 blocking findings", /^Fix them in the code and deploy again, or ask an admin or a security responder to approve each with a reason\. .* v1\.3 keeps running in preview\.$/, undefined, "approve"],
     // Two rules on one line are one problem, as the CLI says (contracts/finding.md, One problem, one entry; #2013).

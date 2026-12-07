@@ -28,7 +28,7 @@ import (
 // running it wins over any run state, so a re-run never walks it back; among verdicts the newest
 // run wins. since is read off the row that entered the stage; rank is the risk order. On the verdict stages it is the run's ended_at,
 // which Pipeline.End and supersede write with the terminal state in one transaction (a null would 500 the page and drop the row from
-// every cursor page, so it falls back to created_at). build_at names scope = 'run' so the run index applies. $1 to $4 are the
+// every cursor page, so it falls back to created_at). build_at and cleared_at name scope = 'run' so the run index applies. $1 to $4 are the
 // caller (callerArgs): level is theirs on each app, and team whether they read it whole — an admin, or contributor and above; a
 // row they read reduced sorts after every other, by id alone (rank 8, since the epoch), so its place says nothing its fields do not.
 // Who it is shared with: everyone, people (email grants below owner) and group_grants; requests is answered to its owners and admins only.
@@ -42,7 +42,7 @@ pkg AS (SELECT DISTINCT ON (project_id) project_id, id, label, created_at, descr
 own_runs AS (SELECT r.* FROM runs r JOIN packages p ON p.id = r.package_id AND p.project_id = r.project_id AND p.source_kind NOT IN ('repo-pr', 'check') WHERE r.kind = 'gate' AND r.rollback_to IS NULL),
 run AS (SELECT DISTINCT ON (project_id) project_id, id, state FROM own_runs
         ORDER BY project_id, created_at DESC, id DESC),
-pkgrun AS (SELECT DISTINCT ON (r.project_id) r.project_id, r.id, r.state, r.created_at, r.ended_at, r.kind, r.started_by_kind, r.started_by_subject, r.started_by_github, r.author_kind, r.author_subject, r.author_github,
+pkgrun AS (SELECT DISTINCT ON (r.project_id) r.project_id, r.id, r.state, r.created_at, r.ended_at, r.kind, r.deploys, r.started_by_kind, r.started_by_subject, r.started_by_github, r.author_kind, r.author_subject, r.author_github,
         r.failure_reason, r.buildpacks
         FROM runs r JOIN pkg ON pkg.project_id = r.project_id AND r.package_id = pkg.id WHERE r.kind = 'gate' AND r.rollback_to IS NULL
         ORDER BY r.project_id, r.created_at DESC, r.id DESC),
@@ -90,7 +90,10 @@ base AS (
     -- production's hold (contracts/routes.md, The hold), its version named as *Naming a version* says
     CASE WHEN h.project_id IS NOT NULL THEN jsonb_build_object('by', jsonb_build_object('kind', h.held_by_kind, 'subject', h.held_by_subject, 'display', h.held_by_display),
       'at', to_char(h.held_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'reason', h.reason, 'version', coalesce(hp.label, substr(h.package_id, 5))) END AS hold,
-    (SELECT min(ts) FROM timeline_rows b WHERE b.scope = 'run' AND b.run_id = pkgrun.id AND b.kind = 'build.log') AS build_at
+    (SELECT min(ts) FROM timeline_rows b WHERE b.scope = 'run' AND b.run_id = pkgrun.id AND b.kind = 'build.log') AS build_at,
+    -- a deploy's verdict that let it go on to build: clean, or every blocking finding approved, as the pipeline reads it (#441)
+    (SELECT min(ts) FROM timeline_rows c WHERE c.scope = 'run' AND c.run_id = pkgrun.id AND c.kind = 'verdict' AND pkgrun.deploys
+      AND (c.data->>'state' = 'clean' OR jsonb_typeof(c.data->'approved') = 'array' AND jsonb_array_length(c.data->'approved') > 0)) AS cleared_at
   FROM live l
   LEFT JOIN pkg ON pkg.project_id = l.id
   LEFT JOIN run ON run.project_id = l.id
@@ -120,7 +123,7 @@ staged AS (
     WHEN package IS NULL THEN 'created'
     WHEN prod_package = package THEN 'production'
     WHEN preview_package = package THEN 'preview'
-    WHEN run_state IN ('pending', 'running') AND build_at IS NOT NULL THEN 'building'
+    WHEN run_state IN ('pending', 'running') AND (cleared_at IS NOT NULL OR build_at IS NOT NULL) THEN 'building'
     WHEN run_state IN ('pending', 'running') THEN 'reviewing'
     WHEN run_state = 'clean' THEN 'passed'
     WHEN run_state = 'blocked' AND approved_at IS NOT NULL THEN 'approved'
@@ -130,7 +133,7 @@ staged AS (
 fleet AS (
   SELECT *,
     CASE WHEN NOT team THEN 'epoch' ELSE CASE stage WHEN 'created' THEN created_at WHEN 'awaiting_review' THEN package_at WHEN 'reviewing' THEN run_at
-      WHEN 'building' THEN build_at WHEN 'preview' THEN preview_at WHEN 'production' THEN prod_at
+      WHEN 'building' THEN LEAST(cleared_at, build_at) WHEN 'preview' THEN preview_at WHEN 'production' THEN prod_at
       WHEN 'approved' THEN GREATEST(run_end, approved_at) ELSE COALESCE(run_end, run_at) END END AS since,
     CASE WHEN NOT team THEN 8 ELSE CASE stage WHEN 'blocked' THEN 0 WHEN 'failed' THEN 1 WHEN 'approved' THEN 2 WHEN 'awaiting_review' THEN 3
       WHEN 'created' THEN 3 WHEN 'reviewing' THEN 4 WHEN 'building' THEN 4 WHEN 'passed' THEN 5 WHEN 'preview' THEN 6 ELSE 7 END END AS rank

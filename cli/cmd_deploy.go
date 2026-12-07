@@ -288,6 +288,9 @@ func (a *app) narrate(run *checkRun) (func(timelineRow), func()) {
 			}
 			for _, r := range v.Findings.Runs {
 				if tool, imported := strings.CutPrefix(r.Tool.Driver.Name, "sarif/"); imported {
+					if slices.Contains(r.said(), tool+" · no report for this package") && slices.ContainsFunc(run.Skipped, func(p progressRow) bool { return p.Tool == tool }) {
+						continue // the run skipped it: its skipped line is the whole answer (#452)
+					}
 					run.Rows = append(run.Rows, func() { a.toolLine(tool, r) })
 					for _, text := range r.missed() { // its producer row is a summary: what it could not read is said here alone
 						run.Notes = append(run.Notes, producerNote{Producer: r.Tool.Driver.Name, Text: text})

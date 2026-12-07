@@ -225,7 +225,7 @@ has got to; every stage is entered by an event, and nothing puts an app in one.
 | `blocked` | the verdict stopped it, nothing was built, and some blocking finding carries no unexpired approval — with every one approved the run still ends `blocked` but the package is `approved`, and a deploy moves it on to `building` and `preview`, which outrank both |
 | `approved` | the verdict stopped it and every blocking finding carries an unexpired approval: nothing of the gate is in the way of its deploy, and it reads approved, never blocked and never passed. An approval that expires puts it back in `blocked` at the next read: the stage is derived, never stored (amended 2026-10-01, `canyonv2-5r11.10`, decision D1) |
 | `passed` | the gate passed on a check-only run; nothing was deployed |
-| `building` | a deploy run cleared the gate — or had every blocking finding approved — and the build started |
+| `building` | a deploy run cleared the gate — or had every blocking finding approved — and goes on to build: from its verdict on, whatever it waits on before its first build line, such as a new host making its builder image (**amended 2026-12-07**, #441: it read `reviewing` until that first line, though its review had passed) |
 | `preview` | the container runs in preview |
 | `production` | the package was promoted |
 | `failed` | the run ended `failed` with any `failure_reason` — `interrupted`, `error`, `model`, `build`, `detect`, `start`, `no_room`, `scan_no_room` or `image_gone`; the reason rides on `last_run`, never on the stage, and a new run retries it |
@@ -242,8 +242,8 @@ verdicts the newest run of the newest package wins: a package that passed and th
 `created` the project's `created_at` · `awaiting_review` the package's `created_at` · `reviewing` the run's
 `created_at` · `blocked`, `passed` and `failed` the run's `ended_at` · `approved` the later of the run's
 `ended_at` and the newest `approved_at` among the approvals covering its blocking findings — the instant the last
-one was approved, or the run's end when every one was approved before it · `building` the run's first `build.log`
-row's `ts` · `preview` and `production` that environment's `deployed_at` — so on those two the row's `since`
+one was approved, or the run's end when every one was approved before it · `building` the earlier of the run's `verdict` row's
+`ts` and its first `build.log` row's · `preview` and `production` that environment's `deployed_at` — so on those two the row's `since`
 and its `envs.<env>.deployed_at` are the same instant, and a fleet row that disagrees with itself is a bug — but while preview runs a pull request's version (#1947), `latest` is unchanged, and that equality does not hold for `preview`.
 
 ## Gate
@@ -794,8 +794,9 @@ preview* can be promoted, never how the app is doing, so it reads as nothing els
   approval rather than a refusal.
 - **An advisory rule that did not pass shows an amber `!`**, never a ✗: a ✗ is a rule that stops
   the promotion. A rule that blocks and did not pass is the ✗.
-- An unset `stack.blessed`'s `why` is `no approved stacks set` — the list is what is missing, not
-  the rule's state, which an admin may well have set. The list is the preferences' `approved_buildpacks`.
+- An unset `stack.blessed`'s `why` is `no stack approved yet` — the list is what is missing, not
+  the rule's state, which an admin may well have set; the words Guardrails says, `No stack approved yet.`
+  (amended 2026-12-07, #442: it read `no approved stacks set`). The list is the preferences' `approved_buildpacks`.
 
 - **A rollback review's receipt** (**amended 2026-10-11**, #2055; design/OPERATIONS.md §1): evaluated
   for a run the gate-runs row's `rollback_to` started — by `?run=` on the status read, or a promotion
@@ -883,7 +884,7 @@ preview* can be promoted, never how the app is doing, so it reads as nothing els
   so nothing was reviewed and there is nothing to fix or approve: the same deploy goes through once
   the cluster has room. A rule with
   nothing set to check against — `stack.blessed` while the snapshot carries no `approved_buildpacks` (none set), its `why`
-  `no approved stacks set`, `prod.egress-allowed` while the org's platform runs preview and a promotion goes to it
+  `no stack approved yet`, `prod.egress-allowed` while the org's platform runs preview and a promotion goes to it
   too (its row, below), and `owner.required` on a host with sign-in off while the app has no owner and the rule is at its default, Advisory, where
   no person signs in to own one (an org that turned it Blocking asked for an owner, and the block stands), its
   `why` `no owner needed: sign-in is off on this Canyon` (**amended 2026-11-15**, the tour's visitor run) — carries `unset: true`: it renders neutral (`·`, grey), never as a
@@ -977,7 +978,7 @@ preview* can be promoted, never how the app is doing, so it reads as nothing els
   `stack.blessed` reads the buildpacks that ran in the build of the
   image preview runs (executor.md, *The buildpacks that ran*; recorded on the deploys row) against the
   snapshot's `approved_buildpacks` (snapshot.md), by id — the ids the build reports, trusted as reported —
-  judged in this order: none approved (the key absent) is unset, `why` `no approved stacks set`; a
+  judged in this order: none approved (the key absent) is unset, `why` `no stack approved yet`; a
   deploy whose recorded list is absent or empty — an executor from before, a deploy or a reused image
   built before this, or a group the executor could not read whole — does not pass, `why`
   `no stack recorded`; any buildpack not approved does not pass, `why` `not approved: <buildpacks>`, the

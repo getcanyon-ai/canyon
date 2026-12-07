@@ -453,7 +453,7 @@ const playbooksHandedRemote = "Your org's playbooks, how it builds, written by i
 const playbooksHanded = "Your org's playbooks, how it builds, written by its admins. Before a task, read each one whose when fits it: call canyon_playbook with its slug where Canyon's tools are loaded, or run canyon playbook <slug>."
 
 // secretsHanded is what an agent's manifest always says of secrets (cli.md §7.4, #2737).
-const secretsHanded = "Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, give the user canyon secret set NAME to run in their own terminal, which reads the value there."
+const secretsHanded = "Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, give the user canyon secret set NAME to run in their own terminal, which reads the value there. When production is the one missing it, add --env prod."
 
 // secretsHandedRemote is secretsHanded on canyon-server's /mcp, where no terminal is in reach (design/specs/mcp.md §2.3).
 const secretsHandedRemote = "Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, call canyon_secret_link with the app, the NAME and the environment, and give the user its link: it opens the app's Secrets form in their own browser, which takes the value there."

@@ -1579,7 +1579,7 @@ PLATFORM_RULE = "platform.known-vuln"
 EGRESS_RULE = "prod.egress-allowed"
 WHILE_ON = (PLATFORM_RULE, EGRESS_RULE)
 # routes.md, The promote receipt: the rules that can be unset, each on the one line it says it with.
-NEUTRAL = {"stack.blessed": "no approved stacks set", EGRESS_RULE: "not checked: preview runs on your own platform",
+NEUTRAL = {"stack.blessed": "no stack approved yet", EGRESS_RULE: "not checked: preview runs on your own platform",
            "owner.required": "no owner needed: sign-in is off on this Canyon"}
 GO_LIVE = PROMOTE_RULES | set(WHILE_ON)
 

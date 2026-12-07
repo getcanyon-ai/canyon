@@ -2011,7 +2011,7 @@ $ canyon status
   ✓ A person promotes
       Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
-      no approved stacks set
+      no stack approved yet
   ✓ Every app has an owner
       owned by Dana Whitfield
 
@@ -2040,7 +2040,7 @@ newest row, which can be a check's or a pull request's run and is never the app'
 **Amended 2026-10-01** (`canyonv2-5r11.12`): the gate row ends on its age, without the run's id —
 `gate      ✗ blocked   1 blocking finding, 3 warnings   2h ago` — and the receipt's reasons name
 versions, never runs (contracts/routes.md, *The promote receipt*). A rule nobody has set reads `·`,
-not `✗`: `· Approved stacks only   no approved stacks set` (amended again for `canyonv2-5r11.20`: the list is what is missing). With nothing in preview the receipt is one neutral line, `· Deploy a new version to preview to promote it.`, and no checklist; a rule set to Warn that did not pass is an amber `!`. The transcript above is the code's.
+not `✗`: `· Approved stacks only   no stack approved yet` (amended again for `canyonv2-5r11.20`: the list is what is missing; amended 2026-12-07, #442, to the words Guardrails says). With nothing in preview the receipt is one neutral line, `· Deploy a new version to preview to promote it.`, and no checklist; a rule set to Warn that did not pass is an amber `!`. The transcript above is the code's.
 
 **Amended 2026-10-01** (`canyonv2-5r11.13`): the receipt answers for the run behind what preview
 runs (`promote_run`, contracts/routes.md), so the gate row's newer block — v1.4, which the gate
@@ -2248,7 +2248,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 production checklist:
   passed: Production needs a passing review (prod.clean-gate): v1.3 passed review: no blocking finding
   passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
-  not set: Approved stacks only (stack.blessed): no approved stacks set
+  not set: Approved stacks only (stack.blessed): no stack approved yet
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
 ```
 
@@ -2339,7 +2339,7 @@ $ canyon status
   ✓ A person promotes
       Only a person, or an agent signed in as them, can promote.
   · Approved stacks only
-      no approved stacks set
+      no stack approved yet
   ✓ Every app has an owner
       owned by Dana Whitfield
 
@@ -2785,7 +2785,7 @@ fleet url: http://localhost:7777/#/apps/claims-portal
 production checklist:
   blocking: Production needs a passing review (prod.clean-gate): v1.4's review found 1 blocking finding, not approved
   passed: A person promotes (prod.human-approval): Only a person, or an agent signed in as them, can promote.
-  not set: Approved stacks only (stack.blessed): no approved stacks set
+  not set: Approved stacks only (stack.blessed): no stack approved yet
   passed: Every app has an owner (owner.required): owned by Dana Whitfield
 
 NEXT STEPS:
@@ -4963,7 +4963,7 @@ Design system: Meridian UI (@meridian/ui)
 
 Outbound: an app's environment may be under an allowlist, where Canyon refuses calls to any outside service not on it. Only a person on the app's team can allow a new one, in Canyon's dashboard; you cannot. Never try to reach a refused service another way. Canyon also refuses any call out to the internet to an IP address, a one-word host name or a port other than 80 and 443, and no one can allow it: call a host name on 80 or 443.
 
-Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, give the user canyon secret set NAME to run in their own terminal, which reads the value there.
+Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, give the user canyon secret set NAME to run in their own terminal, which reads the value there. When production is the one missing it, add --env prod.
 
 Production: when the user asks for production, call canyon_promote, setting confirm only when they asked for production in this conversation; where Canyon's tools aren't loaded, run canyon deploy --env prod, adding --yes only then. It promotes; nobody else approves it. When canyon_promote says nothing was promoted, don't promote it another way: tell the user where they can promote it, as its answer says.
 ```
@@ -5037,7 +5037,7 @@ nothing more.
 
 Above it, always, the agent's rendering says how a secret's value is set (amended 2026-11-08, #2737: in the
 #2162 journey an agent offered to take a key pasted into the chat, where it lands in the agent's transcript
-and its provider's logs): `Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, give the user canyon secret set NAME to run in their own terminal, which reads the value there.` The skill says the same (§7.2).
+and its provider's logs): `Secrets: never ask for or accept a secret's value in this conversation. When the app needs one, give the user canyon secret set NAME to run in their own terminal, which reads the value there. When production is the one missing it, add --env prod.` (amended 2026-12-07, #435: an agent working from the tools told the user to set a secret production lacked without `--env prod`, which sets preview's.) The skill says the same (§7.2).
 The dashboard's *Agent instructions* prints it as the agent reads it.
 
 The last line is the manifest's `prod_approval` (amended 2026-10-07, #1820), always printed, so an

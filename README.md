@@ -57,7 +57,6 @@ Blocked: the agent built SQL from the request. · Passed: after the agent's one-
     ✓ eslint             clean
     ✓ gitleaks           clean
     ✗ opengrep           1 blocking finding
-    – trivy              no report for this package
     · trivy              skipped: off in the laptop demo; canyon demo up --with-trivy turns it on
 
   ────────────────────────────────────────────────────────────────────────────

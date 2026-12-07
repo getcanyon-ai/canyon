@@ -1092,7 +1092,7 @@ describe("what needs a person, on the fleet", () => {
     host(() => ({ ...golden, apps: [app("ux-outbound", [refused(), refused({ destination: "hooks.slack.com" })], { envs: (golden.apps.find((one) => one.id === "premium-ledger") as FleetRow).envs })] }));
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByRole("region", { name: "Needs you" });
-    expect(await screen.findByText("Can't reach api.stripe.com in production · and 1 more")).toBeDefined();
+    expect((await screen.findByText("Can't reach api.stripe.com in production · and 1 more")).getAttribute("title")).toBe("Can't reach api.stripe.com in production · and 1 more"); // whole where the cell cuts it (#453)
     expect(cell("ux-outbound", 4)).toContain("2 refused");
   });
 

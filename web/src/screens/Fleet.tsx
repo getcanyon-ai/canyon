@@ -517,8 +517,10 @@ export function Fleet({ org, auth = null }: { org: string | null; auth?: "oidc" 
       // the line is grey (the UX review, 2026-12-01).
       const status = app.status ?? UNREAD;
       const line = statusLine(app, status);
-      const said = line.need !== undefined ? <span className={`ml-2 min-w-0 truncate text-md font-medium ${statusRed(status) ? "text-text-dim" : needInk(line.need)}`}>{line.text}{needs.length > 1 && S.needRowMore.replace("<n>", String(needs.length - 1))}</span>
-        : line.text !== null ? <span className="ml-2 min-w-0 truncate text-md text-text-dim">{line.text}</span> : <span className="ml-2 min-w-0 truncate text-md text-text-faint">{app.summary || S.noDescription}</span>;
+      // Cut with an ellipsis where the cell runs out, whole in its title (#453).
+      const more = needs.length > 1 ? S.needRowMore.replace("<n>", String(needs.length - 1)) : "";
+      const said = line.need !== undefined ? <span className={`ml-2 min-w-0 truncate text-md font-medium ${statusRed(status) ? "text-text-dim" : needInk(line.need)}`} title={`${line.text}${more}`}>{line.text}{more}</span>
+        : line.text !== null ? <span className="ml-2 min-w-0 truncate text-md text-text-dim" title={line.text}>{line.text}</span> : <span className="ml-2 min-w-0 truncate text-md text-text-faint" title={app.summary || S.noDescription}>{app.summary || S.noDescription}</span>;
       // An environment's refused calls, in a word beside what it runs, so colour is never the only signal.
       const refused = (env: "preview" | "prod") => {
         const refusing = needs.filter((need) => need.kind === "refused" && need.env === env);

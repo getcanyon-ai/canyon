@@ -44,7 +44,10 @@ export function Stage({ stage, version }: { stage: StageKey; version?: string })
 type GateState = "never_reviewed" | "pending" | "running" | "clean" | "blocked" | "failed";
 const RUN: Record<Exclude<GateState, "never_reviewed">, StageKey> = { pending: "reviewing", running: "reviewing", clean: "passed", blocked: "blocked", failed: "failed" };
 const PLACED: StageKey[] = ["building", "preview", "production"];
+// Past its review, a deploy goes on to build (#441): its review is done (#460). How it ended, passed or approved, is the run's
+// verdict, which the app page reads from the run; without that read it is Done, never Reviewing and never a pass.
 export function reviewOf(stage: StageKey, gate: GateState): { icon: IconName; word: string; tone: Tone } {
   if (gate === "never_reviewed") return { icon: "never", word: "Never reviewed", tone: "amber" };
+  if (stage === "building" && (gate === "pending" || gate === "running")) return { icon: "passed", word: "Done", tone: "neutral" };
   return STAGES[PLACED.includes(stage) ? RUN[gate] : stage];
 }

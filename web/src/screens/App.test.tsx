@@ -1891,6 +1891,8 @@ describe("the app page", () => {
       [expect.stringMatching(/^Preview: /), "max-[620px]:block"], [" · ", "max-[620px]:hidden"], [expect.stringMatching(/^Production: /), "max-[620px]:block"]]);
     // and stacks the actions under the title, so the name keeps the width beside Open preview
     expect(screen.getByRole("heading", { level: 1 }).parentElement!.parentElement!.className).toContain("max-[620px]:basis-full");
+    // on the right still, so the ⋯ menu, which opens leftward from its button, stays inside the window
+    expect(screen.getByRole("button", { name: "More actions" }).parentElement!.parentElement!.className).toContain("ml-auto");
     expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toContain(S.whoCanOpen);
     expect(container.querySelector("[data-rail]")).toBe(rail); // the same rail, never drawn anew
     expect(rail.hidden).toBe(true);

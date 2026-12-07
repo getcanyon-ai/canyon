@@ -727,8 +727,9 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
             <Icon name="chevron" size={14} />
             <span aria-current="page" className="min-w-0 wrap-anywhere">{project?.name ?? id}</span>
           </nav>
-          {/* the actions stay top-right whatever grows under the title; only a phone stacks them, under it, so the name
-              keeps the width and the id never breaks beside Open preview (#442) */}
+          {/* the actions stay top-right whatever grows under the title; only a phone stacks them, under it and still on
+              the right, so the name keeps the width, the id never breaks beside Open preview (#442), and the ⋯ menu
+              opens inside the window */}
           <div className="flex items-start justify-between gap-3 max-[860px]:flex-wrap">
             <div className="grid min-w-0 flex-1 gap-1 max-[620px]:basis-full">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -770,7 +771,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
             </div>
             {project !== null && reduced(project) && <More id={id} name={project.name} preview={false} prod={false} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} done={() => tick.current()} />}
             {project !== null && !reduced(project) && (
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
                 {preview !== null && !down(preview) && <a className="inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-border-strong bg-surface px-3 text-base font-medium text-text no-underline hover:bg-surface-2" href={preview.url} target="_blank" rel="noreferrer">Open preview<Icon name="external" size={14} /></a>}
                 {/* Delete is managing the app, its owners' and admins' (PERMISSIONS.md): the read answers
                     `requests` to them alone, so its presence is what says the reader may. */}
@@ -1031,7 +1032,7 @@ function More({ id, name, preview, prod, stop, done }: { id: string; name: strin
   // navigator.clipboard is absent outside a secure context, a plain-http host: that is a refusal too.
   const copyLink = (to: string) => { setOpen(false); Promise.resolve().then(() => navigator.clipboard.writeText(to)).then(() => setLinked(true), () => setLinked(false)); button.current?.focus(); };
   return (
-    <div className="relative flex items-center gap-2" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
+    <div className="relative ml-auto flex items-center gap-2" onKeyDown={(event) => { if (event.key === "Escape") close(); }}>
       {linked === true && <span role="status" className="text-md text-ok">{S.linkCopied}</span>}
       {linked === false && <span role="alert" className="text-md text-critical">{S.copyFailed}</span>}
       <button type="button" ref={button} aria-label="More actions" aria-expanded={open} onClick={() => { setOpen(!open); setEnv(null); }}

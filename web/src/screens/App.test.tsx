@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stamp } from "../ui/Age";
 import type { AccessRead, App as AppRead, AuditPage, Earlier, Env, Finding, FleetPage, ImageRead, Need, Package, Preferences, ProjectEgress, Receipt, RunRead, Secret, Status, TimelineRow } from "../api";
 import { AUTH, KNOWN_VULN, LIBRARIES, RENAME as RENAME_WORDS, S } from "../strings";
@@ -3388,6 +3388,14 @@ describe("what needs a person, on the app page", () => {
 // The owner's decision 1 (2026-11-08) and D15 on the app page: who can open it under the name, with Share to whoever manages
 // it; what each environment calls out to on its card; and a read-only member's lines.
 describe("who can open it, what it calls out to, and who looks after it", () => {
+  // A browser moves the keyboard to nothing in a hidden tab panel; jsdom does, so here it does not either (#462): the card
+  // is drawn on its tab before Share shows the tab, and the keyboard lands in Share with only once it does.
+  beforeEach(() => {
+    const focus = HTMLElement.prototype.focus;
+    vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (this: HTMLElement, options?: FocusOptions) { if (this.closest("[hidden]") === null) focus.call(this, options); });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
   it("says under the name who can open it, and opens the card, at Share with for Share", async () => {
     server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/access": { body: access } });
     render(<App id="claims-portal" auth="oidc" />);

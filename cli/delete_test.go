@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -113,5 +114,37 @@ func TestDeleteListsThePlatformsResourcesAsItsOwn(t *testing.T) {
 	_, errs, _, _ := deletingFrom(t, project, http.StatusNoContent, "", "\n", true)
 	if want := "    postgres db in preview\n    s3 files in preview, your platform's\n"; !strings.Contains(errs, want) {
 		t.Errorf("the listing said %q, wanting %q", errs, want)
+	}
+}
+
+// silentOnDelete answers every request but the delete, and the delete as err: a host that took it and never answered
+// in time, or whose connection broke under it.
+type silentOnDelete struct {
+	next http.RoundTripper
+	err  error
+}
+
+func (s silentOnDelete) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method == http.MethodDelete {
+		return nil, s.err
+	}
+	return s.next.RoundTrip(r)
+}
+
+// A delete the host doesn't answer may have started (#437): the server stops the app before it drops its records, so
+// the line says the app may be partly deleted and that running it again finishes it, and exits 3, never 1.
+func TestDeleteTheHostDoesntAnswerSaysRunItAgain(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"project":{"id":"claims-portal"}}`))
+	}))
+	t.Cleanup(server.Close)
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, projectFile), "app = \"claims-portal\"\n")
+	t.Chdir(dir)
+	for cause, err := range map[string]error{"http://localhost:7777: no answer in 30s": h2Timeout{}, "http://localhost:7777: connection reset by peer": syscall.ECONNRESET} {
+		out, errs, code, _ := lostThrough(t, server.URL, func(rt http.RoundTripper) http.RoundTripper { return silentOnDelete{rt, err} }, "delete", "--confirm", "claims-portal")
+		if want := "\n  · Canyon didn't answer (" + cause + "). claims-portal may be partly deleted, or still being deleted. Run this again to finish.\n"; code != exitStillRunning || errs != want || strings.Contains(out, "Deleted") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q; want %q", cause, code, out, errs, want)
+		}
 	}
 }

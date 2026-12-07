@@ -32,9 +32,11 @@ describe("Stage", () => {
     expect(container.textContent).toBe("v1.2Blocked");
   });
 
-  // What a review said, once a version builds or runs: the newest run's word; a deploy is never a pass.
+  // What a review said, once a version builds or runs: the newest run's word; a deploy is never a pass. A version building
+  // is past its review (#441): its review is Done, never Reviewing, and how it ended is the run read's (#460).
   it.each([
-    ["preview", "clean", "Passed"], ["production", "blocked", "Blocked"], ["building", "running", "Reviewing"],
+    ["preview", "clean", "Passed"], ["production", "blocked", "Blocked"], ["building", "running", "Done"], ["building", "pending", "Done"],
+    ["reviewing", "running", "Reviewing"],
     ["preview", "failed", "Failed"], ["awaiting_review", "clean", "Awaiting review"], ["approved", "blocked", "Approved"],
     ["production", "never_reviewed", "Never reviewed"],
   ] as const)("the review of a %s version whose newest run is %s reads %s", (stage, gate, word) => {

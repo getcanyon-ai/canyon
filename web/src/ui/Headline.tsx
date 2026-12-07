@@ -229,7 +229,7 @@ export function headline(f: Facts): Band {
     case "approved": return { tone: "amber", title: `${v} was approved past its review`, text: `A person approved what blocked it, with a reason.${keeps}`, review: true };
     case "failed": return { tone: "red", title: `${v} didn't reach preview`, text: `Its run failed.${keeps}`, review: true };
     case "reviewing": return { tone: "teal", going: true, title: `Reviewing ${v}`, text: "Nothing for you to do." };
-    case "building": return { tone: "teal", going: true, title: `Building ${v}`, text: `It passed review and starts in preview when the build is done.${keeps}` };
+    case "building": return { tone: "teal", going: true, title: `Building ${v}`, text: `Its review is done, and it starts in preview when the build is done.${keeps}` };
     default: return { tone: "neutral", title: `${v} passed review`, text: `It isn't running anywhere yet. Deploy it to run it in preview.${keeps}` };
   }
 }

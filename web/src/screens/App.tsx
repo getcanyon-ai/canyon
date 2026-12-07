@@ -110,11 +110,11 @@ function provesFixed(earlier: FindingRead[], later: FindingRead[], policies: Pol
 }
 
 // A deployed version's review, from the run that cleared it for where it runs: a person's approval
-// is an exception, never a pass, and a run not read yet says nothing. A run whose build or start failed
-// after its review is read by how that review ended.
-function cleared(run: RunRead | Error | undefined): Cell {
+// is an exception, never a pass, and a run not read yet says nothing. A run past its review, its build or
+// start failed or its build going (`past`, #460), is read by how that review ended.
+function cleared(run: RunRead | Error | undefined, past = false): Cell {
   if (run === undefined || run instanceof Error) return NONE;
-  const state = failedAfterReview(run) ? (approved(run) === null ? "clean" : "blocked") : run.state;
+  const state = past || failedAfterReview(run) ? (approved(run) !== null ? "blocked" : blockingEntries(run) === 0 ? "clean" : run.state) : run.state;
   if (state === "clean") return run.not_checked ? { mark: "wait", text: "Not fully checked" } : { mark: "pass", text: "Passed" };
   if (state === "blocked") return approved(run) === null ? { mark: "stop", text: "Blocked" } : { mark: "wait", text: "Approved past review" };
   if (state === "failed") return { mark: "stop", text: "Failed" };
@@ -452,7 +452,8 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
       // broke says so where preview would be, in words.
       const after = pinned === null && reading !== null && reading.package === latest.package && failedAfterReview(reading) ? reading : null;
       // Every blocking finding approved: approved past review, as the headline says, never Blocked.
-      const past = ours && reading.state === "blocked" && approved(reading) !== null ? cleared(reading) : null;
+      // Past its review and building (#441): the review is done, as the headline says, and reads how it ended (#460).
+      const past = ours && ((reading.state === "blocked" && approved(reading) !== null) || (latest.stage === "building" && !ended(reading))) ? cleared(reading, true) : null;
       add(latest.package, latest.label, <Age at={latest.since} long />, after !== null ? cleared(after) : past ?? { mark: MARK[tone], text: word, sub: count },
         after === null ? undefined : { mark: "stop", text: STEP[after.failure_reason!] ?? "Build failed" });
     }
@@ -569,7 +570,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
     switch (one) {
       case "review": return <Button key={one} variant={primary ? "primary" : "secondary"} onClick={() => void review(again)}>{`Review ${newest ?? "it"}${again === null ? "" : " again"}`}</Button>;
       case "approve": return reading?.approvable !== true ? null : <Button key={one} variant="secondary" label="Approve with a reason: go to the findings" onClick={toApprove}>Approve with a reason</Button>;
-      case "cancel": return <Button key={one} variant="ghost" onClick={() => { if (reading !== null) void cancelRun(reading.id).then(() => tick.current(), (err) => setReviewFailure(said(err))); }}>Cancel review</Button>;
+      case "cancel": return <Button key={one} variant="ghost" onClick={() => { if (reading !== null) void cancelRun(reading.id).then(() => tick.current(), (err) => setReviewFailure(said(err))); }}>{project.latest.stage === "building" ? "Cancel deploy" : "Cancel review"}</Button>; // past its review, cancelling stops the deploy before preview (contracts/routes.md, cancel a run)
       case "open": return prod === null ? null : <a key={one} className="inline-flex h-[34px] items-center gap-1.5 rounded-[7px] bg-accent px-3 text-base font-semibold text-accent-ink no-underline hover:brightness-110" href={prod.url} target="_blank" rel="noreferrer">Open production<Icon name="external" size={14} /></a>;
       case "copy": return broke === null || broke instanceof Error || reading === null ? null : <CopyForAgent key={one} app={id} env="preview" run={reading} broke={broke} />; // a deploy's run: preview, as the CLI's deploy names it
       case "outbound": return <a key={one} className="inline-flex h-[34px] items-center gap-1.5 rounded-[7px] bg-accent px-3 text-base font-semibold text-accent-ink no-underline hover:brightness-110" href={`#/apps/${id}/outbound`}>{S.openOutbound}</a>;

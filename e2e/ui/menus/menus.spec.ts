@@ -306,3 +306,13 @@ test.describe("Settings › Hosting at 320px", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(320);
   });
 });
+
+// Share on the app page's head opens the Access card at Share with (EXPERIENCE.md D5): the card is drawn on its tab before
+// Share shows the tab, and a browser focuses nothing hidden, so the keyboard lands once the tab is shown (#462).
+test("Share puts the keyboard in Share with", async ({ page }) => {
+  await answered(page);
+  await page.goto("/#/apps/claims-portal");
+  await expect(page.getByRole("combobox", { name: "Share with", includeHidden: true })).toBeAttached(); // drawn, its tab hidden
+  await page.getByRole("button", { name: "Share claims-portal" }).click();
+  await expect(page.getByRole("combobox", { name: "Share with" })).toBeFocused();
+});

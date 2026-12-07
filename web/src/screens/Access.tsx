@@ -36,15 +36,18 @@ const sharedWith = (access: TeamAccess, org: string) => {
 // The shared line, as the card's summary and the page's head say it.
 export const sharedLine = (access: TeamAccess, org: string) => { const words = sharedWith(access, org); return words === "" ? S.private : `Shared with ${words}.`; };
 // A reader asking for the card from the page's head (asked: when, and whether to share): it comes into view, and to
-// whoever manages it, puts the keyboard in Share with.
+// whoever manages it, puts the keyboard in Share with. Once per ask, when the card is first drawn after it: a card whose
+// read answers after the ask comes into view then, and a later redraw leaves the keyboard where the reader put it (#455).
 export type Asked = { at: number; share: boolean } | null;
 const useAsked = (asked: Asked, box?: React.RefObject<HTMLInputElement | null>) => {
   const section = useRef<HTMLElement>(null);
+  const done = useRef<Asked>(null);
   useEffect(() => {
-    if (asked === null || section.current === null) return;
+    if (asked === null || asked === done.current || section.current === null) return;
+    done.current = asked;
     section.current.scrollIntoView?.({ block: "start" });
     if (asked.share) box?.current?.focus();
-  }, [asked, box]);
+  });
   return section;
 };
 

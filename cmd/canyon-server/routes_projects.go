@@ -422,6 +422,11 @@ func (a *app) claimProject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"owners": p.Owners})
 }
 
+// deleteBound is the longest a delete runs once marked, its caller gone or not: the executor waits up to five minutes
+// for an environment's pods to go (executor.RunAvailable), and a delete stops two, then asks each driver and the
+// executor's forget.
+const deleteBound = 15 * time.Minute
+
 // deleteProject destroys the project's resources and data, then hides it; ledger and runs stay (contracts/routes.md).
 // Without ?confirm=<the project id> it lists what would go. With it, the project is marked deleting first (no run starts,
 // no promotion lands, until the delete finishes), containers stop and deploys go, every record is marked deleting and goes,
@@ -546,8 +551,11 @@ func (a *app) deleteProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Marked, the delete goes on to an end the contract names even when its caller stops waiting: a /stop takes as
-	// long as the app's pods take to go, and cut off it left the app stopped with its records kept (#437).
-	ctx = context.WithoutCancel(ctx)
+	// long as the app's pods take to go, and cut off it left the app stopped with its records kept (#437). It is
+	// bounded all the same, so an executor or a driver that never answers can't hold it: the mark stays, and a
+	// retry resumes.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), deleteBound)
+	defer cancel()
 	runs.Cancel(a.durable, patch)
 	// a recreation of the app's network under way holds its undeploy lock and starts no env after the mark:
 	// wait for it, so the stops below stop what it started (contracts/routes.md, Egress control)

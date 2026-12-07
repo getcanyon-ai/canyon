@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // deleting runs the verb against a host whose project read lists one database and one bare declaration, and whose
@@ -141,10 +143,26 @@ func TestDeleteTheHostDoesntAnswerSaysRunItAgain(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, projectFile), "app = \"claims-portal\"\n")
 	t.Chdir(dir)
-	for cause, err := range map[string]error{"http://localhost:7777: no answer in 30s": h2Timeout{}, "http://localhost:7777: connection reset by peer": syscall.ECONNRESET} {
+	for err, lost := range map[error]string{h2Timeout{}: "Canyon didn't answer within 90s.", syscall.ECONNRESET: "The connection to Canyon broke before it answered."} {
 		out, errs, code, _ := lostThrough(t, server.URL, func(rt http.RoundTripper) http.RoundTripper { return silentOnDelete{rt, err} }, "delete", "--confirm", "claims-portal")
-		if want := "\n  · Canyon didn't answer (" + cause + "). claims-portal may be partly deleted, or still being deleted. Run this again to finish.\n"; code != exitStillRunning || errs != want || strings.Contains(out, "Deleted") {
-			t.Errorf("%s: exit %d, stdout %q, stderr %q; want %q", cause, code, out, errs, want)
+		if want := "\n  · " + lost + " claims-portal may be partly deleted. Run the same command again to finish.\n"; code != exitStillRunning || errs != want || strings.Contains(out, "Deleted") {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q; want %q", err, code, out, errs, want)
 		}
+	}
+}
+
+// A delete waits past the 30 s every other call's headers get: on Kubernetes the host answers once the app's pods
+// have gone, which an app that ignores SIGTERM holds for their 30 s grace (#437). The transport's own header wait,
+// here 20ms, is lifted for the call.
+func TestDeleteWaitsPastTheTransportsHeaderWait(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(200 * time.Millisecond)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	c := newClient(server.URL)
+	c.HTTP.Transport.(*http.Transport).ResponseHeaderTimeout = 20 * time.Millisecond
+	if pending, err := c.delPendingWithin(context.Background(), "/api/v1/projects/claims-portal?confirm=claims-portal", 5*time.Second, nil); pending || err != nil {
+		t.Fatalf("a delete answered in 200ms, given 5s: pending %v, %v", pending, err)
 	}
 }

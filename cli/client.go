@@ -343,7 +343,21 @@ func (c *Client) postPending(ctx context.Context, path string, in, v any) (bool,
 // delPending is del for a route that may answer 202 while something it asked for is still under way:
 // true and v read from the 202's body, false on the 204.
 func (c *Client) delPending(ctx context.Context, path string, v any) (bool, error) {
-	err := c.do(ctx, http.MethodDelete, path, "", nil, 0, nil, http.StatusAccepted, requestTimeout, answerLimit, v)
+	return c.delPendingWithin(ctx, path, requestTimeout, v)
+}
+
+// delPendingWithin is delPending waiting within for the answer, its headers too, past the transport's requestTimeout:
+// a project delete answers once the app's containers have stopped (#437).
+func (c *Client) delPendingWithin(ctx context.Context, path string, within time.Duration, v any) (bool, error) {
+	patient := *c
+	if t, ok := c.HTTP.Transport.(*http.Transport); ok && t.ResponseHeaderTimeout < within {
+		t = t.Clone()
+		t.ResponseHeaderTimeout = within
+		h := *c.HTTP
+		h.Transport = t
+		patient.HTTP = &h
+	}
+	err := patient.do(ctx, http.MethodDelete, path, "", nil, 0, nil, http.StatusAccepted, within, answerLimit, v)
 	var done *NotCanyon
 	if errors.As(err, &done) && done.Status == http.StatusNoContent {
 		return false, nil

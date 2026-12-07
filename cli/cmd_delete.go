@@ -10,10 +10,16 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 )
 
 // runDelete deletes this directory's app, destroying its data (routes.md, DELETE /api/v1/projects/:id).
 // The host lists what goes; the person types the app's name, never a y/N; a machine passes --confirm.
+// deleteWithin is how long a delete waits for its answer. The host answers once the app's containers have
+// stopped, and on Kubernetes each environment's stop waits for its pods to go: up to their termination grace,
+// 30 s unless the app sets one, and a moment more (#437).
+const deleteWithin = 90 * time.Second
+
 func runDelete(ctx context.Context, a *app, args []string) int {
 	var confirm string
 	rest, err := a.parse(args, func(fs *flag.FlagSet) {
@@ -87,7 +93,7 @@ func runDelete(ctx context.Context, a *app, args []string) int {
 		}
 	}
 	var answer struct{ Pending []map[string]any }
-	pending, err := client.delPending(ctx, path+"?confirm="+url.QueryEscape(p.App), &answer)
+	pending, err := client.delPendingWithin(ctx, path+"?confirm="+url.QueryEscape(p.App), deleteWithin, &answer)
 	if err != nil {
 		return a.deleteFail(lacking(err, p.App, client), cell(p.App)) // the route's 404 is the app's alone: guard (a) (§3.2)
 	}
@@ -113,8 +119,18 @@ func runDelete(ctx context.Context, a *app, args []string) int {
 // deleteFail is the route's other answers in the person's words; anything else prints as every verb's do.
 func (a *app) deleteFail(err error, name string) int {
 	var api *APIError
+	var silent *NoAnswer
+	var cut *Interrupted
 	line, code := "", exitError
 	switch {
+	case errors.As(err, &silent) || errors.As(err, &cut): // sent, and the host may be deleting it still or have stopped partway (#437)
+		lost := "The connection to Canyon broke before it answered."
+		if silent != nil {
+			lost = fmt.Sprintf("Canyon didn't answer within %ds.", int(silent.Within.Seconds()))
+		}
+		a.unpark(false)
+		a.errf("\n  %s %s %s may be partly deleted. Run the same command again to finish.\n", a.render.glyph(statePending), lost, name)
+		return exitStillRunning
 	case !errors.As(err, &api):
 		return a.fail(err)
 	case api.Code == "teardown_failed":

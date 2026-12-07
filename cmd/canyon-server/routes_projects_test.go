@@ -656,6 +656,50 @@ func TestDeleteForgetsTheAppsImagesBeforeTheProjectGoes(t *testing.T) {
 	}
 }
 
+// A delete whose caller stops waiting while the executor stops the app still finishes (#437). On Kubernetes a
+// /stop waits for the app's pods to go, as long as their termination grace, 30 s unless the app sets one, and the
+// CLI waits 30 s: the delete ran on the request's context, so the stop was cut off, the answer was a 500 the route
+// doesn't name, and the app was left stopped with its records kept until a second delete.
+func TestDeleteFinishesWhenItsCallerStopsWaiting(t *testing.T) {
+	pool, ctx, base, c := withProject(t)
+	release := fake.HoldStop()
+	t.Cleanup(release)
+	stops := fake.Stops.Load()
+	asked, hangUp := context.WithCancel(ctx)
+	defer hangUp()
+	req, _ := http.NewRequestWithContext(asked, http.MethodDelete, base+confirmed, nil)
+	answered := make(chan error, 1)
+	go func() {
+		resp, err := c.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		answered <- err
+	}()
+	for deadline := time.Now().Add(10 * time.Second); fake.Stops.Load() == stops; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the delete never reached /stop")
+		}
+	}
+	hangUp()
+	if err := <-answered; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the caller hung up and got %v", err)
+	}
+	time.Sleep(500 * time.Millisecond) // the server sees the connection close while /stop is held
+	release()
+	for deadline := time.Now().Add(10 * time.Second); count(t, ctx, pool, "SELECT count(*) FROM projects WHERE id = 'claims-portal' AND deleted_at IS NOT NULL") == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("the delete its caller stopped waiting for never finished: %d stops", fake.Stops.Load()-stops)
+		}
+	}
+	if n := fake.Stops.Load() - stops; n != 2 {
+		t.Fatalf("stops: %d, want preview's and prod's", n)
+	}
+	if code, _, _ := do(t, c, http.MethodDelete, base+confirmed, ""); code != 404 {
+		t.Fatalf("a delete after it finished: %d %s", code, lastBody)
+	}
+}
+
 // The server and executor roll together, so the boot pass can start before the executor answers: a
 // refused forget is retried until it does, never left for the next server restart (#1858).
 func TestTheBootPassRetriesAForgetUntilTheExecutorAnswers(t *testing.T) {

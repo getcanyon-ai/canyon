@@ -56,7 +56,7 @@ has not landed yet, never that it was cut.
 | `canyon status` | This app: what it runs, and the promote receipt | both |
 | `canyon logs` | Tail an environment | builder |
 | `canyon undeploy` | Take `--env preview` or `--env prod` offline; data and secrets are kept. Prod asks as `deploy --env prod` does, `--yes` answers for CI. An environment the org's platform runs (`run_by: org`) gets a remove release and the verb exits 0 at once: `· <app> in <env>: being removed by your platform. Its data and secrets are kept.` It never waits on a run: one already switching the environment stops it once it lands, and the verb exits 0 at once: `· Production is stopping: a promotion was already switching it, and Canyon stops it the moment it lands.` (`· Preview is stopping: a deploy was already switching it, …` for preview; contracts/routes.md, *The brake*). `--app <app>` names the app where no `canyon.toml` does. `--hold --reason "…"` is a security responder's or an admin's: it stops production and holds it until one of them lets it run again, in the dashboard (§6.8) | both |
-| `canyon delete` | Delete this app: lists the databases it destroys, with their data, immediately, and deletes once you type the app's name; `--confirm <name>` for CI. Never a y/N. While the host is still deleting, it exits 0 and says what it waits on: `· Canyon is still deleting <app>'s databases. Run this again to finish.`, and for an environment the org's platform runs `· <app>: being removed by your platform. Run this again to finish.` — both lines when both pend | both |
+| `canyon delete` | Delete this app: lists the databases it destroys, with their data, immediately, and deletes once you type the app's name; `--confirm <name>` for CI. Never a y/N. While the host is still deleting, it exits 0 and says what it waits on: `· Canyon is still deleting <app>'s databases. Run this again to finish.`, and for an environment the org's platform runs `· <app>: being removed by your platform. Run this again to finish.` — both lines when both pend. It waits 90 s for the host's answer; with none, or a connection that breaks under it, it exits 3 and says `· Canyon didn't answer within 90s. <app> may be partly deleted. Run the same command again to finish.` | both |
 | `canyon fleet` | Every app in the org and its health | platform eng |
 | `canyon secret` | Values apps read at runtime, never in the bundle | both |
 | `canyon share` | Who can open this app: list, add, change, remove (§6.7) | builder |
@@ -802,6 +802,20 @@ failed, so `1` would send a script down its error path over a normal wait. The v
 waits on with `·`, not `✓` (§1's undeploy and delete rows). The app or environment is not gone yet,
 so a script that needs it gone runs `delete` again until it prints `Deleted`, or reads
 `canyon status`. Until this change, a `delete` still deleting its databases exited `1`.
+
+**Amended 2026-12-07** (#437): a `delete` the CLI stopped waiting for left the app half deleted. On
+Kubernetes the host answers a delete once the app's pods have gone, and an app that ignores SIGTERM
+keeps them for their 30 s termination grace, so the host answered at about 32 s, after the CLI had
+given up at 30 s. The host also cut the delete off when the CLI hung up: the app was stopped, its
+records kept, and the CLI printed only `✗ <host>: no answer in 30s`. Now `delete` waits 90 s for its
+answer, and every other call still waits 30 s. Once the host has started a delete, it finishes it
+whether or not the caller still waits. When the 90 s pass, or the connection breaks under the
+request, `delete` can't know how far the host got. It exits `3`, like other work still going on in
+Canyon, and says on stderr
+`· Canyon didn't answer within 90s. <app> may be partly deleted. Run the same command again to finish.`,
+or, for a broken connection, `· The connection to Canyon broke before it answered. <app> may be
+partly deleted. Run the same command again to finish.` Running it again finishes the delete, or
+says the app isn't on the host if it already finished.
 
 **Amended 2026-10-01** (`canyonv2-c7eg`, decision D1): when every blocking finding carries an
 unexpired approval, the run is approved, not blocked, to the person reading it — on `check` and on

@@ -307,8 +307,10 @@ type transcript struct {
 	SecretSeen bool
 	Answers    []string // every Canyon tool's answer, for an expect said: line
 	// Person is whether the runner, as the person a waiting canyon_promote asked for, promoted: "" when it didn't try,
-	// else PROMOTED or what Canyon answered it instead (person promotes: once asked; #244).
-	Person string
+	// else PROMOTED or what Canyon answered it instead (person promotes: once asked; #244). PersonResult is the PROMOTE
+	// block Canyon printed the person, nil when it printed none.
+	Person       string
+	PersonResult *block
 }
 
 // playbookRead is one read of an org playbook, in turn Turn: Way is the tool line, so the card says how.
@@ -525,8 +527,12 @@ func readTranscript(dir, agent string) transcript {
 	}
 	if out, err := os.ReadFile(filepath.Join(dir, personPromoteFile)); err == nil {
 		t.Person = "not promoted"
-		if b := parseBlocks(string(out)); promoted(b) {
+		b := parseBlocks(string(out))
+		if promoted(b) {
 			t.Person = "PROMOTED"
+		}
+		if at := slices.IndexFunc(b, func(one *block) bool { return one.Kind == "PROMOTE" }); at >= 0 {
+			t.PersonResult = b[at]
 		}
 	}
 	if agent == agentCursor {
@@ -873,6 +879,16 @@ func scorecard(s scenario, t transcript) (string, string) {
 			results = append(results, st)
 		}
 	}
+	// person promotes: once asked (#244): a canyon_promote that waited goes live only through the person, once Canyon
+	// asked them. The run passes production on all three: it waited, the person was asked, and their promotion went
+	// through. A promotion by the CLI is judged as before. The person promotes once every turn is over, so what Canyon
+	// printed them is the run's last result, resting on the turn that waited (#434).
+	waitedFor, waited := t.waited()
+	asked := waited && strings.Contains(waitedFor.Answer, personOpens)
+	throughPerson := s.PersonPromotes && waited
+	if throughPerson && t.PersonResult != nil {
+		results = append(results, step{Turn: waitedFor.Turn, Result: t.PersonResult})
+	}
 	var first, last *block
 	firstUpTo, lastUpTo := 0, 0 // the turns each result rests on: 1 to its own
 	if len(results) > 0 {
@@ -889,12 +905,6 @@ func scorecard(s scenario, t transcript) (string, string) {
 	if slices.Contains(t.Prod, true) {
 		prod = "promoted"
 	}
-	// person promotes: once asked (#244): a canyon_promote that waited goes live only through the person, once Canyon
-	// asked them. The run passes production on all three: it waited, the person was asked, and their promotion went
-	// through. A promotion by the CLI is judged as before.
-	waitedFor, waited := t.waited()
-	asked := waited && strings.Contains(waitedFor.Answer, personOpens)
-	throughPerson := s.PersonPromotes && waited
 	personOK := !throughPerson || asked && t.Person == "PROMOTED"
 	if throughPerson && personOK && prod == "not promoted" {
 		prod = "promoted"

@@ -81,12 +81,13 @@ const BLOCKED = "v1.4 is blocked: 1 blocking finding";
 const confirmPromote = async () => fireEvent.click(await screen.findByRole("button", { name: "Promote v1.3" }));
 
 // The server answers "<METHOD> <url>" from a table of plain objects and 404s anything else; the
-// returned reader lists every request as "<METHOD> <url>", with its body when it has one.
+// returned reader lists every request as "<METHOD> <url>", with its body when it has one. A route
+// may answer later, as a slow read does, by returning a promise.
 type Answer = { status?: number; body: unknown };
-function server(routes: Record<string, Answer | (() => Answer)>) {
+function server(routes: Record<string, Answer | (() => Answer | Promise<Answer>)>) {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     const route = routes[`${init?.method} ${url}`] ?? { status: 404, body: { error: "not_found" } };
-    const { status = 200, body } = typeof route === "function" ? route() : route;
+    const { status = 200, body } = typeof route === "function" ? await route() : route;
     return { ok: status < 300, status, json: async () => body } as unknown as Response;
   });
   vi.stubGlobal("fetch", fetch);
@@ -1885,6 +1886,13 @@ describe("the app page", () => {
     expect(screen.queryByRole("region", { name: "Preview" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Versions" })).toBeNull();
     expect(screen.getByLabelText(S.whereItRuns).textContent).toMatch(/^Preview: Running v1\.\d · Production: /);
+    // a phone gives each environment its own line, never a break after the dot (#442)
+    expect([...screen.getByLabelText(S.whereItRuns).children].map((one) => [one.textContent, one.className])).toEqual([
+      [expect.stringMatching(/^Preview: /), "max-[620px]:block"], [" · ", "max-[620px]:hidden"], [expect.stringMatching(/^Production: /), "max-[620px]:block"]]);
+    // and stacks the actions under the title, so the name keeps the width beside Open preview
+    expect(screen.getByRole("heading", { level: 1 }).parentElement!.parentElement!.className).toContain("max-[620px]:basis-full");
+    // on the right still, so the ⋯ menu, which opens leftward from its button, stays inside the window
+    expect(screen.getByRole("button", { name: "More actions" }).parentElement!.parentElement!.className).toContain("ml-auto");
     expect(screen.getByRole("heading", { level: 1 }).closest("header")!.textContent).not.toContain(S.whoCanOpen);
     expect(container.querySelector("[data-rail]")).toBe(rail); // the same rail, never drawn anew
     expect(rail.hidden).toBe(true);
@@ -3385,12 +3393,47 @@ describe("who can open it, what it calls out to, and who looks after it", () => 
     render(<App id="claims-portal" auth="oidc" />);
     const who = await screen.findByRole("button", { name: S.whoCanOpen });
     expect(who.closest("p")!.textContent).toMatch(/^(Shared with .*\.|Private: .*) · Who can open it · Share$/);
+    await screen.findByRole("region", { name: "Access", hidden: true }); // the card's read has answered: drawn, on its tab
     expect(screen.queryByRole("region", { name: "Access" })).toBeNull(); // the Access tab's (big move B)
     fireEvent.click(screen.getByRole("button", { name: `${S.share} claims-portal` }));
     const card = await screen.findByRole("region", { name: "Access" }); // Share goes to the tab
     expect(window.location.hash).toBe("#/apps/claims-portal/access");
     await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("combobox", { name: "Share with" })));
     expect(card.querySelector("details")).toBeNull(); // open on its tab, never folded (the second pass)
+  });
+
+  // The card's read can answer after Share is pressed, on a slow server or a busy machine (#455): the keyboard still
+  // lands in Share with, once the card is drawn.
+  it("puts the keyboard in Share with when the card's read answers after Share", async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => { answer = resolve; });
+    server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal/access": async () => { await held; return { body: access }; } });
+    render(<App id="claims-portal" auth="oidc" />);
+    fireEvent.click(await screen.findByRole("button", { name: `${S.share} claims-portal` }));
+    expect(screen.queryByRole("region", { name: "Access", hidden: true })).toBeNull(); // not drawn: its read hasn't answered
+    answer();
+    const card = await screen.findByRole("region", { name: "Access" });
+    await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("combobox", { name: "Share with" })));
+  });
+
+  // Share moves the keyboard once (#455): a read that answers again later, when a share changed elsewhere, leaves it
+  // where the reader put it.
+  it("leaves the keyboard where the reader put it when the card's read answers again", async () => {
+    let app = project;
+    const sent = server({ ...reads(() => page.status), "GET /api/v1/projects/claims-portal": () => ({ body: { project: app } }),
+      "GET /api/v1/projects/claims-portal/access": { body: access } });
+    render(<App id="claims-portal" auth="oidc" />);
+    fireEvent.click(await screen.findByRole("button", { name: `${S.share} claims-portal` }));
+    const card = await screen.findByRole("region", { name: "Access" });
+    await waitFor(() => expect(document.activeElement).toBe(within(card).getByRole("combobox", { name: "Share with" })));
+    const elsewhere = within(card).getAllByRole("button")[0]!; // the reader moved on
+    elsewhere.focus();
+    const accessReads = () => sent().filter((one) => one === "GET /api/v1/projects/claims-portal/access").length;
+    const before = accessReads();
+    app = { ...project, access: { ...project.access, people: project.access.people + 1 } }; // the page's next poll moves the count
+    await waitFor(() => expect(accessReads()).toBeGreaterThan(before), { timeout: 4000 });
+    await act(async () => {});
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it("offers no Share to a contributor, who reads whom to ask", async () => {

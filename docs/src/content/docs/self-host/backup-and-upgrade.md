@@ -398,10 +398,13 @@ it has until you promote that version, with `canyon deploy --env prod`.
 The server updates its database when it starts. Apps keep running through the upgrade. In our tests,
 an upgrade across six database changes kept an app answering throughout, with its secret and its rows.
 
-Runs carry over too: the reviews, deploys and promotions under way. While servers of both releases
-run side by side, each finishes the runs it started, and a kind of work the new release adds waits
-for one of its servers. About 30 seconds after the last server of the old release stops, the new one
-takes over whatever the old one left queued.
+Queued runs carry over too: the reviews, deploys and promotions still waiting their turn. About 30
+seconds after the last server of the old release stops, the new one takes over whatever the old one
+left queued, and a kind of work the new release adds waits for one of its servers.
+
+A run under way when its server stops doesn't carry over: it ends `interrupted`, and you run it again.
+A review or a deploy reads *Canyon's review stopped: deploy again* under the app's name, and
+`canyon deploy` runs it again; a promotion runs again with `canyon deploy --env prod`.
 
 ### The upgrade that brings in who approves a blocking finding
 
@@ -411,8 +414,8 @@ The upgrade doesn't carry the old approvals across:
 - **Every approval of a blocking finding made before the upgrade stops counting.** Those findings
   read unapproved again on the app's page, in the go-live checks, on the GitHub check and on the
   next deploy. Approvals of findings that don't block are kept while they stay warnings. A deploy
-  that was under way when the server stopped reads its approvals again before it deploys, and stops
-  if they no longer count.
+  still queued when the server stopped reads its approvals again before it deploys, and stops if they
+  no longer count.
 - **Each one is approved again**, in the dashboard, by someone that rule allows.
 - **On a Canyon with one admin, add a security responder first** (Settings › People), so
   the admin's own deploys have someone to approve them.
@@ -593,9 +596,10 @@ A release only adds to the database: it never removes a table or column the rele
 reads. So the previous release runs on the database a new one has updated, and going back one
 release is starting the previous one again. Nothing is restored, and nothing written since is lost.
 
-That includes runs. About 30 seconds after the newer servers have stopped, the previous release takes
-over the runs they left queued or under way. Work of a kind only the newer release has stays queued
-until you upgrade again. v0.2.0 is the first release that hands runs over this way, so it doesn't roll
+That includes queued runs. About 30 seconds after the newer servers have stopped, the previous release
+takes over the runs they left queued. A run under way when they stopped ends `interrupted`: run it
+again, as [What carries over](#what-carries-over) says. Work of a kind only the newer release has stays
+queued until you upgrade again. v0.2.0 is the first release that hands runs over this way, so it doesn't roll
 back to v0.1.13 or earlier: they never take over the runs v0.2.0 left, which would wait until you
 upgrade again. A later release that changes which kinds of work Canyon runs rolls back only to v0.2.0
 or a later one, and its release notes say so; after rolling one back, a

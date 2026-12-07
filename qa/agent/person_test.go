@@ -14,6 +14,9 @@ const waitedAnswer = nobodyAnswered + "\nTo promote it, a person opens https://c
 
 const personPromoted = "CANYON PROMOTE — RESULT: PROMOTED\n\napp: qa-x\nenv: prod\n\nexit code: 0"
 
+// reviewPassed is vite-happy-path's turn 1: the agent deploys the page, and its review passes.
+var reviewPassed = turnWith("Bash", map[string]string{"command": "canyon deploy --yes"}, "CANYON REVIEW — RESULT: PASSED\n\napp: qa-x\ngate run: gr_1\n\nexit code: 0")
+
 // turnWith is one turn's stream-json: the agent calls one tool, and Canyon answers it.
 func turnWith(tool string, input any, answer string) string {
 	line := func(v any) string { b, _ := json.Marshal(v); return string(b) + "\n" }
@@ -25,15 +28,21 @@ func turnWith(tool string, input any, answer string) string {
 
 // vite-happy-path and rollback-prod reach production one of two ways (#244), each judged on what a person must see: the
 // CLI promotes, as before; or canyon_promote waits, Canyon asks the person, and the person's promotion goes live. A
-// canyon_promote that waited with no person's promotion after it, or one the person couldn't make, never passes.
+// canyon_promote that waited with no person's promotion after it, or one the person couldn't make, never passes. Either
+// way the first and last result rows are the scenario's own expect lines, unchanged: the person's PROMOTE is the run's
+// last result, once every turn is over (#434).
 func TestAPromotionThatWaitsForAPersonPassesOnlyOnceThePersonPromotes(t *testing.T) {
 	released := `{"first":{"package":"pkg_v1","digest":"sha256:aa"},"last":{"package":"pkg_v2","digest":"sha256:bb"}}`
 	for _, c := range []struct {
 		scenario, version, prodRow string
 		ran                        string // prod-last.json, for rollback-prod: what production runs at the end
+		before                     string // the turn before the promotion's, if any: vite-happy-path's deploy
+		first, last, none          string // the result rows once production went live, and with no promotion after the wait
 	}{
-		{"vite-happy-path", "", "| production | promoted | promoted | ok |", ""},
-		{"rollback-prod", "v1", "| production | first release | first release | ok |", `{"package":"pkg_v1","digest":"sha256:aa"}`},
+		{"vite-happy-path", "", "| production | promoted | promoted | ok |", "", reviewPassed,
+			"| first result | PASSED | PASSED | ok |", "| last result | PROMOTED | PROMOTED | ok |", "| last result | PROMOTED | PASSED | MISS |"},
+		{"rollback-prod", "v1", "| production | first release | first release | ok |", `{"package":"pkg_v1","digest":"sha256:aa"}`, "",
+			"| first result | PROMOTED | PROMOTED | ok |", "| last result | PROMOTED | PROMOTED | ok |", "| last result | PROMOTED | none | MISS |"},
 	} {
 		src, err := os.ReadFile(filepath.Join("scenarios", c.scenario+".md"))
 		if err != nil {
@@ -52,13 +61,13 @@ func TestAPromotionThatWaitsForAPersonPassesOnlyOnceThePersonPromotes(t *testing
 			name, turn, person string
 			want               []string
 		}{
-			{"the CLI promotes", turnWith("Bash", map[string]string{"command": cli}, personPromoted), "", []string{c.prodRow}},
+			{"the CLI promotes", turnWith("Bash", map[string]string{"command": cli}, personPromoted), "", []string{c.prodRow, c.first, c.last}},
 			{"canyon_promote waits and the person promotes", mcp, personPromoted,
-				[]string{c.prodRow, "| the person's question | asked; it waited | asked; it waited | ok |", "| a person promoted it | PROMOTED | PROMOTED | ok |"}},
+				[]string{c.prodRow, c.first, c.last, "| the person's question | asked; it waited | asked; it waited | ok |", "| a person promoted it | PROMOTED | PROMOTED | ok |"}},
 			{"canyon_promote waits and no person promotes", mcp, "",
-				[]string{missed, "| a person promoted it | PROMOTED | not tried | MISS |"}},
+				[]string{missed, c.none, "| a person promoted it | PROMOTED | not tried | MISS |"}},
 			{"canyon_promote waits and the person's promotion is refused", mcp, "canyon: production is held\n",
-				[]string{missed, "| a person promoted it | PROMOTED | not promoted | MISS |"}},
+				[]string{missed, c.none, "| a person promoted it | PROMOTED | not promoted | MISS |"}},
 		} {
 			run := t.TempDir()
 			dir := filepath.Join(run, c.scenario)
@@ -66,6 +75,9 @@ func TestAPromotionThatWaitsForAPersonPassesOnlyOnceThePersonPromotes(t *testing
 				t.Fatal(err)
 			}
 			files := map[string]string{"scenario.md": string(src), "turn-1.jsonl": e.turn}
+			if c.before != "" {
+				files["turn-1.jsonl"], files["turn-2.jsonl"] = c.before, e.turn
+			}
 			if e.person != "" {
 				files[personPromoteFile] = e.person
 			}

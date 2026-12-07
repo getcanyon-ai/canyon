@@ -137,6 +137,8 @@ export function headline(f: Facts): Band {
   }
   const run = f.run;
   if (run !== null && (run.state === "pending" || run.state === "running")) {
+    // Past its review, a deploy's run goes on to build, whatever it waits on first (#441): the stage says so, as the fleet does.
+    if (f.latest.stage === "building") return { tone: "teal", going: true, title: `Building ${v}`, text: `Its review is done, and it starts in preview when the build is done.${f.prod !== null ? ` Production stays on ${f.prodName} until a person promotes.` : ""} Nothing for you to do.`, secondary: "cancel" };
     return { tone: "teal", going: true, title: `Reviewing ${v}`, text: `${f.progress ?? "This page follows it as it goes."}${f.prod !== null ? ` Production stays on ${f.prodName} until a person promotes.` : ""} Nothing for you to do.`, secondary: "cancel" };
   }
   if (f.latest.package === null || f.latest.stage === "created") return { tone: "neutral", title: "Nothing uploaded yet", text: "Deploy it from its directory with canyon deploy." };

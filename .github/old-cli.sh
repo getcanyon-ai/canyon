@@ -8,7 +8,7 @@
 # Needs gh signed in (GH_TOKEN in CI; any token reads the public releases); tears the stack down with make demo-down, pass or fail.
 set -euo pipefail
 
-repo=getcanyon-ai/canyon-releases # where every release is published, and people install from: the source repository has none
+repo=getcanyon-ai/canyon # the release's own CLI archives, which publish-release.sh copies to canyon-releases unchanged: reading them here leaves canyon-releases' download counts to people
 host=http://127.0.0.1:7777
 work=$(mktemp -d)
 

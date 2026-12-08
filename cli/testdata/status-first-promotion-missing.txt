@@ -1,0 +1,20 @@
+
+  claims-portal · Meridian
+
+  preview      v1.3   http://claims-portal.preview.localhost:7777   1d ago
+  production   —      not promoted yet
+               ! ORDERS_TOKEN is set for preview but not production. Set it with: canyon secret set ORDERS_TOKEN --env prod
+  access       shared with 1 person · you are an owner
+  status       Blocked
+  review       ✓ passed   0 blocking findings, 0 warnings   2h ago
+
+  ✓ Production needs a passing review
+      v1.3 passed review: no blocking finding
+  ✓ A person promotes
+      Only a person, or an agent signed in as them, can promote.
+  · Approved stacks only
+      no stack approved yet
+  ✓ Every app has an owner
+      owned by Dana Whitfield
+
+  Open in Canyon http://localhost:7777/#/apps/claims-portal

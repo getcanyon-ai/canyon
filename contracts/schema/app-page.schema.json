@@ -202,8 +202,13 @@
         "hold": {
           "description": "Production held by a responder or an admin (routes.md, *The hold*), as the fleet row carries it: who, when, why, and the version it ran then, null when it ran nothing.",
           "allOf": [{ "$ref": "#/definitions/held" }], "required": ["version"]
+        },
+        "prod_missing": {
+          "description": "Added 2026-12-09 (#465): while production has no environment and Canyon runs the org's apps, the names envs.prod.missing carries once it has one, by the same rule; [] when none is missing. Absent while envs.prod is present, where the org's platform runs its apps, and on a responder's trimmed read (routes.md, the status row). Names, never values.",
+          "$ref": "#/definitions/env/properties/missing"
         }
-      }
+      },
+      "not": { "required": ["prod_missing", "envs"], "properties": { "envs": { "required": ["prod"] } } }
     },
     "status_responder": {
       "description": "The status read a responder with no grant on the app reads (routes.md, the status row): the receipt and the runs it reads, production's address and state as a viewer reads them, and its hold — never preview, what runs or answered there, who deployed it, or earlier versions.",

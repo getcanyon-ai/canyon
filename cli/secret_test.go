@@ -180,6 +180,43 @@ func TestSecretListReadsOnceAndExitsZero(t *testing.T) {
 	}
 }
 
+// --env on secret list, which takes none, is answered in Canyon's words and says the list is every environment's
+// (#466): an agent checking production ran canyon secret list --env prod, since set and rm take one, and read flag's
+// own `flag provided but not defined: -env`. Nothing reaches the host. The golden is the whole answer.
+func TestSecretListEnvSaysTheListIsEveryEnvironments(t *testing.T) {
+	base, asked := serveSecrets(t, http.StatusOK, listFixture(t))
+	want := golden(t, "secret-list-env.txt") // before the directory moves
+	inProject(t, "claims-portal")
+	for _, args := range [][]string{{"secret", "list", "--env", "prod"}, {"secret", "list", "--env=preview"}, {"secret", "list", "-env", "prod"}} {
+		out, errs, code := run(t, map[string]string{"CANYON_HOST": base, "XDG_CONFIG_HOME": t.TempDir()}, false, args...)
+		if code != exitError || out != "" || strings.Contains(errs, "provided but not defined") {
+			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, code, out, errs)
+		}
+		if errs != want {
+			t.Errorf("%q answered\n%s\ntestdata/secret-list-env.txt wants\n%s", args, errs, want)
+		}
+	}
+	if len(*asked) != 0 {
+		t.Errorf("an unknown flag reached the host: %q", *asked)
+	}
+}
+
+// Any other flag a verb doesn't take is named as it was typed, with where its flags are listed, never in flag's words.
+func TestAnUnknownFlagIsSaidInCanyonsWords(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"secret", "list", "--app", "billing"}, "canyon secret list has no --app flag. canyon secret list --help lists the flags it takes."},
+		{[]string{"status", "--bogus"}, "canyon status has no --bogus flag. canyon status --help lists the flags it takes."},
+		{[]string{"--bogus", "status"}, "canyon has no --bogus flag. canyon --help lists the flags it takes."},
+	} {
+		if out, errs, code := run(t, map[string]string{"XDG_CONFIG_HOME": t.TempDir()}, false, c.args...); code != exitError || out != "" || errs != "\n  ✗ "+c.want+"\n" {
+			t.Errorf("%q: exit %d, stdout %q, stderr %q", c.args, code, out, errs)
+		}
+	}
+}
+
 // Any other refusal reaches the person in the host's own words.
 func TestAHostsRefusalOfTheListPrintsTheHostsWords(t *testing.T) {
 	base, _ := serveSecrets(t, http.StatusForbidden, `{"error":"forbidden","message":"only the app's team reads its secrets"}`)

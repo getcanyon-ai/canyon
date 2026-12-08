@@ -174,7 +174,7 @@ func (a *app) main(args []string) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return a.help(a.out)
 		}
-		return a.usage(err)
+		return a.usage(ownWords("", err))
 	}
 	if err := a.adopt(g); err != nil {
 		return a.usage(err)
@@ -241,10 +241,10 @@ func (a *app) parse(args []string, own func(*flag.FlagSet)) ([]string, error) {
 		head, tail = args[:i], args[i+1:]
 	}
 	var positional []string
+	name := cmp.Or(a.form, a.verb.name) // the form typed, `secret rm`, never only the verb it is dispatched under
 	for {
 		if err := fs.Parse(head); err != nil {
 			if errors.Is(err, flag.ErrHelp) { // §8.3's layout: PrintDefaults writes single-dash Go style
-				name := cmp.Or(a.form, a.verb.name) // the form typed, `secret rm`, never only the verb it is dispatched under
 				a.printf("\nUSAGE\n  canyon %s %s[flags]\n\n%s\n", name, verbArgs[name], a.render.paint(ansiBold, "FLAGS"))
 				fs.VisitAll(func(f *flag.Flag) {
 					if f.Usage != "" { // a flag with no usage is refused by name and never offered
@@ -252,7 +252,7 @@ func (a *app) parse(args []string, own func(*flag.FlagSet)) ([]string, error) {
 					}
 				})
 			}
-			return nil, err
+			return nil, ownWords(name, err)
 		}
 		if fs.NArg() == 0 {
 			break
@@ -275,6 +275,24 @@ func (a *app) parse(args []string, own func(*flag.FlagSet)) ([]string, error) {
 	}
 	a.noticeStart() // now that the verb's own --format is known: a harness's run sends nothing
 	return positional, nil
+}
+
+// unknownFlag is a flag the form typed doesn't take (#466): flag's own report, `flag provided but not defined: -env`,
+// names it as nobody typed it and says nothing of what to do instead.
+type unknownFlag struct{ form, name string }
+
+func (e unknownFlag) Error() string {
+	verb := strings.TrimSpace("canyon " + e.form)
+	return fmt.Sprintf("%s has no --%s flag. %s --help lists the flags it takes.", verb, e.name, verb)
+}
+
+// ownWords is flag's report of a flag form doesn't take as an unknownFlag ("" for canyon's own flags), and any other
+// error as it is. The flag package exports no error for it, only these words.
+func ownWords(form string, err error) error {
+	if name, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -"); ok {
+		return unknownFlag{form, name}
+	}
+	return err
 }
 
 // host is resolved when a verb needs to reach one and not before, so a machine whose CANYON_HOST

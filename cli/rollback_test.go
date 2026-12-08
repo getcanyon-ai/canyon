@@ -199,7 +199,7 @@ func TestRollbackRedirect(t *testing.T) {
 		}
 	}
 	// Only a --version with nothing after it is the clash: any other mistake on the line is its own.
-	if _, errs, code := run(t, nil, false, "deploy", "--env", "prod", "--bogus", "--version"); code != exitError || errs != "\n  ✗ flag provided but not defined: -bogus\n" {
+	if _, errs, code := run(t, nil, false, "deploy", "--env", "prod", "--bogus", "--version"); code != exitError || errs != "\n  ✗ canyon deploy has no --bogus flag. canyon deploy --help lists the flags it takes.\n" {
 		t.Errorf("an unknown flag before --version exited %d, stderr %q", code, errs)
 	}
 }

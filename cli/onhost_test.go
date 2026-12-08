@@ -189,9 +189,9 @@ func TestAnotherAnswerToTheReadRefusesAndMakesNothing(t *testing.T) {
 // --create is deploy's alone: check and secret set refuse it as an unknown flag (prod's refusal is
 // TestDeployEnvTakesPreviewOrProd's).
 func TestCreateIsDeploysAlone(t *testing.T) {
-	for _, args := range [][]string{{"check", "--create"}, {"secret", "set", "X", "--create"}} {
+	for form, args := range map[string][]string{"check": {"check", "--create"}, "secret set": {"secret", "set", "X", "--create"}} {
 		h := &gateHost{read: lacks}
-		if _, errOut, code, _ := onHost(t, h, args...); code != exitError || len(h.asked) > 0 || errOut != "\n  ✗ flag provided but not defined: -create\n" {
+		if _, errOut, code, _ := onHost(t, h, args...); code != exitError || len(h.asked) > 0 || errOut != "\n  ✗ canyon "+form+" has no --create flag. canyon "+form+" --help lists the flags it takes.\n" {
 			t.Errorf("%q: exit %d, asked %q, stderr %q", args, code, h.asked, errOut)
 		}
 	}

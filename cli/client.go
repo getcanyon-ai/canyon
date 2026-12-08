@@ -330,7 +330,7 @@ func (c *Client) del(ctx context.Context, path string) error {
 	return c.do(ctx, http.MethodDelete, path, "", nil, 0, nil, http.StatusNoContent, requestTimeout, answerLimit, nil)
 }
 
-// postPending is delPending for a route that takes a body: true and v read from the 202's body, false on the 204.
+// postPending is delPendingWithin for a route that takes a body, within requestTimeout: true and v read from the 202's body, false on the 204.
 func (c *Client) postPending(ctx context.Context, path string, in, v any) (bool, error) {
 	err := c.postJSON(ctx, path, in, http.StatusAccepted, v)
 	var done *NotCanyon
@@ -340,14 +340,9 @@ func (c *Client) postPending(ctx context.Context, path string, in, v any) (bool,
 	return err == nil, err
 }
 
-// delPending is del for a route that may answer 202 while something it asked for is still under way:
-// true and v read from the 202's body, false on the 204.
-func (c *Client) delPending(ctx context.Context, path string, v any) (bool, error) {
-	return c.delPendingWithin(ctx, path, requestTimeout, v)
-}
-
-// delPendingWithin is delPending waiting within for the answer, its headers too, past the transport's requestTimeout:
-// a project delete answers once the app's containers have stopped (#437).
+// delPendingWithin is del for a route that may answer 202 while something it asked for is still under way: true and v
+// read from the 202's body, false on the 204. It waits within for the answer, its headers too, past the transport's
+// requestTimeout: a delete and an undeploy answer once the app's containers have stopped (#437, #459).
 func (c *Client) delPendingWithin(ctx context.Context, path string, within time.Duration, v any) (bool, error) {
 	patient := *c
 	if t, ok := c.HTTP.Transport.(*http.Transport); ok && t.ResponseHeaderTimeout < within {

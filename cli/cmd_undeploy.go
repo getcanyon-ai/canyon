@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"time"
 )
 
 // envNames is how a person says each environment: the flag's word for preview, the full one for prod.
@@ -20,6 +21,10 @@ var stopping = map[string]string{
 }
 
 // holdUsage is the one form a hold takes (design/OPERATIONS.md §3.8).
+// undeployWithin is how long an undeploy waits for its answer, as long as a delete waits: the host answers once
+// the app has stopped, and on Kubernetes a stop waits for the app's pods to go, up to their termination grace (#459).
+const undeployWithin = 90 * time.Second
+
 const holdUsage = `canyon undeploy --app <app> --env prod --hold --reason "<why>"`
 
 // runUndeploy takes one environment offline and keeps its data (routes.md, DELETE .../envs/:env).
@@ -97,7 +102,7 @@ func runUndeploy(ctx context.Context, a *app, args []string) int {
 		Release  string
 		Stopping *struct{} // a run was already switching the environment: it stops it once it lands (contracts/routes.md, The brake)
 	}
-	pending, err := client.delPending(ctx, "/api/v1/projects/"+url.PathEscape(app)+"/envs/"+env, &release)
+	pending, err := client.delPendingWithin(ctx, "/api/v1/projects/"+url.PathEscape(app)+"/envs/"+env, undeployWithin, &release)
 	if err != nil {
 		return a.undeployFail(err, cell(app), where)
 	}
@@ -153,11 +158,20 @@ func (a *app) holdProd(ctx context.Context, client *Client, app, reason string, 
 // undeployFail is the route's refusals in the person's words; anything else prints as every verb's do.
 func (a *app) undeployFail(err error, name, where string) int {
 	var api *APIError
-	if !errors.As(err, &api) {
-		return a.fail(err)
-	}
+	var silent *NoAnswer
+	var cut *Interrupted
 	line, code := "", exitError
 	switch {
+	case errors.As(err, &silent) || errors.As(err, &cut): // sent, and the host may be stopping it still or have stopped partway (#459)
+		lost := "The connection to Canyon broke before it answered."
+		if silent != nil {
+			lost = fmt.Sprintf("Canyon didn't answer within %ds.", int(silent.Within.Seconds()))
+		}
+		a.unpark(false)
+		a.errf("\n  %s %s %s may be partly taken offline in %s. Run the same command again to finish.\n", a.render.glyph(statePending), lost, name, where)
+		return exitStillRunning
+	case !errors.As(err, &api):
+		return a.fail(err)
 	case api.Status == http.StatusNotFound && api.Code == "not_found":
 		line = "Nothing is running in " + where + "."
 	case api.Status == http.StatusForbidden && api.Code == "person_required":

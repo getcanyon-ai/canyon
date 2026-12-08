@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -212,5 +214,47 @@ func TestUndeployProdMidSwitchAnswersStoppingAndAsksOnce(t *testing.T) {
 	if fake.Stops.Load() != stops || count(t, ctx, pool, "SELECT count(*) FROM deploys WHERE env = 'prod'") != 1 || count(t, ctx, pool, undeployAudited) != 0 ||
 		count(t, ctx, pool, "SELECT count(*) FROM audit_events WHERE action = 'request undeploy' AND run_id = 'gr_switch0000'") != 1 {
 		t.Fatalf("the route stopped prod itself (%d stops), or wrote the trail twice", fake.Stops.Load()-stops)
+	}
+}
+
+// An undeploy whose caller stops waiting while the executor stops the app still finishes (#459), as a delete does
+// (#437): a /stop takes as long as the app's pods take to go, and cut off it left the env stopped, still recorded.
+func TestUndeployFinishesWhenItsCallerStopsWaiting(t *testing.T) {
+	pool, ctx, base, c, _ := previewed(t)
+	release := fake.HoldStop()
+	t.Cleanup(release)
+	stops := fake.Stops.Load()
+	asked, hangUp := context.WithCancel(ctx)
+	defer hangUp()
+	req, _ := http.NewRequestWithContext(asked, http.MethodDelete, base+previewEnv, nil)
+	answered := make(chan error, 1)
+	go func() {
+		resp, err := c.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		answered <- err
+	}()
+	for deadline := time.Now().Add(10 * time.Second); fake.Stops.Load() == stops; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the undeploy never reached /stop")
+		}
+	}
+	hangUp()
+	if err := <-answered; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the caller hung up and got %v", err)
+	}
+	time.Sleep(500 * time.Millisecond) // the server sees the connection close while /stop is held
+	release()
+	for deadline := time.Now().Add(10 * time.Second); count(t, ctx, pool, "SELECT count(*) FROM deploys WHERE env = 'preview'") != 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the undeploy its caller stopped waiting for never finished: preview is still recorded")
+		}
+	}
+	if n := count(t, ctx, pool, undeployAudited); n != 1 {
+		t.Fatalf("audit rows: %d, want the undeploy's one", n)
+	}
+	if code, body, _ := do(t, c, http.MethodDelete, base+previewEnv, ""); code != 404 || body["error"] != "not_found" {
+		t.Fatalf("an undeploy after it finished: %d %s", code, lastBody)
 	}
 }

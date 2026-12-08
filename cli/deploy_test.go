@@ -701,7 +701,7 @@ func reviewedNow(t *testing.T, a *app, run *checkRun) func(timelineRow) {
 func TestADeployThatStopsAfterItsReviewSaysItOnce(t *testing.T) {
 	for reason, said := range map[string]string{
 		"error":       "\n  ✗ The build did not finish: error (Canyon itself failed while building the package)\n  Run it again. If it fails again, an admin can look up run gr_8f2a in Canyon's server log.\n",
-		"interrupted": "\n  ✗ The build did not finish: interrupted (it was cancelled, or another run of this app replaced it)\n",
+		"interrupted": "\n  ✗ The build did not finish: interrupted (it was cancelled, another run of this app replaced it, or Canyon restarted while it ran)\n",
 	} {
 		run := cleanGate(t)
 		var b strings.Builder

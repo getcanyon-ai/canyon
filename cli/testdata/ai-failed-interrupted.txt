@@ -4,7 +4,7 @@ app: claims-portal
 env: preview
 host: http://localhost:7777
 gate run: gr_8f2a (2026-09-02T09:31:04Z)
-reason: interrupted — it was cancelled, or another run of this app replaced it
+reason: interrupted — it was cancelled, another run of this app replaced it, or Canyon restarted while it ran
 outcome: nothing was deployed.
 
 --- LAST LINES ---------------------------------------------------------------
@@ -16,6 +16,6 @@ NEXT STEPS:
 1. Run the same command again.
 
 CANYON REVIEW — RESULT: FAILED
-reason: interrupted — it was cancelled, or another run of this app replaced it
+reason: interrupted — it was cancelled, another run of this app replaced it, or Canyon restarted while it ran
 
 exit code: 1

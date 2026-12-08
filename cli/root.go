@@ -174,7 +174,7 @@ func (a *app) main(args []string) int {
 		if errors.Is(err, flag.ErrHelp) {
 			return a.help(a.out)
 		}
-		return a.usage(ownWords("", err))
+		return a.usage(ownWords(fs, args, "", err))
 	}
 	if err := a.adopt(g); err != nil {
 		return a.usage(err)
@@ -252,7 +252,7 @@ func (a *app) parse(args []string, own func(*flag.FlagSet)) ([]string, error) {
 					}
 				})
 			}
-			return nil, ownWords(name, err)
+			return nil, ownWords(fs, head, name, err)
 		}
 		if fs.NArg() == 0 {
 			break
@@ -286,13 +286,37 @@ func (e unknownFlag) Error() string {
 	return fmt.Sprintf("%s has no --%s flag. %s --help lists the flags it takes.", verb, e.name, verb)
 }
 
-// ownWords is flag's report of a flag form doesn't take as an unknownFlag ("" for canyon's own flags), and any other
-// error as it is. The flag package exports no error for it, only these words.
-func ownWords(form string, err error) error {
-	if name, ok := strings.CutPrefix(err.Error(), "flag provided but not defined: -"); ok {
+// ownWords is Parse's err as an unknownFlag where args, the slice fs failed to parse, hold a flag fs doesn't define
+// (form "" for canyon's own flags), and err as it is otherwise.
+func ownWords(fs *flag.FlagSet, args []string, form string, err error) error {
+	if name := undefined(fs, args); name != "" {
 		return unknownFlag{form, name}
 	}
 	return err
+}
+
+// undefined is the first flag in args that fs doesn't define, args walked as fs.Parse walks them: up to "--" or the
+// first argument, one or two dashes off each name, a value after "=" or, for a flag that isn't boolean, in the next
+// argument. "" when every flag is defined, and for -h and -help, which Parse answers as asking for help.
+func undefined(fs *flag.FlagSet, args []string) string {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if len(arg) < 2 || arg[0] != '-' || arg == "--" {
+			return ""
+		}
+		name, _, value := strings.Cut(strings.TrimPrefix(arg[1:], "-"), "=")
+		if name == "" || name[0] == '-' || name == "h" || name == "help" { // bad syntax and help are Parse's to say
+			return ""
+		}
+		f := fs.Lookup(name)
+		if f == nil {
+			return name
+		}
+		if b, ok := f.Value.(interface{ IsBoolFlag() bool }); !value && (!ok || !b.IsBoolFlag()) {
+			i++ // its value is the next argument
+		}
+	}
+	return ""
 }
 
 // host is resolved when a verb needs to reach one and not before, so a machine whose CANYON_HOST

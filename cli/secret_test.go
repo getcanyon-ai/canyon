@@ -201,7 +201,8 @@ func TestSecretListEnvSaysTheListIsEveryEnvironments(t *testing.T) {
 	}
 }
 
-// Any other flag a verb doesn't take is named as it was typed, with where its flags are listed, never in flag's words.
+// Any other flag a verb doesn't take is named as it was typed, with where its flags are listed, never in flag's words
+// (#466), found by its name, never by flag's message.
 func TestAnUnknownFlagIsSaidInCanyonsWords(t *testing.T) {
 	for _, c := range []struct {
 		args []string
@@ -210,6 +211,10 @@ func TestAnUnknownFlagIsSaidInCanyonsWords(t *testing.T) {
 		{[]string{"secret", "list", "--app", "billing"}, "canyon secret list has no --app flag. canyon secret list --help lists the flags it takes."},
 		{[]string{"status", "--bogus"}, "canyon status has no --bogus flag. canyon status --help lists the flags it takes."},
 		{[]string{"--bogus", "status"}, "canyon has no --bogus flag. canyon --help lists the flags it takes."},
+		// walked as flag walks them: a flag's value is never a flag, a boolean takes none, and = carries one
+		{[]string{"status", "--format", "ai", "--bogus=1"}, "canyon status has no --bogus flag. canyon status --help lists the flags it takes."},
+		{[]string{"status", "--format=ai", "-bogus"}, "canyon status has no --bogus flag. canyon status --help lists the flags it takes."},
+		{[]string{"deploy", "--yes", "--bogus"}, "canyon deploy has no --bogus flag. canyon deploy --help lists the flags it takes."},
 	} {
 		if out, errs, code := run(t, map[string]string{"XDG_CONFIG_HOME": t.TempDir()}, false, c.args...); code != exitError || out != "" || errs != "\n  ✗ "+c.want+"\n" {
 			t.Errorf("%q: exit %d, stdout %q, stderr %q", c.args, code, out, errs)

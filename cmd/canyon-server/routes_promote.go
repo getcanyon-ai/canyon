@@ -74,7 +74,7 @@ func (a *app) status(w http.ResponseWriter, r *http.Request) {
 	if p.Hold != nil {
 		out["hold"] = p.Hold
 	}
-	if false && read.prodMissing != nil && (p.team || roleOf(ctx) != "responder") { // planted fault: prod_missing never answered // never on a responder's trimmed read
+	if read.prodMissing != nil && (p.team || roleOf(ctx) != "responder") { // never on a responder's trimmed read
 		out["prod_missing"] = read.prodMissing
 	}
 	writeJSON(w, http.StatusOK, out)

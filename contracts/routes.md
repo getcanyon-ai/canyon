@@ -402,8 +402,8 @@ it takes offline, and is never refused for a run — it answers no `409 run_in_p
   and a stop that fails shows it again once the run has ended; a run stuck while ending keeps the
   environment left out until it ends or the reconcile ends it. While a preview is taken offline the
   fleet reads its package's stage as the deploy run's, `building`. A run the brake ended reads
-  `interrupted`, *it was cancelled, or another run of this app replaced it* (*A failure reason in
-  words*): the undeploy is a cancel, and `request undeploy` names the run.
+  `interrupted`, *it was cancelled, another run of this app replaced it, or Canyon restarted while it
+  ran* (*A failure reason in words*): the undeploy is a cancel, and `request undeploy` names the run.
 
 ### The hold
 
@@ -849,7 +849,9 @@ preview* can be promoted, never how the app is doing, so it reads as nothing els
   contradict each other.
   **A failure reason in words** (**amended 2026-10-04**, #1496) is what a person reads wherever a
   failed run's reason is shown: the receipt, the dashboard's runs table, the CLI's verdict, and the GitHub check.
-  - `interrupted`: `it was cancelled, or another run of this app replaced it`
+  - `interrupted`: `it was cancelled, another run of this app replaced it, or Canyon restarted while it ran`
+    (**amended 2026-12-08**, #471: a run under way when Canyon's server stops, for a restart, an upgrade
+    or a rollback, ends `interrupted` too, and the words named only a cancel or a newer run)
   - `error`: `Canyon itself failed`, then, when the run names the step it failed in (`failed_in`,
     amended 2026-10-04, #1645), ` while ` and the step's words: `scan` `scanning the package`, `review`
     `reviewing the package`, `resources` `making the app's resources`, `build` `building the package`,

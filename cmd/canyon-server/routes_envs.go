@@ -5,12 +5,17 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/getcanyon-ai/canyon/events"
 	gatepolicy "github.com/getcanyon-ai/canyon/gate/policy"
 	"github.com/getcanyon-ai/canyon/runs"
 	"github.com/jackc/pgx/v5"
 )
+
+// undeployBound is the longest an undeploy runs once marked, its caller gone or not: the executor waits up to five
+// minutes for an environment's pods to go (executor.RunAvailable).
+const undeployBound = 10 * time.Minute
 
 func routesEnvs(api *http.ServeMux, a *app) {
 	api.HandleFunc("DELETE /projects/{id}/envs/{env}", a.teamOnly(a.undeploy))
@@ -112,6 +117,12 @@ func (a *app) undeploy(w http.ResponseWriter, r *http.Request) {
 			internal(err)
 			return
 		}
+		// Marked, the undeploy goes on to its end even when its caller stops waiting, as a delete does: a /stop takes
+		// as long as the app's pods take to go, and cut off it left env stopped and still recorded (#459). It is
+		// bounded all the same, so an executor that never answers can't hold it: the mark clears, and a retry resumes.
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), undeployBound)
+		defer cancel()
 		if err := a.pipe.Executor.Stop(ctx, id, env); err != nil { // the container is <project>-<env>: the path's id
 			if _, uerr := conn.Exec(context.WithoutCancel(ctx), "UPDATE deploys SET stopping_since = NULL WHERE project_id = $1 AND env = $2", id, env); uerr != nil {
 				err = errors.Join(err, uerr)

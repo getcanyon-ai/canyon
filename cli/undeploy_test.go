@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -259,5 +260,24 @@ func TestHeldOnAnAppTheHostLacksNamesProd(t *testing.T) {
 	out, _, code := holding(t, h, "", false, "--yes", "--format", "ai")
 	if code != exitError || !strings.HasPrefix(out, "CANYON UNDEPLOY — RESULT: REFUSED\n\napp: claims-portal\nenv: prod\n") {
 		t.Errorf("a hold's 404 exited %d:\n%s", code, out)
+	}
+}
+
+// An undeploy the host doesn't answer may have started (#459): the host stops the app before it drops the
+// environment's record, and on Kubernetes a stop waits out the pods' 30 s grace, so it waits 90 s as a delete does,
+// and past them says the app may be partly offline and that running it again finishes it, and exits 3, never 1.
+func TestUndeployTheHostDoesntAnswerSaysRunItAgain(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"project":{"id":"claims-portal"}}`))
+	}))
+	t.Cleanup(server.Close)
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, projectFile), "app = \"claims-portal\"\n")
+	t.Chdir(dir)
+	for err, lost := range map[error]string{h2Timeout{}: "Canyon didn't answer within 90s.", syscall.ECONNRESET: "The connection to Canyon broke before it answered."} {
+		out, errs, code, _ := lostThrough(t, server.URL, func(rt http.RoundTripper) http.RoundTripper { return silentOnDelete{rt, err} }, "undeploy", "--env", "preview")
+		if want := "\n  · " + lost + " claims-portal may be partly taken offline in preview. Run the same command again to finish.\n"; code != exitStillRunning || errs != want || strings.Contains(out, "Took") {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q; want %q", err, code, out, errs, want)
+		}
 	}
 }

@@ -37,6 +37,9 @@ type statusRead struct {
 	Kube bool `json:"-"`
 	// Earlier is production's earlier versions, newest first (contracts/routes.md); nil from a host before it.
 	Earlier []earlier `json:"earlier"`
+	// ProdMissing is what production lacks while it has no environment (contracts/routes.md, prod_missing; #465):
+	// envs.prod.missing's names before a first promotion. nil once production runs, and from a host before it.
+	ProdMissing []string `json:"prod_missing"`
 	// Scanners is how old the host's vulnerability databases are (GET /api/v1/scanners/data, an admin's read;
 	// #2743): nil for anyone else, an older host and a read that fails, none of which status names.
 	Scanners []scanDB `json:"-"`
@@ -328,14 +331,16 @@ func (e *env) restarts() string {
 	return " (" + times + " since " + since + ")"
 }
 
-// missing is the names of the runtime values set for preview that production has none of, each as a cell, none for no
-// environment (contracts/routes.md, envs.prod.missing; #2786).
-func (e *env) missing() []string {
-	if e == nil {
-		return nil
+// prodMissing is the names of the runtime values set for preview that production has none of, each as a cell:
+// production's own once it has an environment (envs.prod.missing; #2786), and prod_missing before (#465), so a first
+// promotion's gap is said before anyone promotes (contracts/routes.md).
+func (s statusRead) prodMissing() []string {
+	missing := s.ProdMissing
+	if prod := s.Envs["prod"]; prod != nil {
+		missing = prod.Missing
 	}
-	names := make([]string, len(e.Missing))
-	for i, name := range e.Missing {
+	names := make([]string, len(missing))
+	for i, name := range missing {
 		names[i] = cell(name)
 	}
 	return names
@@ -518,7 +523,7 @@ func runStatus(ctx context.Context, a *app, args []string) int {
 		read.Outbound = outboundOf(ctx, client, at)
 	}
 	if a.render.Format == FormatJSON {
-		return a.json(statusJSON{App: p.App, Envs: read.Envs, LastRun: latest, Receipt: &read.Receipt, Earlier: read.Earlier})
+		return a.json(statusJSON{App: p.App, Envs: read.Envs, LastRun: latest, Receipt: &read.Receipt, Earlier: read.Earlier, ProdMissing: read.ProdMissing})
 	}
 	read.Platform = platformOf(ctx, client, a.clock, at, read, a.clock.now(), a.ago)
 	if read.Admin || read.SignInOff { // where nobody signs in, the one caller is the anonymous admin
@@ -607,8 +612,11 @@ type statusJSON struct {
 	LastRun *runRow         `json:"last_run"`
 	Receipt *receipt        `json:"receipt,omitempty"`
 	Earlier []earlier       `json:"earlier,omitempty"` // as the host answered it
-	Owners  []actorRef      `json:"owners,omitempty"`
-	Summary *string         `json:"summary,omitempty"`
+	// ProdMissing is what production lacks before it first runs, as the host answered it (contracts/routes.md, #465):
+	// canyon_status is this rendering, and an agent with Canyon's tools alone reads it nowhere else.
+	ProdMissing []string   `json:"prod_missing,omitempty"`
+	Owners      []actorRef `json:"owners,omitempty"`
+	Summary     *string    `json:"summary,omitempty"`
 }
 
 // json writes v as one object and a newline on stdout, whole, and nothing else (cli.md §5.4).
@@ -663,7 +671,7 @@ func (a *app) renderStatus(name, host string, s statusRead, latest *runRow, now 
 	width := max(utf8.RuneCountInString(a.version(preview)), utf8.RuneCountInString(a.version(prod)))
 	a.envRow("preview", "preview", preview, width, "nothing running", now)
 	a.envRow("production", "prod", prod, width, "not promoted yet", now) // the dashboard's word; --env prod stays the flag
-	for _, name := range prod.missing() {                                // beside what production answered: a value it lacks may be why it answers 500 (#2786)
+	for _, name := range s.prodMissing() {                               // beside what production answered: a value it lacks may be why it answers 500 (#2786)
 		a.row("", a.render.paint(ansiAmber, a.render.glyph(stateWarn)+" "+name+" is set for preview but not production. Set it with: canyon secret set "+name+" --env prod")) // under production's cells, as its own
 	}
 	a.platformRow(s.Platform)
@@ -1045,7 +1053,7 @@ func (a *app) aiStatus(name, host string, s statusRead, latest *runRow, now time
 	a.printf("CANYON STATUS\n\napp: %s\norg: %s\nhost: %s\n", cell(name), cell(s.Receipt.Org), cell(host))
 	a.aiEnv("preview", "preview", s.Envs["preview"], "nothing running", now)
 	a.aiEnv("production", "prod", s.Envs["prod"], "not promoted yet", now)
-	if names := s.Envs["prod"].missing(); len(names) > 0 { // the promotion's line and step, said where the 500 is (#2786)
+	if names := s.prodMissing(); len(names) > 0 { // the promotion's line and step, said where the 500 is (#2786), and before a first promotion (#465)
 		a.printf("not set for production: %s\n  %s\n", strings.Join(names, ", "), a.missingStep())
 	}
 	if l := s.Platform; l != nil {

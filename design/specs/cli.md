@@ -1941,7 +1941,9 @@ every other verb still refuses the flag.
   (`{id, package, state, blocking, warnings, started_at, ended_at}`), `null` when it has none. A
   read-only reader's object is `{app, owners, summary}`, as its human rendering is. The exit is
   status's, 0: a read carries no verdict. Under `--format ai`, status prints its human text: its rows
-  are already the words an agent reads, and it paints nothing off a terminal.
+  are already the words an agent reads, and it paints nothing off a terminal. **Amended 2026-12-09** (#465):
+  `prod_missing` follows `earlier`, the status read's as the host answered it, absent when the host sends none:
+  `canyon_status` is this object, and an agent with Canyon's tools alone reads what production lacks nowhere else.
 - **Amended 2026-09-24** (`canyonv2-ieq0`): `check --format sarif` prints the run's SARIF log as
   `GET /api/v1/gate-runs/:id/sarif` serves it (approvals as suppressions, contracts/finding.md) and
   one newline, and nothing else on stdout; the exit is check's, and a failed run prints no log.
@@ -2095,6 +2097,12 @@ line, with the promotion's step under it: `The names on the not set for producti
 the app needs one, ask the user to run canyon secret set NAME --env prod in their own terminal. Never ask for the value
 in the chat.` (amended 2026-11-13, #2873: it said to ask the user for the production value, in the chat).
 `cli/testdata/status-prod-missing.txt` and `status-ai-prod-missing.txt` are the record.
+
+**Amended 2026-12-09** (#465: production had never run, and an agent with Canyon's tools alone learned only by
+promoting that production lacked a value preview had): before production first runs, the status read's
+`prod_missing` (contracts/routes.md) names them, and status says them the same way, under `production — not promoted
+yet` and, under `--format ai`, as `not set for production: <names>` with the same step.
+`cli/testdata/status-first-promotion-missing.txt` and `status-ai-first-promotion-missing.txt` are the record.
 
 **Amended 2026-10-11** (#2059): when production ran earlier versions, status ends with them and the
 command that puts one back (§6.1.3).

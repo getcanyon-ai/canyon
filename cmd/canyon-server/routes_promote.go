@@ -74,29 +74,43 @@ func (a *app) status(w http.ResponseWriter, r *http.Request) {
 	if p.Hold != nil {
 		out["hold"] = p.Hold
 	}
+	if read.prodMissing != nil && (p.team || roleOf(ctx) != "responder") { // never on a responder's trimmed read
+		out["prod_missing"] = read.prodMissing
+	}
 	writeJSON(w, http.StatusOK, out)
 }
 
 // sayMissing sets production's missing on the status read (contracts/routes.md, the status row; #2786): while Canyon runs
 // production, the names, sorted, of the runtime values a person set for preview that production has none of — the
-// rule a promotion's "set for preview but not production" says it by — [] when none is. Names, never values.
-func sayMissing(ctx context.Context, q querier, project string, envs map[string]any) error {
+// rule a promotion's "set for preview but not production" says it by — [] when none is. Names, never values. While
+// production has no environment and Canyon runs the org's apps it answers the same names for the read's prod_missing
+// instead (#465), so a first promotion's gap is on the read before anyone promotes; nil otherwise.
+func sayMissing(ctx context.Context, q querier, project string, envs map[string]any) ([]string, error) {
 	prod, ok := envs["prod"].(map[string]any)
-	if !ok || prod["run_by"] != "canyon" || prod["url"] == nil {
-		return nil
+	switch {
+	case ok && (prod["run_by"] != "canyon" || prod["url"] == nil):
+		return nil, nil
+	case !ok:
+		if org, err := runByOrg(ctx, q); err != nil || org {
+			return nil, err
+		}
 	}
 	rows, err := q.Query(ctx, `SELECT p.name FROM secrets p WHERE p.project_id = $1 AND p.env = 'preview' AND p.scope = 'runtime'
 		AND coalesce(p.origin, 'user') = 'user'
 		AND NOT EXISTS (SELECT 1 FROM secrets r WHERE r.project_id = $1 AND r.env = 'prod' AND r.scope = 'runtime' AND r.name = p.name) ORDER BY 1`, project)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	names, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
-		return err
+		return nil, err
 	}
-	prod["missing"] = append([]string{}, names...)
-	return nil
+	names = append([]string{}, names...)
+	if !ok {
+		return names, nil
+	}
+	prod["missing"] = names
+	return nil, nil
 }
 
 // errNoSuchRun is readReceipt's answer to a run named that is not the project's.
@@ -105,9 +119,10 @@ var errNoSuchRun = errors.New("no such run of this project")
 // receiptRead is what the status read evaluates its receipt from: the project as it reads it, the receipt's input,
 // and the project's newest run.
 type receiptRead struct {
-	project project
-	in      receiptInput
-	newest  *runFacts
+	project     project
+	in          receiptInput
+	newest      *runFacts
+	prodMissing []string // the read's prod_missing, nil where it carries none (sayMissing)
 }
 
 // readReceipt reads the project and the receipt's input as the status read evaluates it (contracts/routes.md, the
@@ -127,7 +142,7 @@ func (a *app) readReceipt(ctx context.Context, id, named string) (receiptRead, e
 	if err := sayAnswered(ctx, a.pool, id, p.Envs); err != nil {
 		return out, err
 	}
-	if err := sayMissing(ctx, a.pool, id, p.Envs); err != nil { // a responder's trimmed read leaves it out, as it leaves answered out
+	if out.prodMissing, err = sayMissing(ctx, a.pool, id, p.Envs); err != nil { // a responder's trimmed read leaves it out, as it leaves answered out
 		return out, err
 	}
 	if p.team { // the patch state, and on this read alone wait and could_not_rescan (contracts/routes.md, envs.<env>.patch)

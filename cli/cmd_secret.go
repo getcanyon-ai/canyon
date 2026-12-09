@@ -86,6 +86,9 @@ func (a *app) secretForms(w io.Writer) {
 
 func runSecretList(ctx context.Context, a *app, args []string) int {
 	rest, err := a.parse(args, func(*flag.FlagSet) {})
+	if unknown := (unknownFlag{}); errors.As(err, &unknown) && unknown.name == "env" { // set and rm take one, so it is reached for here (#466)
+		return a.usage(errors.New("canyon secret list has no --env flag: it lists preview's and production's secrets together, each row naming its environment. Run canyon secret list.")) //nolint:staticcheck // a sentence a person reads whole, as usage prints every error
+	}
 	if err != nil {
 		return a.usage(err)
 	}

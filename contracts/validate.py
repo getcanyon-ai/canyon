@@ -1050,7 +1050,8 @@ def seam3_status():
     # the status read: its status is the row's; what its needs decide, they decide here too
     for name, key in (("claims-portal.json", "status"), ("claims-portal.json", "status_approved"), ("claims-portal-held-status.json", None),
                       ("claims-portal-prod-stopped-status.json", None), ("claims-portal-rollback-status.json", None),
-                      ("broker-portal-status.json", None), ("claims-archive-handoff-status.json", None), ("starter-site-failed-status.json", None)):
+                      ("broker-portal-status.json", None), ("claims-archive-handoff-status.json", None), ("starter-site-failed-status.json", None),
+                      ("claims-portal-first-promotion-status.json", None)):
         doc = load(CONTRACTS / "testdata" / "app-page" / name)
         st = doc[key] if key else doc
         decided = next((d for n in st["needs"] if need_rank(n) <= 8 and (d := status_by_need(n)) is not None), None)
@@ -1081,6 +1082,15 @@ def seam3_status():
             errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'}")
     if takes(ap_path, "status", {k: v for k, v in ap["status"].items() if k != "status"}):
         errors.append("selftest: a status read with no status was accepted")
+    # prod_missing says production's gap only while production has no environment (#465); envs.prod.missing says it after
+    first = load(CONTRACTS / "testdata" / "app-page" / "claims-portal-first-promotion-status.json")
+    stopped = load(CONTRACTS / "testdata" / "app-page" / "claims-portal-prod-stopped-status.json")
+    for name, probe, ok in (("a first promotion's missing names", first, True),
+                            ("none missing before a first promotion", {**first, "prod_missing": []}, True),
+                            ("prod_missing beside a production that runs", {**stopped, "prod_missing": ["ORDERS_TOKEN"]}, False),
+                            ("a value in prod_missing", {**first, "prod_missing": ["ORDERS_TOKEN=orders-preview"]}, False)):
+        if takes(ap_path, "status", probe) != ok:
+            errors.append(f"selftest: {name} was {'refused' if ok else 'accepted'}")
     # the derivation itself, line by line: each first match wins
     base = {"needs": [], "envs": {}, "latest": {"stage": "passed"}, "gate_state": "clean"}
     canyon = lambda state: {"run_by": "canyon", "state": state, "url": "http://x", "package": "pkg_aaaa"}
@@ -1250,7 +1260,8 @@ def seam3_needs():
                     errors.append(f"fleet: page.json: tiles.{tile} is {doc['tiles'][tile]}, but {n} rows carry a {kind} need")
     for name, key in (("claims-portal.json", "status"), ("claims-portal.json", "status_approved"), ("claims-portal-held-status.json", None),
                       ("claims-portal-prod-stopped-status.json", None), ("claims-portal-rollback-status.json", None),
-                      ("broker-portal-status.json", None), ("claims-archive-handoff-status.json", None), ("starter-site-failed-status.json", None)):
+                      ("broker-portal-status.json", None), ("claims-archive-handoff-status.json", None), ("starter-site-failed-status.json", None),
+                      ("claims-portal-first-promotion-status.json", None)):
         doc = load(CONTRACTS / "testdata" / "app-page" / name)
         st = doc[key] if key else doc
         if key is None and not definition_check(f"app-page: {name}", ap_path, "status", st):

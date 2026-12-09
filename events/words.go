@@ -5,7 +5,7 @@ import "cmp"
 // failureWords is what a person reads for a failed run's reason (contracts/routes.md, *A failure reason
 // in words*): the receipt and the GitHub check read it here; the CLI and the web keep their own copy.
 var failureWords = map[string]string{
-	"interrupted":  "it was cancelled, or another run of this app replaced it",
+	"interrupted":  "it was cancelled, another run of this app replaced it, or Canyon restarted while it ran",
 	"error":        "Canyon itself failed",
 	"model":        "the reviewer's model failed",
 	"build":        "the package did not build",

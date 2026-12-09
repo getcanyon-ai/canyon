@@ -28,7 +28,7 @@ export function approved(run: RunRead): string | null {
 // A failed run's reason in words (contracts/routes.md, *A failure reason in words*); one this list does
 // not name reads as itself.
 const FAILURE: Record<string, string> = {
-  interrupted: "it was cancelled, or another run of this app replaced it",
+  interrupted: "it was cancelled, another run of this app replaced it, or Canyon restarted while it ran",
   error: "Canyon itself failed",
   model: "the reviewer's model failed",
   build: "the package did not build",

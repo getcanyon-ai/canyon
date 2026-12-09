@@ -180,7 +180,7 @@ func TestACheckAlwaysEndsAndOnlyAFinishedReviewPassesIt(t *testing.T) {
 		want string
 	}{
 		{busy, "failure Another Canyon run was in progress: Another Canyon run for claims-portal was in progress; push again."},
-		{superseded, "failure The review didn't finish: Canyon's review of " + pkg + " didn't finish: it was cancelled, or another run of this app replaced it."}, {broken, unfinished}, {refused, unfinished},
+		{superseded, "failure The review didn't finish: Canyon's review of " + pkg + " didn't finish: it was cancelled, another run of this app replaced it, or Canyon restarted while it ran."}, {broken, unfinished}, {refused, unfinished},
 		{deleted, "neutral This repository isn't linked to a Canyon app: An admin links it in Settings › GitHub."}, // its app was deleted while the check ran (#1917)
 	} {
 		if run := c.got[0]; len(c.got) != 1 || run.Status != "completed" || run.Conclusion+" "+run.Output.Title+": "+run.Output.Summary != c.want {

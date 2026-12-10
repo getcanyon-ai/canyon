@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	neturl "net/url"
@@ -695,6 +696,53 @@ func TestAFailedStopResumesWithTheFirstReason(t *testing.T) {
 	if n := count(t, ctx, pool, "SELECT count(*) FROM audit_events WHERE action = 'stop app'"); n != 1 ||
 		count(t, ctx, pool, "SELECT count(*) FROM audit_events WHERE action = 'stop app' AND detail->>'reason' = 'Exports claimant SSNs unauthenticated (INC-2231)'") != 1 {
 		t.Fatalf("stop app rows: %d, want one with the first reason", n)
+	}
+}
+
+// A hold whose caller stops waiting while the executor stops production still finishes (#473), as an undeploy does
+// (#459): a /stop takes as long as the app's pods take to go, and cut off it left production held and stopped but
+// still recorded, with no stop app row.
+func TestAHoldFinishesWhenItsCallerStopsWaiting(t *testing.T) {
+	pool, ctx, base, _ := responderHost(t)
+	rhea := signedIn(t, ctx, pool, base, "sub-rhea", responderEmail, false)
+	release := fake.HoldStop()
+	t.Cleanup(release)
+	stops := fake.Stops.Load()
+	asked, hangUp := context.WithCancel(ctx)
+	defer hangUp()
+	req, _ := http.NewRequestWithContext(asked, http.MethodPost, base+holdPath, strings.NewReader(holdReason))
+	req.Header.Set("Content-Type", "application/json")
+	answered := make(chan error, 1)
+	go func() {
+		resp, err := rhea.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		answered <- err
+	}()
+	for deadline := time.Now().Add(10 * time.Second); fake.Stops.Load() == stops; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the hold never reached /stop")
+		}
+	}
+	hangUp()
+	if err := <-answered; !errors.Is(err, context.Canceled) {
+		t.Fatalf("the caller hung up and got %v", err)
+	}
+	time.Sleep(500 * time.Millisecond) // the server sees the connection close while /stop is held
+	release()
+	for deadline := time.Now().Add(10 * time.Second); count(t, ctx, pool, "SELECT count(*) FROM deploys WHERE env = 'prod'") != 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the hold its caller stopped waiting for never finished: production is still recorded")
+		}
+	}
+	for deadline := time.Now().Add(10 * time.Second); count(t, ctx, pool, "SELECT count(*) FROM audit_events WHERE action = 'stop app' AND actor_subject = 'sub-rhea'") != 1; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the hold its caller stopped waiting for wrote no stop app row")
+		}
+	}
+	if code, body, _ := do(t, rhea, http.MethodPost, base+holdPath, holdReason); code != 409 || body["error"] != "held" {
+		t.Fatalf("a hold after it finished: %d %s", code, lastBody)
 	}
 }
 

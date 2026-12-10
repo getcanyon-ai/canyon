@@ -281,3 +281,35 @@ func TestUndeployTheHostDoesntAnswerSaysRunItAgain(t *testing.T) {
 		}
 	}
 }
+
+// silentOnHold answers every request but the hold, and the hold as err: a host that took it and never answered in
+// time, or whose connection broke under it.
+type silentOnHold struct {
+	next http.RoundTripper
+	err  error
+}
+
+func (s silentOnHold) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/envs/prod/hold") {
+		return nil, s.err
+	}
+	return s.next.RoundTrip(r)
+}
+
+// A hold the host doesn't answer may have started (#473): the host places the hold and stops production before it
+// drops production's record, and on Kubernetes a stop waits out the pods' 30 s grace, so it waits 90 s as an undeploy
+// does, and past them says production may be partly offline and that running it again finishes it, and exits 3.
+func TestHoldTheHostDoesntAnswerSaysRunItAgain(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"project":{"id":"claims-portal"}}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Chdir(t.TempDir())
+	for err, lost := range map[error]string{h2Timeout{}: "Canyon didn't answer within 90s.", syscall.ECONNRESET: "The connection to Canyon broke before it answered."} {
+		out, errs, code, _ := lostThrough(t, server.URL, func(rt http.RoundTripper) http.RoundTripper { return silentOnHold{rt, err} },
+			"undeploy", "--app", "claims-portal", "--env", "prod", "--hold", "--reason", incident, "--yes")
+		if want := "\n  · " + lost + " claims-portal may be partly taken offline in production. Run the same command again to finish.\n"; code != exitStillRunning || errs != want || strings.Contains(out, "Held") {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q; want %q", err, code, out, errs, want)
+		}
+	}
+}

@@ -55,7 +55,7 @@ has not landed yet, never that it was cut.
 | `canyon check` | The same gate, no deploy. The fix loop's inner call. | both |
 | `canyon status` | This app: what it runs, and the promote receipt | both |
 | `canyon logs` | Tail an environment | builder |
-| `canyon undeploy` | Take `--env preview` or `--env prod` offline; data and secrets are kept. Prod asks as `deploy --env prod` does, `--yes` answers for CI. An environment the org's platform runs (`run_by: org`) gets a remove release and the verb exits 0 at once: `· <app> in <env>: being removed by your platform. Its data and secrets are kept.` It never waits on a run: one already switching the environment stops it once it lands, and the verb exits 0 at once: `· Production is stopping: a promotion was already switching it, and Canyon stops it the moment it lands.` (`· Preview is stopping: a deploy was already switching it, …` for preview; contracts/routes.md, *The brake*). `--app <app>` names the app where no `canyon.toml` does. `--hold --reason "…"` is a security responder's or an admin's: it stops production and holds it until one of them lets it run again, in the dashboard (§6.8). It waits 90 s for the host's answer, as `delete` does; with none, or a connection that breaks under it, it exits 3 and says `· Canyon didn't answer within 90s. <app> may be partly taken offline in <env>. Run the same command again to finish.` | both |
+| `canyon undeploy` | Take `--env preview` or `--env prod` offline; data and secrets are kept. Prod asks as `deploy --env prod` does, `--yes` answers for CI. An environment the org's platform runs (`run_by: org`) gets a remove release and the verb exits 0 at once: `· <app> in <env>: being removed by your platform. Its data and secrets are kept.` It never waits on a run: one already switching the environment stops it once it lands, and the verb exits 0 at once: `· Production is stopping: a promotion was already switching it, and Canyon stops it the moment it lands.` (`· Preview is stopping: a deploy was already switching it, …` for preview; contracts/routes.md, *The brake*). `--app <app>` names the app where no `canyon.toml` does. `--hold --reason "…"` is a security responder's or an admin's: it stops production and holds it until one of them lets it run again, in the dashboard (§6.8). It waits 90 s for the host's answer, a hold too, as `delete` does; with none, or a connection that breaks under it, it exits 3 and says `· Canyon didn't answer within 90s. <app> may be partly taken offline in <env>. Run the same command again to finish.` | both |
 | `canyon delete` | Delete this app: lists the databases it destroys, with their data, immediately, and deletes once you type the app's name; `--confirm <name>` for CI. Never a y/N. While the host is still deleting, it exits 0 and says what it waits on: `· Canyon is still deleting <app>'s databases. Run this again to finish.`, and for an environment the org's platform runs `· <app>: being removed by your platform. Run this again to finish.` — both lines when both pend. It waits 90 s for the host's answer; with none, or a connection that breaks under it, it exits 3 and says `· Canyon didn't answer within 90s. <app> may be partly deleted. Run the same command again to finish.` | both |
 | `canyon fleet` | Every app in the org and its health | platform eng |
 | `canyon secret` | Values apps read at runtime, never in the bundle | both |
@@ -802,6 +802,14 @@ failed, so `1` would send a script down its error path over a normal wait. The v
 waits on with `·`, not `✓` (§1's undeploy and delete rows). The app or environment is not gone yet,
 so a script that needs it gone runs `delete` again until it prints `Deleted`, or reads
 `canyon status`. Until this change, a `delete` still deleting its databases exited `1`.
+
+**Amended 2026-12-10** (#473): `undeploy --hold` had the same gap. The host places the hold, then
+stops production before it answers, and it cut the stop off when the CLI hung up, leaving production
+held and stopped but still recorded. Now a hold waits 90 s for its answer too, and once the host has
+started stopping production it finishes the hold whether or not the caller still waits. When the
+90 s pass, or the connection breaks under the request, it exits `3` with the lines below, `<env>`
+reading `production`. Running the same command again finishes it, and the first hold's reason
+stands.
 
 **Amended 2026-12-09** (#459): `undeploy` had the same gap. The host answers it once the app has
 stopped, which on Kubernetes waits out the pods' 30 s termination grace, and it cut the stop off

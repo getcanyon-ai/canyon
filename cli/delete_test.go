@@ -162,7 +162,7 @@ func TestDeleteWaitsPastTheTransportsHeaderWait(t *testing.T) {
 	t.Cleanup(server.Close)
 	c := newClient(server.URL)
 	c.HTTP.Transport.(*http.Transport).ResponseHeaderTimeout = 20 * time.Millisecond
-	if pending, err := c.delPendingWithin(context.Background(), "/api/v1/projects/claims-portal?confirm=claims-portal", 5*time.Second, nil); pending || err != nil {
+	if pending, err := c.pendingWithin(context.Background(), http.MethodDelete, "/api/v1/projects/claims-portal?confirm=claims-portal", nil, 5*time.Second, nil); pending || err != nil {
 		t.Fatalf("a delete answered in 200ms, given 5s: pending %v, %v", pending, err)
 	}
 }

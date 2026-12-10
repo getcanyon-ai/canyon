@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"slices"
@@ -93,7 +94,7 @@ func runDelete(ctx context.Context, a *app, args []string) int {
 		}
 	}
 	var answer struct{ Pending []map[string]any }
-	pending, err := client.delPendingWithin(ctx, path+"?confirm="+url.QueryEscape(p.App), deleteWithin, &answer)
+	pending, err := client.pendingWithin(ctx, http.MethodDelete, path+"?confirm="+url.QueryEscape(p.App), nil, deleteWithin, &answer)
 	if err != nil {
 		return a.deleteFail(lacking(err, p.App, client), cell(p.App)) // the route's 404 is the app's alone: guard (a) (§3.2)
 	}

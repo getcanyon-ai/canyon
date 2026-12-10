@@ -20,11 +20,12 @@ var stopping = map[string]string{
 	"prod":    "Production is stopping: a promotion was already switching it, and Canyon stops it the moment it lands.",
 }
 
-// holdUsage is the one form a hold takes (design/OPERATIONS.md §3.8).
-// undeployWithin is how long an undeploy waits for its answer, as long as a delete waits: the host answers once
-// the app has stopped, and on Kubernetes a stop waits for the app's pods to go, up to their termination grace (#459).
+// undeployWithin is how long an undeploy or a hold waits for its answer, as long as a delete waits: the host answers
+// once the app has stopped, and on Kubernetes a stop waits for the app's pods to go, up to their termination grace
+// (#459, #473).
 const undeployWithin = 90 * time.Second
 
+// holdUsage is the one form a hold takes (design/OPERATIONS.md §3.8).
 const holdUsage = `canyon undeploy --app <app> --env prod --hold --reason "<why>"`
 
 // runUndeploy takes one environment offline and keeps its data (routes.md, DELETE .../envs/:env).
@@ -102,7 +103,7 @@ func runUndeploy(ctx context.Context, a *app, args []string) int {
 		Release  string
 		Stopping *struct{} // a run was already switching the environment: it stops it once it lands (contracts/routes.md, The brake)
 	}
-	pending, err := client.delPendingWithin(ctx, "/api/v1/projects/"+url.PathEscape(app)+"/envs/"+env, undeployWithin, &release)
+	pending, err := client.pendingWithin(ctx, http.MethodDelete, "/api/v1/projects/"+url.PathEscape(app)+"/envs/"+env, nil, undeployWithin, &release)
 	if err != nil {
 		return a.undeployFail(err, cell(app), where)
 	}
@@ -136,7 +137,7 @@ func (a *app) holdProd(ctx context.Context, client *Client, app, reason string, 
 	body := struct {
 		Reason string `json:"reason"`
 	}{reason}
-	pending, err := client.postPending(ctx, "/api/v1/projects/"+url.PathEscape(app)+"/envs/prod/hold", body, &answer)
+	pending, err := client.pendingWithin(ctx, http.MethodPost, "/api/v1/projects/"+url.PathEscape(app)+"/envs/prod/hold", body, undeployWithin, &answer)
 	if err != nil {
 		err = lacking(err, app, client) // its 404 is the app's alone: guard (a) (§3.2)
 		if lacks := (*notOnHost)(nil); errors.As(err, &lacks) {

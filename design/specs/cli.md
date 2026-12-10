@@ -4639,13 +4639,13 @@ otherwise run `canyon check` again after that time, never in a loop before it.
 - After a deploy, tell the user who can open the link (the access line).
 - When the user asks for production, call `canyon_promote`, setting `confirm`
   only when they asked for production in this conversation; where Canyon's tools
-  aren't loaded, run `canyon deploy --env prod`, adding `--yes` only then. Before it, run
-  `canyon secret list`: for each runtime secret set for preview and not for
-  production, ask the person to set it themselves with
-  `canyon secret set NAME --env prod` in their own terminal, or whether
-  production should go without it. Never ask for the value in the chat. Never
-  tell the user a person on the team will promote it when you are the one who
-  runs the command.
+  aren't loaded, run `canyon deploy --env prod`, adding `--yes` only then. Before it,
+  call `canyon_status`, or run `canyon status` without the tools: for each
+  runtime secret it names as set for preview and not for production, ask the
+  person to set it themselves with `canyon secret set NAME --env prod` in their
+  own terminal, or whether production should go without it. Never ask for the
+  value in the chat. Never tell the user a person on the team will promote it
+  when you are the one who runs the command.
 - When `canyon_promote` says nothing was promoted, the person said no or didn't
   answer its question. Don't promote it another way: tell the user where they
   can promote it, as its answer says. The person decides what goes to

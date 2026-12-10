@@ -10,7 +10,7 @@ COPY deploy/gitops /deploy/gitops
 COPY executor/buildpacks.json /executor/buildpacks.json
 RUN npm run build
 
-FROM golang:1.26.11@sha256:dd1390438221f8eeb6ac8d2c298a22a55a7212a09d2e66bee100f6103e036d62 AS build
+FROM golang:1.26.12@sha256:805f66418d40714e1e2d270cf9f67d6e5e058bb059f0a39d3e51e924b27e33a8 AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum* ./

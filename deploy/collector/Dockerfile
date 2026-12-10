@@ -1,5 +1,5 @@
 # canyon-collector (#2808): built from the repository root, docker build -f deploy/collector/Dockerfile .
-FROM golang:1.26.11 AS build
+FROM golang:1.26.12 AS build
 WORKDIR /src
 COPY go.mod go.sum* ./
 ARG GOPROXY=https://proxy.golang.org,direct

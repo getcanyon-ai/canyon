@@ -330,20 +330,20 @@ func (c *Client) del(ctx context.Context, path string) error {
 	return c.do(ctx, http.MethodDelete, path, "", nil, 0, nil, http.StatusNoContent, requestTimeout, answerLimit, nil)
 }
 
-// postPending is delPendingWithin for a route that takes a body, within requestTimeout: true and v read from the 202's body, false on the 204.
-func (c *Client) postPending(ctx context.Context, path string, in, v any) (bool, error) {
-	err := c.postJSON(ctx, path, in, http.StatusAccepted, v)
-	var done *NotCanyon
-	if errors.As(err, &done) && done.Status == http.StatusNoContent {
-		return false, nil
+// pendingWithin is a request to a route that may answer 202 while something it asked for is still under way: true
+// and v read from the 202's body, false on the 204. in, when not nil, is its JSON body. It waits within for the
+// answer, its headers too, past the transport's requestTimeout: a delete, an undeploy and a hold answer once the
+// app's containers have stopped (#437, #459, #473).
+func (c *Client) pendingWithin(ctx context.Context, method, path string, in any, within time.Duration, v any) (bool, error) {
+	var body io.Reader
+	var contentType string
+	if in != nil {
+		raw, err := json.Marshal(in)
+		if err != nil {
+			return false, err
+		}
+		body, contentType = bytes.NewReader(raw), "application/json"
 	}
-	return err == nil, err
-}
-
-// delPendingWithin is del for a route that may answer 202 while something it asked for is still under way: true and v
-// read from the 202's body, false on the 204. It waits within for the answer, its headers too, past the transport's
-// requestTimeout: a delete and an undeploy answer once the app's containers have stopped (#437, #459).
-func (c *Client) delPendingWithin(ctx context.Context, path string, within time.Duration, v any) (bool, error) {
 	patient := *c
 	if t, ok := c.HTTP.Transport.(*http.Transport); ok && t.ResponseHeaderTimeout < within {
 		t = t.Clone()
@@ -352,7 +352,7 @@ func (c *Client) delPendingWithin(ctx context.Context, path string, within time.
 		h.Transport = t
 		patient.HTTP = &h
 	}
-	err := patient.do(ctx, http.MethodDelete, path, "", nil, 0, nil, http.StatusAccepted, within, answerLimit, v)
+	err := patient.do(ctx, method, path, contentType, body, 0, nil, http.StatusAccepted, within, answerLimit, v)
 	var done *NotCanyon
 	if errors.As(err, &done) && done.Status == http.StatusNoContent {
 		return false, nil

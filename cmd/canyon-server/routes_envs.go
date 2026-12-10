@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// undeployBound is the longest an undeploy runs once marked, its caller gone or not: the executor waits up to five
-// minutes for an environment's pods to go (executor.RunAvailable).
+// undeployBound is the longest an undeploy or a hold runs once marked, its caller gone or not: the executor waits up
+// to five minutes for an environment's pods to go (executor.RunAvailable).
 const undeployBound = 10 * time.Minute
 
 func routesEnvs(api *http.ServeMux, a *app) {

@@ -183,6 +183,11 @@ func (a *app) hold(w http.ResponseWriter, r *http.Request) {
 			internal(err)
 			return
 		}
+		// Marked, the hold goes on to its end even when its caller stops waiting, as an undeploy does (#459): cut off
+		// mid-stop it left production held and stopped, still recorded and with no stop app row (#473).
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(context.WithoutCancel(ctx), undeployBound)
+		defer cancel()
 		if err := a.pipe.Executor.Stop(ctx, id, "prod"); err != nil {
 			if _, uerr := conn.Exec(context.WithoutCancel(ctx), "UPDATE deploys SET stopping_since = NULL WHERE project_id = $1 AND env = 'prod'", id); uerr != nil {
 				err = errors.Join(err, uerr)

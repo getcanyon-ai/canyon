@@ -265,6 +265,45 @@ describe("a held production on the app page", () => {
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "More actions" })); // back where it was opened from
     });
 
+    // The ⋯ menu's two ways to take production down each say how far they go, under their name (#306): offline until the
+    // next promotion, a contributor's; stopped and held, a responder's or an admin's. Who sees which is as before.
+    const items = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "More actions" }));
+      return screen.getAllByRole("menuitem").filter((one) => /production/.test(one.getAttribute("aria-label") ?? one.textContent ?? ""))
+        .map((one) => [one.getAttribute("aria-label") ?? one.textContent, document.getElementById(one.getAttribute("aria-describedby") ?? "")?.textContent]);
+    };
+    const OFFLINE = ["Take production offline", "Until the next promotion"];
+    const STOP = ["Stop production…", "And hold it: nobody promotes until the hold is lifted"];
+    it.each([
+      ["an owner", "member", "owner", [OFFLINE]],
+      ["a contributor", "member", "contributor", [OFFLINE]],
+      ["an admin", "admin", "none", [OFFLINE, STOP]],
+      ["a responder on the team", "responder", "contributor", [OFFLINE, STOP]],
+    ] as const)("the ⋯ menu says how far each way down goes, to %s", async (_who, role, level, shown) => {
+      server({ ...team(level), "GET /api/v1/projects/claims-portal/status": live });
+      render(as(role));
+      await screen.findByRole("region", { name: "Where it stands" });
+      expect(await items()).toEqual(shown);
+    });
+
+    it("a responder off the team is offered Stop alone, with its line", async () => {
+      server({
+        "GET /api/v1/projects/claims-portal": { project: { ...reducedRow("none"), envs: { prod: live.envs.prod } } },
+        "GET /api/v1/preferences": { viewer: { email: "rhea@meridian.example", role: "responder" } },
+        "GET /api/v1/projects/claims-portal/status": live,
+        "GET /api/v1/gate-runs/gr_8f2a": { run },
+      });
+      render(as("responder"));
+      await screen.findByRole("button", { name: "Stop production of claims-portal" });
+      expect(await items()).toEqual([STOP]);
+    });
+
+    it("a hold where nothing runs says so in the ⋯ menu", async () => {
+      server({ ...team("none"), "GET /api/v1/projects/claims-portal/status": running });
+      render(as("admin"));
+      expect(await items()).toEqual([["Hold production…", "Nobody promotes until the hold is lifted"]]);
+    });
+
     it("an owner neither stops nor holds production", async () => {
       server({ ...team("owner"), "GET /api/v1/projects/claims-portal/status": live });
       render(as("member"));

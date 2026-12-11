@@ -258,6 +258,10 @@ export const S = {
   // Each of the two ways to take production down names the other (#102).
   stopOrOffline: "To take it offline until the next promotion, use Take production offline.",
   offlineOrStop: "To stop it and block every promotion during an incident, use Stop production.",
+  // The app page's ⋯ menu says the same difference under each item, before the click (#306).
+  offlineUntil: "Until the next promotion",
+  stopAndHold: "And hold it: nobody promotes until the hold is lifted",
+  holdUntil: "Nobody promotes until the hold is lifted",
   liftHold: "Lift the hold",
   liftAsk: "Lift the hold on <app>?",
   // The lift's two answers, wherever the hold is lifted: the app page, the fleet and its pane (#102).
@@ -1521,6 +1525,8 @@ export const RULES = {
     iac: "Infrastructure config",
   },
   stricter: "Two rules cover this. The stricter one applies.",
+  // A scanner rule and its AI twin check different files, so neither is the stricter (#305).
+  differentFiles: "Two rules cover this, each in different files.",
   from: "From <sources>",
   ai: "Canyon's AI review",
   otherScanners: "Other findings from each scanner",

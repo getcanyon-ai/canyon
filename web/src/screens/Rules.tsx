@@ -31,6 +31,9 @@ export const POLICY_MEANING: Record<string, string> = {
   "code.injection": "User input that reaches commands, files, pages or URLs.",
   "iac.misconfig": "Dockerfiles, Kubernetes and Terraform that fail their benchmark checks.",
   "sarif.gitleaks": "Keys, tokens and passwords written into the code.",
+  // The AI twins (#305), each drawn right after the scanner rule it repeats, under their shared risk.
+  "ai.sql-string-concat": "The same check by Canyon's AI review, in files the scanners can't read (Ruby today).",
+  "ai.code-injection": "The same check by Canyon's AI review, in files the scanners can't read.",
 };
 
 // The three places a version can be, in order, and who moves it there; each sits before its gate.
@@ -63,8 +66,11 @@ const TOOL: Record<string, string> = { gitleaks: "Gitleaks", opengrep: "Opengrep
 const joined = (names: string[]) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)!}`);
 const fromOf = (rule: Policy) => (rule.sources === undefined ? undefined : RULES.from.replace("<sources>", () => joined(rule.sources!.map((tool) => TOOL[tool] ?? tool))));
 
+// The risks a scanner rule shares with its AI twin, which reads only the files no scanner reads (#305).
+const TWINNED: readonly string[] = ["sql", "injection"];
+
 // One row per risk (wave 2): a gate's rules in order, each risk two rules share drawn once, a header row of its title and
-// the line saying the stricter one applies with no card of its own (#418), each rule under it as `draw` draws it; a rule alone as itself; and the
+// the line saying the stricter one applies, or for a twin that each reads different files, with no card of its own (#418), each rule under it as `draw` draws it; a rule alone as itself; and the
 // leftovers of tools with mixed results (a sarif rule that shares no risk) folded after the rest, closed.
 function byRisk(list: Policy[], draw: (rule: Policy) => ReactNode): ReactNode[] {
   const out: ReactNode[] = [];
@@ -80,7 +86,7 @@ function byRisk(list: Policy[], draw: (rule: Policy) => ReactNode): ReactNode[] 
       <section key={`risk-${rule.risk}`} aria-label={RULES.risks[rule.risk]} className="grid gap-2">
         <span className="grid gap-0.5 px-3 pt-1">
           <h3 className="text-base font-semibold">{RULES.risks[rule.risk]}</h3>
-          <span className="text-md text-text-dim">{RULES.stricter}</span>
+          <span className="text-md text-text-dim">{TWINNED.includes(rule.risk) ? RULES.differentFiles : RULES.stricter}</span>
         </span>
         <div className="ml-4 grid gap-2">{shared.map(draw)}</div>
       </section>

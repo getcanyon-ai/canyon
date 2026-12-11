@@ -67,9 +67,11 @@ recent changes.
 <a class="dark:sl-hidden" href="/screens/app-blocked-light.webp"><img src="/screens/app-blocked-light.webp" alt="claims-portal's page: its headline says the newest version is blocked by one finding, with the fix to copy for an agent. The previous version keeps running in preview: three of its go-live checks are met, and one isn't set up." width="1056" loading="lazy"></a>
 <a class="light:sl-hidden" href="/screens/app-blocked-dark.webp"><img src="/screens/app-blocked-dark.webp" alt="claims-portal's page: its headline says the newest version is blocked by one finding, with the fix to copy for an agent. The previous version keeps running in preview: three of its go-live checks are met, and one isn't set up." width="1056" loading="lazy"></a>
 
-The "⋯" button ("More actions") holds "Take preview offline", "Take production offline" and, for
-the app's owners and admins, "Rename…" and "Delete app…". For security responders and admins it also
-holds "Stop production". Further down the page:
+The "⋯" button ("More actions") holds "Copy link", "Take preview offline" and "Take production offline",
+which takes production offline until the next promotion. For security responders and admins it also holds
+"Stop production…", which stops production and holds it: nobody promotes until a responder or an admin
+lifts the hold. Each item says so under its name. "Rename…" and "Delete app…" are on the app's
+**Settings** tab, for its owners and admins. Further down the page:
 
 - **Review**: what blocks comes first. Warnings wait, folded, under "Warnings". See
   [Fix or approve a finding](/build/fix-or-approve/).

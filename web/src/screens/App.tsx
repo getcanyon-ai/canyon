@@ -1038,7 +1038,8 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
 // flow (the redesign: "Take offline and Delete live in the ⋯ menu"). Each item asks before it acts.
 // Renaming and deleting are the Settings tab's (big move B). Copy link is everyone's who opens the page, made from the
 // host's public URL once it is known (#193). Its two ways to take production down each say how far they go under their
-// name, before the click (#306): offline until the next promotion, or stopped and held.
+// name, before the click (#306): offline until the next promotion, or stopped and held. Each line is a whole number of
+// pixels high (12px at 1.5), so a menu scrolled to the window's edge ends on it, never a fraction past it.
 function More({ id, name, preview, prod, stop, done }: { id: string; name: string; preview: boolean; prod: boolean; stop?: { word: string; line: string; act: (from: HTMLElement | null) => void }; done: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [env, setEnv] = useState<"preview" | "prod" | null>(null);
@@ -1068,12 +1069,12 @@ function More({ id, name, preview, prod, stop, done }: { id: string; name: strin
           {preview &&<button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("preview"); setOpen(false); }}>Take preview offline</button>}
           {prod && (
             <button type="button" role="menuitem" aria-label="Take production offline" aria-describedby={`${lines}-offline`} className="grid gap-0.5 rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("prod"); setOpen(false); }}>
-              Take production offline<span id={`${lines}-offline`} className="text-sm text-text-dim">{S.offlineUntil}</span>
+              Take production offline<span id={`${lines}-offline`} className="text-sm leading-normal text-text-dim">{S.offlineUntil}</span>
             </button>
           )}
           {stop !== undefined && (
             <button type="button" role="menuitem" aria-label={`${stop.word}…`} aria-describedby={`${lines}-stop`} className="grid gap-0.5 rounded-[7px] px-2.5 py-2 text-left text-base text-critical hover:bg-surface-2" onClick={() => { setOpen(false); stop.act(button.current); }}>
-              {`${stop.word}…`}<span id={`${lines}-stop`} className="text-sm text-text-dim">{stop.line}</span>
+              {`${stop.word}…`}<span id={`${lines}-stop`} className="text-sm leading-normal text-text-dim">{stop.line}</span>
             </button>
           )}
         </div>

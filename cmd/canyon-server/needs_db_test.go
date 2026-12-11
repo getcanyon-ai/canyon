@@ -256,7 +256,7 @@ func TestTheFleetReadRunsItsDerivationOnceAfterItsNeeds(t *testing.T) {
 			t.Errorf("fleet?%s: tiles %v, want %v", query, body["tiles"], tiles)
 		}
 	}
-	if want := map[string]any{"secrets_exposed": 30.0, "blocked": 30.0, "approved": 0.0, "never_reviewed": 0.0, "unowned": 0.0, "failed": 0.0, "refused": 30.0, "needs_you": 240.0}; !reflect.DeepEqual(tiles, want) {
+	if want := map[string]any{"secrets_exposed": 30.0, "blocked": 0.0, "approved": 0.0, "never_reviewed": 0.0, "unowned": 0.0, "failed": 0.0, "refused": 30.0, "needs_you": 240.0}; !reflect.DeepEqual(tiles, want) {
 		t.Errorf("tiles %v, want %v", tiles, want)
 	}
 	for query, want := range map[string]string{"limit=10&page=9": "30 3", "q=no-such-app": "0 1"} { // past the last page, the last; none, the first

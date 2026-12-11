@@ -89,6 +89,8 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 		org = []need{}
 	}
 	needy, refusing, unowned, top, carried, unchecked := []string{}, []string{}, []string{}, map[string]int{}, len(org), 0
+	// the seven tiles, then the seven stats: the refused and unowned tiles counted of the rows read whole here, the rest by fleetTilesSQL
+	var t [14]int
 	kinds, names := map[string]int{}, map[string]int{} // needs_kinds: the apps carrying each kind; how many apps carry each name
 	for _, f := range facts {
 		names[strings.ToLower(f.name)]++
@@ -116,9 +118,15 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 		}
 		if slices.ContainsFunc(list, func(n need) bool { return n.kind == "refused" }) {
 			refusing = append(refusing, f.id)
+			if f.team {
+				t[6]++
+			}
 		}
 		if slices.ContainsFunc(list, func(n need) bool { return n.kind == "unowned" }) { // with sign-in off, an app with no owner may need none
 			unowned = append(unowned, f.id)
+			if f.team {
+				t[4]++
+			}
 		}
 		if f.team {
 			top[f.id] = list[0].rank
@@ -152,22 +160,17 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 	var rows []fleetRow
 	var next *string
 	var sections []fleetSection
+	head := []any{&t[0], &t[1], &t[2], &t[3], &t[5], &t[7], &t[8], &t[9], &t[10], &t[11], &t[12], &t[13]} // in fleetTilesSQL's order
 	if sectioned {
-		sections, rows, err = fleetSections(r.Context(), a.pool, filters, facts, statuses, top, limit)
+		sections, rows, err = fleetSections(r.Context(), a.pool, filters, facts, statuses, top, limit, head)
 		for _, one := range sections {
 			total += one.total
 		}
 	} else {
-		if err := a.pool.QueryRow(r.Context(), fleetCountSQL, slices.Concat(callerArgs(r.Context()), filters)...).Scan(&total); err != nil {
-			writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
-			return
-		}
-		offset := 0
+		rows, next, err = fleetPage(r.Context(), a.pool, filters, top, after, limit, asked, append(head, &total))
 		if q.Get("cursor") == "" {
-			n := servedPage(asked, total, limit)
-			page, offset = n, (n-1)*limit
+			page = servedPage(asked, total, limit)
 		}
-		rows, next, err = fleetPage(r.Context(), a.pool, filters, top, after, limit, offset)
 	}
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
@@ -198,11 +201,6 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 	for _, one := range sections {
 		said = append(said, map[string]any{"group": one.group, "total": one.total, "apps": apps[:one.rows]})
 		apps = apps[one.rows:]
-	}
-	var t [14]int // the seven tiles, then the seven stats, in the order the statement counts them
-	if err := a.pool.QueryRow(r.Context(), fleetTilesSQL, append(callerArgs(r.Context()), refusing, unowned)...).Scan(&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7], &t[8], &t[9], &t[10], &t[11], &t[12], &t[13]); err != nil {
-		writeErr(w, http.StatusInternalServerError, "internal", "internal error", nil)
-		return
 	}
 	tiles := map[string]int{"secrets_exposed": t[0], "blocked": t[1], "approved": t[2], "never_reviewed": t[3], "unowned": t[4], "failed": t[5], "refused": t[6], "needs_you": carried}
 	stats := map[string]any{"apps": t[7], "production": t[8], "preview": t[9], "passed": t[10], "owners": t[11], "deploys_7d": t[12], "production_7d": t[13],

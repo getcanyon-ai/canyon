@@ -791,7 +791,9 @@ func TestTheRunEndsWithItsSession(t *testing.T) {
 }
 
 // The relay reads a message of up to 1 MiB, the contract's, and closes 1009 on a bigger one (#2131's review):
-// websocket.NetConn lifts every limit, so relayPipe sets it back.
+// websocket.NetConn lifts every limit, so relayPipe sets it back. The test waits on the read's end and the close
+// alone, never on the clock, so a slow runner cannot fail it (#480): a relay that reads the 1 MiB + 1 message reads
+// the 1-byte one after it too, and its read ends at the limit below, with no error.
 func TestTheRelayReadsUpTo1MiB(t *testing.T) {
 	closed := make(chan websocket.StatusCode, 1)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -801,31 +803,23 @@ func TestTheRelayReadsUpTo1MiB(t *testing.T) {
 		}
 		_ = ws.Write(r.Context(), websocket.MessageBinary, bytes.Repeat([]byte{'d'}, dbMessageMost))
 		_ = ws.Write(r.Context(), websocket.MessageBinary, bytes.Repeat([]byte{'d'}, dbMessageMost+1))
+		_ = ws.Write(r.Context(), websocket.MessageBinary, []byte{'d'})
 		_, _, err = ws.Read(r.Context())
 		closed <- websocket.CloseStatus(err)
 	}))
 	defer srv.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	ws, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
+	ws, _, err := websocket.Dial(t.Context(), "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = ws.CloseNow() }()
-	relayPipe(ctx, ws)
-	rctx, rcancel := context.WithTimeout(ctx, 2*time.Second)
-	defer rcancel()
-	got, err := io.ReadAll(io.LimitReader(&wsReader{ctx: rctx, ws: ws}, 3*dbMessageMost))
-	if len(got) < dbMessageMost || err == nil && len(got) > dbMessageMost {
-		t.Errorf("read %d bytes (%v); want the 1 MiB message and no more", len(got), err)
+	relayPipe(t.Context(), ws)
+	got, err := io.ReadAll(io.LimitReader(&wsReader{ctx: t.Context(), ws: ws}, 2*dbMessageMost+2))
+	if len(got) < dbMessageMost || err == nil {
+		t.Fatalf("read %d bytes (%v); want the 1 MiB message and then an error", len(got), err)
 	}
-	select {
-	case code := <-closed:
-		if code != websocket.StatusMessageTooBig {
-			t.Errorf("a message over 1 MiB closed %d, want 1009", code)
-		}
-	case <-time.After(3 * time.Second):
-		t.Error("a message over 1 MiB was read")
+	if code := <-closed; code != websocket.StatusMessageTooBig {
+		t.Errorf("a message over 1 MiB closed %d, want 1009", code)
 	}
 }
 

@@ -291,6 +291,33 @@ func TestAVersionIsNeverAPkgIdAndAnAbsentEnvIsNeverAURL(t *testing.T) {
 	}
 }
 
+// Production taken offline reads so, never as not promoted yet (#478): its earlier versions, on the read after an
+// undeploy too (contracts/routes.md, earlier[]), say it ran; with none, it never did.
+func TestStatusSaysProductionTakenOfflineApartFromNeverPromoted(t *testing.T) {
+	var s statusRead
+	if err := json.Unmarshal(mutate(t, rollbackRead(t), func(read map[string]any) {
+		delete(read["envs"].(map[string]any), "prod")
+	}), &s); err != nil {
+		t.Fatal(err)
+	}
+	ai := func() string {
+		var out strings.Builder
+		(&app{out: &out, render: Render{Format: FormatAI}}).renderStatus("claims-portal", "http://localhost:7777", s, nil, at)
+		return out.String()
+	}
+	wants(t, "status-offline.txt", rendered(t, s, nil))
+	wants(t, "status-ai-offline.txt", ai())
+	for _, none := range [][]earlier{nil, {}} {
+		s.Earlier = none
+		if out, want := rendered(t, s, nil), "\n  production   —      not promoted yet\n"; !strings.Contains(out, want) {
+			t.Errorf("production with no earlier version: no %q in\n%s", want, out)
+		}
+		if out, want := ai(), "\nproduction: not promoted yet\n"; !strings.Contains(out, want) {
+			t.Errorf("production with no earlier version under ai: no %q in\n%s", want, out)
+		}
+	}
+}
+
 // Below contributor, status reads the project and no more: a read-only member is shown what its app
 // page shows them — name, owners, summary, then EXPERIENCE D5's line — and exits 0; someone with no
 // access is refused as every contributor read refuses them, with §9's team_required line. The rows are

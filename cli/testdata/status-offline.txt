@@ -1,0 +1,21 @@
+
+  claims-portal · Meridian
+
+  preview      v1.3   http://claims-portal.preview.localhost:7777   1d ago
+  production   —      taken offline
+  status       Blocked
+  review       · never reviewed
+
+  ✓ Production needs a passing review
+      v1.3 passed review: no blocking finding
+  ✓ A person promotes
+      Only a person, or an agent signed in as them, can promote.
+  · Approved stacks only
+      no stack approved yet
+  ✓ Every app has an owner
+      owned by Dana Whitfield
+
+  Earlier in production  v1.3 (2 Oct) · v1.4 patched (30 Sep) · v1.2 (28 Sep)
+  Put one back: canyon deploy --env prod --version v1.3
+
+  Open in Canyon http://localhost:7777/#/apps/claims-portal

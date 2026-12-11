@@ -663,9 +663,6 @@ func (p *Pipeline) patch(ctx dbos.Context, in Input, cleared bool, state string,
 		return err
 	}
 	end := func(outcome, state, reason, notPlatform, key, text string) (Result, error) {
-		if state == "failed" {
-			log.Print(patchFailedLine(in.Run, in.Project, reason, notPlatform))
-		}
 		if text != "" {
 			if err := line(key, text); err != nil {
 				return Result{}, err

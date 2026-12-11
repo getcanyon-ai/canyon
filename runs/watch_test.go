@@ -5,6 +5,7 @@ package runs
 import (
 	"context"
 	"errors"
+	"log"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -88,6 +89,7 @@ func watchStep(t *testing.T, ctx context.Context, p *pgxpool.Pool, run string) s
 // row the one the patch replaced — its image, gate run and fingerprint — the audit row revert patch preview,
 // actor Canyon, with the patch's detail, the watch step failed, line reverted naming how, the run
 // failed/reverted, and the app's patch reverted for the breaker (contracts/routes.md, Patch runs, The revert).
+// The server's log says so, with the run and the app (#265).
 func TestAnExitOrARestartReverts(t *testing.T) {
 	for how, signal := range map[string]func(f *executortest.Fake){
 		"exited":    func(f *executortest.Fake) { f.Exit(project, "preview") },
@@ -96,9 +98,18 @@ func TestAnExitOrARestartReverts(t *testing.T) {
 		t.Run(how, func(t *testing.T) {
 			p, ctx, f, run, b := watchedPatch(t, 30*time.Second)
 			staleStack(t, ctx, p)
+			l, out := &logged{}, log.Writer()
+			log.SetOutput(l)
+			t.Cleanup(func() { log.SetOutput(out) })
 			signal(f)
 			if state, reason := waitEnded(t, ctx, p, run); state != "failed" || reasonOf(reason) != "reverted" {
 				t.Fatalf("the patch run: %s %s, lines %q", state, reasonOf(reason), lastLines(t, ctx, p, run))
+			}
+			l.mu.Lock()
+			said := l.b.String()
+			l.mu.Unlock()
+			if want := patchFailedLine(run, project, "reverted", ""); !strings.Contains(said, want) {
+				t.Fatalf("the server's log while it reverted: %q, want the line %q", said, want)
 			}
 			stackIs(t, ctx, p, "Node.js") // the row the revert puts back writes it (#283)
 			if f.Runs.Load() != 3 || f.Ran().Image != b.image {

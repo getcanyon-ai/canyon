@@ -2803,6 +2803,9 @@ func (p *Pipeline) finishIn(ctx dbos.Context, in Input, state, reason, step, not
 		notPlatform = ""
 	}
 	state, reason, step = braked, breason, bstep
+	if in.Patch != nil && state == "failed" { // before its watch's end or after, the server says why (#265)
+		log.Print(patchFailedLine(in.Run, in.Project, reason, notPlatform))
+	}
 	if _, err := dbos.RunAsStep(ctx, func(c context.Context) (struct{}, error) {
 		return struct{}{}, p.end(c, in, state, reason, step, notPlatform)
 	}, dbos.WithStepName("terminal")); err != nil {

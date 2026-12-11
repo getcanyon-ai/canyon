@@ -21,16 +21,16 @@ import (
 // Written without their repository, so the Paketo bump never moves them: a test fails while any pin differs, until
 // the detect code is read again at the new one and these are moved by hand.
 var chosenFor = map[string]string{
-	"ubuntu-noble-builder": "sha256:5553d472fefc8dc1d9fb794422ec2f931fd2bf470c107b1786b048096c0d7f45",
-	"ruby":                 "sha256:34f98ac9a162aeeb4d49df493a776eaadee75f33e73162578389f0946aaff137", // 3.5.1
-	"dotnet-core":          "sha256:02160f7339e1fed14f3dc48843f37f19fab8422f84e7217cbf5f9775c7abd6c8", // 4.15.2
-	"go":                   "sha256:db78f48f0b6d51607537db04c91e1611cea283bc05e09ab9554ddb9af7b33253", // 4.23.5
-	"python":               "sha256:a0dfb1b73cdc69c9d31638ad1e1ebce55f2aded0c3061c40c2d502de3d59a965", // 2.70.0
-	"php":                  "sha256:3cee3ccfaaf4eda4b1341f211af9fbbe55ed2955ae71b29c5c6abd8fac1d7801", // 3.8.2
-	"web-servers":          "sha256:a01f811143ca2629a1cfb2b053a63de0b845cf6e38d19ca375f2c3d6c62c6e97", // 4.16.3
-	"java-native-image":    "sha256:60486e497d2554626f621fef1ab8866acd23328541d0f5bc34d2689a5630af0c", // 14.15.1
-	"java":                 "sha256:fc85cd4628fcdb50089d55331e2b48511195993111972d05b24d3df40332e153", // 22.10.0
-	"nodejs":               "sha256:ba6341b9dee1a3733f912fcf843e4c0e4b251dbf0ea5abdc09a819f2c3015f79", // 10.17.0
+	"ubuntu-noble-builder": "sha256:c5da00d7630811108a306c3b9aaf0c56164f4a20968a7874fa698ac4632815a0",
+	"ruby":                 "sha256:b449e452e220274ccb19071229d51db57d7f95bdc1d872c0e127dc986acf4d4f", // 3.6.1
+	"dotnet-core":          "sha256:e79451c3bd3f88d866520a4c218adcee52b548a2086c9c56b15cb73dc2f2849a", // 4.15.5
+	"go":                   "sha256:1624f4125ea124ff0fd5303e2cf32c5eaa862a313f54dfe835358fa79b7fe149", // 4.23.7
+	"python":               "sha256:263b1756567a51f8b42d9241951d79d83dc9d5f9eb50c9a48d5af0748f517cf5", // 2.71.0
+	"php":                  "sha256:0dff91b117be7dcfaa8f3ef27ef0c75dc79404225fcaa48ecab3288234d9488c", // 3.8.4
+	"web-servers":          "sha256:5b75e1a2ae81ab4a9c8247b1a1eaa0f94463994410636b64dc6cc0c2e742c312", // 4.19.0
+	"java-native-image":    "sha256:78ad53d260de9704480768a43d82b37203ed48b833aab584396369bd0974bf15", // 14.16.1
+	"java":                 "sha256:a6f0337c55bde1a2e3fbc2d4a8500065e646f24eab2a4d697e46ccb882daa43b", // 22.12.0
+	"nodejs":               "sha256:a77214610ca931ef519b731c883961d8e935458a89dc1c2e39733dd64fc87652", // 10.18.1
 }
 
 // rootNames are entries at the tree's root, of any type, whose name alone can make an earlier group pass.

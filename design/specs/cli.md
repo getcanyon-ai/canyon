@@ -2298,7 +2298,8 @@ timestamp>` — no state word where the org runs it — or `keeps restarting (�
 `canyon logs --env <env> says why` and no url, or the url and `couldn't check whether it runs`; with a
 url, an answer to say beside readiness follows in §6.1's words (`answered 400 Bad Request at /`); a
 release it waits on follows, in §6.1's words. An environment with nothing in it reads `nothing
-running` (preview) or `not promoted yet` (production). The review line is the run's state in the dashboard's word (`passed`, `blocked`,
+running` (preview) or `not promoted yet` (production), or `taken offline` for a production that ran a version
+(§6.1.3). The review line is the run's state in the dashboard's word (`passed`, `blocked`,
 `approved`, `failed`, `reviewing`, `awaiting review`), the counts, and the run with when it ended —
 when it started, while it has not — or `never reviewed`.
 The checklist is §6.3's, the receipt's rules one line each; a receipt with nothing in preview is its
@@ -2353,6 +2354,12 @@ a label (`^[a-z0-9][a-z0-9._-]{0,63}$`) nor a package id, so nothing a host name
 agent runs. With nothing earlier, nothing prints. `cli/testdata/status-earlier.txt` is the record.
 Under `--format json`, status's object carries `earlier` as the host answered it, absent when empty
 (§5.4).
+
+**Amended 2026-12-11** (#478: after `canyon undeploy --env prod`, an agent read `not promoted yet` above
+`earlier in production`): with no production environment, the production row reads `taken offline` when the read's
+`earlier[]` names a version, as it does after an undeploy, and `not promoted yet` only when it names none, under
+`--format ai` too (`production: taken offline`). `cli/testdata/status-offline.txt` and
+`cli/testdata/status-ai-offline.txt` are the record.
 
 #### 6.1.4 Outbound
 

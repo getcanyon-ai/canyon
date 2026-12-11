@@ -346,6 +346,15 @@ func (s statusRead) prodMissing() []string {
 	return names
 }
 
+// prodAbsent is what the production row says with no environment there (design/specs/cli.md §6.1): taken offline once
+// production ran a version (earlier[], there after an undeploy too; #478), else not promoted yet.
+func (s statusRead) prodAbsent() string {
+	if len(s.Earlier) > 0 {
+		return "taken offline"
+	}
+	return "not promoted yet"
+}
+
 // answered is the words of what it answered beside readiness, "" for nothing to say or no environment.
 func (e *env) answered() string {
 	if e == nil {
@@ -670,8 +679,8 @@ func (a *app) renderStatus(name, host string, s statusRead, latest *runRow, now 
 	preview, prod := s.Envs["preview"], s.Envs["prod"]
 	width := max(utf8.RuneCountInString(a.version(preview)), utf8.RuneCountInString(a.version(prod)))
 	a.envRow("preview", "preview", preview, width, "nothing running", now)
-	a.envRow("production", "prod", prod, width, "not promoted yet", now) // the dashboard's word; --env prod stays the flag
-	for _, name := range s.prodMissing() {                               // beside what production answered: a value it lacks may be why it answers 500 (#2786)
+	a.envRow("production", "prod", prod, width, s.prodAbsent(), now) // the dashboard's word; --env prod stays the flag
+	for _, name := range s.prodMissing() {                           // beside what production answered: a value it lacks may be why it answers 500 (#2786)
 		a.row("", a.render.paint(ansiAmber, a.render.glyph(stateWarn)+" "+name+" is set for preview but not production. Set it with: canyon secret set "+name+" --env prod")) // under production's cells, as its own
 	}
 	a.platformRow(s.Platform)
@@ -1052,7 +1061,7 @@ func (a *app) ago(ts string, now time.Time) string {
 func (a *app) aiStatus(name, host string, s statusRead, latest *runRow, now time.Time) {
 	a.printf("CANYON STATUS\n\napp: %s\norg: %s\nhost: %s\n", cell(name), cell(s.Receipt.Org), cell(host))
 	a.aiEnv("preview", "preview", s.Envs["preview"], "nothing running", now)
-	a.aiEnv("production", "prod", s.Envs["prod"], "not promoted yet", now)
+	a.aiEnv("production", "prod", s.Envs["prod"], s.prodAbsent(), now)
 	if names := s.prodMissing(); len(names) > 0 { // the promotion's line and step, said where the 500 is (#2786), and before a first promotion (#465)
 		a.printf("not set for production: %s\n  %s\n", strings.Join(names, ", "), a.missingStep())
 	}

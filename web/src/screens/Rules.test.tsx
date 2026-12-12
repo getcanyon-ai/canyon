@@ -855,6 +855,26 @@ describe("Rules by risk", () => {
     expect(row("Before preview", "Every route needs sign-in").getByText(RULES.from.replace("<sources>", RULES.ai))).toBeDefined();
   });
 
+  // Each AI twin repeats its scanner rule in the files no scanner reads (#305): drawn right after that rule, under the
+  // same risk, with the line saying so.
+  it("draws each AI twin right after the scanner rule it repeats, saying what it adds", async () => {
+    server(routes);
+    await drawn();
+    for (const [risk, scanner, twin, line] of [
+      ["sql", "sql.string-concat", "ai.sql-string-concat", "The same check by Canyon's AI review, in files the scanners can't read (Ruby today)."],
+      ["injection", "code.injection", "ai.code-injection", "The same check by Canyon's AI review, in files the scanners can't read."],
+    ] as const) {
+      const name = (id: string) => golden.policies.policies.find((one) => one.id === id)!.name;
+      const shared = gate("Before preview").getByRole("region", { name: RULES.risks[risk] });
+      const rows = within(shared).getAllByRole("region").map((one) => one.getAttribute("aria-label"));
+      expect(rows).toEqual([name(scanner), name(twin)]);
+      expect(within(shared).getByText(RULES.differentFiles)).toBeDefined(); // neither is the stricter: each reads its own files
+      expect(within(shared).queryByText(RULES.stricter)).toBeNull();
+      expect(row("Before preview", name(twin)).getByText(line)).toBeDefined();
+      expect(row("Before preview", name(scanner)).queryByText(line)).toBeNull();
+    }
+  });
+
   // The fold is the product's one (#386's Disclosure): closed until its button opens it.
   it("folds the leftovers of tools with mixed results, closed, after the risks", async () => {
     server(routes);

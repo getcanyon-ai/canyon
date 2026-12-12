@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { ApiError, approve, approveFindings, askForAccess, cancelRun, getPolicies, getPreferences, getProject, getRun, getStatus, listPackages, listRuns, promote, pullRequestName, redeploy, reduced, said, startReview, version, waiting, type App as AppRead, type Earlier, type Env, type FleetRow, type Need, type Policy, type ProjectEgress, type PolicyState, type Receipt as ReceiptRead, type Reduced, type Finding as FindingRead, type RunRead, type RunRow, type Status, type ViewerEnv, type Waiting } from "../api";
 import { AUTH, S, STATUS, TEARDOWN } from "../strings";
 import { Actor, actorName } from "../ui/Actor";
@@ -605,6 +605,8 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   const unheld = project === null || status === null && !reduced(project) ? null
     : { ...project, envs: reduced(project) ? project.envs : status?.envs ?? project.envs, hold: status?.hold } as typeof project;
   const stopWord = unheld !== null && empty(unheld) ? S.holdProduction : S.stopProduction;
+  // ⋯ says under it how far it goes, as Take production offline does (#306).
+  const stopLine = stopWord === S.holdProduction ? S.holdUntil : S.stopAndHold;
   // The question gives the keyboard back to what opened it on close: the headline's button, or ⋯, whose item is gone (#102).
   const opener = useRef<HTMLElement | null>(null);
   const stopping = unheld !== null && role !== null && stops(role, unheld)
@@ -787,13 +789,13 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
               )}
               {project !== null && !reduced(project) && project.repository !== undefined && !manage && !compact && <AppSource id={id} link={project.repository} autoDeploy={project.auto_deploy ?? false} owner={project.access.level === "owner"} team={project.access.level === "owner" || project.access.level === "contributor"} changed={() => tick.current()} />}
             </div>
-            {project !== null && reduced(project) && <More id={id} name={project.name} preview={false} prod={false} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} done={() => tick.current()} />}
+            {project !== null && reduced(project) && <More id={id} name={project.name} preview={false} prod={false} stop={stopping === null ? undefined : { word: stopWord, line: stopLine, act: stopping }} done={() => tick.current()} />}
             {project !== null && !reduced(project) && (
               <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
                 {preview !== null && !down(preview) && <a className="inline-flex h-[34px] items-center gap-1.5 rounded-[7px] border border-border-strong bg-surface px-3 text-base font-medium text-text no-underline hover:bg-surface-2" href={preview.url} target="_blank" rel="noreferrer">Open preview<Icon name="external" size={14} /></a>}
                 {/* Delete is managing the app, its owners' and admins' (PERMISSIONS.md): the read answers
                     `requests` to them alone, so its presence is what says the reader may. */}
-                <More id={id} name={project.name} preview={preview !== null} prod={prod !== null} stop={stopping === null ? undefined : { word: stopWord, act: stopping }} done={() => tick.current()} />
+                <More id={id} name={project.name} preview={preview !== null} prod={prod !== null} stop={stopping === null ? undefined : { word: stopWord, line: stopLine, act: stopping }} done={() => tick.current()} />
               </div>
             )}
           </div>
@@ -1035,14 +1037,17 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
 // The ⋯ in the header: taking an environment offline is rare and risky, so it is not in the reading
 // flow (the redesign: "Take offline and Delete live in the ⋯ menu"). Each item asks before it acts.
 // Renaming and deleting are the Settings tab's (big move B). Copy link is everyone's who opens the page, made from the
-// host's public URL once it is known (#193).
-function More({ id, name, preview, prod, stop, done }: { id: string; name: string; preview: boolean; prod: boolean; stop?: { word: string; act: (from: HTMLElement | null) => void }; done: () => Promise<void> }) {
+// host's public URL once it is known (#193). Its two ways to take production down each say how far they go under their
+// name, before the click (#306): offline until the next promotion, or stopped and held. Each line is a whole number of
+// pixels high (12px at 1.5), so a menu scrolled to the window's edge ends on it, never a fraction past it.
+function More({ id, name, preview, prod, stop, done }: { id: string; name: string; preview: boolean; prod: boolean; stop?: { word: string; line: string; act: (from: HTMLElement | null) => void }; done: () => Promise<void> }) {
   const [open, setOpen] = useState(false);
   const [env, setEnv] = useState<"preview" | "prod" | null>(null);
   const [linked, setLinked] = useState<boolean | null>(null); // the link copied, or the browser refused
   const { publicURL } = useContext(RailContext);
   const link = typeof publicURL === "string" ? `${publicURL.replace(/\/+$/, "")}/#/apps/${encodeURIComponent(id)}` : null;
   const button = useRef<HTMLButtonElement>(null);
+  const lines = useId();
   // An environment gone from under an open question takes the question with it.
   if ((env === "preview" && !preview) || (env === "prod" && !prod)) setEnv(null);
   if (!preview && !prod && stop === undefined && link === null) return null;
@@ -1058,12 +1063,20 @@ function More({ id, name, preview, prod, stop, done }: { id: string; name: strin
         <Icon name="more" />
       </button>
       {open && (
-        <div role="menu" className="absolute top-full right-0 z-10 mt-1.5 grid w-[220px] rounded-[10px] border border-border-strong bg-surface p-1.5 shadow-overlay">
+        <div role="menu" className="absolute top-full right-0 z-10 mt-1.5 grid w-[260px] rounded-[10px] border border-border-strong bg-surface p-1.5 shadow-overlay">
           {link !== null && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => copyLink(link)}>{S.copyLink}</button>}
           {link !== null && (preview || prod || stop !== undefined) && <div role="separator" className="my-1 h-px bg-border" />}
           {preview &&<button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("preview"); setOpen(false); }}>Take preview offline</button>}
-          {prod && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("prod"); setOpen(false); }}>Take production offline</button>}
-          {stop !== undefined && <button type="button" role="menuitem" className="rounded-[7px] px-2.5 py-2 text-left text-base text-critical hover:bg-surface-2" onClick={() => { setOpen(false); stop.act(button.current); }}>{`${stop.word}…`}</button>}
+          {prod && (
+            <button type="button" role="menuitem" aria-label="Take production offline" aria-describedby={`${lines}-offline`} className="grid gap-0.5 rounded-[7px] px-2.5 py-2 text-left text-base hover:bg-surface-2" onClick={() => { setEnv("prod"); setOpen(false); }}>
+              Take production offline<span id={`${lines}-offline`} className="text-sm leading-normal text-text-dim">{S.offlineUntil}</span>
+            </button>
+          )}
+          {stop !== undefined && (
+            <button type="button" role="menuitem" aria-label={`${stop.word}…`} aria-describedby={`${lines}-stop`} className="grid gap-0.5 rounded-[7px] px-2.5 py-2 text-left text-base text-critical hover:bg-surface-2" onClick={() => { setOpen(false); stop.act(button.current); }}>
+              {`${stop.word}…`}<span id={`${lines}-stop`} className="text-sm leading-normal text-text-dim">{stop.line}</span>
+            </button>
+          )}
         </div>
       )}
       {(env === "preview" || env === "prod") && (

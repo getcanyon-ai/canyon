@@ -26,6 +26,8 @@
 #   docs-screens      make docs-screens on the laptop demo built from this tree, its sample apps deployed: the docs'
 #                     dashboard screenshots, left in docs/public/screens, and the README's with its GIF, left in
 #                     .github/assets, for the run to hand back (#392, #450)
+# and, in the private CI's sweep of main alone (CONTRIBUTING.md, Maintainers), never a pull request's run:
+#   stack-journeys    stack.yml's journeys job (make e2e): every journey of e2e/ on the compose stack
 # and the rest of a pull request's checks, the jobs GitHub runs on its own runners, for when it can't (the owner,
 # 2026-11-25: Actions turned off on the repository). Each runs its job's own make targets and scripts:
 #   test-rest         ci.yml's test-rest: every package but the sharded ones, the installer, govulncheck
@@ -109,6 +111,13 @@ journeys() {
 probes() {
   make e2e-up || return
   go test -tags stack -count=1 -run TestProbesNeverReadClean -v ./e2e/
+}
+
+# stack_journeys is stack.yml's journeys job, with its public address of the Docker host's own on its loopback (egress below)
+stack_journeys() {
+  docker run --rm --network host --cap-add NET_ADMIN busybox@sha256:bdf57e528e45e4433820e045b29b4597825a1c9e38353532d90a01445013f82e ip addr add 198.51.100.200/32 dev lo || return
+  make e2e-up || return
+  make e2e
 }
 
 # helm is the pinned release, checksum-verified as helm.yml's
@@ -456,6 +465,7 @@ mkdir -p "$HOME/.local/bin"
 case $suite in
   journeys-[1-8]) chromium && stack journeys "${suite#journeys-}" ;;
   probes) stack probes ;;
+  stack-journeys) stack stack_journeys ;;
   kind-calico) kind kind_calico ;;
   kind-calico-[0-9]*) kind kind_calico_part "${suite#kind-calico-}" ;;
   kind-kindnet) kind kind_kindnet ;;

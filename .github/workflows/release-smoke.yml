@@ -2,7 +2,7 @@ name: release-smoke
 
 # The published release as a user downloads it (scripts/release-smoke.sh): CI builds the bundle from the tree and its
 # own images, while users take getcanyon-ai/canyon-releases and ghcr.io/getcanyon-ai. release.yml calls it on each
-# release it publishes; nightly against latest; by hand against any tag. Nothing of Canyon's source is checked out but
+# release it publishes; nightly against latest, only where the repository's CANYON_GITHUB_HEAVY is 1; by hand against any tag. Nothing of Canyon's source is checked out but
 # the scripts it runs.
 on:
   schedule:
@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   smoke:
-    if: github.event_name != 'schedule' || vars.CANYON_GITHUB_HEAVY == '1' # the nightly runs here only when the repository's CANYON_GITHUB_HEAVY is 1: else the private CI repository's sweep of main
+    if: github.event_name != 'schedule' || vars.CANYON_GITHUB_HEAVY == '1' # the nightly runs only when the repository's CANYON_GITHUB_HEAVY is 1, and it isn't today: nothing else runs this on a schedule, so the published release is checked when release.yml publishes it and by hand
     runs-on: ${{ vars.CANYON_RUNNERS == 'self-hosted' && fromJSON('["self-hosted","canyon-arm-ondemand"]') || 'ubuntu-24.04-arm' }} # our own runners where the repository's CANYON_RUNNERS variable says so; anywhere else, GitHub's: Docker, and the release's linux/arm64 CLI and images
     timeout-minutes: 45 # the four sample apps' builds and two deploys of the test's own app
     steps:

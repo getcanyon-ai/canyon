@@ -32,7 +32,12 @@ import (
 // caller (callerArgs): level is theirs on each app, and team whether they read it whole — an admin, or contributor and above; a
 // row they read reduced sorts after every other, by id alone (rank 8, since the epoch), so its place says nothing its fields do not.
 // Who it is shared with: everyone, people (email grants below owner) and group_grants; requests is answered to its owners and admins only.
-var fleetDerivation = `WITH live AS (SELECT id, name, stack, created_at, ` + callerLevel + ` AS level,
+var fleetDerivation = fleetDerived("")
+
+// fleetDerived is the derivation, its fleet "MATERIALIZED " or "": fleetRead's statement reads it for its tiles, its count and
+// its page, computed once (#95); every other statement reads it once, where Postgres inlines it and a filter on one app reaches in.
+func fleetDerived(materialized string) string {
+	return `WITH live AS (SELECT id, name, stack, created_at, ` + callerLevel + ` AS level,
           ` + runs.Shared("p.id") + `,
           (SELECT count(*) FROM access_requests q WHERE q.project_id = p.id) AS requests,
           ` + openToClaim + ` AS open_to_claim
@@ -130,7 +135,7 @@ staged AS (
     WHEN run_state IN ('blocked', 'failed') THEN run_state
     ELSE 'awaiting_review' END AS stage
   FROM base),
-fleet AS (
+fleet AS ` + materialized + `(
   SELECT *,
     CASE WHEN NOT team THEN 'epoch' ELSE CASE stage WHEN 'created' THEN created_at WHEN 'awaiting_review' THEN package_at WHEN 'reviewing' THEN run_at
       WHEN 'building' THEN LEAST(cleared_at, build_at) WHEN 'preview' THEN preview_at WHEN 'production' THEN prod_at
@@ -139,6 +144,7 @@ fleet AS (
       WHEN 'created' THEN 3 WHEN 'reviewing' THEN 4 WHEN 'building' THEN 4 WHEN 'passed' THEN 5 WHEN 'preview' THEN 6 ELSE 7 END END AS rank
   FROM staged)
 `
+}
 
 // pendingMissing is what an open deploy release's pending adds while the platform's last deployed report on it
 // left out resources it lists (contracts/routes.md, envs.<env>.pending.missing; #2452): the names, else nothing.
@@ -163,11 +169,14 @@ func seenOf(env, at string) string {
     ORDER BY r.created_at DESC, r.id DESC LIMIT 1)`
 }
 
-// fleetRowSQL selects the one row shape every project read answers — the fleet page, the project
-// list and the single project read each add their own WHERE and ORDER BY and scan with scanFleetRow.
-var fleetRowSQL = fleetDerivation + `SELECT id, name, stack, owners, owner_groups, summary, gate_state, last_run, warnings, package, label, stage, since, rank, level, team, everyone, people, group_grants, requests, claimable,
-  preview_package, preview_label, preview_digest, preview_url, preview_at, preview_run, preview_by, preview_run_by, preview_pending, preview_pr, ` + seenOf("preview", "preview_at") + `,
-  prod_package, prod_label, prod_digest, prod_url, prod_at, prod_run, prod_by, prod_promoted_by, prod_run_by, prod_pending, ` + seenOf("prod", "prod_at") + `, hold
+// fleetRowCols is the one row shape every project read answers — the fleet page, the project list and the single project
+// read — which scanFleetRow scans.
+var fleetRowCols = `id, name, stack, owners, owner_groups, summary, gate_state, last_run, warnings, package, label, stage, since, rank, level, team, everyone, people, group_grants, requests, claimable,
+  preview_package, preview_label, preview_digest, preview_url, preview_at, preview_run, preview_by, preview_run_by, preview_pending, preview_pr, ` + seenOf("preview", "preview_at") + ` AS preview_seen,
+  prod_package, prod_label, prod_digest, prod_url, prod_at, prod_run, prod_by, prod_promoted_by, prod_run_by, prod_pending, ` + seenOf("prod", "prod_at") + ` AS prod_seen, hold`
+
+// fleetRowSQL selects that row of every app: the project list and the single project read each add their own WHERE and ORDER BY.
+var fleetRowSQL = fleetDerivation + `SELECT ` + fleetRowCols + `
 FROM fleet
 `
 
@@ -195,46 +204,64 @@ const fleetWhere = `WHERE ($5::text = '' OR team AND CASE $5 WHEN 'secrets_expos
   AND ($14::text = '' OR hold IS NOT NULL AND ($14 = 'all' OR team))
 `
 
-// fleetCountSQL is how many rows the filters select, across every page (contracts/routes.md, the fleet read: total).
-var fleetCountSQL = fleetDerivation + `SELECT count(*) FROM fleet ` + fleetWhere
-
-// fleetSorts is each sort's page statement: the cursor a strict comparison on the sort key past the last row
-// ($16 on: an empty id is no cursor), then the limit plus one — the extra row says there is a next page — and a numbered page's offset. Under risk
-// and changed a reduced row sorts after the rest by id alone (rank 8, since the epoch); under name every row is by name. Risk first puts the
-// rows read whole that carry needs by their first need's rank ($16 the apps, $17 their ranks; noNeed for every other row), so its
-// cursor from $18.
-var fleetSorts = map[string]string{
-	"risk": fleetRowSQL + `LEFT JOIN unnest($16::text[], $17::int[]) AS need(app, top) ON need.app = fleet.id
-` + fleetWhere + `  AND ($21::text = '' OR (coalesce(need.top, ` + fmt.Sprint(noNeed) + `), rank, since, id) > ($18::int, $19::int, $20::timestamptz, $21))
-ORDER BY coalesce(need.top, ` + fmt.Sprint(noNeed) + `), rank, since, id LIMIT $22 OFFSET $23`,
-	"changed": fleetRowSQL + fleetWhere + `  AND ($18::text = '' OR (rank = 8)::int > $16::int OR (rank = 8)::int = $16 AND (since < $17::timestamptz OR since = $17 AND id > $18))
-ORDER BY rank = 8, since DESC, id LIMIT $19 OFFSET $20`,
-	"name": fleetRowSQL + fleetWhere + `  AND ($17::text = '' OR (lower(name), id) > (lower($16::text), $17))
-ORDER BY lower(name), id LIMIT $18 OFFSET $19`,
+// fleetRead is the fleet read's one statement after its needs (#95): the derivation once, its fleet materialised, which the
+// tiles, counted and the page each read, where each was a statement of its own that ran it whole. Each row is the tiles, then
+// counted, then one row of the page by its order, at; an empty page is one row, its columns null (readFleet).
+func fleetRead(counted, page string) string {
+	return fleetDerived("MATERIALIZED ") + `,
+tiles (secrets, blocked, approved, never_reviewed, failed, apps, production, preview, passed, owners, deploys_7d, production_7d) AS (` + fleetTilesSQL + `),
+counted AS (` + counted + `),
+page AS (` + page + `)
+SELECT tiles.*, counted.*, page.* FROM tiles CROSS JOIN counted LEFT JOIN page ON true ORDER BY page.at`
 }
 
-// fleetSectionsSQL is a sections read's rows (contracts/routes.md, the fleet read's sections): of the rows the filters select,
-// each group's first $20 in the risk order, $16 the apps and $17 the group each is in, $18 and $19 the risk sort's first needs.
-// fleetSectionTotalsSQL counts each group's rows, every one the filters select.
-var fleetSectionsSQL = fleetRowSQL + `LEFT JOIN unnest($18::text[], $19::int[]) AS need(app, top) ON need.app = fleet.id
-WHERE fleet.id IN (SELECT ranked.id FROM (SELECT fleet.id, row_number() OVER (PARTITION BY sec.grp ORDER BY coalesce(need.top, ` + fmt.Sprint(noNeed) + `), rank, since, fleet.id) AS at
-  FROM fleet JOIN unnest($16::text[], $17::text[]) AS sec(app, grp) ON sec.app = fleet.id LEFT JOIN unnest($18::text[], $19::int[]) AS need(app, top) ON need.app = fleet.id
-  ` + fleetWhere + `) ranked WHERE ranked.at <= $20)
-ORDER BY coalesce(need.top, ` + fmt.Sprint(noNeed) + `), rank, since, id`
+// fleetCount is how many rows the filters select, across every page (contracts/routes.md, the fleet read: total).
+const fleetCount = `SELECT count(*) AS total FROM fleet ` + fleetWhere
 
-var fleetSectionTotalsSQL = fleetDerivation + `SELECT sec.grp, count(*) FROM fleet JOIN unnest($16::text[], $17::text[]) AS sec(app, grp) ON sec.app = fleet.id
-` + fleetWhere + `GROUP BY sec.grp`
+// fleetPageOf is a sort's page: of the rows the filters select, those past the cursor, a strict comparison on the sort key past
+// the last row, in order, the limit plus one — the extra row says there is a next page — from the offset of the page asked
+// as servedPage serves it of counted's total, the first on a read by cursor.
+func fleetPageOf(join, cursor, order, limit, asked string) string {
+	return `SELECT row_number() OVER (ORDER BY ` + order + `) AS at, ` + fleetRowCols + `
+FROM fleet ` + join + fleetWhere + cursor + `ORDER BY ` + order + ` LIMIT ` + limit + ` + 1
+OFFSET (SELECT (least(greatest(` + asked + `::bigint, 1), greatest(1, (total + ` + limit + ` - 1) / ` + limit + `)) - 1) * ` + limit + ` FROM counted)`
+}
+
+// riskOrder is the risk sort: the rows read whole that carry needs first, by their first need's rank (noNeed for every other row).
+var riskOrder = `coalesce(need.top, ` + fmt.Sprint(noNeed) + `), rank, since, id`
+
+// fleetSorts is each sort's statement: the cursor from $16 (an empty id is no cursor), then the limit and the page asked. Under risk
+// and changed a reduced row sorts after the rest by id alone (rank 8, since the epoch); under name every row is by name. Risk's
+// needs are $16 the apps, $17 their ranks, so its cursor from $18.
+var fleetSorts = map[string]string{
+	"risk": fleetRead(fleetCount, fleetPageOf(`LEFT JOIN unnest($16::text[], $17::int[]) AS need(app, top) ON need.app = fleet.id
+`, `  AND ($21::text = '' OR (`+riskOrder+`) > ($18::int, $19::int, $20::timestamptz, $21))
+`, riskOrder, "$22::int", "$23")),
+	"changed": fleetRead(fleetCount, fleetPageOf("", `  AND ($18::text = '' OR (rank = 8)::int > $16::int OR (rank = 8)::int = $16 AND (since < $17::timestamptz OR since = $17 AND id > $18))
+`, "rank = 8, since DESC, id", "$19::int", "$20")),
+	"name": fleetRead(fleetCount, fleetPageOf("", `  AND ($17::text = '' OR (lower(name), id) > (lower($16::text), $17))
+`, "lower(name), id", "$18::int", "$19")),
+}
+
+// fleetSectionsSQL is a sections read (contracts/routes.md, the fleet read's sections), $16 the apps and $17 the group each is
+// in: counted each group's rows, every one the filters select, its groups and their totals in step; the page, of the rows the
+// filters select, each group's first $20 in the risk order, $18 and $19 the risk sort's first needs.
+var fleetSectionsSQL = fleetRead(`SELECT coalesce(array_agg(grp ORDER BY grp), '{}') AS groups, coalesce(array_agg(n ORDER BY grp), '{}') AS totals
+  FROM (SELECT sec.grp, count(*) AS n FROM fleet JOIN unnest($16::text[], $17::text[]) AS sec(app, grp) ON sec.app = fleet.id
+`+fleetWhere+`GROUP BY sec.grp) g`, `SELECT row_number() OVER (ORDER BY `+riskOrder+`) AS at, `+fleetRowCols+`
+FROM fleet LEFT JOIN unnest($18::text[], $19::int[]) AS need(app, top) ON need.app = fleet.id
+WHERE fleet.id IN (SELECT ranked.id FROM (SELECT fleet.id, row_number() OVER (PARTITION BY sec.grp ORDER BY coalesce(need.top, `+fmt.Sprint(noNeed)+`), rank, since, fleet.id) AS at
+  FROM fleet JOIN unnest($16::text[], $17::text[]) AS sec(app, grp) ON sec.app = fleet.id LEFT JOIN unnest($18::text[], $19::int[]) AS need(app, top) ON need.app = fleet.id
+  `+fleetWhere+`) ranked WHERE ranked.at <= $20)`)
 
 var projectsSQL = fleetRowSQL + `WHERE $5::text = '' OR id = $5 ORDER BY id`
 
-// fleetTilesSQL counts the apps the caller reads whole — every app for an admin — the tiles and the stats, and no filter
-// narrows either (contracts/routes.md, the fleet read): owners are the distinct addresses with an owner grant on them, and the
-// deploys their deploy rows on the trail in the seven days before the read, Canyon's or, where the org runs it, its platform's.
-// $5 is the apps whose rows carry a refused need (needs.go), the refused tile's, $6 those whose rows carry an unowned need,
-// the unowned tile's: an app with no owner on a host with sign-in off may need none (contracts/routes.md).
-var fleetTilesSQL = fleetDerivation + `SELECT count(*) FILTER (WHERE secrets), count(*) FILTER (WHERE stage = 'blocked'), count(*) FILTER (WHERE stage = 'approved'),
-  count(*) FILTER (WHERE gate_state = 'never_reviewed'), count(*) FILTER (WHERE id = ANY($6)), count(*) FILTER (WHERE stage = 'failed'),
-  count(*) FILTER (WHERE id = ANY($5)),
+// fleetTilesSQL counts the apps the caller reads whole — every app for an admin — the tiles the derivation decides and the stats,
+// and no filter narrows either (contracts/routes.md, the fleet read): owners are the distinct addresses with an owner grant on
+// them, and the deploys their deploy rows on the trail in the seven days before the read, Canyon's or, where the org runs it,
+// its platform's. The refused and unowned tiles are the needs' (routes_fleet.go).
+const fleetTilesSQL = `SELECT count(*) FILTER (WHERE secrets), count(*) FILTER (WHERE stage = 'blocked'), count(*) FILTER (WHERE stage = 'approved'),
+  count(*) FILTER (WHERE gate_state = 'never_reviewed'), count(*) FILTER (WHERE stage = 'failed'),
   count(*), count(*) FILTER (WHERE prod_url IS NOT NULL), count(*) FILTER (WHERE preview_url IS NOT NULL), count(*) FILTER (WHERE gate_state = 'clean'),
   (SELECT count(DISTINCT lower(pa.grantee)) FROM project_access pa WHERE pa.kind = 'email' AND pa.level = 'owner' AND pa.project_id IN (SELECT id FROM fleet WHERE team)),
   (SELECT count(*) FROM audit_events e WHERE e.action IN ('deploy preview', 'deploy prod', 'platform reported deployed', 'release live by check-in') AND e.ts > now() - interval '7 days' AND e.project_id IN (SELECT id FROM fleet WHERE team)),
@@ -502,15 +529,15 @@ func sayAnswered(ctx context.Context, pool *pgxpool.Pool, project string, envs m
 	return rows.Err()
 }
 
-// scanFleetRow reads one fleetRowSQL row into the wire shape and its page key.
-func scanFleetRow(rows pgx.Rows) (fleetRow, fleetCursor, error) {
+// scanFleetRow reads one fleetRowSQL row into the wire shape and its page key, head the columns before it.
+func scanFleetRow(rows pgx.Rows, head ...any) (fleetRow, fleetCursor, error) {
 	var f fleetRow
 	var owners []byte
 	var key fleetCursor
 	var pv, pd envCols
-	if err := rows.Scan(&f.ID, &f.Name, &f.Stack, &owners, &f.OwnerGroups, &f.Summary, &f.GateState, &f.LastRun, &f.Warnings, &f.Latest.Package, &f.Latest.Label, &f.Latest.Stage, &key.Since, &key.Rank, &f.Access.Level, &f.team, &f.Access.Everyone, &f.Access.People, &f.Access.Groups, &f.Access.Requests, &f.Claimable,
+	if err := rows.Scan(slices.Concat(head, []any{&f.ID, &f.Name, &f.Stack, &owners, &f.OwnerGroups, &f.Summary, &f.GateState, &f.LastRun, &f.Warnings, &f.Latest.Package, &f.Latest.Label, &f.Latest.Stage, &key.Since, &key.Rank, &f.Access.Level, &f.team, &f.Access.Everyone, &f.Access.People, &f.Access.Groups, &f.Access.Requests, &f.Claimable,
 		&pv.pkg, &pv.label, &pv.digest, &pv.url, &pv.at, &pv.run, &pv.by, &pv.runBy, &pv.pending, &pv.pr, &pv.seen,
-		&pd.pkg, &pd.label, &pd.digest, &pd.url, &pd.at, &pd.run, &pd.by, &pd.promotedBy, &pd.runBy, &pd.pending, &pd.seen, &f.Hold); err != nil {
+		&pd.pkg, &pd.label, &pd.digest, &pd.url, &pd.at, &pd.run, &pd.by, &pd.promotedBy, &pd.runBy, &pd.pending, &pd.seen, &f.Hold})...); err != nil {
 		return f, key, err
 	}
 	if err := json.Unmarshal(owners, &f.Owners); err != nil {
@@ -523,11 +550,35 @@ func scanFleetRow(rows pgx.Rows) (fleetRow, fleetCursor, error) {
 	return f, key, nil
 }
 
-// fleetPage runs the cursor's sort's page statement for the caller with the ten filters already validated, from the
-// cursor (one with no id: the start) and offset rows past it, fetching one row past the limit: if it arrives it is dropped and the cursor points
-// after the last kept row. Each row is whole: the caller answers it read(). top is the first need's rank of each row read whole that
-// carries one, which risk sorts by first.
-func fleetPage(ctx context.Context, pool *pgxpool.Pool, filters []any, top map[string]int, after fleetCursor, limit, offset int) ([]fleetRow, *string, error) {
+// readFleet runs a fleetRead statement: head scans the tiles and counted, which every row repeats, and the rows are the page's.
+func readFleet(ctx context.Context, pool *pgxpool.Pool, sql string, args, head []any) ([]fleetRow, []fleetCursor, error) {
+	rows, err := pool.Query(ctx, sql, args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	apps, keys := []fleetRow{}, []fleetCursor{}
+	for rows.Next() {
+		if rows.RawValues()[len(head)+1] == nil { // the page's id, past at: null on an empty page's one row
+			if err := rows.Scan(slices.Concat(head, make([]any, len(rows.RawValues())-len(head)))...); err != nil {
+				return nil, nil, err
+			}
+			continue
+		}
+		f, key, err := scanFleetRow(rows, slices.Concat(head, []any{nil})...) // nil: at, the page's order, which ORDER BY used
+		if err != nil {
+			return nil, nil, err
+		}
+		apps, keys = append(apps, f), append(keys, key)
+	}
+	return apps, keys, rows.Err()
+}
+
+// fleetPage reads the cursor's sort's statement for the caller with the ten filters already validated, from the cursor (one
+// with no id: the start) or the page asked, fetching one row past the limit: if it arrives it is dropped and the cursor points
+// after the last kept row. Each row is whole: the caller answers it read(). top is the first need's rank of each row read whole
+// that carries one, which risk sorts by first. head scans the tiles and the total the statement answers with the page.
+func fleetPage(ctx context.Context, pool *pgxpool.Pool, filters []any, top map[string]int, after fleetCursor, limit, asked int, head []any) ([]fleetRow, *string, error) {
 	sorted := []any{}
 	if after.Sort == "risk" {
 		apps, ranks := []string{}, []int{}
@@ -536,25 +587,13 @@ func fleetPage(ctx context.Context, pool *pgxpool.Pool, filters []any, top map[s
 		}
 		sorted = []any{apps, ranks}
 	}
-	rows, err := pool.Query(ctx, fleetSorts[after.Sort], slices.Concat(callerArgs(ctx), filters, sorted, after.args(), []any{limit + 1, offset})...)
-	if err != nil {
-		return nil, nil, err
+	apps, keys, err := readFleet(ctx, pool, fleetSorts[after.Sort], slices.Concat(callerArgs(ctx), filters, sorted, after.args(), []any{limit, asked}), head)
+	if err != nil || len(apps) <= limit {
+		return apps, nil, err
 	}
-	defer rows.Close()
-	apps, keys := []fleetRow{}, []fleetCursor{}
-	for rows.Next() {
-		f, key, err := scanFleetRow(rows)
-		if err != nil {
-			return nil, nil, err
-		}
-		key.Need = noNeed
-		if n, ok := top[f.ID]; ok {
-			key.Need = n
-		}
-		apps, keys = append(apps, f), append(keys, key)
-	}
-	if rows.Err() != nil || len(apps) <= limit {
-		return apps, nil, rows.Err()
+	keys[limit-1].Need = noNeed
+	if n, ok := top[keys[limit-1].ID]; ok {
+		keys[limit-1].Need = n
 	}
 	keys[limit-1].Sort = after.Sort
 	next := keys[limit-1].String()
@@ -568,10 +607,11 @@ type fleetSection struct {
 	total, rows int
 }
 
-// fleetSections reads the risk view's sections in two statements over one derivation: each row read whole in the group its
-// status is in (status.go), under scope=team the caller's own grants alone, and then the rows read reduced at viewer as
-// shared, which scope=team's own filter would drop, so the statements are handed no scope. Rows come back in section order.
-func fleetSections(ctx context.Context, pool *pgxpool.Pool, filters []any, facts []needFacts, statuses map[string]appStatus, top map[string]int, limit int) ([]fleetSection, []fleetRow, error) {
+// fleetSections reads the risk view's sections in one statement, tiles scanning the tiles it answers with them: each row read
+// whole in the group its status is in (status.go), under scope=team the caller's own grants alone, and then the rows read
+// reduced at viewer as shared, which scope=team's own filter would drop, so the statement is handed no scope. Rows come back
+// in section order.
+func fleetSections(ctx context.Context, pool *pgxpool.Pool, filters []any, facts []needFacts, statuses map[string]appStatus, top map[string]int, limit int, tiles []any) ([]fleetSection, []fleetRow, error) {
 	team := filters[8] == "team"
 	group := map[string]string{}
 	for _, f := range facts {
@@ -598,31 +638,19 @@ func fleetSections(ctx context.Context, pool *pgxpool.Pool, filters []any, facts
 	for _, id := range slices.Sorted(maps.Keys(top)) {
 		needApps, ranks = append(needApps, id), append(ranks, top[id])
 	}
+	var counted []string
+	var counts []int
+	rows, _, err := readFleet(ctx, pool, fleetSectionsSQL, slices.Concat(callerArgs(ctx), filters, []any{apps, groups, needApps, ranks, limit}), slices.Concat(tiles, []any{&counted, &counts}))
+	if err != nil {
+		return nil, nil, err
+	}
 	totals := map[string]int{}
-	counted, err := pool.Query(ctx, fleetSectionTotalsSQL, slices.Concat(callerArgs(ctx), filters, []any{apps, groups})...)
-	if err != nil {
-		return nil, nil, err
+	for i, name := range counted {
+		totals[name] = counts[i]
 	}
-	var name string
-	var n int
-	if _, err := pgx.ForEachRow(counted, []any{&name, &n}, func() error { totals[name] = n; return nil }); err != nil {
-		return nil, nil, err
-	}
-	rows, err := pool.Query(ctx, fleetSectionsSQL, slices.Concat(callerArgs(ctx), filters, []any{apps, groups, needApps, ranks, limit})...)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
 	in := map[string][]fleetRow{}
-	for rows.Next() {
-		f, _, err := scanFleetRow(rows)
-		if err != nil {
-			return nil, nil, err
-		}
+	for _, f := range rows {
 		in[group[f.ID]] = append(in[group[f.ID]], f)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, nil, err
 	}
 	var sections []fleetSection
 	var out []fleetRow

@@ -31,6 +31,25 @@ func (s *statements) TraceQueryStart(ctx context.Context, _ *pgx.Conn, _ pgx.Tra
 
 func (s *statements) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
 
+// derivations counts the statements a request of one subject sends that run the fleet derivation, and those of them that
+// materialise its fleet.
+type derivations struct {
+	subject string
+	n, once atomic.Int64
+}
+
+func (d *derivations) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if actorOf(ctx).Subject == d.subject && strings.Contains(data.SQL, fleetDerivation[:strings.Index(fleetDerivation, "\nfleet AS")]) {
+		d.n.Add(1)
+		if strings.Contains(data.SQL, "\nfleet AS MATERIALIZED (") {
+			d.once.Add(1)
+		}
+	}
+	return ctx
+}
+
+func (d *derivations) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
+
 // needyHost is a host with sign-in, its pool counting dana's statements, and dana, its admin, signed in.
 func needyHost(t *testing.T) (*pgxpool.Pool, context.Context, string, *http.Client, *statements) {
 	t.Helper()
@@ -153,7 +172,7 @@ func TestTheFleetReadsFiveHundredNeedyAppsInTime(t *testing.T) {
 	}
 }
 
-// The fleet read's derivation, which it runs four times a read (needs, count, page, tiles), reads each app's newest
+// The fleet read's derivation, which it runs twice a read (needs, then tiles, count and page), reads each app's newest
 // verdict by its run through timeline_rows_run, never by scanning every verdict of the fleet once an app: on the test bed
 // that one subquery, run 378 times, read every one of 913 verdicts each time, 400ms of a 525ms pass (#87). Any part of
 // the plan that runs once an app and reads timeline_rows reads it by the run's index.
@@ -197,6 +216,54 @@ func TestTheFleetDerivationReadsEachAppsVerdictByItsRun(t *testing.T) {
 	walk(plan[0]["Plan"].(map[string]any))
 	if len(bad) > 0 {
 		t.Errorf("the fleet derivation reads timeline_rows once an app without the run's index:\n%s", strings.Join(bad, "\n"))
+	}
+}
+
+// The fleet read runs its derivation once after its needs (#95): the tiles, the count and the page are one statement over its
+// fleet, materialised, where each was a statement of its own that ran it whole, four passes a read of ~120ms each on the test
+// bed after #91. The needs' pass stays its own: what they decide (the risk sort, needs_you, the refused and unowned tiles)
+// comes of the executor's answer, which no statement waits on. A sections read is the same, and so is a page past the last
+// and an empty one, which still answers its tiles.
+func TestTheFleetReadRunsItsDerivationOnceAfterItsNeeds(t *testing.T) {
+	withOIDC(t) // dana is the admin
+	plain, ctx := migrated(t)
+	cfg := plain.Config()
+	counted := &derivations{subject: "sub-dana"}
+	cfg.ConnConfig.Tracer = counted
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	base, _ := start(t, pool, time.Hour)
+	dana := signedIn(t, ctx, pool, base, "sub-dana", "dana@meridian.example", false)
+	seedNeedy(t, ctx, pool, 1, 30)
+	var tiles any
+	for _, query := range []string{"limit=50", "limit=1", "needs_you=true&limit=50", "sort=name&limit=10", "tile=blocked&sort=changed", "limit=10&page=2",
+		"limit=10&page=9", "q=no-such-app", "sections=true&limit=5"} {
+		counted.n.Store(0)
+		counted.once.Store(0)
+		code, body, _ := do(t, dana, http.MethodGet, base+"/api/v1/fleet?"+query, "")
+		if code != 200 {
+			t.Fatalf("fleet?%s: %d %s", query, code, lastBody)
+		}
+		if n, once := counted.n.Load(), counted.once.Load(); n != 2 || once != 1 {
+			t.Errorf("fleet?%s ran the fleet derivation %d times, %d of them materialised; want twice, the needs' and one materialised", query, n, once)
+		}
+		if tiles == nil {
+			tiles = body["tiles"]
+		} else if !reflect.DeepEqual(body["tiles"], tiles) { // no filter narrows the tiles, an empty page's included
+			t.Errorf("fleet?%s: tiles %v, want %v", query, body["tiles"], tiles)
+		}
+	}
+	if want := map[string]any{"secrets_exposed": 30.0, "blocked": 0.0, "approved": 0.0, "never_reviewed": 0.0, "unowned": 0.0, "failed": 0.0, "refused": 30.0, "needs_you": 240.0}; !reflect.DeepEqual(tiles, want) {
+		t.Errorf("tiles %v, want %v", tiles, want)
+	}
+	for query, want := range map[string]string{"limit=10&page=9": "30 3", "q=no-such-app": "0 1"} { // past the last page, the last; none, the first
+		_, body, _ := do(t, dana, http.MethodGet, base+"/api/v1/fleet?"+query, "")
+		if got := fmt.Sprintf("%v %v", body["total"], body["page"]); got != want || query == "q=no-such-app" && len(body["apps"].([]any)) != 0 {
+			t.Errorf("fleet?%s: total and page %q, want %q; apps %v", query, got, want, body["apps"])
+		}
 	}
 }
 

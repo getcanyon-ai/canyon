@@ -85,6 +85,37 @@ func TestRuntimeAnAppPastItsSupportDateIsOneFinding(t *testing.T) {
 	}
 }
 
+// A project file that is not valid UTF-8 (#492): macOS's tar packs a ._rt.csproj of extended attributes beside
+// rt.csproj, first in path order, as the buildpack globs them. It does not parse, so its run says which file and is
+// never a pass, at line 1, columns 1–2, nothing of the file shown: never "Canyon itself failed".
+func TestRuntimeAProjectFileNotUTF8IsNamed(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"._rt.csproj":  "\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        \x00\x02\x00\x00\x00\x09\x00\x00\x002\xff\xfe\x80com.apple.provenance\x00\xc3",
+		"._Program.cs": "\x00\x05\x16\x07\x00\x02\x00\x00Mac OS X        \xff\xfe\x80\x00",
+		"rt.csproj":    `<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>`,
+		"Program.cs":   "var app = WebApplication.Create(args);\napp.MapGet(\"/\", () => \"ok\");\napp.Run();\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	results, _, log := runtimeScanDir(t, dir, policy.Advisory)
+	if err := log.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 {
+		t.Fatalf("%d results, want one", len(results))
+	}
+	c, loc := results[0].Properties.Canyon, results[0].Locations[0].PhysicalLocation
+	if c.Problem != "could not check: ._rt.csproj does not parse, so Canyon can't tell which .NET it builds on" || loc.ArtifactLocation.URI != "._rt.csproj" {
+		t.Errorf("the finding: %q at %s", c.Problem, loc.ArtifactLocation.URI)
+	}
+	if g := loc.Region; g.StartLine != 1 || g.StartColumn != 1 || g.EndLine != 1 || g.EndColumn != 2 || g.Snippet.Text != "••••" {
+		t.Errorf("the region: %d:%d–%d:%d %q, want 1:1–1:2, the mask alone", g.StartLine, g.StartColumn, g.EndLine, g.EndColumn, g.Snippet.Text)
+	}
+}
+
 // Each runtime, its line as the buildpack picks it: a declaration's newest matching version, project.toml's build
 // environment before any manifest, the buildpack's default with none; PHP's date is Canyon's builder's, never PHP's
 // own end of support. A line the data holds and still supports has no finding at all, never a could-not-check.

@@ -61,10 +61,10 @@ type Input struct {
 	RequiredEndState string
 	DoNot            []string
 
-	// Hidden is an imported tool's finding whose region is hidden whole (a secret's, a credential's, a
-	// file-level one, …): its snippet is the first line up to the region, the mask, and the last line
-	// after it, one line whatever the region spans, and any live key left in it is masked as on
-	// secrets.* (contracts/finding.md, In: external SARIF).
+	// Hidden is a finding whose region is hidden whole (an imported tool's secret, credential or file-level
+	// one, …, or stack.runtime-supported's on a manifest that is not valid UTF-8): its snippet is the first
+	// line up to the region, the mask, and the last line after it, one line whatever the region spans, and
+	// any live key left in it is masked as on secrets.* (contracts/finding.md, In: external SARIF).
 	Hidden bool
 
 	// Cut is an imported tool's finding whose region runs past the snippet's three lines: its snippet

@@ -287,7 +287,10 @@ sha256sum -c --ignore-missing SHA256SUMS && tar -xzf canyon-deploy.tar.gz && cd 
 ```
 
 The download replaces the release's files and leaves `.env`, your own compose file and the
-`Caddyfile` as they are. The server migrates its database when it starts, and apps keep running.
+`Caddyfile` as they are. The server migrates its database when it starts. Apps keep running, with
+their data, but Canyon's server is the way into every one of them: while its container is replaced,
+every app's address answers `502` from Caddy for a few seconds, until the new server is up. Every
+upgrade replaces it, and so do a restart and a `docker compose up` after a change to its settings.
 [Upgrade](/self-host/backup-and-upgrade/#upgrade) says what carries over, and how to roll back.
 
 **Uninstall** removes Canyon, Caddy and its certificates, every app Canyon ran and all their data,

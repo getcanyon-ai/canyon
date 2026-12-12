@@ -395,8 +395,14 @@ it has until you promote that version, with `canyon deploy --env prod`.
 
 ### What carries over
 
-The server updates its database when it starts. Apps keep running through the upgrade. In our tests,
-an upgrade across six database changes kept an app answering throughout, with its secret and its rows.
+The server updates its database when it starts. Apps keep running through the upgrade, with their
+secrets and their rows.
+
+On Docker, the laptop demo and one Docker server alike, Canyon's server is the way into every app.
+While its container is replaced, every app's address stops answering for a few seconds, until the new
+server is up: on one Docker server, Caddy answers `502`. Every upgrade replaces it, and so do a restart
+and a `docker compose up` after a change to its settings. On Kubernetes, the way into an app doesn't
+pass through the server, so replacing it leaves apps answering.
 
 Queued runs carry over too: the reviews, deploys and promotions still waiting their turn. About 30
 seconds after the last server of the old release stops, the new one takes over whatever the old one
@@ -651,7 +657,8 @@ before v0.3.0 list no checksum for `canyon-deploy.tar.gz`, so `sha256sum` has no
 with: for one of those, check the download some other way before you unpack it. A server runs v0.3.0 or
 later anyway.
 
-The server starts on the database the newer release updated, and apps keep answering, with their rows.
+The server starts on the database the newer release updated. Apps keep running, with their rows, and
+as in an upgrade their addresses stop answering for the few seconds the server's container is replaced.
 
 On Kubernetes, apply your overlay as it was before the upgrade: its `resources` pointing at the
 previous release, and that release's image digests. Keep the overlay in version control, and the

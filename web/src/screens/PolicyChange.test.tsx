@@ -73,6 +73,9 @@ describe("a rule change's impact", () => {
     expect(said({ id: "platform.known-vuln", state: "advisory" }, { state: "blocking" }, one)).toBe("1 app could not promote today: Claims portal"); // a go-live rule's state is production's
     expect(said({ state: "blocking" }, undefined, one)).toBe("1 app could not reach preview today: Claims portal"); // today, before preview alone
     expect(said({ state: "blocking", production: "blocking" }, undefined, one)).toBe("1 app could not reach preview or production today: Claims portal"); // and placed before production
+    // #493: only a gate it blocks in holds an app; warning before preview, it holds them from production alone.
+    expect(said({ state: "advisory", production: "blocking" }, undefined, one)).toBe("1 app could not promote today: Claims portal");
+    expect(said({ state: "blocking" }, { state: "off", production: "blocking" }, one)).toBe("1 app could not promote today: Claims portal");
   });
 
   // Many apps keep the question short (#327): the first five by name, then how many more, and Show all names every one

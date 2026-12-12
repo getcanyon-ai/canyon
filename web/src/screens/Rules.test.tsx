@@ -158,6 +158,16 @@ describe("Guardrails › Rules", () => {
     expect(screen.queryByText("No app is affected today.")).toBeNull();
   });
 
+  // #493: a rule that warns before preview and blocks before production holds its apps from production alone, as its
+  // preview counts them: its row says they could not promote, never that they could not reach preview.
+  it("says a rule that blocks only before production held its apps from promoting today", async () => {
+    const placed = { ...deps, state: "advisory" as const, production: "blocking" as const };
+    const sent = server({ ...routes, [`GET ${POLICIES}`]: reading(placed) });
+    await drawn();
+    expect(await row("Before preview", deps.name).findByText(DEPS_IMPACT)).toBeDefined();
+    expect(previewed(sent, DEPS)).toEqual([`PUT ${DEPS} ${JSON.stringify({ state: "advisory", production: "blocking" })}`]);
+  });
+
   // D16: a rule's change asks first, under its row, with what it would keep from production today; only its yes writes.
   it("a change asks first under its rule, with what it blocks, and writes nothing until Change now", async () => {
     const sent = server(routes);
@@ -368,7 +378,8 @@ describe("Guardrails › Rules", () => {
   });
 
   // Both gates in one change: placed, set Blocking there, and Off before preview. It tightens one gate and loosens the
-  // other, so it saves now, and its question stands in the row last changed.
+  // other, so it saves now, and its question stands in the row last changed. It blocks before production alone, so the
+  // apps it holds could not promote (#493).
   it("moves Dependencies to before production and out of before preview in one change, with no grace", async () => {
     const sent = server(routes);
     await drawn();
@@ -378,7 +389,7 @@ describe("Guardrails › Rules", () => {
     choose("Before production", there(deps.name), "blocking");
     choose("Before preview", deps.name, "off");
     const ask = await asking("Before preview", deps.name, deps.name);
-    await ask.findByText(DEPS_IMPACT.replace("could not promote today", "could not reach preview or production today")); // a change of both gates names both (#330)
+    await ask.findByText(DEPS_IMPACT);
     expect(ask.getByText(`"${deps.name}" blocks before production. It is Off before preview.`)).toBeDefined();
     expect(ask.queryByRole("button", { name: RULES.later })).toBeNull();
     fireEvent.click(ask.getByRole("button", { name: RULES.now }));
@@ -406,11 +417,10 @@ describe("Guardrails › Rules", () => {
 
   it("a refused preview puts back the change the rule held before it", async () => {
     const message = golden.production_no_model.response.message;
-    server({ ...routes, [`PUT ${DEPS}`]: (body: unknown) => JSON.stringify(body) === JSON.stringify({ production: "blocking" }) ? { status: 409, body: golden.production_no_model.response }
-      : JSON.stringify(body) === JSON.stringify({ production: deps.state }) ? { body: { would_block: impact } } : { body: { would_block: [] } } });
+    server({ ...routes, [`PUT ${DEPS}`]: refuse({ production: "blocking" }, { status: 409, body: golden.production_no_model.response }) });
     await drawn();
     fireEvent.click(place(deps.name));
-    await (await asking("Before production", there(deps.name), deps.name)).findByText(DEPS_IMPACT);
+    await (await asking("Before production", there(deps.name), deps.name)).findByText("A rule set to Warn blocks no app.");
     choose("Before production", there(deps.name), "blocking");
     const ask = await asking("Before production", there(deps.name), deps.name);
     expect(await ask.findByText(`${deps.name}: ${message}`)).toBeDefined();

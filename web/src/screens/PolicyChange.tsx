@@ -47,6 +47,8 @@ const whereOf = (rule: Policy, change: PolicyChange): Where => {
   return gates.size === 2 ? "both" : gates.has("production") ? "production" : "preview";
 };
 const standing = (rule: Policy): PolicyChange => (rule.production === undefined ? { state: rule.state } : { state: rule.state, production: rule.production });
+// The gates a preview counts apps in: only blocking blocks, so a gate it asks to warn or be off holds none (#493).
+const blocks = (change: PolicyChange): PolicyChange => Object.fromEntries(named(change).filter((gate) => change[gate] === "blocking").map((gate) => [gate, "blocking"]));
 
 // The change a rule's control asks for, one at a time (D16: no save bars). A control previews and never writes: the
 // question under the rule says what the change does and what it would keep from production today, and only its yes
@@ -161,7 +163,7 @@ export function Impact({ flow, rule, today }: { flow: Flow; rule: Policy; today?
   if (read === undefined) return null;
   if (typeof read === "string") return <span className="text-md text-text-faint">{`Couldn't check today's apps: ${read}`}</span>;
   if (read === null) return <span className="text-md text-text-faint">Checking…</span>;
-  const where = whereOf(rule, one?.change ?? standing(rule));
+  const where = whereOf(rule, blocks(one?.change ?? standing(rule)));
   const blocked = read.would_block;
   const unchecked = read.unchecked ?? [];
   const names = unchecked.length === 0 ? undefined : `Not reviewed with this rule on yet: ${unchecked.join(", ")}`;

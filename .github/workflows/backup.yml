@@ -1,8 +1,10 @@
 # One k3s host's backup and restore (docs: self-host/backup-and-upgrade.md, On one k3s host), the guide's own
 # blocks run on kind with Calico (.github/kind/backup.sh), then the k3s guide's gateway on the same cluster:
 # Caddy pinned to the one address the server trusts, which alone may ask /tls/ask (.github/kind/gateway.sh). Slow, so a pull request runs it only when what it
-# proves can change: the manifests and the chart, the schema, the guide and the scripts that run it. Nightly
-# on main for the rest: the server's image and what it writes into its volume.
+# proves can change: the manifests and the chart, the schema, the guide and the scripts that run it. On main for the
+# rest, the server's image and what it writes into its volume: nightly here only when the repository's
+# CANYON_GITHUB_HEAVY is 1, which it isn't today, and every third day in the private CI repository's sweep of main
+# (CONTRIBUTING.md, Maintainers).
 name: backup
 
 on:

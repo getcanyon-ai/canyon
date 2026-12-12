@@ -1,8 +1,8 @@
 # The docs' Take the tour on the laptop demo built from the tree (make tour-check): the chapters canyon demo tour has a new
 # visitor's agent run, and the outputs its page pastes. It builds the demo and four sample apps, so a pull request pays
 # for it only when it changes the sample, the tour, the page, the words the page pastes, or the MCP server and its
-# install, which the tour drives. stack.yml calls it nightly on main, whatever
-# the paths, for a change elsewhere that moves those words.
+# install, which the tour drives. On main, whatever the paths, for a change elsewhere that moves those words: stack.yml
+# calls it by hand, and the private CI repository's sweep of main runs it every third day (CONTRIBUTING.md, Maintainers).
 name: tour
 
 on:

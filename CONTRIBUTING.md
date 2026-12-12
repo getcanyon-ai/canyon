@@ -59,8 +59,8 @@ Working on Canyon itself? Set DO_NOT_TRACK=1 (or CANYON_TELEMETRY=0) so your loc
   with Canyon's answers ([qa/agent/README.md](qa/agent/README.md)).
 - **What a pull request from a fork runs:** the fast checks, which are lint, the Go and database tests, the
   dashboard's tests, the images and the docs. The stack suites (the browser journeys, sign-in, outbound,
-  patching, the tour and Kubernetes) run on GitHub's runners on every push to `main` and nightly, so your pull
-  request never waits on them; a maintainer's own pull request runs them too.
+  patching, the tour and Kubernetes) run on `main` every third day, on Canyon's own runners, so your pull request
+  never waits on them; a maintainer's own pull request runs them too.
 
 ## Pull requests
 
@@ -125,6 +125,12 @@ selector's suites: once it passes, `scripts/ci-private.sh <pr>` runs the full se
 
 If the private runners are down, `scripts/ci-private.sh --off <pr>` takes the label off and runs the suites here
 again.
+
+The same private workflow sweeps `main` every third day: every suite on main's head, plus `stack-journeys`
+(`make e2e`, `stack.yml`'s journeys job), which no pull request runs. It starts nothing when a sweep of that head is
+green already. A red sweep reaches the maintainers in the private CI repository; it opens no issue here. Here,
+`stack.yml` runs the stack suites on `main` by hand, and on each push and nightly only when the repository's
+`CANYON_GITHUB_HEAVY` is 1.
 
 Refused: a pull request from a fork, and one opened by anyone outside `CANYON_PRIVATE_AUTHORS`. The label is
 honoured only on pull requests by those authors.

@@ -35,10 +35,11 @@ Every command is a `Makefile` target and CI runs the same targets: the table is 
 [CONTRIBUTING.md](CONTRIBUTING.md#set-up). CI runs on GitHub's hosted runners, where jobs queue, unless
 the repository's `CANYON_RUNNERS` is `self-hosted`: then on Canyon's own (`runs-on` label `canyon-arm`, on spot; the
 jobs of 7 minutes or more ask for `canyon-arm-ondemand`). **Push and let CI run the checks** — every one your change's
-paths call for (the race and database tests, lint, the stack, e2e-ui, kind); the journeys,
-e2e-ui and the tour run nightly on `main` when it moved since the last green nightly, or by hand, and a red
-run on `main` opens or comments on one issue labelled ci. In the public repository a fork's pull request runs
-the fast checks alone, and the stack suites run there on push to `main` and nightly (`stack.yml`). On the laptop run only
+paths call for (the race and database tests, lint, the stack, e2e-ui, kind). On `main`, every stack suite (the
+journeys, e2e-ui, the tour, kind) runs every third day on Canyon's runners when its head has no green run of them yet,
+or by hand (`stack.yml`); a red one there reaches the maintainers, not an issue here. A workflow that ends red on
+`main` here opens or comments on one issue labelled ci (`main-health.yml`). In the public repository a fork's pull
+request runs the fast checks alone. On the laptop run only
 the quick, narrow tests: `make test PKG=./cmd/canyon-server RUN=TestServer`, then
 `make test-affected`, every package your change can reach. **Never run `make preflight` or any
 e2e (`make e2e`, `make e2e-ui`, `make test-kube`, `make tour-check`) locally**, except to debug a red CI check.

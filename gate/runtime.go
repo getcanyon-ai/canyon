@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/pelletier/go-toml/v2"
 
@@ -64,6 +65,14 @@ func Runtime(tree Tree, snap policy.Snapshot) ([]finding.Result, error) {
 			return nil, err
 		}
 	}
+	src, err := tree.Read(at.URI)
+	if err != nil {
+		return nil, err
+	}
+	hidden := !utf8.Valid(src) // a file with no line to show is named at the placeholder, hidden whole (contracts/finding.md)
+	if hidden {
+		at = finding.Span{URI: at.URI, StartLine: 1, StartColumn: 1, EndLine: 1, EndColumn: 2, Lines: []string{"•"}}
+	}
 	next, ok := r.Next(now())
 	nextName := "a line its vendor still supports"
 	if !f.Vendor {
@@ -88,7 +97,7 @@ func Runtime(tree Tree, snap policy.Snapshot) ([]finding.Result, error) {
 			Fix:              "Name a " + f.Name + " version Canyon's builder ships, such as " + nextName + ", in " + decl.where + ".",
 			RequiredEndState: "The app builds on a " + f.Name + " line Canyon's builder names a support date for.",
 			DoNot:            []string{"remove the version from " + decl.where + " just to get past this finding"},
-			Location:         at})
+			Location:         at, Hidden: hidden})
 	}
 	if line.Ends.After(now()) {
 		return nil, nil
@@ -102,7 +111,7 @@ func Runtime(tree Tree, snap policy.Snapshot) ([]finding.Result, error) {
 		Fix:              fix(decl, nextName),
 		RequiredEndState: "The app builds on " + nextName + ".",
 		DoNot:            []string{"pin an older " + f.Name + " " + line.Name + " version to quiet this finding"},
-		Location:         at})
+		Location:         at, Hidden: hidden})
 }
 
 func result(rule policy.Rule, in finding.Input) ([]finding.Result, error) {

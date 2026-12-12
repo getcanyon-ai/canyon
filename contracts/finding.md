@@ -507,7 +507,10 @@ placeholder in a documentation file, which stays `sarif.gitleaks`'s) and trivy
   Canyon can't tell which version it names`; `fix` `Name a <Runtime> version Canyon's builder ships, such as
   <Runtime> <next>, in <where>.`; `required_end_state` `The app builds on a <Runtime> line Canyon's builder names a
   support date for.`; `do_not` `remove the version from <where> just to get past this finding`. A line the data holds
-  and dates after the review has no result at all, never this one. The rule off, nothing is read.
+  and dates after the review has no result at all, never this one. A manifest that is not valid UTF-8 — the
+  `._rt.csproj` macOS's `tar` packs beside `rt.csproj`, first in path order — is shown nowhere: a result on it sits at
+  line 1, columns 1–2, its snippet the mask alone, `••••`, as an imported file-level result's on such a file. The rule
+  off, nothing is read.
 - **What nothing read is named, never a clean verdict and never blocking**.
   The `canyon/scanners` run carries `warning` notifications, in this order:
   - `not checked on this host: <rule>, …` for the enabled rules this host could not run.

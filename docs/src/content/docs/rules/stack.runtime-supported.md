@@ -36,10 +36,9 @@ claims-api.csproj:4
 
 When Canyon can't tell the line, or its builder names no date for it, the finding says it could not
 check, and never passes: a version range no line Canyon ships matches, `net48`, or a project file that
-doesn't parse. A project file that isn't UTF-8 text doesn't parse either, such as the `._rt.csproj` that
-macOS's `tar` packs beside `rt.csproj`: the finding names it and shows none of it. Delete it, or pack with
-`COPYFILE_DISABLE=1`, then deploy again. An app on a line Canyon knows and that is still supported gets no
-finding at all.
+doesn't parse. A project file that isn't UTF-8 text doesn't parse either: the finding names it and shows
+none of it. Save it as UTF-8, then deploy again. An app on a line Canyon knows and that is still supported
+gets no finding at all.
 
 ## Why it matters
 

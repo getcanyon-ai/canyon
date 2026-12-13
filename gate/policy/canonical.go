@@ -64,7 +64,7 @@ func Canonical(ruleID string) (string, bool) {
 // no snapshot shares a slice with another.
 func defaults() Snapshot {
 	return Snapshot{
-		Exclusions:    []string{".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv"},
+		Exclusions:    []string{".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv", "._*"},
 		Agents:        []Agent{{ID: "canyon-review", Namespace: []string{"perf", "auth", "ai"}, Model: "resolved-model-id"}},
 		ComponentMenu: []string{"postgres", "s3"},
 		Stacks:        []Stack{}, // empty, never nil: a nil slice marshals as null, which the schema refuses

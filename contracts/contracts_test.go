@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -206,6 +208,29 @@ func TestAGoLiveRuleTakesNoProductionState(t *testing.T) {
 	err = CheckSnapshotSchema(bytes.Replace(golden, []byte(from), []byte(from+` "production": "advisory",`), 1))
 	if err == nil || !strings.Contains(err.Error(), "rules/items/allOf/0/then:") || !strings.Contains(err.Error(), "at indexes [3]") {
 		t.Fatalf("got %v\nwant the schema to refuse rule 3's production", err)
+	}
+}
+
+// No list is stored per org, so every snapshot fixture holds the one list the server boots with
+// (snapshot.md): cli/pack.go's is held to meridian's and canonical.go's to claims-portal's.
+func TestEverySnapshotFixtureExcludesTheSame(t *testing.T) {
+	var boot struct{ Exclusions []string }
+	if err := json.Unmarshal(Snapshot, &boot); err != nil {
+		t.Fatal(err)
+	}
+	fixtures, err := filepath.Glob("testdata/snapshot/*.json")
+	if err != nil || len(fixtures) < 2 {
+		t.Fatalf("fixtures %v (%v)", fixtures, err)
+	}
+	for _, name := range fixtures {
+		raw, err := os.ReadFile(name) //nolint:gosec // test: the seam's own fixtures
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snap struct{ Exclusions []string }
+		if err := json.Unmarshal(raw, &snap); err != nil || !slices.Equal(snap.Exclusions, boot.Exclusions) {
+			t.Errorf("%s excludes %q, the server boots excluding %q (%v)", name, snap.Exclusions, boot.Exclusions, err)
+		}
 	}
 }
 

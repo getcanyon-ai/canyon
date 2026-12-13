@@ -36,7 +36,8 @@ steps:
           - {who: Executor, icon: server, tone: canyon, step: 6, what: Runs the same image in production, more: "With production's own secrets."}
 ```
 
-1. **The CLI uploads the app's source.** It leaves out `.env` files, `node_modules` and `.git`.
+1. **The CLI uploads the app's source.** It leaves out `.env` files, `node_modules`, `.git` and the
+   `._` files a Mac writes beside each file.
    The app doesn't need to be a git repository.
 2. **Canyon reviews it.** gitleaks looks for secrets, Trivy for known-vulnerable dependencies,
    Opengrep and ESLint for code patterns such as SQL built from user input, and Checkov for

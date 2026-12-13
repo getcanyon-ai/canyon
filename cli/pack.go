@@ -17,7 +17,12 @@ import (
 // packExclusions is the list the host's snapshot carries (contracts/testdata/snapshot/meridian.json),
 // applied through the server's own matcher so one list is read one way on both sides. The server
 // re-applies its own list whatever the CLI sent, so this is what keeps a .env off the wire.
-var packExclusions = []string{".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv"}
+var packExclusions = []string{".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv", appleDouble}
+
+// appleDouble is macOS's metadata, `._` and a file's name beside each file a Mac copied or packed
+// (contracts/snapshot.md). It stays home like git's record and for the same reason is never named:
+// it is in every such folder and never what a builder was worried about shipping.
+const appleDouble = "._*"
 
 // The caps the route enforces, counted here so a tree the server would refuse costs no upload.
 const (
@@ -68,7 +73,7 @@ func excludedRank(base string) (int, bool) {
 	}
 	for i, pat := range packExclusions {
 		if ok, _ := path.Match(strings.TrimPrefix(pat, "/"), base); ok && !strings.HasPrefix(pat, "!") { // a root entry names as any does
-			return i, true
+			return i, pat != appleDouble
 		}
 	}
 	return 0, false // a name the declared list does not hold is git's, in a letter case ingest folds and path.Match does not
@@ -82,7 +87,7 @@ func (s *packSkip) excluded(name string, dir bool) {
 	s.Paths++
 	base := path.Base(name)
 	rank, nameable := excludedRank(base)
-	if !nameable { // git's record: counted, and neither named nor listed
+	if !nameable { // git's record or macOS's metadata: counted, and neither named nor listed
 		return
 	}
 	if dir {

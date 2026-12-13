@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/getcanyon-ai/canyon/contracts"
 )
 
 var exclusions = []string{".env*", "!.env.example", "node_modules", "/dist", "/build", ".venv"} // the snapshot's list
@@ -74,6 +77,26 @@ func TestExclusionsAndHistoryNeverReachTheCommit(t *testing.T) {
 	}
 	if !strings.Contains(files, "apps/web/src/lib/payments.ts") || !strings.Contains(files, "apps/web/dist/bundle.js") || !strings.Contains(files, ".env.example") || pkg.Files != 4 || !strings.HasPrefix(pkg.ID, "pkg_") || len(pkg.TreeHash) != 40 {
 		t.Fatalf("package %+v files:\n%s", pkg, files)
+	}
+}
+
+// A folder macOS's tar packed carries AppleDouble files, `._` and the name of each file, holding its
+// extended attributes as binary. Paketo's .NET build reads `._rt.csproj` as the project file and
+// fails, so none of them reaches the commit, at any depth, under the list the server boots with
+// (contracts/snapshot.md): an older CLI still sends them (#499).
+func TestMacOSMetadataNeverReachesTheCommit(t *testing.T) {
+	var snap struct{ Exclusions []string }
+	if err := json.Unmarshal(contracts.Snapshot, &snap); err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(t.TempDir(), "rt.git")
+	tree := map[string]string{"rt.csproj": "<Project/>", "._rt.csproj": "\x00\x05\x16\x07", "sub/x.js": "x", "sub/._x.js": "\x00\x05\x16\x07"}
+	pkg, err := Ingest(context.Background(), repo, bytes.NewReader(tarOf(t, tree)), snap.Exclusions, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if files := lsTree(t, repo, pkg.Commit); files != "rt.csproj\nsub/x.js\n" || pkg.Files != 2 {
+		t.Fatalf("the commit holds %d files:\n%s", pkg.Files, files)
 	}
 }
 

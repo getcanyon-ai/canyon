@@ -120,6 +120,28 @@ func TestWhatTravelsFromAWorkingTreeAndAtWhatMode(t *testing.T) {
 	}
 }
 
+// macOS writes an AppleDouble file, `._` and the name, beside a file it copies to a volume or a tar
+// that can't hold extended attributes. Paketo's .NET build reads `._rt.csproj` as the project file
+// and fails, so none travels, at any depth (#499). Like git's record they are in every such folder and
+// never what a builder worried about shipping: counted, and neither named nor listed.
+func TestMacOSMetadataNeverTravels(t *testing.T) {
+	dir := t.TempDir()
+	for _, rel := range []string{"rt.csproj", "._rt.csproj", "sub/x.js", "sub/._x.js"} {
+		path := filepath.Join(dir, filepath.FromSlash(rel))
+		must(t, os.MkdirAll(filepath.Dir(path), 0o750), os.WriteFile(path, []byte("x\n"), 0o600))
+	}
+	var buf bytes.Buffer
+	files, _, skip, err := pack(dir, &buf)
+	must(t, err)
+	list, _, _ := archive(t, &buf)
+	if want := "0644         2  rt.csproj\n0755         0  sub/\n0644         2  sub/x.js\n"; list != want || files != 2 {
+		t.Errorf("%d files packed:\n%s", files, list)
+	}
+	if skip.Paths != 2 || len(skip.Excluded) != 0 || len(skip.NotPacked) != 0 {
+		t.Errorf("%d paths stayed home, named %q, listed %q: want 2, unnamed and unlisted", skip.Paths, skip.Excluded, skip.NotPacked)
+	}
+}
+
 // A Next.js app built on the laptop holds .next/, Next's own build output, and its
 // prerender-manifest.json carries keys Next generated. Packed, gitleaks blocks the app on them and
 // tells the builder to rotate a key they never had (QA batch 2026-10-07, next-cve). It stays home

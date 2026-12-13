@@ -186,7 +186,8 @@
     "/dist",
     "/build",
     "/.next",
-    ".venv"
+    ".venv",
+    "._*"
   ],
   "agents": [
     {

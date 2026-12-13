@@ -403,6 +403,10 @@ Notes on this transcript:
   carries one on this machine and never again, recorded in `asked.json` beside the config: nothing
   was refused, so saying it on every deploy would only be relayed on every deploy (#2800's review).
   `ai` and `json` carry none.
+- **Amended 2026-12-13** (#499): **macOS's AppleDouble files are counted like git's record.** The
+  list leaves out `._*` (contracts/snapshot.md), and a folder copied on a Mac holds one beside every
+  file, so naming them, or listing each path, would fill the line with the one thing nobody worried
+  about shipping. They count in `N paths not packed` and are neither named nor listed.
 - **`Done in 1m 15s`** — total wall time, last line, dim. It's the thing people quote when
   they tell a colleague about your tool.
 

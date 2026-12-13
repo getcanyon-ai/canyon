@@ -147,6 +147,22 @@ against your cluster's key set. Two things are yours:
 
   It holds no secret, and running the step again is safe. It lasts ten years. To renew it, delete its row on Canyon's Postgres (`DELETE FROM egress_policy_cert;`), restart the server, which mints another, run the step again, and restart the gateway (`kubectl -n canyon rollout restart deploy/canyon-egress`) so it pins the new one.
 
+## Which nodes Canyon runs on
+
+Each of Canyon's Deployments takes `nodeSelector`, `affinity` and `tolerations`, as a pod spec writes them,
+from its own values: `canyon.server`, `canyon.executor`, `canyon.router`, `canyon.egress` (the egress
+gateway), `infra.registry`, `infra.canyonPostgres`, `infra.appPostgres`, `auth.pocketId` and `gateway`
+(Caddy). Left empty, the chart renders none of them. The hooks' Jobs and kpack's own pods take none.
+
+On a cluster with spot nodes, keep the executor on on-demand ones, as
+[Install on Kubernetes](/self-host/kubernetes/#which-architecture-apps-run-on) explains:
+
+```yaml
+canyon:
+  executor:
+    nodeSelector: {eks.amazonaws.com/capacityType: ON_DEMAND}
+```
+
 ## Hooks
 
 - **`canyon-builder-apply`** (post-install/upgrade) applies kpack's objects with server-side apply:

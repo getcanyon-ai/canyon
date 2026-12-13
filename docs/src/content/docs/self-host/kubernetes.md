@@ -150,7 +150,8 @@ your overlay. Under hand-off, your platform runs the image on its own nodes: eac
 Run the executor on on-demand nodes, not spot: it is one replica, so each time its spot node is reclaimed,
 scans, rescans and patch steps fail for the minute or two it takes to start again on another node. Pin
 it with a `nodeSelector` on the `canyon-executor` Deployment in your overlay, such as
-`eks.amazonaws.com/capacityType: ON_DEMAND` on an EKS managed node group.
+`eks.amazonaws.com/capacityType: ON_DEMAND` on an EKS managed node group. With the
+[Helm chart](/self-host/helm/#which-nodes-canyon-runs-on), set `canyon.executor.nodeSelector` instead.
 
 ## You bring
 

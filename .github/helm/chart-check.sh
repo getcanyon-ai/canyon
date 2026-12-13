@@ -264,3 +264,19 @@ if out=$(signin | deploy/helm/check-rendered.py 2>&1); then
 fi
 grep -F "NetworkPolicy canyon-apps-signin rendered" <<<"$out" || { echo "failed for another reason: $out"; exit 1; }
 )
+# Each Deployment of Canyon's takes nodeSelector, affinity and tolerations from its own values, and with none set carries none (#361)
+(
+set -euo pipefail
+set=()
+for v in canyon.server canyon.executor canyon.router canyon.egress infra.registry infra.canyonPostgres infra.appPostgres auth.pocketId gateway; do
+  set+=(--set-json "$v.nodeSelector={\"canyon.check/values\":\"$v\"}"
+    --set-json "$v.affinity={\"nodeAffinity\":{\"requiredDuringSchedulingIgnoredDuringExecution\":{\"nodeSelectorTerms\":[{\"matchExpressions\":[{\"key\":\"canyon.check/values\",\"operator\":\"In\",\"values\":[\"$v\"]}]}]}}}"
+    --set-json "$v.tolerations=[{\"key\":\"canyon.check/values\",\"operator\":\"Equal\",\"value\":\"$v\",\"effect\":\"NoSchedule\"}]")
+done
+render() { helm template canyon deploy/helm/canyon -f deploy/helm/check-values.yaml "${set[@]}"; }
+render | deploy/helm/check-rendered.py --scheduling
+if out=$(render | deploy/helm/check-rendered.py 2>&1); then
+  echo "every Deployment's scheduling set passed check-rendered as if none were: it must fail"; exit 1
+fi
+grep -F "Deployment canyon-executor carries ['affinity', 'nodeSelector', 'tolerations'] with none set in values" <<<"$out" || { echo "failed for another reason: $out"; exit 1; }
+)

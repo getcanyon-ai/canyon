@@ -197,3 +197,13 @@ spec:
   resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 200m, memory: 64Mi}}
   volumeMounts: [{name: data, mountPath: {{ .dir }}}]
 {{- end }}
+
+{{- /* A Deployment's nodeSelector, affinity and tolerations, from its component's values (#361), as pod spec keys
+     (indent 6); each unset renders nothing. */}}
+{{- define "canyon.scheduling" }}
+{{- range $k := list "nodeSelector" "affinity" "tolerations" }}
+{{- with index $ $k }}
+      {{ $k }}: {{- toYaml . | nindent 8 }}
+{{- end }}
+{{- end }}
+{{- end }}

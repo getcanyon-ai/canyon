@@ -77,6 +77,7 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext: {runAsNonRoot: true, runAsUser: 101, runAsGroup: 101, seccompProfile: {type: RuntimeDefault}}
+      {{- include "canyon.scheduling" .Values.canyon.router }}
       containers:
         - name: nginx
           image: {{ include "canyon.image" (dict "root" . "name" "router") }}

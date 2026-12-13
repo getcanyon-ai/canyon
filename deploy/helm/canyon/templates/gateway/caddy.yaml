@@ -96,6 +96,7 @@ spec:
       # One the image ran as root before wrote /data, its certificates, as root, so an upgrade chowns it first, and Caddy
       # never starts until it has.
       securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, fsGroupChangePolicy: OnRootMismatch, seccompProfile: {type: RuntimeDefault}}
+      {{- include "canyon.scheduling" .Values.gateway }}
       initContainers: {{- include "canyon.ownedOrExit" (dict "root" . "image" "caddy" "dir" "/data") | nindent 8 }}
       containers:
         - name: caddy

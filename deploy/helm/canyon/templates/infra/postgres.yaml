@@ -38,6 +38,7 @@ spec:
       # Pod Security restricted (#2772): the image's own postgres user, 70 on Alpine, which owns every database the
       # image made as root before, so an existing volume needs no chown; fsGroup lets 70 write a new volume's root.
       securityContext: {runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70, fsGroupChangePolicy: OnRootMismatch, seccompProfile: {type: RuntimeDefault}}
+      {{- include "canyon.scheduling" $v }}
       containers:
         - name: postgres
           image: {{ include "canyon.image" (dict "root" $ "name" "postgres") }}

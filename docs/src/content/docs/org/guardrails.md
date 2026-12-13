@@ -304,7 +304,8 @@ The buildpacks [Approved stacks only](/rules/stack.blessed/) accepts are set on 
 Rules: Canyon builds every app with buildpacks, which detect the language and install what the app
 needs. The row lists every stack Canyon builds, each language and static sites, marking the ones
 your apps use now, so you can approve one before its first app. Ticking a stack approves every
-buildpack a build of it can run, so its apps pass. Each buildpack also has its own checkbox under
+buildpack a build of it can run, so its apps pass. A Procfile is approved on its own, under
+Procfile, because it can start anything. Each buildpack also has its own checkbox under
 "Advanced: buildpacks".
 
 Under each rule that blocks, agents read one line on how to pass it, so they write code that meets

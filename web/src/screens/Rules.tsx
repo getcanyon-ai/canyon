@@ -339,8 +339,8 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
   );
 }
 
-// The buildpacks Approved stacks only accepts (#99), by stack: every language Canyon's table names, and Static site
-// (#402, #427), whether or not an app runs on it. A stack approves every buildpack the table says its builds can run,
+// The buildpacks Approved stacks only accepts (#99), by stack: every language Canyon's table names, Static site and
+// Procfile, which can start anything and so no language's tick approves (#402, #427), whether or not an app runs on it. A stack approves every buildpack the table says its builds can run,
 // so a build of a ticked stack passes; it is ticked when all of them are approved, and unticking it keeps those another
 // ticked stack runs. It is mixed while some buildpack it alone runs, or one of its own language, is approved and it
 // isn't ticked, and in use while an app's build ran a buildpack it alone runs. Each buildpack, in the table, run or
@@ -352,7 +352,8 @@ function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (nex
   const seen = record.buildpacks_seen ?? [];
   const named = new Map([...KNOWN, ...seen].flatMap((bp) => (bp.name ? [[bp.id, bp.name] as const] : [])));
   const offered = [...new Set([...KNOWN.map((bp) => bp.id), ...seen.map((bp) => bp.id), ...approved])].sort();
-  const stacks = [...new Set(KNOWN.flatMap((bp) => bp.stacks))].sort();
+  const last = ["Static site", "Procfile"]; // after the languages: the web servers', and the Procfile's, approved on its own
+  const stacks = [...new Set(KNOWN.flatMap((bp) => bp.stacks))].sort((a, b) => last.indexOf(a) - last.indexOf(b) || (a < b ? -1 : a > b ? 1 : 0));
   const runs = (stack: string) => KNOWN.filter((bp) => bp.stacks.includes(stack)).map((bp) => bp.id);
   const alone = (stack: string) => KNOWN.filter((bp) => bp.stacks.length === 1 && bp.stacks[0] === stack).map((bp) => bp.id);
   const ticked = stacks.filter((stack) => runs(stack).every((id) => approved.includes(id)));

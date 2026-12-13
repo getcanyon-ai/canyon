@@ -80,7 +80,7 @@
   {"id": "paketo-buildpacks/nginx", "static": true, "stacks": ["PHP", "Static site"]},
   {"id": "paketo-buildpacks/httpd", "static": true, "stacks": ["PHP", "Static site"]},
   {"id": "paketo-buildpacks/source-removal", "stacks": ["Static site"]},
-  {"id": "paketo-buildpacks/procfile", "name": "Paketo Buildpack for Procfile", "procfile": true, "stacks": [".NET", "Go", "Java", "Node.js", "PHP", "Python", "Ruby", "Static site"]},
+  {"id": "paketo-buildpacks/procfile", "name": "Paketo Buildpack for Procfile", "procfile": true, "stacks": ["Procfile"]},
   {"id": "paketo-buildpacks/ca-certificates", "stacks": [".NET", "Go", "Java", "Node.js", "PHP", "Python", "Ruby", "Static site"]},
   {"id": "paketo-buildpacks/environment-variables", "stacks": [".NET", "Go", "Java", "Node.js", "PHP", "Python", "Ruby", "Static site"]},
   {"id": "paketo-buildpacks/image-labels", "stacks": [".NET", "Go", "Java", "Node.js", "PHP", "Python", "Ruby", "Static site"]},

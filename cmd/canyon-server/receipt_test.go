@@ -121,7 +121,8 @@ func TestAnUnsetRuleBlocksNothingWhateverItsState(t *testing.T) {
 }
 
 // Ticking Node.js under Approved stacks only approves every buildpack the table names Node.js for (#427), and a real
-// Node build's buildpacks — the executor contract's claims-portal — pass stack.blessed on that list alone.
+// Node build's buildpacks — the executor contract's claims-portal — pass stack.blessed on that list alone; a build of
+// the Procfile alone doesn't.
 func TestTickingNodeApprovesANodeBuild(t *testing.T) {
 	var approved []string
 	for id, b := range executor.KnownBuildpacks {
@@ -143,6 +144,12 @@ func TestTickingNodeApprovesANodeBuild(t *testing.T) {
 	}
 	if ok, why := blessed(approved, golden.BuildResult.Buildpacks); !ok {
 		t.Fatalf("a Node build with Node.js ticked: %s", why)
+	}
+	// A Procfile can start anything, so it is approved on its own: Paketo's Procfile group alone never passes as Node.js.
+	procfileOnly := []executor.Buildpack{{ID: "paketo-buildpacks/procfile", Name: "Paketo Buildpack for Procfile"}, {ID: "paketo-buildpacks/ca-certificates"},
+		{ID: "paketo-buildpacks/environment-variables"}, {ID: "paketo-buildpacks/image-labels"}}
+	if ok, why := blessed(approved, procfileOnly); ok || why != "not approved: Paketo Buildpack for Procfile" {
+		t.Fatalf("a Procfile alone with Node.js ticked: %v, %s", ok, why)
 	}
 }
 

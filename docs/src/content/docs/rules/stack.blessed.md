@@ -36,7 +36,8 @@ An app built on a stack the org didn't approve would reach production without an
 Build the app on an approved stack, so that its build runs only approved buildpacks, and deploy it
 to preview again. Or, if the stack is fine, have an admin approve its buildpacks under Guardrails →
 Rules, on this rule's row. Ticking a stack there, such as Node.js, approves every buildpack a build
-of it can run.
+of it can run. A Procfile is approved on its own, under Procfile, because it can start anything: an
+app with one passes once Procfile is ticked too.
 
 ## Check the fix
 

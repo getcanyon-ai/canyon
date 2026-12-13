@@ -24,6 +24,7 @@ type KnownBuildpack struct {
 	// Stacks are the stacks whose Paketo group can run it, each a language the table names or Static site, the web
 	// servers' (#427): ticking a stack under Approved stacks only approves every buildpack that names it, by id, so a
 	// build of that stack passes stack.blessed. Read from the groups at the builder's pin (testdata/paketo-groups.json).
+	// The Procfile's is Procfile alone: a Procfile can start anything, so no language's tick approves it.
 	Stacks []string `json:"stacks"`
 }
 

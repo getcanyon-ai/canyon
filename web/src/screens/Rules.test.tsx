@@ -524,7 +524,8 @@ describe("Guardrails › Rules", () => {
   // buildpack table names, and Static site, whether or not an app runs on it (#427). A stack's tick approves every
   // buildpack the table says its builds run, so a build of it passes; it is ticked when all are approved, mixed when
   // some it alone runs, or of its language, are, and in use when an app ran one it alone runs. Saved as it is ticked,
-  // sorted by id (D16). Each buildpack keeps its own checkbox in a closed Advanced fold, by its builder's name, else the
+  // sorted by id (D16). The Procfile's is its own stack, after the rest: it can start anything, so no language's tick
+  // approves it. Each buildpack keeps its own checkbox in a closed Advanced fold, by its builder's name, else the
   // table's, else its id.
   const seen = [
     { id: "paketo-buildpacks/node-engine", name: "Paketo Buildpack for Node Engine" }, { id: "paketo-buildpacks/nodejs", name: "Paketo Buildpack for Node.js" },
@@ -534,7 +535,7 @@ describe("Guardrails › Rules", () => {
   const blessedRow = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
   const ticks = (boxes: HTMLElement[]) => (boxes as HTMLInputElement[]).map((box) => [box.closest("label")?.textContent, box.checked, box.indeterminate]);
   const bp = (...ids: string[]) => ids.map((id) => `paketo-buildpacks/${id}`);
-  const SHARED = bp("ca-certificates", "environment-variables", "image-labels", "procfile", "watchexec");
+  const SHARED = bp("ca-certificates", "environment-variables", "image-labels", "watchexec");
   const GO = [...bp("git", "go", "go-build", "go-dist", "go-mod-vendor"), ...SHARED].sort();
   const STATIC = [...bp("httpd", "nginx", "node-engine", "node-run-script", "npm-install", "source-removal", "web-servers", "yarn", "yarn-install"), ...SHARED].sort();
 
@@ -546,7 +547,7 @@ describe("Guardrails › Rules", () => {
     const boxes = blessed.getAllByRole("checkbox");
     expect(ticks(boxes)).toEqual([
       [".NET", false, false], ["Go", false, false], ["Java", false, false], ["Node.js", false, true], ["PHP", false, false], ["Python", false, false],
-      ["Ruby", false, false], ["Static site", false, false],
+      ["Ruby", false, false], ["Static site", false, false], ["Procfile", false, false],
     ]);
     expect(boxes.filter((box) => within(box.closest("label")!.parentElement!).queryByText(RULES.inUse) !== null).map((box) => box.closest("label")?.textContent)).toEqual(["Node.js", "Python"]);
     expect(blessed.getAllByText(RULES.someApproved)).toHaveLength(1);
@@ -585,6 +586,7 @@ describe("Guardrails › Rules", () => {
     const built = (executorGolden.build_result.buildpacks as { id: string }[]).map((one) => one.id);
     expect(built.length).toBeGreaterThan(0);
     expect(built.filter((id) => !saved.includes(id))).toEqual([]);
+    expect(saved).not.toContain("paketo-buildpacks/procfile");
   });
 
   it("unticking a stack keeps what another ticked stack runs; a mixed one's tick approves the rest", async () => {
@@ -850,7 +852,7 @@ describe("a member's Rules", () => {
     server(routes);
     const seen = [{ id: "paketo-buildpacks/node-engine" }, { id: "paketo-buildpacks/nodejs" }, { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" }];
     const member = { ...prefs.preferences_member, design_system: null, buildpacks_seen: seen };
-    const go = ["git", "go", "go-build", "go-dist", "go-mod-vendor", "ca-certificates", "environment-variables", "image-labels", "procfile", "watchexec"].map((id) => `paketo-buildpacks/${id}`);
+    const go = ["git", "go", "go-build", "go-dist", "go-mod-vendor", "ca-certificates", "environment-variables", "image-labels", "watchexec"].map((id) => `paketo-buildpacks/${id}`);
     await drawn({ record: { ...member, approved_buildpacks: [...go, "paketo-buildpacks/pip", "acme/own-start"] } });
     const blessed = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
     expect(blessed().getByText("Approved: Go, Python (some buildpacks), acme/own-start.")).toBeDefined();

@@ -198,11 +198,9 @@ func answering(t *testing.T, config, rest string) string {
 // §9's "running somewhere else" line has to be a line that runs: login names its host as an
 // argument, so the --host form every other verb is offered would exit 1 here.
 func TestADeadPortOffersLoginTheLineLoginTakes(t *testing.T) {
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
 	dir := t.TempDir()
-	_, errOut, code := run(t, xdg(dir), false, "login", gone.URL)
-	if code != exitError || !strings.Contains(errOut, "Can't reach a Canyon host at "+gone.URL) {
+	_, errOut, code := run(t, xdg(dir), false, "login", goneHost)
+	if code != exitError || !strings.Contains(errOut, "Can't reach a Canyon host at "+goneHost) {
 		t.Errorf("a dead port exited %d and printed:\n%s", code, errOut)
 	}
 	if !strings.Contains(errOut, "  canyon login https://canyon.example.com\n") || strings.Contains(errOut, "--host") {

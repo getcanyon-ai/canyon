@@ -334,14 +334,12 @@ func TestLogoutNamesTheHostItSignsOutOf(t *testing.T) {
 		t.Errorf("signing out of B touched hosts/: %q", got)
 	}
 
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
-	down := filepath.Join(hostsAt(dir), fileOf(gone.URL))
-	if err := os.WriteFile(down, []byte(fmt.Sprintf(`{"host":%q,"session":%q}`, gone.URL, aSession("cd"))), 0o600); err != nil {
+	down := filepath.Join(hostsAt(dir), fileOf(goneHost))
+	if err := os.WriteFile(down, []byte(fmt.Sprintf(`{"host":%q,"session":%q}`, goneHost, aSession("cd"))), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	want := "\n  ! Removed this machine's session for " + gone.URL + ", but " + gone.URL + " couldn't be reached to end it: it works until it expires or an admin revokes it.\n"
-	if out, errOut, code := run(t, xdg(dir), false, "logout", gone.URL); code != exitOK || out != "" || errOut != want {
+	want := "\n  ! Removed this machine's session for " + goneHost + ", but " + goneHost + " couldn't be reached to end it: it works until it expires or an admin revokes it.\n"
+	if out, errOut, code := run(t, xdg(dir), false, "logout", goneHost); code != exitOK || out != "" || errOut != want {
 		t.Errorf("logout of a host that is down exited %d, stdout %q, stderr:\n%q\nwant:\n%q", code, out, errOut, want)
 	}
 	if _, err := os.Stat(down); !errors.Is(err, os.ErrNotExist) {
@@ -488,14 +486,12 @@ func TestALoginThatCannotKeepTheOldHostSaysSo(t *testing.T) {
 // A stale file whose host can't be reached is removed all the same, and that is said.
 func TestAStaleFileForAHostThatIsDownIsRemovedAndSaid(t *testing.T) {
 	dir := t.TempDir()
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
-	plant(t, dir, fmt.Sprintf(`{"host":%q}`, gone.URL), 0o600)
-	if err := (&config{Host: gone.URL, Session: aSession("cd")}).saveHost(getenvIn(dir)); err != nil {
+	plant(t, dir, fmt.Sprintf(`{"host":%q}`, goneHost), 0o600)
+	if err := (&config{Host: goneHost, Session: aSession("cd")}).saveHost(getenvIn(dir)); err != nil {
 		t.Fatal(err)
 	}
 	out, errOut, code := run(t, xdg(dir), false, "logout")
-	want := "\n  ! Removed this machine's session for " + gone.URL + ", but " + gone.URL + " couldn't be reached to end it: it works until it expires or an admin revokes it.\n"
+	want := "\n  ! Removed this machine's session for " + goneHost + ", but " + goneHost + " couldn't be reached to end it: it works until it expires or an admin revokes it.\n"
 	if code != exitOK || errOut != want || !strings.Contains(out, "not signed in") || len(hostsIn(t, dir)) != 0 {
 		t.Errorf("logout exited %d, left %q:\n%s%q", code, hostsIn(t, dir), out, errOut)
 	}

@@ -1172,10 +1172,8 @@ func TestKindCallWithoutTokenRefused(t *testing.T) {
 		t.Fatalf("/run with egress: %d %s", status, out)
 	}
 	allow(t, app, "example.com")
-	allow(t, app, "canyon-planted-fault.invalid") // PLANTED FAULT (#143): allowed, never resolving; reverted before merge
-	target := "http://example.com/"
 	forwarded := func() (string, error) { // through the app's proxy variables: canyon-identity's forwarder, the pod's token; what wget -S said
-		out, err := kubectl("-n", Namespace, "exec", pod.Name, "-c", "app", "--", "wget", "-S", "-O", "/dev/null", "-T", "15", target)
+		out, err := kubectl("-n", Namespace, "exec", pod.Name, "-c", "app", "--", "wget", "-S", "-O", "/dev/null", "-T", "15", "http://example.com/")
 		return string(out), err
 	}
 	// why is where a forwarded call that failed ended (#143): what wget -S said; the app's egress_destinations, once an
@@ -1220,7 +1218,6 @@ func TestKindCallWithoutTokenRefused(t *testing.T) {
 		refused = direct()
 	}
 	since = time.Now()
-	target = "http://canyon-planted-fault.invalid/" // PLANTED FAULT (#143)
 	if said, err := forwarded(); err != nil {
 		t.Errorf("after the mark, the forwarder's call with the pod's token failed: %v; want it through, the token naming the env\n%s", err, why(said, since))
 	}

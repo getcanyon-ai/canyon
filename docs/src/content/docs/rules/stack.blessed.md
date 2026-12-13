@@ -35,7 +35,7 @@ An app built on a stack the org didn't approve would reach production without an
 
 Build the app on an approved stack, so that its build runs only approved buildpacks, and deploy it
 to preview again. Or, if the stack is fine, have an admin approve its buildpacks under Guardrails →
-Rules, on this rule's row. It lists every buildpack Canyon has seen an app build with.
+Rules, on this rule's row. It lists every language Canyon builds, each with its buildpacks.
 
 ## Check the fix
 

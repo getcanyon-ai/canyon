@@ -95,7 +95,7 @@ export function verdict(run: RunRead, shown?: string): string {
 // its builders run (executor/buildpacks.json; #283). The run read names each by its name, else its id
 // (executor.BuildsOf), so both are keys here; a buildpack not in the table is said as it is named, never dropped.
 type Known = { id: string; name?: string; language?: string; static?: boolean; procfile?: boolean };
-const KNOWN = JSON.parse(buildpacks) as Known[];
+export const KNOWN = JSON.parse(buildpacks) as Known[];
 const named = (keep: (b: Known) => string | undefined): Record<string, string> =>
   Object.fromEntries(KNOWN.flatMap((b) => {
     const said = keep(b);

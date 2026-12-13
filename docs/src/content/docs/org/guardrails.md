@@ -302,7 +302,9 @@ Canyon skill (the instructions `canyon` installs for the agent), and sets two pa
 
 The buildpacks [Approved stacks only](/rules/stack.blessed/) accepts are set on that rule's row, on
 Rules: Canyon builds every app with buildpacks, which detect the language and install what the app
-needs, and the row lists every buildpack Canyon has seen an app build with. Tick the ones you approve.
+needs. The row lists every language Canyon builds, marking the ones your apps use now, so you can
+approve a language before its first app. Ticking a language approves its buildpacks; each buildpack
+also has its own checkbox under "Advanced: buildpacks".
 
 Under each rule that blocks, agents read one line on how to pass it, so they write code that meets
 the rule before a deploy is blocked by it. Canyon writes those lines; there's nothing to set. Each

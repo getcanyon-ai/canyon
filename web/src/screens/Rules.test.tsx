@@ -517,10 +517,10 @@ describe("Guardrails › Rules", () => {
     expect(locked.queryByRole("button")).toBeNull();
   });
 
-  // The buildpacks "Approved stacks only" accepts are set on its own row (#99) by language (#402), as Canyon's buildpack
-  // table names it: a language is ticked when all its buildpacks are, mixed when some are, and a tick approves or removes
-  // them all, saved as it is ticked, sorted by id (D16). Each buildpack keeps its own checkbox in a closed Advanced fold,
-  // by its builder's name or else its id, and one the table names no language for is there alone.
+  // The buildpacks "Approved stacks only" accepts are set on its own row (#99) by language (#402), every language Canyon's
+  // buildpack table names (#427): a language is ticked when all its buildpacks are, mixed when some are, and a tick
+  // approves or removes them all, saved as it is ticked, sorted by id (D16). Each buildpack keeps its own checkbox in a
+  // closed Advanced fold, by its builder's name or else its id, and one the table names no language for is there alone.
   const seen = [
     { id: "paketo-buildpacks/node-engine", name: "Paketo Buildpack for Node Engine" }, { id: "paketo-buildpacks/nodejs", name: "Paketo Buildpack for Node.js" },
     { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" },
@@ -534,32 +534,52 @@ describe("Guardrails › Rules", () => {
     await drawn({ record: stacks });
     const blessed = blessedRow();
     expect(blessed.getByText(RULES.languages)).toBeDefined();
-    expect(ticks(blessed.getAllByRole("checkbox"))).toEqual([["Node.js", false, true], ["Python", false, false]]);
+    expect(ticks(blessed.getAllByRole("checkbox"))).toEqual([
+      [".NET", false, false], ["Go", false, false], ["Java", false, false], ["Node.js", false, true], ["PHP", false, false], ["Python", false, false], ["Ruby", false, false],
+    ]);
     expect(blessed.getAllByText(RULES.someApproved)).toHaveLength(1);
     expect(blessed.getByRole("button", { name: RULES.advanced }).getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(blessed.getByRole("button", { name: RULES.advanced }));
     const fold = within(blessed.getByRole("region", { name: RULES.advanced }));
-    expect(ticks(fold.getAllByRole("checkbox"))).toEqual([
-      ["paketo-buildpacks/cpython", false, false], ["Paketo Buildpack for Node Engine", true, false], ["Paketo Buildpack for Node.js", false, false], ["paketo-buildpacks/pip", false, false],
-    ]);
+    // Every buildpack in the table and the one it doesn't name, each by its builder's name or the table's, else its id.
+    const each = ticks(fold.getAllByRole("checkbox"));
+    expect(each).toHaveLength(21);
+    expect(each).toEqual(expect.arrayContaining([
+      ["paketo-buildpacks/cpython", false, false], ["Paketo Buildpack for Go", false, false], ["Paketo Buildpack for Node Engine", true, false],
+      ["Paketo Buildpack for Node.js", false, false], ["paketo-buildpacks/pip", false, false],
+    ]));
+  });
+
+  // Every language the table names is offered, whether or not an app runs on it now (#427), the ones in use marked.
+  it("offers every language Canyon builds, marking the ones apps use", async () => {
+    const after = { ...stacks, approved_buildpacks: ["paketo-buildpacks/go", "paketo-buildpacks/go-dist", "paketo-buildpacks/node-engine"] };
+    const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: after } });
+    await drawn({ record: stacks });
+    const blessed = blessedRow();
+    const boxes = blessed.getAllByRole("checkbox");
+    expect(boxes.map((box) => box.closest("label")?.textContent)).toEqual([".NET", "Go", "Java", "Node.js", "PHP", "Python", "Ruby"]);
+    expect(boxes.filter((box) => within(box.closest("label")!.parentElement!).queryByText(RULES.inUse) !== null).map((box) => box.closest("label")?.textContent)).toEqual(["Node.js", "Python"]);
+    fireEvent.click(blessed.getByRole("checkbox", { name: "Go" }));
+    expect(await blessed.findByText("Saved.")).toBeDefined();
+    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: after.approved_buildpacks })}`);
   });
 
   it("ticking a language approves all its buildpacks, saved on the tick", async () => {
-    const after = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine"] };
+    const after = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/python"] };
     const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: after } });
     const adopt = vi.fn();
     await drawn({ record: stacks, adopt });
     const blessed = blessedRow();
     fireEvent.click(blessed.getByRole("checkbox", { name: "Python" }));
     expect(await blessed.findByText("Saved.")).toBeDefined();
-    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine"] })}`);
+    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: after.approved_buildpacks })}`);
     expect(adopt).toHaveBeenCalledWith(after);
   });
 
   it("unticking a language removes all its buildpacks; a mixed one's tick approves the rest", async () => {
-    const all = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/nodejs", "paketo-buildpacks/pip"] };
+    const all = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/nodejs", "paketo-buildpacks/pip", "paketo-buildpacks/python"] };
     const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: all } });
-    await drawn({ record: { ...all, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] } });
+    await drawn({ record: { ...all, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip", "paketo-buildpacks/python"] } });
     fireEvent.click(blessedRow().getByRole("checkbox", { name: "Node.js" }));
     await blessedRow().findByText("Saved.");
     expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: all.approved_buildpacks })}`);
@@ -795,7 +815,7 @@ describe("a member's Rules", () => {
     expect(approval.getByText("Off")).toBeDefined();
     expect(await within(gate("Before preview").getByRole("region", { name: S.pushApproversTitle })).findByText(/^(On|Off)$/)).toBeDefined();
     const blessed = within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
-    expect(blessed.getByText("Approved: Node.js.")).toBeDefined();
+    expect(blessed.getByText("Approved: Node.js (some buildpacks).")).toBeDefined();
     expect(blessed.queryByRole("button", { name: RULES.advanced })).toBeNull();
     // A scheduled change says when, and keeping the state now is the admin's (#422).
     expect(screen.getByText(/^Becomes .* on /)).toBeDefined();
@@ -817,7 +837,7 @@ describe("a member's Rules", () => {
     server(routes);
     const seen = [{ id: "paketo-buildpacks/node-engine" }, { id: "paketo-buildpacks/nodejs" }, { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" }];
     const member = { ...prefs.preferences_member, design_system: null, buildpacks_seen: seen };
-    await drawn({ record: { ...member, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip"] } });
+    await drawn({ record: { ...member, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip", "paketo-buildpacks/python"] } });
     const blessed = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
     expect(blessed().getByText("Approved: Node.js (some buildpacks), Python, paketo-buildpacks/pip.")).toBeDefined();
     cleanup();

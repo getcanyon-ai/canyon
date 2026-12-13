@@ -224,9 +224,7 @@ func TestTheNoticeSaysBothLinesOnceAndADownHostEndsThePass(t *testing.T) {
 	if _, errOut, _ := verb(t, env, noon, true); errOut != "\n  · "+installLine+"\n  · "+staleLine+"\n" {
 		t.Errorf("with both to say the verb said %q", errOut)
 	}
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
-	env["CANYON_HOST"] = gone.URL
+	env["CANYON_HOST"] = goneHost
 	if _, errOut, _ := verb(t, env, noon.Add(aDay), true); errOut != "\n  · "+staleLine+"\n" {
 		t.Errorf("with the host down the verb said %q", errOut)
 	}

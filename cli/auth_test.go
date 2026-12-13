@@ -307,9 +307,7 @@ func TestLogoutOfASessionTheHostAlreadyEndedStillForgetsIt(t *testing.T) {
 	if got := saved(t, dir); got.Host != host || got.Session != "" {
 		t.Errorf("the file holds host %q and a session %v", got.Host, got.Session != "")
 	}
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
-	writeConfig(t, dir, gone.URL, aSession("cd"), 0o600)
+	writeConfig(t, dir, goneHost, aSession("cd"), 0o600)
 	if _, errOut, code := run(t, xdg(dir), false, "logout"); code != exitError || !strings.Contains(errOut, "Can't reach") {
 		t.Errorf("logout against a dead port exited %d:\n%s", code, errOut)
 	}
@@ -322,9 +320,7 @@ func TestLogoutOfASessionTheHostAlreadyEndedStillForgetsIt(t *testing.T) {
 // it is offered none.
 func TestLogoutOffersNoHostFlagWhenItCannotReach(t *testing.T) {
 	dir := t.TempDir()
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
-	writeConfig(t, dir, gone.URL, aSession("cd"), 0o600)
+	writeConfig(t, dir, goneHost, aSession("cd"), 0o600)
 	_, errOut, code := run(t, xdg(dir), false, "logout")
 	if code != exitError || !strings.Contains(errOut, "Can't reach") {
 		t.Fatalf("logout against a dead port exited %d:\n%s", code, errOut)

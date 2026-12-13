@@ -150,13 +150,11 @@ func TestManifestOmitsAnEmptySectionWhole(t *testing.T) {
 // refusal are each one line on stdout and exit 0. Without the flag they are §9's block, on stderr.
 func TestManifestUnderAHarnessNeverFailsTheSession(t *testing.T) {
 	env := isolated(t)
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
 	expired, _ := serveManifest(t, http.StatusUnauthorized, []byte(`{"error":"unauthorized","message":"sign in"}`))
 	refused, _ := serveManifest(t, http.StatusServiceUnavailable, []byte(`{"error":"draining","message":"this host is\ndraining"}`))
 	other, _ := serveManifest(t, http.StatusOK, []byte(`{"ok":true}`))
 	for name, c := range map[string]struct{ host, line string }{
-		"closed":     {gone.URL, goneLine(gone.URL)},
+		"closed":     {goneHost, goneLine(goneHost)},
 		"signed out": {expired, signedOutLine(expired)},                                  // no session was sent, so none expired
 		"refused":    {refused, `Canyon: this host is\ndraining (503 draining).` + "\n"}, // login is not the way back from a host that answered
 		"not Canyon": {other, "Canyon: " + other + " answered something that is not Canyon (HTTP 200). Nothing to do unless the user asks for Canyon. To remove Canyon from your coding agents: canyon skill uninstall.\n"},
@@ -198,9 +196,7 @@ func TestManifestForCursorIsTheTextInAnEnvelope(t *testing.T) {
 	fixture := manifestFixture(t)
 	isolated(t)
 	live, _ := serveManifest(t, http.StatusOK, fixture)
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
-	for _, host := range []string{live, gone.URL} {
+	for _, host := range []string{live, goneHost} {
 		// a config directory of its own each: the hook says a gone host once a day, and each run is its first today
 		plain, _, _ := run(t, xdg(t.TempDir()), false, "manifest", "--host", host, "--harness", targetClaude)
 		out, errOut, code := run(t, xdg(t.TempDir()), false, "manifest", "--host", host, "--harness", targetCursor)
@@ -213,6 +209,12 @@ func TestManifestForCursorIsTheTextInAnEnvelope(t *testing.T) {
 		}
 	}
 }
+
+// goneHost and otherGoneHost are hosts nothing listens on: ports below every system's ephemeral range,
+// which no listener asking for a free port is handed. A closed httptest server's port is not one: it
+// goes back to the pool, a test binary running beside this one may be handed it and answer there, and
+// a host that should be gone said its 404 instead (#500).
+const goneHost, otherGoneHost = "http://127.0.0.1:1", "http://127.0.0.1:2"
 
 // goneLine is what a session hook says of a loopback host it cannot reach, the first time in a day:
 // every httptest host is 127.0.0.1, so the line names the demo.
@@ -302,9 +304,7 @@ func TestTheHookDoesNotWaitOnAHostThatNeverAnswers(t *testing.T) {
 // it every time, as before there was one. Plain manifest is never quieted: a person who asks is told.
 func TestTheSessionHookSaysAGoneHostOnceADay(t *testing.T) {
 	env := isolated(t)
-	gone, other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})), httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
-	other.Close()
+	gone, other := goneHost, otherGoneHost
 	signedOut, _ := serveManifest(t, http.StatusUnauthorized, []byte(`{"error":"unauthorized","message":"sign in"}`))
 	refused, _ := serveManifest(t, http.StatusServiceUnavailable, []byte(`{"error":"draining","message":"this host is\ndraining"}`))
 	notCanyon, _ := serveManifest(t, http.StatusOK, []byte(`{"ok":true}`))
@@ -320,22 +320,22 @@ func TestTheSessionHookSaysAGoneHostOnceADay(t *testing.T) {
 		}
 		return out
 	}
-	if out := hook(gone.URL, targetClaude); out != goneLine(gone.URL) {
+	if out := hook(gone, targetClaude); out != goneLine(gone) {
 		t.Errorf("the first session: %q", out)
 	}
-	if out := hook(gone.URL, targetClaude); out != "" {
+	if out := hook(gone, targetClaude); out != "" {
 		t.Errorf("the second session today: %q", out)
 	}
-	if out := hook(gone.URL, targetCodex); out != "" {
+	if out := hook(gone, targetCodex); out != "" {
 		t.Errorf("Codex's session, the same host: %q", out)
 	}
-	if out := hook(gone.URL, targetCursor); out != `{"additional_context":""}`+"\n" {
+	if out := hook(gone, targetCursor); out != `{"additional_context":""}`+"\n" {
 		t.Errorf("Cursor's session, the same host: %q", out)
 	}
-	if out := hook(other.URL, targetClaude); out != goneLine(other.URL) {
+	if out := hook(other, targetClaude); out != goneLine(other) {
 		t.Errorf("another host: %q", out)
 	}
-	if out, errOut, code := run(t, env, false, "manifest", "--host", gone.URL); code != exitError || out != "" || !strings.Contains(errOut, "Can't reach a Canyon host at "+gone.URL) {
+	if out, errOut, code := run(t, env, false, "manifest", "--host", gone); code != exitError || out != "" || !strings.Contains(errOut, "Can't reach a Canyon host at "+gone) {
 		t.Errorf("plain manifest: exit %d, stdout %q, stderr %q", code, out, errOut)
 	}
 	for n := 1; n <= 2; n++ { // Canyon's own refusal: the host answered, and says so every session
@@ -364,16 +364,16 @@ func TestTheSessionHookSaysAGoneHostOnceADay(t *testing.T) {
 		t.Errorf("TLS, the second session today: %q", out)
 	}
 	record := filepath.Join(env["XDG_CONFIG_HOME"], "canyon", "hook-lines.json")
-	yesterday, err := json.Marshal(map[string]time.Time{goneLine(gone.URL): time.Now().Add(-25 * time.Hour)})
+	yesterday, err := json.Marshal(map[string]time.Time{goneLine(gone): time.Now().Add(-25 * time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	must(t, os.WriteFile(record, yesterday, 0o600))
-	if out := hook(gone.URL, targetClaude); out != goneLine(gone.URL) {
+	if out := hook(gone, targetClaude); out != goneLine(gone) {
 		t.Errorf("a day later: %q", out)
 	}
 	must(t, os.WriteFile(record, []byte("not the JSON Canyon writes"), 0o600))
-	if out := hook(gone.URL, targetClaude); out != goneLine(gone.URL) {
+	if out := hook(gone, targetClaude); out != goneLine(gone) {
 		t.Errorf("a record it cannot read: %q", out)
 	}
 	if os.Geteuid() == 0 {
@@ -384,7 +384,7 @@ func TestTheSessionHookSaysAGoneHostOnceADay(t *testing.T) {
 	must(t, os.Mkdir(locked, 0o500))                  // a config directory this user cannot add a file to
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o700) }) //nolint:gosec // and back, so the temp directory can be removed
 	for n := 1; n <= 2; n++ {
-		if out := hook(gone.URL, targetClaude); out != goneLine(gone.URL) {
+		if out := hook(gone, targetClaude); out != goneLine(gone) {
 			t.Errorf("a record it cannot write, session %d: %q", n, out)
 		}
 	}

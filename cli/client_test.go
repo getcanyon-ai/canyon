@@ -112,10 +112,8 @@ func TestTheClientSendsNoOriginAndKeepsItsSession(t *testing.T) {
 // §9's three-line block is for a port nothing is listening at. A certificate and a timeout get one
 // line each, because "is the demo running?" is the wrong next move for both.
 func TestOnlyADeadPortGetsTheDemoBlock(t *testing.T) {
-	gone := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
-	gone.Close()
 	var unreachable *Unreachable
-	err := read(t, gone.URL)
+	err := read(t, goneHost)
 	if !errors.As(err, &unreachable) || unreachable.Err == nil {
 		t.Fatalf("a dead port became %+v", err)
 	}
@@ -130,7 +128,7 @@ func TestOnlyADeadPortGetsTheDemoBlock(t *testing.T) {
 	expired, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
 	var page map[string]any
-	if err := newClient(gone.URL).get(expired, "/api/v1/fleet", &page); err == nil || !strings.Contains(err.Error(), "no answer in 30s") {
+	if err := newClient(goneHost).get(expired, "/api/v1/fleet", &page); err == nil || !strings.Contains(err.Error(), "no answer in 30s") {
 		t.Errorf("a timeout said %v", err)
 	}
 	// Red is a blocker and neither of these is one; nor is a stack trace an answer.

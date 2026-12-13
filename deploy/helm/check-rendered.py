@@ -24,6 +24,7 @@ args.add_argument("--existing-egress-secret", action="store_true", help="canyon.
 args.add_argument("--in-cluster-signin", action="store_true", help="canyon.egress.signin.inCluster: the canyon-apps-signin policy is rendered")
 args.add_argument("--telemetry-off", action="store_true", help="telemetry.enabled is not true: the server's env sets CANYON_TELEMETRY=0")
 args.add_argument("--ask-token", help="gateway.askToken, which both ask-token Secrets must hold, and whose sum rolls Caddy and the server")
+args.add_argument("--scheduling", action="store_true", help="each Deployment's nodeSelector, affinity and tolerations set as scheduling() makes them from its values' path")
 args = args.parse_args()
 docs = [d for d in yaml.safe_load_all(sys.stdin) if d]
 fail = []
@@ -439,7 +440,7 @@ with open(os.path.join(k8s, "egress.yaml")) as f:
     for b in (d for d in yaml.safe_load_all(f) if d):
         d = find(b["kind"], b["metadata"]["name"], b["metadata"]["namespace"])
         part = "data" if b["kind"] == "ConfigMap" else "spec"
-        got = yaml.safe_load(yaml.safe_dump(d.get(part))) if d else None  # a copy, its token's sum taken out
+        got = yaml.safe_load(yaml.safe_dump(d.get(part))) if d else None  # a copy, its token's sum and scheduling taken out
         if got and b["kind"] == "NetworkPolicy":  # the scraper's namespace, canyon.egress.metrics.namespace, the base's placeholder
             sel = got["ingress"][2]["from"][0]["namespaceSelector"]["matchLabels"]
             if not sel.get("kubernetes.io/metadata.name"):
@@ -447,6 +448,8 @@ with open(os.path.join(k8s, "egress.yaml")) as f:
             sel["kubernetes.io/metadata.name"] = b[part]["ingress"][2]["from"][0]["namespaceSelector"]["matchLabels"]["kubernetes.io/metadata.name"]
         if got and b["kind"] == "Deployment":
             got["template"]["metadata"].get("annotations", {}).pop("checksum/egress-token", None)
+            for k in ("nodeSelector", "affinity", "tolerations"):  # canyon.egress's own, checked below (#361)
+                got["template"]["spec"].pop(k, None)
             for spec, image in ((got, server_image(docs)), (b[part], base_server)):
                 for c in spec["template"]["spec"]["containers"]:
                     if c["name"] == "egress-control" and c.get("image") == image:
@@ -547,6 +550,32 @@ else:  # gateway.enabled=false: nothing asks, so the server is handed no token a
     for d in docs:
         if d["kind"] == "Secret" and d["metadata"]["name"] in ("canyon-tls-ask", "caddy-tls-ask"):
             fail.append(f"with no gateway the chart still renders Secret {d['metadata']['name']}")
+
+# Each Deployment of Canyon's schedules its pods by its own values (#361): with none set, it carries no nodeSelector,
+# affinity or tolerations; with --scheduling, exactly those chart-check.sh set at its path, scheduling(path).
+SCHEDULING = {"canyon-server": "canyon.server", "canyon-executor": "canyon.executor", "canyon-router": "canyon.router",
+              "canyon-egress": "canyon.egress", "registry": "infra.registry", "canyon-postgres": "infra.canyonPostgres",
+              "app-postgres": "infra.appPostgres", "pocket-id": "auth.pocketId", "caddy": "gateway"}
+
+
+def scheduling(path):
+    term = {"matchExpressions": [{"key": "canyon.check/values", "operator": "In", "values": [path]}]}
+    return {"nodeSelector": {"canyon.check/values": path},
+            "affinity": {"nodeAffinity": {"requiredDuringSchedulingIgnoredDuringExecution": {"nodeSelectorTerms": [term]}}},
+            "tolerations": [{"key": "canyon.check/values", "operator": "Equal", "value": path, "effect": "NoSchedule"}]}
+
+
+for d in docs:
+    if d["kind"] != "Deployment" or not d["metadata"].get("namespace", "").startswith("canyon"):
+        continue
+    name, spec = d["metadata"]["name"], d["spec"]["template"]["spec"]
+    got = {k: spec[k] for k in ("nodeSelector", "affinity", "tolerations") if k in spec}
+    if name not in SCHEDULING:
+        fail.append(f"Deployment {name} has no values path in check-rendered.py's SCHEDULING")
+    elif not args.scheduling and got:
+        fail.append(f"Deployment {name} carries {sorted(got)} with none set in values")
+    elif args.scheduling and got != scheduling(SCHEDULING[name]):
+        fail.append(f"Deployment {name} schedules by {got}, not by {SCHEDULING[name]}'s nodeSelector, affinity and tolerations")
 
 print("\n".join(fail) or f"ok: {len(docs)} objects")
 sys.exit(1 if fail else 0)

@@ -456,6 +456,7 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext: {runAsNonRoot: true, runAsUser: 65534, runAsGroup: 65534, seccompProfile: {type: RuntimeDefault}}
+      {{- include "canyon.scheduling" .Values.canyon.egress }}
       # Apart by node and by zone where there are several: one's loss leaves the apps a way out. ScheduleAnyway, so a
       # rollout's surge pod never waits on a node that cannot take it.
       topologySpreadConstraints:

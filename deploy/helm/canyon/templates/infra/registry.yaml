@@ -20,6 +20,7 @@ spec:
       # Pod Security restricted (#2772): any user serves it; one the image ran as root before wrote its volume as root, so
       # an upgrade chowns it to 65532 first (docs: self-host/backup-and-upgrade.md), and it never starts until it has.
       securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, fsGroupChangePolicy: OnRootMismatch, seccompProfile: {type: RuntimeDefault}}
+      {{- include "canyon.scheduling" . }}
       initContainers: {{- include "canyon.ownedOrExit" (dict "root" $ "image" "registry" "dir" "/var/lib/registry") | nindent 8 }}
       containers:
         - name: registry

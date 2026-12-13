@@ -47,6 +47,7 @@ spec:
       # Pod Security restricted (#2772): 1000, the user Pocket ID's entrypoint drops to when started as root (PUID), so
       # its data is already 1000's and an existing volume needs no chown.
       securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch, seccompProfile: {type: RuntimeDefault}}
+      {{- include "canyon.scheduling" . }}
       containers:
         - name: pocket-id
           image: {{ include "canyon.image" (dict "root" $ "name" "pocketId") }}

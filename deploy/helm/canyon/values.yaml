@@ -90,6 +90,9 @@ canyon:
     # canyon-apps, canyon-builds and canyon-scans, where code Canyon did not write runs, are refused.
     metrics:
       namespace: REPLACE-scraper-namespace
+    nodeSelector: {}      # as canyon.server's
+    affinity: {}
+    tolerations: []
   scanConcurrency: 10     # CANYON_SCAN_CONCURRENCY: the scans the cluster runs at once
   buildConcurrency: 4     # CANYON_BUILD_CONCURRENCY
   patchConcurrency: 2     # CANYON_PATCH_CONCURRENCY, beta: Canyon's platform patches at once, while patching is "on"
@@ -97,6 +100,9 @@ canyon:
   server:
     storage: 10Gi         # the sealing key and package store: kept on uninstall, back it up
     resources: {requests: {cpu: 250m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
+    nodeSelector: {}      # nodeSelector, affinity and tolerations of its pods, as in a pod spec; each empty renders none
+    affinity: {}
+    tolerations: []
   executor:
     registry: ""          # CANYON_KUBE_REGISTRY; default the bundled registry's <clusterIP>:5000
     scanDB: {trivy: "", grype: "", trivyJava: "", cidrs: []}   # CANYON_SCANDB_TRIVY / _GRYPE / _TRIVY_JAVA / CANYON_KUBE_SCANDB_CIDRS
@@ -107,9 +113,15 @@ canyon:
     appCPURequest: ""     # CANYON_KUBE_APP_CPU_REQUEST, 10m unset
     appMemoryRequest: ""  # CANYON_KUBE_APP_MEMORY_REQUEST, 256Mi unset
     resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+    nodeSelector: {}      # as canyon.server's
+    affinity: {}
+    tolerations: []
   router:
     replicas: 2
     resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 200m, memory: 128Mi}}
+    nodeSelector: {}      # as canyon.server's
+    affinity: {}
+    tolerations: []
   builder:
     tag: ""               # where kpack pushes the builder; default <executor registry>/canyon-builder
     # Secret canyon-builds/canyon-registry, kpack's push credential (not needed for an anonymous registry
@@ -158,17 +170,26 @@ infra:
     enabled: true
     clusterIP: 10.43.254.10   # pinned: containerd pulls from <clusterIP>:5000 (registries.yaml on k3s)
     storage: 20Gi
+    nodeSelector: {}      # as canyon.server's
+    affinity: {}
+    tolerations: []
   # Demo only: the two bundled Postgres servers below have no backups. Production uses your own (deploy/k8s).
   canyonPostgres:
     enabled: true
     password: ""
     existingSecret: ""        # a Secret in canyon-infra with key `password`
     storage: 10Gi
+    nodeSelector: {}      # as canyon.server's
+    affinity: {}
+    tolerations: []
   appPostgres:
     enabled: true
     password: ""
     existingSecret: ""
     storage: 10Gi
+    nodeSelector: {}      # as canyon.server's
+    affinity: {}
+    tolerations: []
 
 kpack:
   enabled: true               # kpack v0.18.0; its CRDs are always installed from crds/
@@ -186,6 +207,9 @@ auth:
     clients:                  # ids and secrets are fixed here, so Canyon's config is known at install
       canyon: {id: canyon, secret: ""}
       canyonApps: {id: canyon-apps, secret: ""}
+    nodeSelector: {}      # as canyon.server's
+    affinity: {}
+    tolerations: []
 
 gateway:
   enabled: true               # Caddy on 80/443 (Service type LoadBalancer), HTTP-01 certificates
@@ -198,6 +222,9 @@ gateway:
   # renders with helm template, set it: lookup sees nothing there, so every render would make a new one.
   # 32 to 512 of [A-Za-z0-9._~-], as `openssl rand -hex 32` writes; a new one rolls Caddy and the server.
   askToken: ""
+  nodeSelector: {}      # as canyon.server's
+  affinity: {}
+  tolerations: []
 
 headlamp:
   enabled: false              # a k3s HelmChart object (needs k3s's helm-controller)

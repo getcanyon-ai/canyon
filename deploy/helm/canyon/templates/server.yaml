@@ -98,6 +98,7 @@ spec:
       automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      {{- include "canyon.scheduling" .Values.canyon.server }}
       containers:
         - name: server
           image: {{ include "canyon.image" (dict "root" . "name" "server") }}

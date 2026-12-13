@@ -8,7 +8,7 @@ import { Disclosure } from "../ui/Disclosure";
 import { Icon } from "../ui/Icon";
 import { Pill } from "../ui/Pill";
 import { useSaveChoice } from "../ui/Saved";
-import { languageOf } from "../ui/Verdict";
+import { KNOWN, languageOf } from "../ui/Verdict";
 import { CustomRules } from "./CustomRules";
 import { Impact, RuleQuestion, Scheduled, usePolicyChanges, type Flow, type Gate } from "./PolicyChange";
 import { isAdmin } from "./OrgSettings";
@@ -339,52 +339,61 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
   );
 }
 
-// The buildpacks Approved stacks only accepts (#99): every one an app's build ran, and any accepted that none runs now, by
-// language as Canyon's table names it (#402) — a language ticked when all its buildpacks are, mixed when some are, a tick
-// approving or removing them all — and each one by its builder's name, else its id, in a closed Advanced fold. Saved as
-// it is ticked (D16), sorted by id; a refused save says the server's words and keeps the record as it was.
+// The buildpacks Approved stacks only accepts (#99), by stack: every language Canyon's table names, Static site and
+// Procfile, which can start anything and so no language's tick approves (#402, #427), whether or not an app runs on it. A stack approves every buildpack the table says its builds can run,
+// so a build of a ticked stack passes; it is ticked when all of them are approved, and unticking it keeps those another
+// ticked stack runs. It is mixed while some buildpack it alone runs, or one of its own language, is approved and it
+// isn't ticked, and in use while an app's build ran a buildpack it alone runs. Each buildpack, in the table, run or
+// approved, keeps its own checkbox by its builder's name, else the table's, else its id, in a closed Advanced fold.
+// Saved as it is ticked (D16), sorted by id; a refused save says the server's words and keeps the record as it was.
 function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (next: Preferences) => void; admin: boolean }) {
   const choice = useSaveChoice();
   const approved = record.approved_buildpacks ?? [];
-  const named = new Map((record.buildpacks_seen ?? []).map((bp) => [bp.id, bp.name ?? bp.id]));
-  const offered = [...new Set([...(record.buildpacks_seen ?? []).map((bp) => bp.id), ...approved])].sort();
-  const languages = [...new Set(offered.flatMap((id) => languageOf(id) ?? []))].sort();
+  const seen = record.buildpacks_seen ?? [];
+  const named = new Map([...KNOWN, ...seen].flatMap((bp) => (bp.name ? [[bp.id, bp.name] as const] : [])));
+  const offered = [...new Set([...KNOWN.map((bp) => bp.id), ...seen.map((bp) => bp.id), ...approved])].sort();
+  const last = ["Static site", "Procfile"]; // after the languages: the web servers', and the Procfile's, approved on its own
+  const stacks = [...new Set(KNOWN.flatMap((bp) => bp.stacks))].sort((a, b) => last.indexOf(a) - last.indexOf(b) || (a < b ? -1 : a > b ? 1 : 0));
+  const runs = (stack: string) => KNOWN.filter((bp) => bp.stacks.includes(stack)).map((bp) => bp.id);
+  const alone = (stack: string) => KNOWN.filter((bp) => bp.stacks.length === 1 && bp.stacks[0] === stack).map((bp) => bp.id);
+  const ticked = stacks.filter((stack) => runs(stack).every((id) => approved.includes(id)));
+  const covered = new Set(ticked.flatMap(runs));
+  const mixed = stacks.filter((stack) => !ticked.includes(stack) &&
+    approved.some((id) => !covered.has(id) && (alone(stack).includes(id) || languageOf(id) === stack)));
   const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: [...new Set(next)].sort() }).then(adopt));
   if (!admin) { // a member reads what is approved, as words (#418)
+    const partly = new Set(mixed.flatMap((stack) => [...alone(stack), ...approved.filter((id) => languageOf(id) === stack)]));
     const said = [
-      ...languages.flatMap((language) => {
-        const ids = offered.filter((id) => languageOf(id) === language);
-        const on = ids.filter((id) => approved.includes(id)).length;
-        return on === 0 ? [] : [on === ids.length ? language : RULES.partly.replace("<language>", () => language)];
-      }),
-      ...approved.filter((id) => languageOf(id) === undefined).map((id) => named.get(id) ?? id),
+      ...stacks.flatMap((stack) => ticked.includes(stack) ? [stack] : mixed.includes(stack) ? [RULES.partly.replace("<language>", () => stack)] : []),
+      ...approved.filter((id) => !covered.has(id) && !partly.has(id)).map((id) => named.get(id) ?? id),
     ];
     return <span className="mt-2 text-md text-text-dim">{said.length === 0 ? RULES.noneApproved : RULES.approvedList.replace("<list>", () => said.join(", "))}</span>;
   }
-  const box = (label: string, ids: string[]) => {
-    const on = ids.filter((id) => approved.includes(id)).length;
-    const mixed = on > 0 && on < ids.length;
-    return (
-      <span key={label} className="grid gap-0.5">
+  const box = (label: string, on: boolean, partly: boolean, toggle: (on: boolean) => void, inUse = false) => (
+    <span key={label} className="grid gap-0.5">
+      <span className="flex items-center gap-2">
         <label className="flex items-center gap-2 text-md">
-          <input type="checkbox" checked={on === ids.length} ref={(el) => { if (el) el.indeterminate = mixed; }} disabled={choice.sending}
-            onChange={(event) => choose(event.target.checked ? [...approved, ...ids] : approved.filter((one) => !ids.includes(one)))} />
+          <input type="checkbox" checked={on} ref={(el) => { if (el) el.indeterminate = partly; }} disabled={choice.sending}
+            onChange={(event) => toggle(event.target.checked)} />
           {label}
         </label>
-        {mixed && <span className="pl-6 text-sm text-text-dim">{RULES.someApproved}</span>}
+        {inUse && <span className="text-sm text-text-dim">{RULES.inUse}</span>}
       </span>
-    );
-  };
+      {partly && <span className="pl-6 text-sm text-text-dim">{RULES.someApproved}</span>}
+    </span>
+  );
+  const stackBox = (stack: string) => box(stack, ticked.includes(stack), mixed.includes(stack), (on) => {
+    const kept = new Set(ticked.filter((other) => other !== stack).flatMap(runs));
+    choose(on ? [...approved, ...runs(stack)] : approved.filter((id) => !runs(stack).includes(id) || kept.has(id)));
+  }, alone(stack).some((id) => seen.some((bp) => bp.id === id)));
   return (
     <span className="mt-2 grid gap-1">
       <span className="text-md text-text-dim">{RULES.languages}</span>
-      {offered.length === 0 && <span className="text-md text-text-faint">No app has been built yet.</span>}
-      {languages.map((language) => box(language, offered.filter((id) => languageOf(id) === language)))}
-      {offered.length > 0 && (
-        <Disclosure summary={RULES.advanced} label={RULES.advanced} summaryClass="py-1 text-md font-medium text-text-dim">
-          <span className="grid gap-1 pl-5">{offered.map((id) => box(named.get(id) ?? id, [id]))}</span>
-        </Disclosure>
-      )}
+      {stacks.map(stackBox)}
+      <Disclosure summary={RULES.advanced} label={RULES.advanced} summaryClass="py-1 text-md font-medium text-text-dim">
+        <span className="grid gap-1 pl-5">{offered.map((id) => box(named.get(id) ?? id, approved.includes(id), false,
+          (on) => choose(on ? [...approved, id] : approved.filter((one) => one !== id))))}</span>
+      </Disclosure>
       {choice.line()}
     </span>
   );

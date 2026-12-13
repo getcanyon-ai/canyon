@@ -1530,8 +1530,10 @@ export const RULES = {
   from: "From <sources>",
   ai: "Canyon's AI review",
   otherScanners: "Other findings from each scanner",
-  // Approved stacks only's buildpacks, by language (#402): a language ticks all its buildpacks; each one stays under Advanced.
-  languages: "Languages this rule accepts. Canyon lists the ones it has seen apps build with.",
+  // Approved stacks only's buildpacks, by stack (#402): every language Canyon's buildpack table names and Static site
+  // (#427), `inUse` beside the ones an app runs on; a stack ticks every buildpack its builds run; each stays under Advanced.
+  languages: "Stacks this rule accepts.",
+  inUse: "In use",
   someApproved: "Some of its buildpacks are approved. See Advanced.",
   advanced: "Advanced: buildpacks",
   // Approved stacks only's stacks to a member, as words (#418): `<list>` each language whole, a partly approved one as

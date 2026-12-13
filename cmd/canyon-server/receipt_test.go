@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"testing"
 
+	"github.com/getcanyon-ai/canyon/executor"
 	"github.com/getcanyon-ai/canyon/gate"
 	"github.com/getcanyon-ai/canyon/gate/finding"
 	gatepolicy "github.com/getcanyon-ai/canyon/gate/policy"
@@ -114,6 +117,39 @@ func TestAnUnsetRuleBlocksNothingWhateverItsState(t *testing.T) {
 	}
 	if r := evaluate(in); len(r.BlockedBy) != 0 || !r.Rules[2].Unset || !r.Rules[2].Blocks {
 		t.Fatalf("a blocking rule with nothing set: %s", mustJSON(r))
+	}
+}
+
+// Ticking Node.js under Approved stacks only approves every buildpack the table names Node.js for (#427), and a real
+// Node build's buildpacks — the executor contract's claims-portal — pass stack.blessed on that list alone; a build of
+// the Procfile alone doesn't.
+func TestTickingNodeApprovesANodeBuild(t *testing.T) {
+	var approved []string
+	for id, b := range executor.KnownBuildpacks {
+		if slices.Contains(b.Stacks, "Node.js") {
+			approved = append(approved, id)
+		}
+	}
+	raw, err := os.ReadFile("../../contracts/testdata/executor/claims-portal.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var golden struct {
+		BuildResult struct {
+			Buildpacks []executor.Buildpack `json:"buildpacks"`
+		} `json:"build_result"`
+	}
+	if err := json.Unmarshal(raw, &golden); err != nil || len(golden.BuildResult.Buildpacks) == 0 {
+		t.Fatalf("the golden build's buildpacks: %v", err)
+	}
+	if ok, why := blessed(approved, golden.BuildResult.Buildpacks); !ok {
+		t.Fatalf("a Node build with Node.js ticked: %s", why)
+	}
+	// A Procfile can start anything, so it is approved on its own: Paketo's Procfile group alone never passes as Node.js.
+	procfileOnly := []executor.Buildpack{{ID: "paketo-buildpacks/procfile", Name: "Paketo Buildpack for Procfile"}, {ID: "paketo-buildpacks/ca-certificates"},
+		{ID: "paketo-buildpacks/environment-variables"}, {ID: "paketo-buildpacks/image-labels"}}
+	if ok, why := blessed(approved, procfileOnly); ok || why != "not approved: Paketo Buildpack for Procfile" {
+		t.Fatalf("a Procfile alone with Node.js ticked: %v, %s", ok, why)
 	}
 }
 

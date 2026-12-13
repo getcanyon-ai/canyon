@@ -35,7 +35,7 @@ server computes the hash of the snapshot it boots from, and no test recomputes a
     { "id": "platform.known-vuln",        "name": "No known-vulnerable system libraries or build tools", "state": "off", "producer": "promote-gate" },
     { "id": "prod.egress-allowed",        "name": "Production allows everything preview connects to", "state": "off", "producer": "server-state" }
   ],
-  "exclusions": [".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv"],   // the package filter — served, never .gitignore
+  "exclusions": [".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv", "._*"],   // the package filter — served, never .gitignore
   "agents": [ { "id": "canyon-review", "namespace": ["perf", "auth", "ai"], "model": "resolved-model-id" } ],
   "component_menu": ["postgres", "s3"],           // Score resource type names (score.dev), never invented ones: they are written into repositories
   "stacks": [],                       // what agents are told to build with, [{language, frameworks[]}] — one row per language, empty until an admin sets it (routes.md, GET/PUT /preferences)
@@ -56,7 +56,10 @@ Rules:
   the app on the secrets rule (QA batch 2026-10-07). One that starts
   with `!` lets through a segment another entry matched: no name starting `.env` travels — `.envrc`,
   `.env.local`, `.envs/` among them — but the file `.env.example`, which documents the variables and
-  holds none (gitleaks reads it like any file). `.git`, `.gitattributes` and `.gitmodules` are excluded at any depth whatever the list says.
+  holds none (gitleaks reads it like any file). `._*` is macOS's AppleDouble metadata: a folder copied
+  or packed on a Mac holds `._` and the name beside each file, its extended attributes as binary, and
+  Paketo's .NET build reads `._rt.csproj` as the project file and fails (#499). A real file whose name
+  starts `._` stays home with them; outside AppleDouble that name is all but unknown. `.git`, `.gitattributes` and `.gitmodules` are excluded at any depth whatever the list says.
 - States: `off · advisory · blocking` — the three states ARE the trust tiers.
 - **Two gates** (design/EXPERIENCE.md D14). A rule's state *before preview* is its `state`; its state
   *before production* is its `production`, Off when absent: a rule not placed in a gate is Off there.

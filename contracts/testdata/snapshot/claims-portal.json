@@ -25,7 +25,7 @@
     { "id": "platform.known-vuln",        "name": "No known-vulnerable system libraries or build tools", "state": "off", "producer": "promote-gate" },
     { "id": "prod.egress-allowed",        "name": "Production allows everything preview connects to", "state": "off", "producer": "server-state" }
   ],
-  "exclusions": [".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv"],
+  "exclusions": [".env*", "!.env.example", "node_modules", ".git", "/dist", "/build", "/.next", ".venv", "._*"],
   "agents": [ { "id": "canyon-review", "namespace": ["perf", "auth", "ai"], "model": "resolved-model-id" } ],
   "component_menu": ["postgres", "s3"],
   "stacks": [],

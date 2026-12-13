@@ -6,8 +6,8 @@ import (
 )
 
 // buildpacksJSON is Canyon's one table of the buildpacks its builders run (#283): which language each brings, which
-// serve a static site, which is the Procfile's, and which hold a runtime a rebuild names. The dashboard reads the
-// same file. An id not in it names nothing, never a guess at its words.
+// serve a static site, which is the Procfile's, which hold a runtime a rebuild names, and which stacks' builds run it
+// (#427). The dashboard reads the same file. An id not in it names nothing, never a guess at its words.
 //
 //go:embed buildpacks.json
 var buildpacksJSON []byte
@@ -21,6 +21,10 @@ type KnownBuildpack struct {
 	Static   bool   `json:"static,omitempty"`   // a web server: what serves a static site
 	Procfile bool   `json:"procfile,omitempty"` // the Procfile's: a command, no language
 	Runtime  bool   `json:"runtime,omitempty"`  // its layer holds the language's runtime, which a rebuild names
+	// Stacks are the stacks whose Paketo group can run it, each a language the table names or Static site, the web
+	// servers' (#427): ticking a stack under Approved stacks only approves every buildpack that names it, by id, so a
+	// build of that stack passes stack.blessed. Read from the groups at the builder's pin (testdata/paketo-groups.json).
+	Stacks []string `json:"stacks"`
 }
 
 // KnownBuildpacks is the table by id.

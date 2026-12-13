@@ -94,7 +94,7 @@ export function verdict(run: RunRead, shown?: string): string {
 // The buildpacks a host's builder names, as the kinds of app it makes (#102), by Canyon's one table of the buildpacks
 // its builders run (executor/buildpacks.json; #283). The run read names each by its name, else its id
 // (executor.BuildsOf), so both are keys here; a buildpack not in the table is said as it is named, never dropped.
-type Known = { id: string; name?: string; language?: string; static?: boolean; procfile?: boolean };
+type Known = { id: string; name?: string; language?: string; static?: boolean; procfile?: boolean; stacks: string[] };
 export const KNOWN = JSON.parse(buildpacks) as Known[];
 const named = (keep: (b: Known) => string | undefined): Record<string, string> =>
   Object.fromEntries(KNOWN.flatMap((b) => {

@@ -25,6 +25,9 @@ const golden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contr
   app_policy_put: { project: string; rule: string; response: { policy: Policy } };
 };
 const prefs = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/guardrails/preferences.json"), "utf8")) as { preferences_admin: Preferences; preferences_member: Preferences };
+// A real Node build's buildpacks (the executor contract's claims-portal), and Canyon's buildpack table (#427).
+const executorGolden = JSON.parse(readFileSync(join(import.meta.dirname, "../../../contracts/testdata/executor/claims-portal.json"), "utf8")) as { build_result: { buildpacks: unknown[] } };
+const table = readFileSync(join(import.meta.dirname, "../../../executor/buildpacks.json"), "utf8");
 const record = prefs.preferences_admin;
 const POLICIES = "/api/v1/policies";
 const CUSTOM = "/api/v1/custom-rules";
@@ -517,10 +520,12 @@ describe("Guardrails › Rules", () => {
     expect(locked.queryByRole("button")).toBeNull();
   });
 
-  // The buildpacks "Approved stacks only" accepts are set on its own row (#99) by language (#402), every language Canyon's
-  // buildpack table names (#427): a language is ticked when all its buildpacks are, mixed when some are, and a tick
-  // approves or removes them all, saved as it is ticked, sorted by id (D16). Each buildpack keeps its own checkbox in a
-  // closed Advanced fold, by its builder's name or else its id, and one the table names no language for is there alone.
+  // The buildpacks "Approved stacks only" accepts are set on its own row (#99) by stack (#402): every language Canyon's
+  // buildpack table names, and Static site, whether or not an app runs on it (#427). A stack's tick approves every
+  // buildpack the table says its builds run, so a build of it passes; it is ticked when all are approved, mixed when
+  // some it alone runs, or of its language, are, and in use when an app ran one it alone runs. Saved as it is ticked,
+  // sorted by id (D16). Each buildpack keeps its own checkbox in a closed Advanced fold, by its builder's name, else the
+  // table's, else its id.
   const seen = [
     { id: "paketo-buildpacks/node-engine", name: "Paketo Buildpack for Node Engine" }, { id: "paketo-buildpacks/nodejs", name: "Paketo Buildpack for Node.js" },
     { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" },
@@ -528,67 +533,75 @@ describe("Guardrails › Rules", () => {
   const stacks = { ...record, approved_buildpacks: ["paketo-buildpacks/node-engine"], buildpacks_seen: seen };
   const blessedRow = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
   const ticks = (boxes: HTMLElement[]) => (boxes as HTMLInputElement[]).map((box) => [box.closest("label")?.textContent, box.checked, box.indeterminate]);
+  const bp = (...ids: string[]) => ids.map((id) => `paketo-buildpacks/${id}`);
+  const SHARED = bp("ca-certificates", "environment-variables", "image-labels", "procfile", "watchexec");
+  const GO = [...bp("git", "go", "go-build", "go-dist", "go-mod-vendor"), ...SHARED].sort();
+  const STATIC = [...bp("httpd", "nginx", "node-engine", "node-run-script", "npm-install", "source-removal", "web-servers", "yarn", "yarn-install"), ...SHARED].sort();
 
-  it("the Approved stacks only row offers each language, mixed where some of its buildpacks are approved", async () => {
+  it("offers every stack Canyon builds, marking the ones apps use, mixed where some of its buildpacks are approved", async () => {
     server(routes);
     await drawn({ record: stacks });
     const blessed = blessedRow();
     expect(blessed.getByText(RULES.languages)).toBeDefined();
-    expect(ticks(blessed.getAllByRole("checkbox"))).toEqual([
-      [".NET", false, false], ["Go", false, false], ["Java", false, false], ["Node.js", false, true], ["PHP", false, false], ["Python", false, false], ["Ruby", false, false],
+    const boxes = blessed.getAllByRole("checkbox");
+    expect(ticks(boxes)).toEqual([
+      [".NET", false, false], ["Go", false, false], ["Java", false, false], ["Node.js", false, true], ["PHP", false, false], ["Python", false, false],
+      ["Ruby", false, false], ["Static site", false, false],
     ]);
+    expect(boxes.filter((box) => within(box.closest("label")!.parentElement!).queryByText(RULES.inUse) !== null).map((box) => box.closest("label")?.textContent)).toEqual(["Node.js", "Python"]);
     expect(blessed.getAllByText(RULES.someApproved)).toHaveLength(1);
     expect(blessed.getByRole("button", { name: RULES.advanced }).getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(blessed.getByRole("button", { name: RULES.advanced }));
     const fold = within(blessed.getByRole("region", { name: RULES.advanced }));
-    // Every buildpack in the table and the one it doesn't name, each by its builder's name or the table's, else its id.
     const each = ticks(fold.getAllByRole("checkbox"));
-    expect(each).toHaveLength(21);
+    expect(each).toHaveLength(JSON.parse(table).length);
     expect(each).toEqual(expect.arrayContaining([
       ["paketo-buildpacks/cpython", false, false], ["Paketo Buildpack for Go", false, false], ["Paketo Buildpack for Node Engine", true, false],
       ["Paketo Buildpack for Node.js", false, false], ["paketo-buildpacks/pip", false, false],
     ]));
   });
 
-  // Every language the table names is offered, whether or not an app runs on it now (#427), the ones in use marked.
-  it("offers every language Canyon builds, marking the ones apps use", async () => {
-    const after = { ...stacks, approved_buildpacks: ["paketo-buildpacks/go", "paketo-buildpacks/go-dist", "paketo-buildpacks/node-engine"] };
-    const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: after } });
-    await drawn({ record: stacks });
-    const blessed = blessedRow();
-    const boxes = blessed.getAllByRole("checkbox");
-    expect(boxes.map((box) => box.closest("label")?.textContent)).toEqual([".NET", "Go", "Java", "Node.js", "PHP", "Python", "Ruby"]);
-    expect(boxes.filter((box) => within(box.closest("label")!.parentElement!).queryByText(RULES.inUse) !== null).map((box) => box.closest("label")?.textContent)).toEqual(["Node.js", "Python"]);
-    fireEvent.click(blessed.getByRole("checkbox", { name: "Go" }));
-    expect(await blessed.findByText("Saved.")).toBeDefined();
-    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: after.approved_buildpacks })}`);
-  });
-
-  it("ticking a language approves all its buildpacks, saved on the tick", async () => {
-    const after = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/python"] };
+  it("ticking a stack approves every buildpack its builds run, saved on the tick", async () => {
+    const after = { ...stacks, approved_buildpacks: [...GO, "paketo-buildpacks/node-engine"].sort() };
     const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: after } });
     const adopt = vi.fn();
     await drawn({ record: stacks, adopt });
     const blessed = blessedRow();
-    fireEvent.click(blessed.getByRole("checkbox", { name: "Python" }));
+    fireEvent.click(blessed.getByRole("checkbox", { name: "Go" }));
     expect(await blessed.findByText("Saved.")).toBeDefined();
     expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: after.approved_buildpacks })}`);
     expect(adopt).toHaveBeenCalledWith(after);
   });
 
-  it("unticking a language removes all its buildpacks; a mixed one's tick approves the rest", async () => {
-    const all = { ...stacks, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/nodejs", "paketo-buildpacks/pip", "paketo-buildpacks/python"] };
-    const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: all } });
-    await drawn({ record: { ...all, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip", "paketo-buildpacks/python"] } });
+  // stack.blessed passes a build whose every buildpack is approved: the executor contract's Node build passes on what
+  // ticking Node.js saves, with nothing else approved.
+  it("ticking Node.js approves every buildpack a real Node build ran", async () => {
+    const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: record } });
+    await drawn({ record: { ...record, approved_buildpacks: [], buildpacks_seen: [] } });
     fireEvent.click(blessedRow().getByRole("checkbox", { name: "Node.js" }));
     await blessedRow().findByText("Saved.");
-    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: all.approved_buildpacks })}`);
-    cleanup();
-    const less = server({ ...routes, [`PUT ${PREFS}`]: { body: stacks } });
-    await drawn({ record: all });
-    fireEvent.click(blessedRow().getByRole("checkbox", { name: "Python" }));
+    const put = sent().find((one) => one.startsWith(`PUT ${PREFS} `))!;
+    const saved = (JSON.parse(put.slice(`PUT ${PREFS} `.length)) as { approved_buildpacks: string[] }).approved_buildpacks;
+    const built = (executorGolden.build_result.buildpacks as { id: string }[]).map((one) => one.id);
+    expect(built.length).toBeGreaterThan(0);
+    expect(built.filter((id) => !saved.includes(id))).toEqual([]);
+  });
+
+  it("unticking a stack keeps what another ticked stack runs; a mixed one's tick approves the rest", async () => {
+    const sent = server({ ...routes, [`PUT ${PREFS}`]: { body: { ...stacks, approved_buildpacks: STATIC } } });
+    await drawn({ record: { ...stacks, approved_buildpacks: [...new Set([...GO, ...STATIC])].sort() } });
+    expect(ticks(blessedRow().getAllByRole("checkbox")).filter(([, on]) => on).map(([label]) => label)).toEqual(["Go", "Static site"]);
+    fireEvent.click(blessedRow().getByRole("checkbox", { name: "Go" }));
     await blessedRow().findByText("Saved.");
-    expect(less()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: ["paketo-buildpacks/node-engine", "paketo-buildpacks/nodejs", "paketo-buildpacks/pip"] })}`);
+    expect(sent()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: STATIC })}`);
+    cleanup();
+    const rest = server({ ...routes, [`PUT ${PREFS}`]: { body: { ...stacks, approved_buildpacks: GO } } });
+    await drawn({ record: { ...stacks, approved_buildpacks: bp("go-build") } });
+    const go = blessedRow().getByRole("checkbox", { name: "Go" }) as HTMLInputElement;
+    expect([go.checked, go.indeterminate]).toEqual([false, true]);
+    fireEvent.click(go);
+    await blessedRow().findByText("Saved.");
+    expect(rest()).toContain(`PUT ${PREFS} ${JSON.stringify({ approved_buildpacks: GO })}`);
   });
 
   it("a buildpack ticked under Advanced is saved alone", async () => {
@@ -831,15 +844,16 @@ describe("a member's Rules", () => {
     expect(sent().filter((one) => /^(PUT|POST|DELETE) /.test(one))).toEqual([]); // reads alone, no preview: a preview is the admin's PUT
   });
 
-  // Approved stacks to a member (#418): each language whole, one only partly approved said so, a buildpack the table names
-  // no language for by its name, or none.
+  // Approved stacks to a member (#418): each stack whole, one only partly approved said so, a buildpack no stack covers
+  // by its name, or none.
   it("reads the approved stacks as words", async () => {
     server(routes);
     const seen = [{ id: "paketo-buildpacks/node-engine" }, { id: "paketo-buildpacks/nodejs" }, { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" }];
     const member = { ...prefs.preferences_member, design_system: null, buildpacks_seen: seen };
-    await drawn({ record: { ...member, approved_buildpacks: ["paketo-buildpacks/cpython", "paketo-buildpacks/node-engine", "paketo-buildpacks/pip", "paketo-buildpacks/python"] } });
+    const go = ["git", "go", "go-build", "go-dist", "go-mod-vendor", "ca-certificates", "environment-variables", "image-labels", "procfile", "watchexec"].map((id) => `paketo-buildpacks/${id}`);
+    await drawn({ record: { ...member, approved_buildpacks: [...go, "paketo-buildpacks/pip", "acme/own-start"] } });
     const blessed = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
-    expect(blessed().getByText("Approved: Node.js (some buildpacks), Python, paketo-buildpacks/pip.")).toBeDefined();
+    expect(blessed().getByText("Approved: Go, Python (some buildpacks), acme/own-start.")).toBeDefined();
     cleanup();
     server(routes);
     await drawn({ record: { ...member, approved_buildpacks: [] } });

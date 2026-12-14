@@ -5,7 +5,7 @@
 # version, which Ubuntu stops serving at its next update (#1754); nothing else changes, and it
 # ends as the stack's non-root user. CANYON_RUN_APT_MIRROR, when the executor's environment sets it, is
 # the one Ubuntu archive the packages come from in place of Ubuntu's archive and security pocket.
-FROM docker.io/paketobuildpacks/ubuntu-noble-run@sha256:e23f85bf5feb233579012754619001617368d805bcb77ef8f1c6d3357282938a
+FROM docker.io/paketobuildpacks/ubuntu-noble-run@sha256:f700b060534c967d27c66c59017f2b07b5953ab41d8cc1920d4dbcc7aa104d4b
 USER root
 ARG CANYON_RUN_APT_MIRROR=
 RUN if [ -n "$CANYON_RUN_APT_MIRROR" ]; then printf 'Types: deb\nURIs: %s\nSuites: noble noble-updates noble-security\nComponents: main universe multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' "$CANYON_RUN_APT_MIRROR" > /etc/apt/sources.list.d/ubuntu.sources; fi && \

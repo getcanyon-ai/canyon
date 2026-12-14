@@ -2,7 +2,7 @@
 # Canyon's build image). Paketo's noble build image, pinned by digest, with libpq5, which PHP's pgsql and
 # pdo_pgsql link and Composer loads to check a composer.json's ext-* (#1734), noble's own at build time
 # (#1754); nothing else changes, and it ends as the stack's build user.
-FROM docker.io/paketobuildpacks/ubuntu-noble-build@sha256:465917047ff3f8363527db7d4a558b54198833eeabe89eed0991aa8dd25611c5
+FROM docker.io/paketobuildpacks/ubuntu-noble-build@sha256:6302c1183ba31a53a189894f7657daa80ba803fc67b91f81cbc95a065ba689a4
 USER root
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*
 USER 1001:1001

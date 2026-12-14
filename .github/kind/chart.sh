@@ -174,7 +174,7 @@ helm install canyon "$root/deploy/helm/canyon" -n default -f "$values" --set-jso
 installing=$!
 said=""
 for _ in $(seq 1 60); do
-  said=$(kubectl get clusterbuilder canyon -o jsonpath='{.status.conditions[?(@.type=="Ready")].message}' 2>/dev/null || true)
+  said=$(kubectl get clusterbuilder canyon -o jsonpath='{.status.conditions[*].message}' 2>/dev/null || true)
   case $said in *"$registry:5000"*) break ;; esac
   sleep 5
 done

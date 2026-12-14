@@ -57,6 +57,10 @@ var (
 	// ErrQueued is a /scan of a tool with a database while another scan of it runs (Kubernetes): 503 busy
 	// with no reason, and the caller asks again rather than waiting inside the call (contracts/executor.md).
 	ErrQueued = errors.New("queued")
+	// ErrLost is a /scan whose pod Kubernetes took away (its DisruptionTarget condition: a node shutting down,
+	// an eviction, a preemption): 503 {error:"lost", message}, which the client reads as Gone, so a run asks
+	// the scan once more (contracts/executor.md, On Kubernetes, /scan; #514).
+	ErrLost = errors.New("lost")
 )
 
 // Executor runs pack and docker. Zero values mean the binaries on PATH and the defaults below.

@@ -1626,6 +1626,9 @@ which the control plane attaches as a report (finding.md, *Canyon-run tools*).
   nothing between calls, and an executor that starts again removes the scans a crash left before it serves (every
   container labelled `canyon.scan` on Docker, every Job labelled `canyon.scan` on Kubernetes). A second loss, or
   the deadline passing while it waits, fails the run as Canyon's own error, never a finding and never a pass.
+  A scan whose pod Kubernetes took away is the same (amended 2026-12-14, #514; *On Kubernetes*, `/scan`): its
+  answer, `503 {error:"lost", message}` with no `Retry-After`, is read as the executor gone under it, and the
+  scan is asked once more, the same way. The message names the pod and why Kubernetes took it.
 - **`target`** is `tree` — unset is `tree`, everything above — `image`, `sbom` or `packages` (PATCHING.md §3.1,
   §3.2; `packages` below), and only trivy takes `image`, `sbom` or `packages`. An image or sbom target takes no `package` and no
   `settings`, and an image target names `image`, and `app` unless the image is the run image (below), an sbom target neither; any other key, another
@@ -2302,7 +2305,17 @@ tool's arguments — Opengrep's, the Docker executor's script above, under `/sca
 discarded, as the Docker executor discards it, and its log is its stdout alone, followed from the container's start — the kubelet rotates a running
 container's log past its size limit, 10 Mi by default — into what the executor keeps (above), its exit status unread but for Opengrep's (`rules_error`, above). `killed` is a
 container ended by the out-of-memory killer or a signal; the deadline is the Job's
-`activeDeadlineSeconds`, and at it the Job goes: `timeout`. The Job is deleted when the scan answers,
+`activeDeadlineSeconds`, and at it the Job goes: `timeout`. A scan Job, a database reader's and a refresh's
+run one pod (`backoffLimit: 0`), with a `podFailurePolicy` whose one rule is `FailJob` on the pod condition
+`DisruptionTarget` (amended 2026-12-14, #514). Kubernetes sets that condition when it takes the pod away:
+a node shutting down, a drain or an eviction, a preemption, or a node gone (`TerminationByKubelet`,
+`EvictionByEvictionAPI`, `PreemptionByScheduler`, `DeletionByTaintManager`, `DeletionByPodGC`). The Job then fails
+with reason `PodFailurePolicy`, which the Job keeps after the pod itself is gone. A scan whose Job or
+database reader's Job fails so, or whose feed breaks on a pod with that condition, lost its pod to the cluster,
+never to the package: `/scan` answers `503 {error:"lost", message}` with no `Retry-After`, and a run asks its
+package's scan once more (*A scan the executor went away under*, above). A pod that fails any other way fails
+the scan as before. Kubernetes does not start the replacement pod itself, because no one could feed it: the
+executor keeps no copy of the tree it streamed. The Job is deleted when the scan answers,
 and every one labelled `canyon.scan` when the executor starts. **trivy runs as client and server**
 (amended 2026-10-04, #1652): its database is held by one `trivy server`, the Deployment `canyon-trivy`
 in `canyon-scans` — one replica, labelled `canyon.trivy`, `CANYON_IMAGE_TRIVY`, `trivy server --listen

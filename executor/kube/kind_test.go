@@ -42,6 +42,7 @@ import (
 	"github.com/google/go-containerregistry/pkg/v1/remote"
 	authorizationv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
@@ -996,6 +997,49 @@ func TestKindTrivyScansThroughItsServer(t *testing.T) {
 			t.Fatalf("flask==0.12 scanned clean through trivy's server:\n%.2000s", res.SARIF)
 		}
 		return
+	}
+}
+
+// A scan pod the cluster takes away mid-scan fails its Job on the pod failure policy, and the executor reads it as
+// lost, naming why; a pod that fails on its own on the same cluster is the pod's answer, never lost (contracts/
+// executor.md, On Kubernetes, /scan; #514). The Job is podJob's, a scan's, its pod a sleep evicted through the
+// Eviction API as a drain does, which sets DisruptionTarget as a node shutting down does.
+func TestKindAScanPodEvictedMidScanIsLost(t *testing.T) {
+	e := &Executor{Client: kind.client, Poll: time.Second}
+	for _, evict := range []bool{true, false} {
+		run := nonce()
+		command := []string{"sh", "-c", "exit 1"}
+		if evict {
+			command = []string{"sleep", "600"}
+		}
+		job := podJob("canyon-scan-kindlost-"+run, "canyon.scan", run, 5*time.Minute, corev1.PodSpec{Containers: []corev1.Container{{
+			Name: "tool", Image: scanBusybox, Command: command, Resources: resources("10m", "16Mi", "100m", "64Mi"),
+		}}})
+		if _, err := kind.client.BatchV1().Jobs(ScanNamespace).Create(context.Background(), job, metav1.CreateOptions{}); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { e.dropJob(context.Background(), job.Name) })
+		pods := "canyon.scan=true,canyon.scan-run=" + run
+		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+		if evict {
+			p, err := e.scanPod(ctx, run, func(p corev1.Pod) bool { return state(&p, "tool").Running != nil })
+			if err != nil {
+				cancel()
+				t.Fatalf("the scan pod never ran: %v", err)
+			}
+			if err := kind.client.PolicyV1().Evictions(ScanNamespace).Evict(ctx, &policyv1.Eviction{ObjectMeta: metav1.ObjectMeta{Name: p.Name, Namespace: ScanNamespace}, DeleteOptions: &metav1.DeleteOptions{GracePeriodSeconds: new(int64(1))}}); err != nil {
+				cancel()
+				t.Fatalf("evicting %s: %v", p.Name, err)
+			}
+		}
+		p, err := e.scanEnd(ctx, job.Name, pods)
+		cancel()
+		switch {
+		case evict && (!errors.Is(err, executor.ErrLost) || !strings.Contains(err.Error(), "EvictionByEvictionAPI") && !strings.Contains(err.Error(), "condition DisruptionTarget")): // the pod's words, or the Job's once the pod is gone
+			t.Errorf("a scan pod evicted mid-scan: %v %v, want lost, saying why", p, err)
+		case !evict && (err != nil || p == nil || exitOf(state(p, "tool")) != 1):
+			t.Errorf("a scan pod that exited 1: %v %v, want the pod as it ended", p, err)
+		}
 	}
 }
 

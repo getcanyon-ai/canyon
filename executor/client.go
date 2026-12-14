@@ -279,8 +279,8 @@ func (c *Client) Build(ctx context.Context, req BuildRequest, tree io.Reader, li
 
 // Gone is a build or a scan the executor went away under, before its answer: the connection refused, its dial
 // timed out or reset, or the answer cut short or closed — what a restart, an upgrade or a node drain does to a
-// call in flight (#2671, #248). Nothing of it is left to read; the same call may be asked again once the
-// executor is back.
+// call in flight (#2671, #248) — or a scan whose pod Kubernetes took away under it, the executor's 503 lost
+// (#514). Nothing of it is left to read; the same call may be asked again once the executor is back.
 type Gone struct{ Err error }
 
 func (g *Gone) Error() string { return g.Err.Error() }
@@ -308,8 +308,8 @@ func (e *Busy) Error() string { return fmt.Sprintf("executor: busy, ask again in
 
 // Scan streams the tree into POST /scan as Build does, then rules, opengrep's rule files as a tar (nil
 // for any other tool), and answers the tool's SARIF, or why there is none. A 503 with a Retry-After in
-// seconds is *Busy, with the body's reason; the executor gone before its answer is *Gone; any other answer
-// but a 200 is an error.
+// seconds is *Busy, with the body's reason; the executor gone before its answer, or its 503 lost, is *Gone;
+// any other answer but a 200 is an error.
 func (c *Client) Scan(ctx context.Context, req ScanRequest, tree, rules io.Reader) (ScanResult, error) {
 	hreq, err := c.upload(ctx, "/scan", req, tree, rules)
 	if err != nil {
@@ -329,7 +329,12 @@ func (c *Client) Scan(ctx context.Context, req ScanRequest, tree, rules io.Reade
 		return ScanResult{}, &Busy{RetryAfter: time.Duration(s) * time.Second, Reason: body.Reason}
 	}
 	if resp.StatusCode != http.StatusOK {
-		return ScanResult{}, fmt.Errorf("executor: /scan answered %d%s", resp.StatusCode, message(resp.Body))
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
+		var lost struct{ Error, Message string }
+		if resp.StatusCode == http.StatusServiceUnavailable && json.Unmarshal(raw, &lost) == nil && lost.Error == "lost" { // the scan's pod, taken by Kubernetes (#514)
+			return ScanResult{}, &Gone{Err: fmt.Errorf("executor: /scan: %s", lost.Message)}
+		}
+		return ScanResult{}, fmt.Errorf("executor: /scan answered %d%s", resp.StatusCode, message(bytes.NewReader(raw)))
 	}
 	var res ScanResult
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 6*maxScanOut+1<<20)).Decode(&res); err != nil { // the SARIF the executor re-encodes: escaping can grow it six-fold

@@ -269,13 +269,13 @@ func (e *Executor) await(ctx, own context.Context, name string, created *unstruc
 var ownSteps = []string{"analyze", "restore", "export"}
 
 // failed is why the Build b failed: HostFailed when Kubernetes took its pod away (its DisruptionTarget condition,
-// #520), whatever step it was in; else the step that exited, HostFailed when it is one of ownSteps, or kpack's own
+// #520) but for a kubelet's node-pressure eviction (pressured), whatever step it was in; else the step that exited, HostFailed when it is one of ownSteps, or kpack's own
 // words, message, when no step can be named, which stay the package's: with no pod to read, nothing tells a node
 // lost from a build that filled its disk (#2537).
 func (e *Executor) failed(ctx context.Context, b *unstructured.Unstructured, message string) error {
 	if pod, _, _ := unstructured.NestedString(b.Object, "status", "podName"); pod != "" {
 		if p, err := e.Client.CoreV1().Pods(BuildNamespace).Get(ctx, pod, metav1.GetOptions{}); err == nil {
-			if d := disrupted(p); d != nil {
+			if d := disrupted(p); d != nil && !pressured(p, d) {
 				return &executor.HostFailed{Message: fmt.Sprintf("Kubernetes took the build pod %s away: %s (%s)", pod, d.Message, d.Reason)}
 			}
 		}
@@ -316,6 +316,17 @@ func (e *Executor) detected(ctx context.Context, pod string) int32 {
 		return done.ExitCode
 	}
 	return -1
+}
+
+// kubeletEvicted is the pod's status.reason after a kubelet's eviction (k8s.io/kubernetes pkg/kubelet/eviction's
+// Reason, 1.29 to 1.34), where a node shutting down sets "Terminated" (pkg/kubelet/nodeshutdown).
+const kubeletEvicted = "Evicted"
+
+// pressured is whether p's DisruptionTarget condition d is a kubelet's node-pressure eviction: reason
+// TerminationByKubelet, as a node shutting down has, but the pod's status.reason Evicted. A build that filled its
+// node's disk is evicted so, and stays the package's (#520).
+func pressured(p *corev1.Pod, d *corev1.PodCondition) bool {
+	return d.Reason == corev1.PodReasonTerminationByKubelet && p.Status.Reason == kubeletEvicted
 }
 
 // failedStep is the first lifecycle step of the build pod that exited non-zero, and its exit code; ""

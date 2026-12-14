@@ -198,6 +198,9 @@ func TestALifecycleStepOfCanyonsOwnExitingIsCanyons(t *testing.T) {
 // A failed Build whose pod Kubernetes took away — its DisruptionTarget condition True: a spot node reclaimed, a
 // drain, an eviction — is Canyon's failure whatever step it was in, its line naming the pod and the condition's own
 // words; the same step exiting on a pod without the condition, or with it False, stays the package's (#520, #2537).
+// So does a kubelet's node-pressure eviction, which sets the condition too (TerminationByKubelet) but the pod's
+// status.reason Evicted, where a node shutting down sets Terminated: a build that fills its node's disk is the
+// package's, never a run-it-again.
 func TestABuildPodKubernetesTookIsCanyons(t *testing.T) {
 	taken := func(status corev1.ConditionStatus, reason, message string) *corev1.PodCondition {
 		return &corev1.PodCondition{Type: corev1.DisruptionTarget, Status: status, Reason: reason, Message: message}
@@ -205,15 +208,17 @@ func TestABuildPodKubernetesTookIsCanyons(t *testing.T) {
 	for name, c := range map[string]struct {
 		step  string
 		code  int32
+		why   string // the pod's status.reason
 		cond  *corev1.PodCondition
 		owned bool
 		says  string // the line; owned, its end after the pod's name
 	}{
-		"its build step, its node shutting down": {"build", 143, taken(corev1.ConditionTrue, corev1.PodReasonTerminationByKubelet, "Pod was terminated in response to imminent node shutdown."), true,
+		"its build step, its node shutting down": {"build", 143, "Terminated", taken(corev1.ConditionTrue, corev1.PodReasonTerminationByKubelet, "Pod was terminated in response to imminent node shutdown."), true,
 			" away: Pod was terminated in response to imminent node shutdown. (TerminationByKubelet)"},
-		"detect, evicted":                     {"detect", 137, taken(corev1.ConditionTrue, "EvictionByEvictionAPI", "Eviction API: evicting"), true, " away: Eviction API: evicting (EvictionByEvictionAPI)"},
-		"its build step, no condition":        {"build", 143, nil, false, "the build step exited 143"},
-		"its build step, the condition False": {"build", 143, taken(corev1.ConditionFalse, "EvictionByEvictionAPI", ""), false, "the build step exited 143"},
+		"detect, evicted":                        {"detect", 137, "", taken(corev1.ConditionTrue, "EvictionByEvictionAPI", "Eviction API: evicting"), true, " away: Eviction API: evicting (EvictionByEvictionAPI)"},
+		"its build step, its node short of disk": {"build", 137, "Evicted", taken(corev1.ConditionTrue, corev1.PodReasonTerminationByKubelet, "The node was low on resource: ephemeral-storage. Threshold quantity: 2Gi, available: 1Gi. "), false, "the build step exited 137"},
+		"its build step, no condition":           {"build", 143, "", nil, false, "the build step exited 143"},
+		"its build step, the condition False":    {"build", 143, "", taken(corev1.ConditionFalse, "EvictionByEvictionAPI", ""), false, "the build step exited 143"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e, _, _ := kpackCluster(t, "False", "Build failed")
@@ -224,7 +229,7 @@ func TestABuildPodKubernetesTookIsCanyons(t *testing.T) {
 				p := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: "canyon-build-pod", Namespace: BuildNamespace}}
 				p.Spec.InitContainers = []corev1.Container{{Name: c.step}}
 				p.Status.InitContainerStatuses = []corev1.ContainerStatus{{Name: c.step, State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{ExitCode: c.code}}}}
-				p.Status.Phase = corev1.PodFailed
+				p.Status.Phase, p.Status.Reason = corev1.PodFailed, c.why
 				if c.cond != nil {
 					p.Status.Conditions = []corev1.PodCondition{*c.cond}
 				}

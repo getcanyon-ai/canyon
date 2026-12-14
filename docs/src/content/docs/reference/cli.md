@@ -298,7 +298,7 @@ USAGE
   canyon delete [flags]
 
 FLAGS
-  --confirm         The app's name, for CI, where nothing can type it
+  --confirm         The app's id (canyon.toml's app), for CI, where nothing can type it
   --format          auto | human | ai | json | sarif | csv
   --host            Canyon host
 ```

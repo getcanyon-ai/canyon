@@ -41,7 +41,7 @@ func deletingFrom(t *testing.T, project string, code int, body, input string, tt
 
 const asked, deleteSent = "GET /api/v1/projects/claims-portal", "DELETE /api/v1/projects/claims-portal?confirm=claims-portal"
 
-// The verb shows what it destroys and deletes only once the person types the app's name: never a y/N.
+// The verb shows what it destroys and deletes only once the person types the app's id: never a y/N.
 func TestDeleteListsWhatItDestroysAndNeedsTheNameTyped(t *testing.T) {
 	question := "\n  Deleting claims-portal destroys its secrets and these, with their data, immediately:\n    postgres db in preview\n  Undeploy keeps them; this does not.\n  Type claims-portal to delete it: "
 	for _, typed := range []string{"\n", "y\n", "claims\n"} {
@@ -62,6 +62,17 @@ func TestDeleteListsWhatItDestroysAndNeedsTheNameTyped(t *testing.T) {
 	}
 	if _, errs, code, sent := deleting(t, http.StatusNoContent, "", "", false, "--confirm", "payroll"); code != exitError || len(sent) != 0 || !strings.Contains(errs, "claims-portal") {
 		t.Errorf("--confirm naming another app: exit %d, stderr %q, sent %q", code, errs, sent)
+	}
+}
+
+// --confirm takes the app's id, canyon.toml's app, never its name, which can differ: its help and the refusal
+// with no terminal say so (#510).
+func TestDeleteConfirmTakesTheAppsId(t *testing.T) {
+	if out, _, _ := run(t, nil, false, "delete", "--help"); !strings.Contains(out, "--confirm         The app's id (canyon.toml's app), for CI") {
+		t.Errorf("delete --help:\n%s", out)
+	}
+	if _, errs, _, _ := deleting(t, http.StatusNoContent, "", "", false); !strings.Contains(errs, "delete asks you to type the app's id, and nothing here can: re-run it with --confirm claims-portal") {
+		t.Errorf("no terminal: stderr %q", errs)
 	}
 }
 

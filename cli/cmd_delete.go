@@ -15,7 +15,7 @@ import (
 )
 
 // runDelete deletes this directory's app, destroying its data (routes.md, DELETE /api/v1/projects/:id).
-// The host lists what goes; the person types the app's name, never a y/N; a machine passes --confirm.
+// The host lists what goes; the person types the app's id, canyon.toml's app, never a y/N; a machine passes --confirm.
 // deleteWithin is how long a delete waits for its answer. The host answers once the app's containers have
 // stopped, and on Kubernetes each environment's stop waits for its pods to go: up to their termination grace,
 // 30 s unless the app sets one, and a moment more (#437).
@@ -24,7 +24,7 @@ const deleteWithin = 90 * time.Second
 func runDelete(ctx context.Context, a *app, args []string) int {
 	var confirm string
 	rest, err := a.parse(args, func(fs *flag.FlagSet) {
-		fs.StringVar(&confirm, "confirm", "", "The app's name, for CI, where nothing can type it")
+		fs.StringVar(&confirm, "confirm", "", "The app's id (canyon.toml's app), for CI, where nothing can type it")
 	})
 	if err != nil {
 		return a.usage(err)
@@ -50,7 +50,7 @@ func runDelete(ctx context.Context, a *app, args []string) int {
 		return a.usage(err)
 	}
 	a.header(p.App, "")
-	if _, err := a.checkBase(ctx, client, dir, p.App, "", false); err != nil { // guard (b), before the typed name (§6.6)
+	if _, err := a.checkBase(ctx, client, dir, p.App, "", false); err != nil { // guard (b), before the typed id (§6.6)
 		return a.fail(err)
 	}
 	path := "/api/v1/projects/" + url.PathEscape(p.App)
@@ -62,12 +62,12 @@ func runDelete(ctx context.Context, a *app, args []string) int {
 				Envs      map[string]*env `json:"envs"`
 			} `json:"project"`
 		}
-		if err := lacking(client.get(ctx, path, &read), p.App, client); err != nil { // the listing is a read: a delete is sent only once the name is typed; guard (a) from its 404 (§3.2)
+		if err := lacking(client.get(ctx, path, &read), p.App, client); err != nil { // the listing is a read: a delete is sent only once the id is typed; guard (a) from its 404 (§3.2)
 			return a.fail(err)
 		}
 		resources := slices.DeleteFunc(read.Project.Resources, func(r resource) bool { return r.Env == "" }) // a bare declaration holds no data
 		if !a.canPrompt() {
-			return a.fail(fmt.Errorf("delete asks you to type the app's name, and nothing here can: re-run it with --confirm %s", cell(p.App)))
+			return a.fail(fmt.Errorf("delete asks you to type the app's id, and nothing here can: re-run it with --confirm %s", cell(p.App)))
 		}
 		databases = len(resources) > 0
 		if databases {

@@ -1,5 +1,5 @@
 # The dashboard is built first and copied into the Go stage: the binary embeds it (web/embed.go).
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS web
+FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci

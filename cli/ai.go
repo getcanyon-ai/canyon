@@ -631,11 +631,19 @@ func (a *app) aiNotes(run checkRun) {
 }
 
 // aiPackage is the Package row an agent never sees (§5.2): the paths that stayed home, so a
-// build that then fails is not read as the code's fault, git's record alone no line; and a root
+// build that then fails is not read as the code's fault, and macOS's metadata files as a count, so
+// an agent never says they were deployed (#512); git's record alone no line; and a root
 // Dockerfile, which the build never reads (#1243).
 func (a *app) aiPackage(run checkRun) {
+	var home []string
 	if len(run.NotPacked) > 0 {
-		a.printf("not packed: %s\n", andMore(run.NotPacked, aiNotPackedShown))
+		home = append(home, andMore(run.NotPacked, aiNotPackedShown))
+	}
+	if run.MacMetadata > 0 {
+		home = append(home, plural(run.MacMetadata, "macOS metadata file", "macOS metadata files")+" (._*)")
+	}
+	if len(home) > 0 {
+		a.printf("not packed: %s\n", strings.Join(home, ", plus "))
 	}
 	if run.Dockerfile {
 		a.printf("dockerfile: %s\n", dockerfileNote) // no ask: nothing was refused, and an agent would relay it every run (#2800)

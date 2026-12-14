@@ -123,7 +123,8 @@ func TestWhatTravelsFromAWorkingTreeAndAtWhatMode(t *testing.T) {
 // macOS writes an AppleDouble file, `._` and the name, beside a file it copies to a volume or a tar
 // that can't hold extended attributes. Paketo's .NET build reads `._rt.csproj` as the project file
 // and fails, so none travels, at any depth (#499). Like git's record they are in every such folder and
-// never what a builder worried about shipping: counted, and neither named nor listed.
+// never what a builder worried about shipping: counted, and neither named nor listed; the agent's block
+// says how many (#512).
 func TestMacOSMetadataNeverTravels(t *testing.T) {
 	dir := t.TempDir()
 	for _, rel := range []string{"rt.csproj", "._rt.csproj", "sub/x.js", "sub/._x.js"} {
@@ -137,8 +138,8 @@ func TestMacOSMetadataNeverTravels(t *testing.T) {
 	if want := "0644         2  rt.csproj\n0755         0  sub/\n0644         2  sub/x.js\n"; list != want || files != 2 {
 		t.Errorf("%d files packed:\n%s", files, list)
 	}
-	if skip.Paths != 2 || len(skip.Excluded) != 0 || len(skip.NotPacked) != 0 {
-		t.Errorf("%d paths stayed home, named %q, listed %q: want 2, unnamed and unlisted", skip.Paths, skip.Excluded, skip.NotPacked)
+	if skip.Paths != 2 || len(skip.Excluded) != 0 || len(skip.NotPacked) != 0 || skip.MacMetadata != 2 {
+		t.Errorf("%d paths stayed home, named %q, listed %q, %d counted as macOS's: want 2, unnamed and unlisted, 2", skip.Paths, skip.Excluded, skip.NotPacked, skip.MacMetadata)
 	}
 }
 

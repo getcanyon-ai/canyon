@@ -407,6 +407,9 @@ Notes on this transcript:
   list leaves out `._*` (contracts/snapshot.md), and a folder copied on a Mac holds one beside every
   file, so naming them, or listing each path, would fill the line with the one thing nobody worried
   about shipping. They count in `N paths not packed` and are neither named nor listed.
+  **Amended 2026-12-14** (#512): `--format ai` counts them on its `not packed:` line, `not packed: 2 macOS
+  metadata files (._*)`, after any paths as `, plus 2 macOS metadata files (._*)`: an agent that read no
+  such line told the person they were deployed. The person's line stays as it is.
 - **`Done in 1m 15s`** — total wall time, last line, dim. It's the thing people quote when
   they tell a colleague about your tool.
 
@@ -5605,7 +5608,8 @@ version this build doesn't offer: change it to one listed above.` under it (amen
 three and `and K more`, before the fix line. Canyon took them, so the builder is told before they
 conclude the code is wrong; the line is absent when every path was packed. Under `--format ai` the
 `not packed:` line, on every result after `findings:`, lists the first 20 the same way, then
-`and K more`; it is absent when every path was packed.
+`and K more`, then the count of macOS metadata files (Package, amended 2026-12-14, #512); it is absent
+when nothing stayed home but git's record.
 
 **Corrected 2026-09-18** (`canyonv2-yw5.19`): the `Full build log:` line is gone. Nothing
 issues a build id — no route mints one and no row carries one (`contracts/routes.md`,

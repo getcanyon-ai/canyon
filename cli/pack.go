@@ -21,7 +21,8 @@ var packExclusions = []string{".env*", "!.env.example", "node_modules", ".git", 
 
 // appleDouble is macOS's metadata, `._` and a file's name beside each file a Mac copied or packed
 // (contracts/snapshot.md). It stays home like git's record and for the same reason is never named:
-// it is in every such folder and never what a builder was worried about shipping.
+// it is in every such folder and never what a builder was worried about shipping. Unlike git's record
+// the agent's block counts it, or an agent tells the person those files were deployed (#512).
 const appleDouble = "._*"
 
 // The caps the route enforces, counted here so a tree the server would refuse costs no upload.
@@ -48,11 +49,12 @@ func (e *PackTooBig) Error() string {
 // themselves (#1246): when a build then fails, the path is what the builder needs, not the pattern.
 // Dockerfile is the one file that travels and is never read (#1243).
 type packSkip struct {
-	Paths      int
-	Excluded   []string       // distinct, in packExclusions order
-	NotPacked  []string       // every path counted in Paths but git's record, in walk order, a directory with a trailing /
-	Dockerfile bool           // the root holds a file named exactly Dockerfile, which buildpacks never read
-	seen       map[string]int // name to its rank in that list: a second sighting costs a lookup, not a scan of every name so far
+	Paths       int
+	Excluded    []string       // distinct, in packExclusions order
+	NotPacked   []string       // every path counted in Paths but git's record and macOS's metadata, in walk order, a directory with a trailing /
+	MacMetadata int            // macOS's metadata files counted in Paths, never listed: the agent's block counts them (#512)
+	Dockerfile  bool           // the root holds a file named exactly Dockerfile, which buildpacks never read
+	seen        map[string]int // name to its rank in that list: a second sighting costs a lookup, not a scan of every name so far
 }
 
 // gitPlumbing is git's own record. ingest.Excluded stops .git, .gitattributes and .gitmodules
@@ -88,6 +90,9 @@ func (s *packSkip) excluded(name string, dir bool) {
 	base := path.Base(name)
 	rank, nameable := excludedRank(base)
 	if !nameable { // git's record or macOS's metadata: counted, and neither named nor listed
+		if packExclusions[rank] == appleDouble {
+			s.MacMetadata++
+		}
 		return
 	}
 	if dir {

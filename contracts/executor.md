@@ -66,9 +66,13 @@ Kubernetes: the executor not watching Builds; the ClusterBuilder `canyon` not re
 the app's repository not made in `CANYON_KUBE_REGISTRY`; the source image's push refused by the registry; the
 Build not created, but for a refusal of its build values, below; the Build deleted before it ended; an answered image that is not the app's by digest; and a step of the lifecycle's own
 exiting, `analyze`, `restore` or `export`, whose line is `the <step> step exited <code>` (**amended 2026-12-14**, #511):
-they read and write Canyon's registry and build cache, never the package's code.
-`detect` and `build` exiting stay the package's, and so does a Build kpack failed with no step to name, below: nothing
-there tells a node lost from a build that filled its disk (#2537).
+they read and write Canyon's registry and build cache, never the package's code. And a failed Build whose pod
+Kubernetes took away, whatever step it was in: the pod's condition `DisruptionTarget` is `True`, which Kubernetes
+sets for a node shutting down, a drain or an eviction, a preemption, or a node gone. Its line is `Kubernetes took
+the build pod <pod> away: <the condition's message> (<its reason>)` (**amended 2026-12-14**, #520).
+`detect` and `build` exiting on a pod without that condition stay the package's, and so does a Build kpack failed
+with no step to name, below: with no pod to read the condition from, nothing there tells a node lost from a build
+that filled its disk (#2537).
 A server from before `own` reads such a line as a failed build (`build`), still closed: nothing is built or
 run. Any other failure carries no `own`, and stays the package's (`build`): the tree (`tree: …`, a tar that
 does not read, an entry that escapes it or one past its bounds), a `project.toml` refusal, pack's lifecycle

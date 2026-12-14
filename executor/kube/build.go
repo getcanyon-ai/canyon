@@ -264,11 +264,21 @@ func (e *Executor) await(ctx, own context.Context, name string, created *unstruc
 	}
 }
 
-// failed is why the Build b failed: the step that exited, or kpack's own words, message, when no step can be named.
+// ownSteps are the lifecycle's steps that read and write Canyon's registry and build cache and never run the
+// package's code: one exiting is Canyon's failure, a node reclaimed under it say, never the package's (#511).
+var ownSteps = []string{"analyze", "restore", "export"}
+
+// failed is why the Build b failed: the step that exited, HostFailed when it is one of ownSteps, or kpack's own
+// words, message, when no step can be named, which stay the package's: nothing tells a node lost from a build
+// that filled its disk (#2537).
 func (e *Executor) failed(ctx context.Context, b *unstructured.Unstructured, message string) error {
 	if pod, _, _ := unstructured.NestedString(b.Object, "status", "podName"); pod != "" {
 		if step, code := e.failedStep(ctx, pod); step != "" { // kpack's own message ends on a kubectl hint for operators
-			return fmt.Errorf("the %s step exited %d", step, code)
+			said := fmt.Sprintf("the %s step exited %d", step, code)
+			if slices.Contains(ownSteps, step) {
+				return &executor.HostFailed{Message: said}
+			}
+			return errors.New(said)
 		}
 	}
 	return fmt.Errorf("build %s failed: %s", b.GetName(), message) // no step to name: kpack's own words, as a pod gone says

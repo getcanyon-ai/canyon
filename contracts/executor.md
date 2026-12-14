@@ -27,7 +27,8 @@ server's pods alone (*On Kubernetes*, below).
 **A failed build says which step and its code** (**amended 2026-10-05**, #1734: `pack: exit status 1`
 named neither). When a step of the build exits non-zero the line is exactly `the <step> step exited
 <code>`, the step's own exit code. On Kubernetes `<step>` is the build pod's step container that exited
-(`detect`, `restore`, `build`, `export` …). On Docker pack reports one status for the whole lifecycle
+(`detect`, `restore`, `build`, `export` …); one of the lifecycle's own steps, `analyze`, `restore` or `export`,
+exiting is the executor's own failure, below (#511). On Docker pack reports one status for the whole lifecycle
 and never which phase it came from, so `<step>` is always `build`, Canyon's build step, and the code is
 the status pack's last line reports. The build's own lines stand before it as they were written. Any
 other failure (pack itself, the daemon, the cluster API) is the error as the executor got it, such as
@@ -63,7 +64,11 @@ builder and a run image on different stacks, or either's stack unread; the build
 directory, Canyon's descriptor) not written; and the built image's ID not read once pack succeeded. On
 Kubernetes: the executor not watching Builds; the ClusterBuilder `canyon` not read, or with no image yet;
 the app's repository not made in `CANYON_KUBE_REGISTRY`; the source image's push refused by the registry; the
-Build not created, but for a refusal of its build values, below; the Build deleted before it ended; and an answered image that is not the app's by digest.
+Build not created, but for a refusal of its build values, below; the Build deleted before it ended; an answered image that is not the app's by digest; and a step of the lifecycle's own
+exiting, `analyze`, `restore` or `export`, whose line is `the <step> step exited <code>` (**amended 2026-12-14**, #511):
+they read and write Canyon's registry and build cache, never the package's code.
+`detect` and `build` exiting stay the package's, and so does a Build kpack failed with no step to name, below: nothing
+there tells a node lost from a build that filled its disk (#2537).
 A server from before `own` reads such a line as a failed build (`build`), still closed: nothing is built or
 run. Any other failure carries no `own`, and stays the package's (`build`): the tree (`tree: …`, a tar that
 does not read, an entry that escapes it or one past its bounds), a `project.toml` refusal, pack's lifecycle

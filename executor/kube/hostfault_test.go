@@ -4,12 +4,15 @@ import (
 	"archive/tar"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -17,6 +20,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
+	"k8s.io/client-go/kubernetes/fake"
 	k8stesting "k8s.io/client-go/testing"
 
 	"github.com/getcanyon-ai/canyon/executor"
@@ -136,6 +140,56 @@ func TestThePackagesOwnBuildFailuresStayItsOnKubernetes(t *testing.T) {
 			var host *executor.HostFailed
 			if err == nil || errors.As(err, &host) || !strings.Contains(err.Error(), c.says) {
 				t.Fatalf("%v (read as the host's: %t), want the package's own failure saying %q", err, errors.As(err, &host), c.says)
+			}
+		})
+	}
+}
+
+// A lifecycle step of Canyon's own exiting is Canyon's failure, never the package's (#511): analyze, restore and
+// export read and write Canyon's registry and build cache, never the app's code, so one dying under a build (a
+// spot node reclaimed mid-step) is HostFailed and the run tells the agent to run it again, the code unchanged.
+// Detect and build exiting stay the package's, as does kpack failing with no step to name (#2537, above).
+func TestALifecycleStepOfCanyonsOwnExitingIsCanyons(t *testing.T) {
+	lifecycle := []string{"prepare", "analyze", "detect", "restore", "build", "export", "completion"}
+	for _, c := range []struct {
+		step  string
+		code  int32
+		owned bool
+	}{
+		{"analyze", 1, true},
+		{"restore", 1, true},
+		{"export", 62, true},
+		{"detect", 1, false},
+		{"build", 51, false},
+	} {
+		t.Run(c.step, func(t *testing.T) {
+			e, _, _ := kpackCluster(t, "False", "Build failed")
+			pods := e.Client.(*fake.Clientset)
+			pods.PrependReactor("get", "pods", func(a k8stesting.Action) (bool, runtime.Object, error) {
+				if a.GetSubresource() != "" { // the step's log: the cluster's own reactor answers it
+					return false, nil, nil
+				}
+				p := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: a.(k8stesting.GetAction).GetName(), Namespace: BuildNamespace}}
+				for _, s := range lifecycle { // each step before the failed one exited 0, and none ran after it
+					p.Spec.InitContainers = append(p.Spec.InitContainers, corev1.Container{Name: s})
+					var st corev1.ContainerState
+					switch {
+					case s == c.step:
+						st.Terminated = &corev1.ContainerStateTerminated{ExitCode: c.code}
+					case slices.Index(lifecycle, s) < slices.Index(lifecycle, c.step):
+						st.Terminated = &corev1.ContainerStateTerminated{}
+					default:
+						st.Waiting = &corev1.ContainerStateWaiting{}
+					}
+					p.Status.InitContainerStatuses = append(p.Status.InitContainerStatuses, corev1.ContainerStatus{Name: s, State: st})
+				}
+				p.Status.Phase = corev1.PodFailed
+				return true, p, nil
+			})
+			err := buildOf(t, e, tree(t))
+			var host *executor.HostFailed
+			if says := fmt.Sprintf("the %s step exited %d", c.step, c.code); err == nil || err.Error() != says || errors.As(err, &host) != c.owned {
+				t.Fatalf("%v (read as Canyon's: %t), want %q, Canyon's: %t", err, errors.As(err, &host), says, c.owned)
 			}
 		})
 	}

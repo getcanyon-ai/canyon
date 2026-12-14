@@ -268,11 +268,17 @@ func (e *Executor) await(ctx, own context.Context, name string, created *unstruc
 // package's code: one exiting is Canyon's failure, a node reclaimed under it say, never the package's (#511).
 var ownSteps = []string{"analyze", "restore", "export"}
 
-// failed is why the Build b failed: the step that exited, HostFailed when it is one of ownSteps, or kpack's own
-// words, message, when no step can be named, which stay the package's: nothing tells a node lost from a build
-// that filled its disk (#2537).
+// failed is why the Build b failed: HostFailed when Kubernetes took its pod away (its DisruptionTarget condition,
+// #520), whatever step it was in; else the step that exited, HostFailed when it is one of ownSteps, or kpack's own
+// words, message, when no step can be named, which stay the package's: with no pod to read, nothing tells a node
+// lost from a build that filled its disk (#2537).
 func (e *Executor) failed(ctx context.Context, b *unstructured.Unstructured, message string) error {
 	if pod, _, _ := unstructured.NestedString(b.Object, "status", "podName"); pod != "" {
+		if p, err := e.Client.CoreV1().Pods(BuildNamespace).Get(ctx, pod, metav1.GetOptions{}); err == nil {
+			if d := disrupted(p); d != nil {
+				return &executor.HostFailed{Message: fmt.Sprintf("Kubernetes took the build pod %s away: %s (%s)", pod, d.Message, d.Reason)}
+			}
+		}
 		if step, code := e.failedStep(ctx, pod); step != "" { // kpack's own message ends on a kubectl hint for operators
 			said := fmt.Sprintf("the %s step exited %d", step, code)
 			if slices.Contains(ownSteps, step) {

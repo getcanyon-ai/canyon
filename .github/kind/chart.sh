@@ -41,35 +41,35 @@ image() { grep "/canyon-$1@" "$work/images.txt" | head -n 1; }
 echo "the release before: $prev"
 
 values=$work/values.yaml registry=10.96.254.10 # the registry's ClusterIP: kind's Service range, where the chart's k3s default is not
+# This cluster's values: the release's images for Canyon's own, the pod network and the API server kind has, every
+# bundled part on, the bootstrap off.
+cluster_values() {
+  api=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].addresses[0].ip}')
+  svc=$(kubectl get svc kubernetes -o jsonpath='{.spec.clusterIP}')
+  echo "global: {domain: canyon.kind.test, podCIDR: 10.244.0.0/16}"
+  echo "images:"
+  for k in server:server executorKube:executor-kube identity:identity run:run build:build; do
+    ref=$(image "${k#*:}")
+    [ -n "$ref" ] || fail "$prev's images.txt names no canyon-${k#*:}"
+    echo "  ${k%%:*}: {repository: ${ref%@*}, digest: \"${ref#*@}\"}"
+  done
+  echo "canyon:"
+  echo "  auth: {admins: [admin@canyon.kind.test]}"
+  # kind gives auth.canyon.kind.test no name and no certificate, so the bundled Pocket ID can't be the issuer the server is
+  # ready on (helm.md, What you must set; #243): a public provider's discovery is, with a client id no one signs in with.
+  echo "  oidc: {issuer: https://accounts.google.com, clientId: canyon-kind-check}"
+  echo "  kubeAPI: {cidrs: [$api/32, $svc/32]}"
+  echo "auth: {pocketId: {users: [{username: admin, email: admin@canyon.kind.test, firstName: Ada, lastName: Admin}]}}"
+  echo "infra: {registry: {clusterIP: $registry}}"
+  echo "bootstrap: {enabled: false}"
+  # CI's environment never reaches the server: Canyon's own clusters send no report
+  echo "telemetry: {enabled: false}"
+}
 cluster() { # a new kind cluster, and $values for it
   kind delete cluster >/dev/null 2>&1 || true
   kind create cluster --image $node --wait 5m
   kubectl wait --for=condition=Ready node --all --timeout=5m
-
-  # This cluster's values: the release's images for Canyon's own, the pod network and the API server kind has, every
-  # bundled part on, the bootstrap off.
-  api=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].addresses[0].ip}')
-  svc=$(kubectl get svc kubernetes -o jsonpath='{.spec.clusterIP}')
-  {
-    echo "global: {domain: canyon.kind.test, podCIDR: 10.244.0.0/16}"
-    echo "images:"
-    for k in server:server executorKube:executor-kube identity:identity run:run build:build; do
-      ref=$(image "${k#*:}")
-      [ -n "$ref" ] || fail "$prev's images.txt names no canyon-${k#*:}"
-      echo "  ${k%%:*}: {repository: ${ref%@*}, digest: \"${ref#*@}\"}"
-    done
-    echo "canyon:"
-    echo "  auth: {admins: [admin@canyon.kind.test]}"
-    # kind gives auth.canyon.kind.test no name and no certificate, so the bundled Pocket ID can't be the issuer the server is
-    # ready on (helm.md, What you must set; #243): a public provider's discovery is, with a client id no one signs in with.
-    echo "  oidc: {issuer: https://accounts.google.com, clientId: canyon-kind-check}"
-    echo "  kubeAPI: {cidrs: [$api/32, $svc/32]}"
-    echo "auth: {pocketId: {users: [{username: admin, email: admin@canyon.kind.test, firstName: Ada, lastName: Admin}]}}"
-    echo "infra: {registry: {clusterIP: $registry}}"
-    echo "bootstrap: {enabled: false}"
-    # CI's environment never reaches the server: Canyon's own clusters send no report
-    echo "telemetry: {enabled: false}"
-  } >"$values"
+  cluster_values >"$values"
 }
 
 # Each namespace's Pod Security level, as the chart means it (templates/namespaces.yaml): canyon-apps baseline, as an

@@ -316,3 +316,39 @@ test("Share puts the keyboard in Share with", async ({ page }) => {
   await page.getByRole("button", { name: "Share claims-portal" }).click();
   await expect(page.getByRole("combobox", { name: "Share with" })).toBeFocused();
 });
+
+// What Canyon checked at 320px, light and dark: each tool's name is clear of the word beside it (#508). Opengrep's
+// "nothing found · 2 not checked" took the row, and the name ran on under it. The review's timeline is answered here:
+// no golden run has a scanner with something not checked.
+test.describe("What Canyon checked at 320px", () => {
+  const sarif = (tool: string, notes: string[], results = 0) => ({ version: "2.1.0", runs: [{
+    tool: { driver: { name: tool } }, results: Array.from({ length: results }, (_, at) => ({ ruleId: "deps.known-vuln", message: { text: `finding ${at}` } })),
+    invocations: [{ executionSuccessful: true, toolExecutionNotifications: notes.map((text) => ({ level: "warning", message: { text } })) }],
+  }] });
+  const rows = [
+    { id: 1, kind: "producer.sarif", data: { producer: "sarif/opengrep", sarif: sarif("sarif/opengrep", ["not checked: sql.string-concat: no scanner rule reads Ruby", "not checked: code.injection: no scanner rule reads Ruby"]) } },
+    { id: 2, kind: "producer.sarif", data: { producer: "sarif/gitleaks", sarif: sarif("sarif/gitleaks", ["gitleaks · report attached by Canyon"]) } },
+    { id: 3, kind: "producer.sarif", data: { producer: "sarif/trivy", sarif: sarif("sarif/trivy", [], 2) } },
+  ];
+  for (const scheme of ["light", "dark"] as const) {
+    test(`no tool's name runs under its word (${scheme})`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.setViewportSize({ width: 320, height: 900 });
+      await answered(page);
+      await page.route(/\/api\/v1\/gate-runs\/[^/]+\/timeline/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ rows, next: null }) }));
+      await page.goto("/#/apps/blocked");
+      const list = page.getByRole("region", { name: "What Canyon checked" }).getByRole("list", { name: "Review gate" });
+      await expect(list.getByText("Opengrep", { exact: true })).toBeVisible();
+      await page.evaluate(async () => { await document.fonts.ready; });
+      const lines = await list.evaluate((ul) => [...ul.querySelectorAll(":scope > li > p:first-child")].map((line) => {
+        const [, name, word] = [...line.children];
+        const words = document.createRange();
+        words.selectNodeContents(name!);
+        return { name: name!.textContent, ends: words.getBoundingClientRect().right, word: word!.getBoundingClientRect().left };
+      }));
+      expect(lines.map((one) => one.name)).toEqual(["Opengrep", "Gitleaks", "Trivy"]);
+      for (const one of lines) expect(one.ends, `${one.name}'s name ends before its word starts`).toBeLessThanOrEqual(one.word);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), "the page's width").toBeLessThanOrEqual(320);
+    });
+  }
+});

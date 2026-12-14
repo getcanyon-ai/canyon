@@ -239,7 +239,7 @@ export function Rules({ record, adopt }: { record: Preferences; adopt: (row: Pre
   );
   // What a rule's row says under its meaning, before preview: the buildpacks Approved stacks only accepts (#99), and a
   // pointer to the design system design.org-system checks, while none is picked.
-  const more = (rule: Policy) => rule.id === "stack.blessed" ? <Buildpacks record={record} adopt={adopt} admin={admin} />
+  const more = (rule: Policy) => rule.id === BLESSED ? <Buildpacks record={record} adopt={adopt} admin={admin} flow={flow} />
     : rule.id === "design.org-system" && record.design_system === null
       ? admin ? <span className="text-md text-text-dim">Checks nothing until you <a className="text-link" href="#/guardrails/instructions">pick a default design system</a>.</span>
         : <span className="text-md text-text-dim">{RULES.designMember}</span>
@@ -343,15 +343,23 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
 // Procfile, which can start anything and so no language's tick approves (#402, #427), whether or not an app runs on it. A stack approves every buildpack the table says its builds can run,
 // so a build of a ticked stack passes; it is ticked when all of them are approved, and unticking it keeps those another
 // ticked stack runs. It is mixed while some buildpack it alone runs, or one of its own language, is approved and it
-// isn't ticked, and in use while an app's build ran a buildpack it alone runs. Each buildpack, in the table, run or
-// approved, keeps its own checkbox by its builder's name, else the table's, else its id, in a closed Advanced fold.
-// Saved as it is ticked (D16), sorted by id; a refused save says the server's words and keeps the record as it was.
-function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (next: Preferences) => void; admin: boolean }) {
+// isn't ticked, and in use while an app's build ran a buildpack it alone runs. Python says a Procfile needs Procfile
+// too while that isn't ticked (#508). Each buildpack, in the table, run or approved, keeps its own checkbox in a closed
+// Advanced fold, by the table's name, else its id, in that order, with its builder's name under it where that differs:
+// an app's build names a buildpack and it stays where it was (#508). Saved as it is ticked (D16), sorted by id; a
+// refused save says the server's words and keeps the record as it was. One line says how the row's last save went:
+// the stacks' or the rule's own, through its question (#508).
+const BLESSED = "stack.blessed";
+function Buildpacks({ record, adopt, admin, flow }: { record: Preferences; adopt: (next: Preferences) => void; admin: boolean; flow: Flow }) {
   const choice = useSaveChoice();
+  const saidSaved = flow.saved === BLESSED;
+  useEffect(() => { if (saidSaved) choice.clear(); }, [saidSaved]); // so it isn't said again once the rule's is gone
   const approved = record.approved_buildpacks ?? [];
   const seen = record.buildpacks_seen ?? [];
   const named = new Map([...KNOWN, ...seen].flatMap((bp) => (bp.name ? [[bp.id, bp.name] as const] : [])));
-  const offered = [...new Set([...KNOWN.map((bp) => bp.id), ...seen.map((bp) => bp.id), ...approved])].sort();
+  const tabled = new Map(KNOWN.flatMap((bp) => (bp.name ? [[bp.id, bp.name] as const] : [])));
+  const labelOf = (id: string) => tabled.get(id) ?? id;
+  const offered = [...new Set([...KNOWN.map((bp) => bp.id), ...seen.map((bp) => bp.id), ...approved])].sort((a, b) => labelOf(a).localeCompare(labelOf(b), "en"));
   const last = ["Static site", "Procfile"]; // after the languages: the web servers', and the Procfile's, approved on its own
   const stacks = [...new Set(KNOWN.flatMap((bp) => bp.stacks))].sort((a, b) => last.indexOf(a) - last.indexOf(b) || (a < b ? -1 : a > b ? 1 : 0));
   const runs = (stack: string) => KNOWN.filter((bp) => bp.stacks.includes(stack)).map((bp) => bp.id);
@@ -360,7 +368,7 @@ function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (nex
   const covered = new Set(ticked.flatMap(runs));
   const mixed = stacks.filter((stack) => !ticked.includes(stack) &&
     approved.some((id) => !covered.has(id) && (alone(stack).includes(id) || languageOf(id) === stack)));
-  const choose = (next: string[]) => void choice.save(() => putPreferences({ approved_buildpacks: [...new Set(next)].sort() }).then(adopt));
+  const choose = (next: string[]) => { flow.forget(BLESSED); void choice.save(() => putPreferences({ approved_buildpacks: [...new Set(next)].sort() }).then(adopt)); };
   if (!admin) { // a member reads what is approved, as words (#418)
     const partly = new Set(mixed.flatMap((stack) => [...alone(stack), ...approved.filter((id) => languageOf(id) === stack)]));
     const said = [
@@ -369,7 +377,7 @@ function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (nex
     ];
     return <span className="mt-2 text-md text-text-dim">{said.length === 0 ? RULES.noneApproved : RULES.approvedList.replace("<list>", () => said.join(", "))}</span>;
   }
-  const box = (label: string, on: boolean, partly: boolean, toggle: (on: boolean) => void, inUse = false) => (
+  const box = (label: string, on: boolean, partly: boolean, toggle: (on: boolean) => void, inUse = false, under?: string) => (
     <span key={label} className="grid gap-0.5">
       <span className="flex items-center gap-2">
         <label className="flex items-center gap-2 text-md">
@@ -380,21 +388,22 @@ function Buildpacks({ record, adopt, admin }: { record: Preferences; adopt: (nex
         {inUse && <span className="text-sm text-text-dim">{RULES.inUse}</span>}
       </span>
       {partly && <span className="pl-6 text-sm text-text-dim">{RULES.someApproved}</span>}
+      {under !== undefined && <span className="pl-6 text-sm text-text-dim">{under}</span>}
     </span>
   );
   const stackBox = (stack: string) => box(stack, ticked.includes(stack), mixed.includes(stack), (on) => {
     const kept = new Set(ticked.filter((other) => other !== stack).flatMap(runs));
     choose(on ? [...approved, ...runs(stack)] : approved.filter((id) => !runs(stack).includes(id) || kept.has(id)));
-  }, alone(stack).some((id) => seen.some((bp) => bp.id === id)));
+  }, alone(stack).some((id) => seen.some((bp) => bp.id === id)), stack === "Python" && !ticked.includes("Procfile") ? RULES.procfileToo : undefined);
   return (
     <span className="mt-2 grid gap-1">
       <span className="text-md text-text-dim">{RULES.languages}</span>
       {stacks.map(stackBox)}
       <Disclosure summary={RULES.advanced} label={RULES.advanced} summaryClass="py-1 text-md font-medium text-text-dim">
-        <span className="grid gap-1 pl-5">{offered.map((id) => box(named.get(id) ?? id, approved.includes(id), false,
-          (on) => choose(on ? [...approved, id] : approved.filter((one) => one !== id))))}</span>
+        <span className="grid gap-1 pl-5">{offered.map((id) => box(labelOf(id), approved.includes(id), false,
+          (on) => choose(on ? [...approved, id] : approved.filter((one) => one !== id)), false, named.get(id) === labelOf(id) ? undefined : named.get(id)))}</span>
       </Disclosure>
-      {choice.line()}
+      {!saidSaved && choice.line()}
     </span>
   );
 }

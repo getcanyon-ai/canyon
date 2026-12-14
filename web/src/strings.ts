@@ -1535,6 +1535,9 @@ export const RULES = {
   languages: "Stacks this rule accepts.",
   inUse: "In use",
   someApproved: "Some of its buildpacks are approved. See Advanced.",
+  // Under Python while Procfile isn't ticked (#508): the skill starts a Python web app with a Procfile, whose buildpack
+  // no language's tick approves.
+  procfileToo: "A Python app started by a Procfile needs Procfile ticked too.",
   advanced: "Advanced: buildpacks",
   // Approved stacks only's stacks to a member, as words (#418): `<list>` each language whole, a partly approved one as
   // `partly`, a buildpack with no language by its name.

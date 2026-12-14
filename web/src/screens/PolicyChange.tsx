@@ -109,10 +109,12 @@ export function usePolicyChanges(applied: (policy: Policy) => void) {
   };
 
   const cancel = () => { hold(null); setRefusal(null); };
+  // A rule's Saved. said no more: another save on its row says how that went in its place (#508).
+  const forget = (id: string) => setSaved((was) => (was === id ? null : was));
   const of = (id: string) => (change?.rule.id === id ? change : undefined);
   // The state a rule's control in a gate shows: the one asked of it there, else its own.
   const state = (rule: Policy, gate: Gate = "state") => of(rule.id)?.change[gate] ?? now(rule, gate);
-  return { change, refusal, saving, saved, at, ask, save, cancel, of, state };
+  return { change, refusal, saving, saved, at, ask, save, cancel, forget, of, state };
 }
 export type Flow = ReturnType<typeof usePolicyChanges>;
 

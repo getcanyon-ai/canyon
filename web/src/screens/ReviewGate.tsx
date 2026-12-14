@@ -162,7 +162,9 @@ export function ReviewGate({ run, findings }: { run: string; findings: Finding[]
           const own = (text: string) => (row.status !== undefined && text.startsWith(named) ? text.slice(named.length) : text);
           return (
             <li key={row.name}>
-              <p className="grid grid-cols-[18px_minmax(0,1fr)_auto] items-center gap-2">
+              {/* the tool's name is never narrower than its longest word, and its word wraps beside it: at 320px "nothing
+                  found · 2 not checked" took the row, and Opengrep's name ran under it (#508) */}
+              <p className="grid grid-cols-[18px_minmax(min-content,1fr)_minmax(0,auto)] items-center gap-2">
                 <span className={tone}><Icon name={icon} size={16} /></span>
                 <span className="font-medium">{row.name}</span>
                 <span className="text-text-dim">{missed > 0 ? `${word} · ${missed} not checked` : word}</span>

@@ -56,7 +56,7 @@ has not landed yet, never that it was cut.
 | `canyon status` | This app: what it runs, and the promote receipt | both |
 | `canyon logs` | Tail an environment | builder |
 | `canyon undeploy` | Take `--env preview` or `--env prod` offline; data and secrets are kept. Prod asks as `deploy --env prod` does, `--yes` answers for CI. An environment the org's platform runs (`run_by: org`) gets a remove release and the verb exits 0 at once: `· <app> in <env>: being removed by your platform. Its data and secrets are kept.` It never waits on a run: one already switching the environment stops it once it lands, and the verb exits 0 at once: `· Production is stopping: a promotion was already switching it, and Canyon stops it the moment it lands.` (`· Preview is stopping: a deploy was already switching it, …` for preview; contracts/routes.md, *The brake*). `--app <app>` names the app where no `canyon.toml` does. `--hold --reason "…"` is a security responder's or an admin's: it stops production and holds it until one of them lets it run again, in the dashboard (§6.8). It waits 90 s for the host's answer, a hold too, as `delete` does; with none, or a connection that breaks under it, it exits 3 and says `· Canyon didn't answer within 90s. <app> may be partly taken offline in <env>. Run the same command again to finish.` | both |
-| `canyon delete` | Delete this app: lists the databases it destroys, with their data, immediately, and deletes once you type the app's name; `--confirm <name>` for CI. Never a y/N. While the host is still deleting, it exits 0 and says what it waits on: `· Canyon is still deleting <app>'s databases. Run this again to finish.`, and for an environment the org's platform runs `· <app>: being removed by your platform. Run this again to finish.` — both lines when both pend. It waits 90 s for the host's answer; with none, or a connection that breaks under it, it exits 3 and says `· Canyon didn't answer within 90s. <app> may be partly deleted. Run the same command again to finish.` | both |
+| `canyon delete` | Delete this app: lists the databases it destroys, with their data, immediately, and deletes once you type the app's id (canyon.toml's `app`); `--confirm <id>` for CI. Never a y/N. While the host is still deleting, it exits 0 and says what it waits on: `· Canyon is still deleting <app>'s databases. Run this again to finish.`, and for an environment the org's platform runs `· <app>: being removed by your platform. Run this again to finish.` — both lines when both pend. It waits 90 s for the host's answer; with none, or a connection that breaks under it, it exits 3 and says `· Canyon didn't answer within 90s. <app> may be partly deleted. Run the same command again to finish.` | both |
 | `canyon fleet` | Every app in the org and its health | platform eng |
 | `canyon secret` | Values apps read at runtime, never in the bundle | both |
 | `canyon share` | Who can open this app: list, add, change, remove (§6.7) | builder |
@@ -407,6 +407,9 @@ Notes on this transcript:
   list leaves out `._*` (contracts/snapshot.md), and a folder copied on a Mac holds one beside every
   file, so naming them, or listing each path, would fill the line with the one thing nobody worried
   about shipping. They count in `N paths not packed` and are neither named nor listed.
+  **Amended 2026-12-14** (#512): `--format ai` counts them on its `not packed:` line, `not packed: 2 macOS
+  metadata files (._*)`, after any paths as `, plus 2 macOS metadata files (._*)`: an agent that read no
+  such line told the person they were deployed. The person's line stays as it is.
 - **`Done in 1m 15s`** — total wall time, last line, dim. It's the thing people quote when
   they tell a colleague about your tool.
 
@@ -3496,7 +3499,7 @@ ask which Canyon claims-portal belongs on.` (amended 2026-10-11, #2078).
 - **No base, no check.** A checkout with no base — a fresh clone, a git worktree, CI — has nothing to
   check: on an app both hosts have, its upload meets `stale_base` (§3.6), and its Package row names
   the host (§3.1). A verb that uploads nothing names the host on its first line (§3.1), and relies
-  on its own confirmation where it has one: `delete` asks for the app's name typed, and `undeploy --env prod`
+  on its own confirmation where it has one: `delete` asks for the app's id typed, and `undeploy --env prod`
   asks as promotion does unless `--yes` answers for it. `secret rm`, `share` and a preview
   `undeploy` ask nothing. Deleting `.canyon/base` makes any checkout this case. These are the hole
   design/OPERATIONS.md §2.3 accepts.
@@ -4539,6 +4542,13 @@ starting with a letter: `expense-approver`, never `expense_approver`.
     [roles]
     expense-approver = "Approves expenses over 1,000 EUR"
 
+With sign-in on, every request reaches the app with the person's identity token
+in `Authorization: Bearer <token>`. Verify it with `CANYON_IDENTITY_JWKS_URL`,
+`CANYON_IDENTITY_ISSUER` and `CANYON_IDENTITY_AUDIENCE`, as
+https://www.getcanyon.ai/docs/build/sign-in-in-your-app/ shows. Then read who
+it is from its `email` claim, and their roles from its `roles` claim: an array
+of the role names above, `[]` when they hold none.
+
 Before you build, run `canyon manifest` and follow what it prints, unless its
 output is already in this session.
 
@@ -5195,7 +5205,7 @@ staging and production signs nobody out.
 host with that host's own stored session, where before they reached it with none. So an agent that
 sets `--host` acts as the person on every Canyon this machine is signed in to. Guards (a) and (b)
 (§3.2, §6.6) are what stand between `--host` and a write to the wrong host; a verb with no base to
-check and nothing to upload relies on its own confirmation (`delete` asks for the app's name typed).
+check and nothing to upload relies on its own confirmation (`delete` asks for the app's id typed).
 
 ```
 $ canyon login https://canyon.meridian.example
@@ -5605,7 +5615,8 @@ version this build doesn't offer: change it to one listed above.` under it (amen
 three and `and K more`, before the fix line. Canyon took them, so the builder is told before they
 conclude the code is wrong; the line is absent when every path was packed. Under `--format ai` the
 `not packed:` line, on every result after `findings:`, lists the first 20 the same way, then
-`and K more`; it is absent when every path was packed.
+`and K more`, then the count of macOS metadata files (Package, amended 2026-12-14, #512); it is absent
+when nothing stayed home but git's record.
 
 **Corrected 2026-09-18** (`canyonv2-yw5.19`): the `Full build log:` line is gone. Nothing
 issues a build id — no route mints one and no row carries one (`contracts/routes.md`,

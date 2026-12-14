@@ -95,7 +95,7 @@ The laptop demo runs its own Postgres container for this.
 data and its secrets are kept, and the next deploy finds them.
 
 `canyon delete` destroys the app's secrets and every database, with their data, immediately. It
-lists what goes, and asks you to type the app's name. In CI, pass `--confirm <app name>` instead.
+lists what goes, and asks you to type the app's id (canyon.toml's `app`). In CI, pass `--confirm <app id>` instead.
 Only the app's owners and admins can delete it.
 
 The app goes offline first. If a database can't be deleted, Canyon keeps the app, its secrets and

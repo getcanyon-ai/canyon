@@ -213,29 +213,42 @@ func TestEveryAIBlockNamesWhatStayedHome(t *testing.T) {
 	for i := range 20 {
 		notPacked = append(notPacked, fmt.Sprintf("link%02d", i))
 	}
-	line := "not packed: .env, apps/web/node_modules/, link00, link01, link02, link03, link04, link05, link06, " +
-		"link07, link08, link09, link10, link11, link12, link13, link14, link15, link16, link17 and 2 more\n"
+	listed := ".env, apps/web/node_modules/, link00, link01, link02, link03, link04, link05, link06, " +
+		"link07, link08, link09, link10, link11, link12, link13, link14, link15, link16, link17 and 2 more"
 	shipped := func(run checkRun) checkRun {
 		run.Deploy, run.Access, run.Team = &deployed{Env: "preview", URL: liveURL}, []string{privateLine}, &teamAccess{Level: "owner"}
 		return run
 	}
-	for _, c := range []struct {
-		golden, verb string
-		run          checkRun
+	// macOS's metadata is counted, never listed, so a folder whose only left-out files are `._` files still
+	// says so: an agent that read nothing else told the user they were deployed (#512).
+	for _, home := range []struct {
+		notPacked []string
+		metadata  int
+		line      string
 	}{
-		{"ai-blocked.txt", "check", goldenRun(t)},
-		{"ai-passed-deploy.txt", "deploy", shipped(cleanGate(t))},
-		{"ai-passed-check.txt", "check", cleanGate(t)},
-		{"ai-blocked-deployed.txt", "deploy", shipped(goldenRun(t))},
+		{notPacked, 0, "not packed: " + listed + "\n"},
+		{nil, 2, "not packed: 2 macOS metadata files (._*)\n"},
+		{nil, 1, "not packed: 1 macOS metadata file (._*)\n"},
+		{notPacked, 2, "not packed: " + listed + ", plus 2 macOS metadata files (._*)\n"},
 	} {
-		c.run.NotPacked = notPacked
-		var out strings.Builder
-		aiApp(&out, c.verb).verdict(c.run)
-		want := golden(t, c.golden)
-		counts := want[strings.Index(want, "\nfindings: ")+1:]
-		counts = counts[:strings.Index(counts, "\n")+1]
-		if want = strings.Replace(want, counts, counts+line, 1); out.String() != want {
-			t.Errorf("%s with paths left home rendered\n%s\nwant\n%s", c.golden, out.String(), want)
+		for _, c := range []struct {
+			golden, verb string
+			run          checkRun
+		}{
+			{"ai-blocked.txt", "check", goldenRun(t)},
+			{"ai-passed-deploy.txt", "deploy", shipped(cleanGate(t))},
+			{"ai-passed-check.txt", "check", cleanGate(t)},
+			{"ai-blocked-deployed.txt", "deploy", shipped(goldenRun(t))},
+		} {
+			c.run.NotPacked, c.run.MacMetadata = home.notPacked, home.metadata
+			var out strings.Builder
+			aiApp(&out, c.verb).verdict(c.run)
+			want := golden(t, c.golden)
+			counts := want[strings.Index(want, "\nfindings: ")+1:]
+			counts = counts[:strings.Index(counts, "\n")+1]
+			if want = strings.Replace(want, counts, counts+home.line, 1); out.String() != want {
+				t.Errorf("%s with %d paths and %d macOS metadata files left home rendered\n%s\nwant\n%s", c.golden, len(home.notPacked), home.metadata, out.String(), want)
+			}
 		}
 	}
 }

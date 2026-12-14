@@ -72,6 +72,7 @@ type checkRun struct {
 	AppLines                  int           // the index in Build of the start step's first line: the app's own, then why it stopped (cli.md §5.2)
 	Built                     bool          // a progress row of the build step came: pack ran, whatever an earlier line said
 	NotPacked                 []string      // the paths the package left home, git's record aside: a failed build names them (cli.md §9)
+	MacMetadata               int           // macOS's metadata files the package left home, counted and never listed (#512)
 	Dockerfile                bool          // the package root holds a Dockerfile, said to be unread once (cli.md §3.1)
 	ReviewHeader              bool          // whether Review printed as its phase started: off a terminal, where no spinner names it
 	Reviewed                  bool          // whether the review's stage row printed as its verdict arrived, before the build (reviewNow)
@@ -261,7 +262,7 @@ func (a *app) prologue(ctx context.Context, client *Client, dir string, run *che
 	if err != nil {
 		return err
 	}
-	run.Package, run.NotPacked, run.Dockerfile = sent, skip.NotPacked, skip.Dockerfile
+	run.Package, run.NotPacked, run.MacMetadata, run.Dockerfile = sent, skip.NotPacked, skip.MacMetadata, skip.Dockerfile
 	if !check {
 		if err := writeBase(dir, run.App, sent); err != nil {
 			a.errf("\n  %s The base could not be recorded, so the next deploy from here will ask you to pull or use --force: %v\n", a.render.glyph(stateWarn), err)

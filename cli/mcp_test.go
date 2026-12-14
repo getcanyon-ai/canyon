@@ -414,6 +414,18 @@ func TestMCPDeployCarriesTheURLAndTheRunsProgress(t *testing.T) {
 	}
 }
 
+// A folder whose only left-out files are macOS's `._` files: canyon_deploy's block says they stayed home, so the
+// agent never tells the user they were deployed (#512).
+func TestMCPDeploySaysTheMacOSMetadataStayedHome(t *testing.T) {
+	h := &gateHost{run: aRun("clean", 0, 0), sarif: string(contracts.GoldenLog), page: buildPage(t, []string{"building"}, true, "private · you are an owner")}
+	cs, _ := checkIn(t, h, io.Discard)
+	must(t, os.RemoveAll("node_modules"), os.WriteFile("._index.js", []byte("x\n"), 0o600), os.WriteFile("._canyon.toml", []byte("x\n"), 0o600))
+	res, text := callTool(t, cs, mcptools.Deploy, nil)
+	if res.IsError || !strings.Contains(text, "\nnot packed: 2 macOS metadata files (._*)\n") {
+		t.Errorf("isError %v, text:\n%s", res.IsError, text)
+	}
+}
+
 // Past the hand-off a run is state running, its id and its page: the tool answers, the run goes on, and its steps
 // name canyon_review, which reads a check's run back where canyon status never names it.
 func TestMCPHandsARunOffAfterTenMinutes(t *testing.T) {

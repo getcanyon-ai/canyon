@@ -281,6 +281,9 @@ func (e *Executor) Scan(ctx context.Context, req executor.ScanRequest, parts *mu
 		return executor.ScanResult{}, feedErr
 	}
 	if err != nil {
+		if p, gerr := e.Client.CoreV1().Pods(ScanNamespace).Get(ctx, pod.Name, metav1.GetOptions{}); gerr == nil && disrupted(p) != nil { // its node went under the feed
+			return executor.ScanResult{}, lostTo(job.Name, p, "")
+		}
 		return executor.ScanResult{}, fmt.Errorf("feeding %s: %w", pod.Name, err)
 	}
 	following, stop := context.WithCancel(ctx)
@@ -901,10 +904,11 @@ func refreshWith(t executor.Tool) []string {
 }
 
 // podJob is a Job of canyon-scans running spec's pod once, until deadline: the Job labelled label, the pod
-// label and canyon.scan-run: run. The pod holds no service-account token and no service links, runs
-// Docker's default seccomp profile — a pod runs unconfined unless it asks, or its kubelet defaults to it —
-// and each container as the scan's user, 65534, with a read-only root filesystem, every capability
-// dropped and no privilege escalation.
+// label and canyon.scan-run: run. A pod Kubernetes takes away (its DisruptionTarget condition) fails the Job
+// with reason PodFailurePolicy, which the Job keeps after the pod is gone (#514). The pod holds no
+// service-account token and no service links, runs Docker's default seccomp profile — a pod runs unconfined
+// unless it asks, or its kubelet defaults to it — and each container as the scan's user, 65534, with a
+// read-only root filesystem, every capability dropped and no privilege escalation.
 func podJob(name, label, run string, deadline time.Duration, spec corev1.PodSpec) *batchv1.Job {
 	nobody := int64(65534)
 	locked := &corev1.SecurityContext{RunAsUser: &nobody, RunAsGroup: &nobody, RunAsNonRoot: new(true), ReadOnlyRootFilesystem: new(true), AllowPrivilegeEscalation: new(false), Capabilities: &corev1.Capabilities{Drop: []corev1.Capability{"ALL"}}}
@@ -920,6 +924,10 @@ func podJob(name, label, run string, deadline time.Duration, spec corev1.PodSpec
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: ScanNamespace, Labels: map[string]string{label: "true"}},
 		Spec: batchv1.JobSpec{
 			BackoffLimit: new(int32(0)), ActiveDeadlineSeconds: new(int64(deadline / time.Second)),
+			PodFailurePolicy: &batchv1.PodFailurePolicy{Rules: []batchv1.PodFailurePolicyRule{{
+				Action:          batchv1.PodFailurePolicyActionFailJob,
+				OnPodConditions: []batchv1.PodFailurePolicyOnPodConditionsPattern{{Type: corev1.DisruptionTarget, Status: corev1.ConditionTrue}},
+			}}},
 			Template: corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: map[string]string{label: "true", "canyon.scan-run": run}}, Spec: spec},
 		},
 	}
@@ -1003,7 +1011,8 @@ func (e *Executor) scanPod(ctx context.Context, run string, ready func(corev1.Po
 // feedOf waits for the scan's pod to run its feed and answers it; or, when the Job's deadline ends it
 // first, nil and the scheduler's message while the pod was last seen unscheduled — its PodScheduled
 // condition False with reason Unschedulable, quoted as the scheduler wrote it — "" when it was placed.
-// A Job that failed otherwise (its pod evicted) is an error naming why.
+// A Job that failed because Kubernetes took its pod is executor.ErrLost; one that failed otherwise is an
+// error naming why.
 func (e *Executor) feedOf(ctx context.Context, run, job string) (*corev1.Pod, string, error) {
 	unscheduled := "" // as last seen: the Job deletes the pod at its deadline
 	for {
@@ -1036,6 +1045,8 @@ func (e *Executor) feedOf(ctx context.Context, run, job string) (*corev1.Pod, st
 				case c.Status != corev1.ConditionTrue || c.Type != batchv1.JobFailed && c.Type != batchv1.JobFailureTarget:
 				case c.Reason == batchv1.JobReasonDeadlineExceeded:
 					return nil, unscheduled, nil
+				case c.Reason == batchv1.JobReasonPodFailurePolicy:
+					return nil, "", e.lost(ctx, job, "canyon.scan=true,canyon.scan-run="+run, c)
 				default:
 					return nil, "", fmt.Errorf("job %s failed before its pod ran: %s", job, c.Reason)
 				}
@@ -1051,7 +1062,8 @@ func (e *Executor) feedOf(ctx context.Context, run, job string) (*corev1.Pod, st
 
 // scanEnd waits for the Job's verdict, then answers its pod, which pods selects, as it ended; nil when the verdict is
 // the Job's deadline — which ends the pod with a signal, as the out-of-memory killer does, so only the
-// Job tells timeout from killed — or when this call's bound runs out.
+// Job tells timeout from killed — or when this call's bound runs out; executor.ErrLost when Kubernetes took
+// the pod away, whether or not the pod is still there to list.
 func (e *Executor) scanEnd(ctx context.Context, job, pods string) (*corev1.Pod, error) {
 	for {
 		j, err := e.Client.BatchV1().Jobs(ScanNamespace).Get(ctx, job, metav1.GetOptions{})
@@ -1066,6 +1078,8 @@ func (e *Executor) scanEnd(ctx context.Context, job, pods string) (*corev1.Pod, 
 			case c.Status != corev1.ConditionTrue || c.Type != batchv1.JobComplete && c.Type != batchv1.JobFailed:
 			case c.Reason == batchv1.JobReasonDeadlineExceeded:
 				return nil, nil
+			case c.Reason == batchv1.JobReasonPodFailurePolicy:
+				return nil, e.lost(ctx, job, pods, c)
 			default:
 				list, err := e.Client.CoreV1().Pods(ScanNamespace).List(ctx, metav1.ListOptions{LabelSelector: pods})
 				if err != nil {
@@ -1085,6 +1099,42 @@ func (e *Executor) scanEnd(ctx context.Context, job, pods string) (*corev1.Pod, 
 		case <-time.After(e.poll()):
 		}
 	}
+}
+
+// lost is executor.ErrLost for the Job job, which failed, c, because Kubernetes took its pod away: in the
+// pod's own words when pods still lists it, else in the Job's.
+func (e *Executor) lost(ctx context.Context, job, pods string, c batchv1.JobCondition) error {
+	if list, err := e.Client.CoreV1().Pods(ScanNamespace).List(ctx, metav1.ListOptions{LabelSelector: pods}); err == nil {
+		for i := range list.Items {
+			if disrupted(&list.Items[i]) != nil {
+				return lostTo(job, &list.Items[i], "")
+			}
+		}
+	}
+	return lostTo(job, nil, c.Message)
+}
+
+// lostTo is executor.ErrLost naming the Job, and why Kubernetes took its pod p: p's DisruptionTarget
+// condition, or said when p is gone.
+func lostTo(job string, p *corev1.Pod, said string) error {
+	if d := disrupted(p); d != nil {
+		said = fmt.Sprintf("%s: %s (%s)", p.Name, d.Message, d.Reason)
+	}
+	return fmt.Errorf("%w: Kubernetes took the pod of %s away: %s", executor.ErrLost, job, said)
+}
+
+// disrupted is p's DisruptionTarget condition when it is True: Kubernetes is taking p away (a node shutting
+// down, an eviction, a preemption, a node gone); nil otherwise, or for no pod.
+func disrupted(p *corev1.Pod) *corev1.PodCondition {
+	if p == nil {
+		return nil
+	}
+	for i, c := range p.Status.Conditions {
+		if c.Type == corev1.DisruptionTarget && c.Status == corev1.ConditionTrue {
+			return &p.Status.Conditions[i]
+		}
+	}
+	return nil
 }
 
 // dropJob deletes a Job of canyon-scans and waits, within two minutes, until its pod is gone: the tool's

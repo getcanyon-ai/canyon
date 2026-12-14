@@ -29,6 +29,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
@@ -42,7 +43,9 @@ const checkovSARIF = `{"version":"2.1.0","runs":[{"results":[{"ruleId":"CKV_AWS_
 // scanCluster plays the Job controller and kubelet for scan Jobs: each scan's pod starts with its feed
 // container running; once fed, the pod ends as end says. A reader's or a refresh's pod ends after slow,
 // exiting as exit says for its container (0 if unsaid). The Job's verdict follows a look later, failed
-// for reason; a deleted Job's pod goes two pod lists later, as a pod takes a while to end. A log is its
+// for reason unless the Job's pod failure policy fails it (failedFor), and with vanish the failed pod is gone
+// then, as PodGC removes a pod whose node is gone; a deleted Job's pod goes two pod lists later, as a pod
+// takes a while to end. A log is its
 // container's command run here, its program a fake writing progress to stderr
 // and out (the tool's) or meta (the reader's) to stdout, both kept in one log; the JSON output a script
 // prints from /tmp is <dir>/opengrep.json, which opengrep's empty errors are unless a test changes it.
@@ -56,6 +59,7 @@ type scanCluster struct {
 	said      string // the refresh's stderr
 	end       func(*corev1.Pod)
 	reason    string
+	vanish    bool
 	exit      map[string]int32
 	slow      time.Duration
 	going     map[string]int // a deleted Job's name → pod lists left before its pod goes
@@ -94,7 +98,11 @@ func newScanCluster(t *testing.T, e *Executor, out string) *scanCluster {
 		if err != nil {
 			return false, nil, nil
 		}
-		verdict := batchv1.JobCondition{Type: batchv1.JobFailed, Status: corev1.ConditionTrue, Reason: c.reason}
+		obj, err := c.Tracker().Get(jobs, ScanNamespace, name)
+		if err != nil {
+			return false, nil, nil
+		}
+		j := obj.(*batchv1.Job).DeepCopy()
 		switch phase := p.(*corev1.Pod).Status.Phase; {
 		case phase != corev1.PodSucceeded && phase != corev1.PodFailed:
 			return false, nil, nil
@@ -102,13 +110,15 @@ func newScanCluster(t *testing.T, e *Executor, out string) *scanCluster {
 			c.looked[name] = true
 			return false, nil, nil
 		case phase == corev1.PodSucceeded:
-			verdict = batchv1.JobCondition{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}
+			j.Status.Conditions = []batchv1.JobCondition{{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}}
+		default:
+			reason, message := failedFor(j, p.(*corev1.Pod), c.reason)
+			j.Status.Conditions = []batchv1.JobCondition{{Type: batchv1.JobFailed, Status: corev1.ConditionTrue, Reason: reason, Message: message}}
+			if c.vanish {
+				_ = c.Tracker().Delete(pods, ScanNamespace, name+"-pod")
+			}
 		}
-		if obj, err := c.Tracker().Get(jobs, ScanNamespace, name); err == nil {
-			j := obj.(*batchv1.Job).DeepCopy()
-			j.Status.Conditions = []batchv1.JobCondition{verdict}
-			_ = c.Tracker().Update(jobs, j, ScanNamespace)
-		}
+		_ = c.Tracker().Update(jobs, j, ScanNamespace)
 		return false, nil, nil
 	})
 	c.PrependReactor("create", "jobs", func(a k8stesting.Action) (bool, runtime.Object, error) {
@@ -233,6 +243,23 @@ func newScanCluster(t *testing.T, e *Executor, out string) *scanCluster {
 		return c.Tracker().Update(corev1.SchemeGroupVersion.WithResource("pods"), p, ns)
 	}
 	return c
+}
+
+// failedFor is the reason and message the Job controller fails j with for its failed pod p: PodFailurePolicy
+// when a FailJob rule of j's matches a condition of p's, in the controller's words, else otherwise.
+func failedFor(j *batchv1.Job, p *corev1.Pod, otherwise string) (string, string) {
+	if j.Spec.PodFailurePolicy != nil {
+		for i, r := range j.Spec.PodFailurePolicy.Rules {
+			for _, want := range r.OnPodConditions {
+				for _, c := range p.Status.Conditions {
+					if r.Action == batchv1.PodFailurePolicyActionFailJob && c.Type == want.Type && c.Status == want.Status {
+						return batchv1.JobReasonPodFailurePolicy, fmt.Sprintf("Pod %s/%s has condition %s matching FailJob rule at index %d", p.Namespace, p.Name, c.Type, i)
+					}
+				}
+			}
+		}
+	}
+	return otherwise, ""
 }
 
 // scanParts is the /scan body after its json: the tree, then rules when given.
@@ -1136,7 +1163,8 @@ func TestAScanTheClusterHasNoRoomForSaysSo(t *testing.T) {
 
 // A pod placed after it waited for room, whose feed then did not start by the Job's deadline, timed out:
 // a stale "no room" never sends an admin for nodes (#1701's review). A Job that failed otherwise — its pod
-// evicted before the feed ran — is an error naming why, never a wait to the server's ceiling.
+// evicted before the feed ran, with no DisruptionTarget (lost, #514, has one) — is an error naming why, never a
+// wait to the server's ceiling.
 func TestAScanPlacedLateTimesOutAndAnEvictedOneSaysWhy(t *testing.T) {
 	for want, tc := range map[string]struct {
 		scheduled corev1.ConditionStatus
@@ -1174,6 +1202,113 @@ func TestAScanPlacedLateTimesOutAndAnEvictedOneSaysWhy(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), tc.reason) {
 				t.Errorf("evicted: %+v %v", res, err)
 			}
+		}
+	}
+}
+
+// A scan whose pod Kubernetes took away — its node shutting down, an eviction, a preemption, its node gone and
+// the pod with it — is executor.ErrLost, in the pod's words or, the pod gone, the Job's, whenever it went: never
+// the package's failure, never a result (contracts/executor.md, On Kubernetes, /scan; #514: a spot node's
+// reclaim failed the scan, "job … is Failed and no pod of it has ended"). The Job's pod failure policy decides
+// it, so a pod that failed any other way — killed on a node that stayed, or evicted for its own disk, neither
+// with DisruptionTarget — is the scan's answer as before.
+func TestAScanWhosePodKubernetesTookIsLost(t *testing.T) {
+	ended := func(cond *corev1.PodCondition, reason string) func(*corev1.Pod) {
+		return func(p *corev1.Pod) {
+			p.Status.Phase, p.Status.Reason = corev1.PodFailed, reason
+			p.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "tool", State: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 143}}}}
+			if cond != nil {
+				p.Status.Conditions = append(p.Status.Conditions, *cond)
+			}
+		}
+	}
+	taken := func(reason, message string) *corev1.PodCondition {
+		return &corev1.PodCondition{Type: corev1.DisruptionTarget, Status: corev1.ConditionTrue, Reason: reason, Message: message}
+	}
+	for name, tc := range map[string]struct {
+		end    func(*corev1.Pod)
+		vanish bool
+		said   string // in the lost error; "" is no error, the scan's answer killed
+	}{
+		"its node shutting down":       {end: ended(taken(corev1.PodReasonTerminationByKubelet, "Pod was terminated in response to imminent node shutdown."), "Terminated"), said: "imminent node shutdown. (TerminationByKubelet)"},
+		"evicted":                      {end: ended(taken("EvictionByEvictionAPI", "Eviction API: evicting"), ""), said: "Eviction API: evicting (EvictionByEvictionAPI)"},
+		"its node gone, and it":        {end: ended(taken("DeletionByPodGC", "PodGC: node no longer exists"), ""), vanish: true, said: "has condition DisruptionTarget matching FailJob rule at index 0"},
+		"killed on a node that stayed": {end: ended(nil, "")},
+		"evicted for its own disk":     {end: ended(nil, "Evicted")},
+	} {
+		e := &Executor{}
+		c := newScanCluster(t, e, "")
+		c.end, c.vanish = tc.end, tc.vanish
+		res, err := e.Scan(t.Context(), checkov(executor.ScanSettings{}), scanParts(t, scanTree(t, "main.tf"), nil))
+		switch {
+		case tc.said == "" && (err != nil || res.NotFinished != "killed"):
+			t.Errorf("%s: %+v %v, want killed", name, res, err)
+		case tc.said != "" && (!errors.Is(err, executor.ErrLost) || !strings.Contains(err.Error(), tc.said) || res.SARIF != nil || res.NotFinished != ""):
+			t.Errorf("%s: %+v %v, want lost, saying %q", name, res, err, tc.said)
+		}
+	}
+}
+
+// A scan pod Kubernetes took before its feed ran (preempted while it waited) or while it was fed (its node shutting
+// down under the exec) is lost too; a feed that breaks on a pod Kubernetes is not taking is the error it was (#514).
+func TestAScanPodTakenBeforeOrUnderItsFeedIsLost(t *testing.T) {
+	taken := corev1.PodCondition{Type: corev1.DisruptionTarget, Status: corev1.ConditionTrue, Reason: corev1.PodReasonPreemptionByScheduler, Message: "Preempted by pod 3f2a"}
+	pods, jobs := corev1.SchemeGroupVersion.WithResource("pods"), batchv1.SchemeGroupVersion.WithResource("jobs")
+	t.Run("before", func(t *testing.T) {
+		e := &Executor{}
+		c := newScanCluster(t, e, "")
+		c.PrependReactor("create", "jobs", func(a k8stesting.Action) (bool, runtime.Object, error) {
+			j := a.(k8stesting.CreateAction).GetObject().(*batchv1.Job).DeepCopy()
+			p := &corev1.Pod{ObjectMeta: metav1.ObjectMeta{Name: j.Name + "-pod", Namespace: ScanNamespace, Labels: j.Spec.Template.Labels}}
+			p.Status.Phase, p.Status.Conditions = corev1.PodFailed, []corev1.PodCondition{taken}
+			if err := c.Tracker().Create(pods, p, ScanNamespace); err != nil {
+				return true, nil, err
+			}
+			reason, message := failedFor(j, p, batchv1.JobReasonBackoffLimitExceeded)
+			j.Status.Conditions = []batchv1.JobCondition{{Type: batchv1.JobFailed, Status: corev1.ConditionTrue, Reason: reason, Message: message}}
+			return true, j, c.Tracker().Create(jobs, j, ScanNamespace)
+		})
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		if _, err := e.Scan(ctx, checkov(executor.ScanSettings{}), scanParts(t, scanTree(t, "main.tf"), nil)); !errors.Is(err, executor.ErrLost) || !strings.Contains(err.Error(), "Preempted by pod 3f2a (PreemptionByScheduler)") {
+			t.Errorf("taken before its feed ran: %v, want lost", err)
+		}
+	})
+	for _, under := range []bool{true, false} {
+		e := &Executor{}
+		c := newScanCluster(t, e, checkovSARIF)
+		feed := e.Exec
+		e.Exec = func(ctx context.Context, ns, pod, container string, command []string, stdin io.Reader) error {
+			_ = feed(ctx, ns, pod, container, command, stdin)
+			obj, err := c.Tracker().Get(pods, ns, pod)
+			if err != nil {
+				return err
+			}
+			p := obj.(*corev1.Pod).DeepCopy()
+			if under {
+				p.Status.Conditions = []corev1.PodCondition{{Type: corev1.DisruptionTarget, Status: corev1.ConditionTrue, Reason: corev1.PodReasonTerminationByKubelet, Message: "Pod was terminated in response to imminent node shutdown."}}
+			}
+			if err := c.Tracker().Update(pods, p, ns); err != nil {
+				return err
+			}
+			return errors.New("error dialing backend: EOF")
+		}
+		_, err := e.Scan(t.Context(), checkov(executor.ScanSettings{}), scanParts(t, scanTree(t, "main.tf"), nil))
+		if lost := errors.Is(err, executor.ErrLost); lost != under || err == nil || !under && !strings.Contains(err.Error(), "feeding") {
+			t.Errorf("a feed broken, its pod taken %v: %v", under, err)
+		}
+	}
+}
+
+// A scan Job, a reader's and a refresh's each fail on a pod Kubernetes took, and on nothing else of a pod's: one
+// FailJob rule on DisruptionTarget, True (#514).
+func TestScanJobsFailOnAPodKubernetesTook(t *testing.T) {
+	e := &Executor{}
+	tool, _ := executor.ToolOf("grype")
+	want := &batchv1.PodFailurePolicy{Rules: []batchv1.PodFailurePolicyRule{{Action: batchv1.PodFailurePolicyActionFailJob, OnPodConditions: []batchv1.PodFailurePolicyOnPodConditionsPattern{{Type: corev1.DisruptionTarget, Status: corev1.ConditionTrue}}}}}
+	for _, j := range []*batchv1.Job{e.scanJob("grype", "r1", tool.Image, tool, resource.MustParse(scanDisk)), e.readerJob("grype", "r1", tool.Image, tool), e.refreshJob("grype", "r1", tool)} {
+		if !equality.Semantic.DeepEqual(j.Spec.PodFailurePolicy, want) || *j.Spec.BackoffLimit != 0 {
+			t.Errorf("%s: %+v", j.Name, j.Spec.PodFailurePolicy)
 		}
 	}
 }

@@ -803,6 +803,43 @@ func TestAScanTheExecutorWentAwayUnderIsGone(t *testing.T) {
 	}
 }
 
+// lostScan is an executor whose scans' pods Kubernetes takes away.
+type lostScan struct{ Calls }
+
+func (lostScan) Scan(_ context.Context, _ ScanRequest, parts *multipart.Reader) (ScanResult, error) {
+	for p, err := parts.NextPart(); err == nil; p, err = parts.NextPart() {
+		_, _ = io.Copy(io.Discard, p)
+	}
+	return ScanResult{}, fmt.Errorf("%w: Kubernetes took the pod of canyon-scan-trivy-r1 away: canyon-scan-trivy-r1-x: Pod was terminated in response to imminent node shutdown. (TerminationByKubelet)", ErrLost)
+}
+
+// A scan whose pod Kubernetes took away is the executor's 503 lost, with no Retry-After, which the client reads as
+// Gone, saying why, so a run asks it once more and no more; a 503 that is neither busy nor lost is an error that is
+// not Gone (contracts/executor.md, On Kubernetes, /scan; #514).
+func TestAScanWhosePodKubernetesTookIsGone(t *testing.T) {
+	srv := httptest.NewServer(Handler(lostScan{}))
+	defer srv.Close()
+	scan := func(base string) error {
+		_, err := (&Client{Base: base}).Scan(t.Context(), ScanRequest{App: "claims-portal", Package: "pkg_7d3e8f", Tool: "trivy"},
+			bytes.NewReader(tarOf(t, map[string]string{"a": "1"})), nil)
+		return err
+	}
+	var g *Gone
+	var busy *Busy
+	if err := scan(srv.URL); !errors.As(err, &g) || errors.As(err, &busy) || !strings.Contains(err.Error(), "imminent node shutdown. (TerminationByKubelet)") {
+		t.Errorf("a scan whose pod Kubernetes took: %v, want Gone, saying why", err)
+	}
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, `{"error":"no healthy upstream"}`)
+	}))
+	defer other.Close()
+	if err := scan(other.URL); err == nil || errors.As(err, &g) || !strings.Contains(err.Error(), "no healthy upstream") {
+		t.Errorf("a 503 neither busy nor lost: %v, want an error that is not Gone", err)
+	}
+}
+
 // A build the executor went away under — the connection refused, the stream cut short or closed before its
 // final status — is Gone, which the build step asks once more (#2671); a build the executor answered, its
 // final status a failure, never is.

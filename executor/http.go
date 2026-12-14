@@ -60,7 +60,7 @@ func Limit(getenv func(string) string, defaultBuilds, defaultScans int) error {
 
 // Calls are the calls of contracts/executor.md that Handler serves: *Executor runs them on
 // Docker, and the Kubernetes executor on a cluster. Handler answers the error kinds each call's
-// contract names — ErrRequest 400, ErrNoContainer and a /run's or /scan's ErrNoImage 404, ErrInUse, a /run's ErrInternal and ErrOpen and a /scan's *Refused 409, ErrBusy 503 — and any other
+// contract names — ErrRequest 400, ErrNoContainer and a /run's or /scan's ErrNoImage 404, ErrInUse, a /run's ErrInternal and ErrOpen and a /scan's *Refused 409, ErrBusy and a /scan's ErrLost 503 — and any other
 // error 502; a /build's is the stream's last line.
 type Calls interface {
 	Build(ctx context.Context, req BuildRequest, tree io.Reader, out io.Writer) (BuildResult, error)
@@ -193,6 +193,10 @@ func Handler(e Calls) http.Handler {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_ = encode(w, map[string]string{"error": "busy", "reason": "database"})
+		case errors.Is(err, ErrLost): // the cluster took the scan's pod: no Retry-After, as a run asks once more, never as long as it is answered so
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_ = encode(w, map[string]string{"error": "lost", "message": err.Error()})
 		case err != nil:
 			fail(w, http.StatusBadGateway, err.Error())
 		default:

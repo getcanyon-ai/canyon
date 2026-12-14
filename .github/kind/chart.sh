@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# The Helm chart on kind, with its bundled parts running (#2778; helm.yml's install job). The release before's chart
-# is installed with its own images, data is written into each bundled volume, then this tree's chart upgrades it:
+# The Helm chart on kind, with its bundled parts running (#2778; helm.yml's install job). First this tree's chart is
+# installed on a cluster of its own, its registry held back until kpack has tried to push the builder to it: once the
+# registry starts, the ClusterBuilder reports Ready with an image and kpack-controller never restarted (#509). Then, on
+# a new cluster, the release before's chart is installed with its own images, data is written into each bundled volume,
+# and this tree's chart upgrades it:
 #
 #   - every namespace enforces the Pod Security level the chart means it to, and every pod of every Deployment was
 #     admitted under it; the bundled parts (both Postgres servers, the registry, Pocket ID, Caddy, kpack) are
@@ -37,16 +40,12 @@ gh release download "$prev" -R getcanyon-ai/canyon-releases -p canyon-chart.tgz 
 image() { grep "/canyon-$1@" "$work/images.txt" | head -n 1; }
 echo "the release before: $prev"
 
-kind delete cluster >/dev/null 2>&1 || true
-kind create cluster --image $node --wait 5m
-kubectl wait --for=condition=Ready node --all --timeout=5m
-
+values=$work/values.yaml registry=10.96.254.10 # the registry's ClusterIP: kind's Service range, where the chart's k3s default is not
 # This cluster's values: the release's images for Canyon's own, the pod network and the API server kind has, every
 # bundled part on, the bootstrap off.
-api=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].addresses[0].ip}')
-svc=$(kubectl get svc kubernetes -o jsonpath='{.spec.clusterIP}')
-values=$work/values.yaml
-{
+cluster_values() {
+  api=$(kubectl get endpoints kubernetes -o jsonpath='{.subsets[0].addresses[0].ip}')
+  svc=$(kubectl get svc kubernetes -o jsonpath='{.spec.clusterIP}')
   echo "global: {domain: canyon.kind.test, podCIDR: 10.244.0.0/16}"
   echo "images:"
   for k in server:server executorKube:executor-kube identity:identity run:run build:build; do
@@ -61,11 +60,17 @@ values=$work/values.yaml
   echo "  oidc: {issuer: https://accounts.google.com, clientId: canyon-kind-check}"
   echo "  kubeAPI: {cidrs: [$api/32, $svc/32]}"
   echo "auth: {pocketId: {users: [{username: admin, email: admin@canyon.kind.test, firstName: Ada, lastName: Admin}]}}"
-  echo "infra: {registry: {clusterIP: 10.96.254.10}}" # kind's Service range, where the chart's k3s default is not
+  echo "infra: {registry: {clusterIP: $registry}}"
   echo "bootstrap: {enabled: false}"
   # CI's environment never reaches the server: Canyon's own clusters send no report
   echo "telemetry: {enabled: false}"
-} >"$values"
+}
+cluster() { # a new kind cluster, and $values for it
+  kind delete cluster >/dev/null 2>&1 || true
+  kind create cluster --image $node --wait 5m
+  kubectl wait --for=condition=Ready node --all --timeout=5m
+  cluster_values >"$values"
+}
 
 # Each namespace's Pod Security level, as the chart means it (templates/namespaces.yaml): canyon-apps baseline, as an
 # app runs as whatever user its image names, every other restricted.
@@ -160,7 +165,37 @@ plant_root_file() { # namespace deployment claim
   kubectl -n "$ns" rollout restart "deploy/$d"
 }
 
+echo "== this tree's chart, a first install whose registry starts after kpack is up (#509)"
+# The registry is held on a node label, as a registry still pulling its image or binding its volume is, until kpack has
+# tried to push the builder to it or five minutes have passed. kpack never retries a push the registry refused, so the
+# builder has an image only if the chart applies it once the registry answers.
+cluster
+helm install canyon "$root/deploy/helm/canyon" -n default -f "$values" --set-json 'infra.registry.nodeSelector={"canyon.ci/registry":"up"}' --timeout 15m >"$work/install.log" 2>&1 &
+installing=$!
+said=""
+for _ in $(seq 1 60); do
+  said=$(kubectl get clusterbuilder canyon -o jsonpath='{.status.conditions[*].message}' 2>/dev/null || true)
+  case $said in *"$registry:5000"*) break ;; esac
+  sleep 5
+done
+echo "the ClusterBuilder while the registry is held: ${said:-not applied}"
+controller_pods() { kubectl -n kpack get pods -l app=kpack-controller -o jsonpath='{range .items[*]}{.metadata.uid}:{.status.containerStatuses[0].restartCount} {end}'; }
+controller=$(controller_pods)
+kubectl label node --all canyon.ci/registry=up
+wait "$installing" || { cat "$work/install.log"; fail "this tree's chart failed its first install"; }
+cat "$work/install.log"
+kubectl wait --for=condition=Ready clusterbuilder/canyon --timeout=10m || {
+  kubectl get clusterlifecycle,clusterstack,clusterstore,clusterbuilder || true
+  kubectl get clusterbuilder canyon -o jsonpath='{.status.conditions}{"\n"}' || true
+  fail "the first install's ClusterBuilder has no image 10 minutes after the registry started: kpack never retried the push the registry refused (#509)"
+}
+built=$(kubectl get clusterbuilder canyon -o jsonpath='{.status.latestImage}')
+[ -n "$built" ] || fail "the first install's ClusterBuilder is Ready with no latestImage"
+[ "$(controller_pods)" = "$controller" ] || fail "kpack-controller restarted ($controller, then $(controller_pods)): the builder must come without a restart"
+echo "the first install's builder, with no restart: $built"
+
 echo "== the release before, $prev"
+cluster
 helm install canyon "$work/canyon-chart.tgz" -n default -f "$values" --timeout 15m
 admitted_and_up
 
@@ -228,4 +263,4 @@ print(json.dumps({"apiVersion": "v1", "kind": "Pod",
 EOF
 out=$(kubectl apply --dry-run=server -f "$work/bootstrap-pod.json" 2>&1) || fail "Pod Security refused the bootstrap Job's pod: $out"
 echo "$out"
-echo "the chart installs, upgrades from $prev, brings Canyon and its egress gateway up and runs every bundled part under its namespace's Pod Security"
+echo "the chart installs, builds its builder on a first install whose registry starts late, upgrades from $prev, brings Canyon and its egress gateway up and runs every bundled part under its namespace's Pod Security"

@@ -1,7 +1,8 @@
 {{- /* What builds an app: deploy/k8s/builds.yaml. The kpack objects (ClusterStack, ClusterStore,
      ClusterBuilder, and kpack's own default ClusterLifecycle) are validated by kpack's webhook, which is
      not serving yet on a first install, so a hook Job applies them with server-side apply, retrying until
-     it is. They update in place on upgrade and are left behind on uninstall (delete them by hand). */}}
+     it is, and with the bundled registry only once that registry serves. They update in place on upgrade
+     and are left behind on uninstall (delete them by hand). */}}
 {{- $b := .Values.canyon.builder }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -112,6 +113,37 @@ metadata:
     helm.sh/hook-delete-policy: before-hook-creation
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: canyon-builder-apply}
 subjects: [{kind: ServiceAccount, name: canyon-builder-apply, namespace: canyon}]
+{{- if .Values.infra.registry.enabled }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: canyon-builder-apply
+  namespace: canyon-infra
+  labels: {{- include "canyon.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+rules: # the registry's rollout, read by the Job's wait below
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [registry]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: canyon-builder-apply
+  namespace: canyon-infra
+  labels: {{- include "canyon.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: canyon-builder-apply}
+subjects: [{kind: ServiceAccount, name: canyon-builder-apply, namespace: canyon}]
+{{- end }}
 ---
 apiVersion: batch/v1
 kind: Job
@@ -131,6 +163,18 @@ spec:
       serviceAccountName: canyon-builder-apply
       restartPolicy: Never
       securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
+      {{- if .Values.infra.registry.enabled }}
+      # The bundled registry serving first (its readiness probe is /v2/): kpack pushes the builder there once, and
+      # never retries a push the registry refused, so a builder applied while it starts gets no image (#509).
+      initContainers:
+        - name: registry
+          image: {{ include "canyon.image" (dict "root" . "name" "kubectl") }}
+          args: [-n, canyon-infra, rollout, status, deploy/registry, --timeout=10m]
+          env: [{name: HOME, value: /tmp}]
+          resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 200m, memory: 128Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      {{- end }}
       containers:
         - name: apply
           image: {{ include "canyon.image" (dict "root" . "name" "kubectl") }}

@@ -167,8 +167,12 @@ canyon:
 
 - **`canyon-builder-apply`** (post-install/upgrade) applies kpack's objects with server-side apply:
   the ClusterStack, ClusterStore and ClusterBuilder `canyon`, and kpack's default ClusterLifecycle.
-  It retries until kpack's webhook answers, which replaces the install guide's "apply twice". These objects
-  update in place and are not deleted on uninstall.
+  With the bundled registry, it first waits until the registry serves: kpack pushes the builder there,
+  and never tries again after the registry refused it while starting. It retries until kpack's webhook
+  answers, which replaces the install guide's "apply twice". These objects update in place and are not
+  deleted on uninstall. When an install or upgrade fails on this Job,
+  `kubectl -n canyon logs job/canyon-builder-apply -c registry` shows whether it was still waiting for the
+  registry, and `kubectl -n canyon-infra get pods` why the registry isn't ready.
 - **`canyon-bootstrap`** (post-install/upgrade, `files/bootstrap.py`, needs the bundled Pocket ID):
   1. Sets up Pocket ID through its API: the users, the group `auth.pocketId.group`, and the clients
      `canyon` (`<publicURL>/auth/callback`) and `canyon-apps` (one wildcard callback per target, for
@@ -235,6 +239,9 @@ Your developers connect their coding agents in one of two ways ([Connect your ag
 - **If the ClusterBuilder never becomes ready** and `kubectl get clusterlifecycle default-lifecycle`
   shows a lookup error from before the network worked, run
   `kubectl -n kpack rollout restart deploy/kpack-controller`. kpack doesn't retry it by itself.
+  The same restart gives an image to a ClusterBuilder that has none after a first install with an earlier
+  release's chart, whose hook didn't wait for the bundled registry: `kubectl get clusterbuilder canyon` shows
+  no image, and its message is `connection refused` from the registry's address.
 - **The bundled gateway asks Canyon before each certificate.** Caddy issues an app's certificate on
   the app's first visit, and first asks Canyon, which says yes only for Canyon's own host, an app that
   exists and the two addresses the front-door check opens. So nobody can make Caddy request

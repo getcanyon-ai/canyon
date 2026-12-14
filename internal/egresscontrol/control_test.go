@@ -495,6 +495,29 @@ func TestUnknownCallerIsOneRefetch(t *testing.T) {
 	allowed(t, "the refetched caller", answers[0])
 }
 
+// A check that found its address unknown just before a refetch's answer named it, and reaches refetch once that
+// refetch has ended, asks nothing: the policy names its caller now (#521: a check that looked between the answer
+// and the end of the refetch was a second refetch, "2 refetches for one address" now and then).
+func TestARefetchForAnAddressNamedSinceAsksNothing(t *testing.T) {
+	r := started(t, 1)
+	r.srv.resolve = func(address string) []byte {
+		return policyOf(t, epoch, 43, []caller{{address, "claims-portal", "preview"}}, []env{{"claims-portal", "preview", "observe", []string{}, nil}})
+	}
+	allowed(t, "the refetched caller", r.connect(t, nobody, "api.stripe.com:443"))
+	r.refetch(nobody) // the late check: it saw nobody unknown, then the refetch above ended
+	r.srv.mu.Lock()
+	defer r.srv.mu.Unlock()
+	refetches := 0
+	for _, a := range r.srv.asks {
+		if strings.HasSuffix(a, " "+nobody) {
+			refetches++
+		}
+	}
+	if refetches != 1 {
+		t.Errorf("%d refetches for one address, want one: %q", refetches, r.srv.asks)
+	}
+}
+
 // A new pod calls out before its address reaches the cluster's API, so the server's first answers may rightly
 // name no caller: the refetch asks again every 250 ms, and the call is allowed once an answer names it — here
 // the third — never refused on the first.

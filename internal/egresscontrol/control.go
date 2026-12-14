@@ -219,6 +219,7 @@ func (c *Control) caller(source string) (*held, appEnv, bool) {
 // before its address reaches the cluster's API, about a second, so the first answer may rightly name no one. An
 // address the server's answers named no caller for is asked about no more for unknownFor, and past maxFlights running
 // none is asked about at all: a no-one's address costs one refetch per unknownFor (contracts/routes.md, The check).
+// An address the policy names by the time its refetch would start is asked about not at all.
 func (c *Control) refetch(source string) {
 	if a, err := netip.ParseAddr(source); err != nil || !a.Is4() {
 		return
@@ -230,6 +231,9 @@ func (c *Control) refetch(source string) {
 		return
 	}
 	_, _, _ = c.refetches.Do(source, func() (any, error) {
+		if _, _, ok := c.caller(source); ok { // a refetch that ended since this check found source unknown named it (#521)
+			return nil, nil
+		}
 		c.mu.Lock()
 		if c.flights >= maxFlights {
 			c.mu.Unlock()

@@ -67,7 +67,7 @@ jobs:
           tar -xzf helm.tar.gz --strip-components=1 -C "$RUNNER_TEMP/bin" linux-arm64/helm
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH" # where chart.sh puts the pinned kind and kubectl, for the failure step below too
-      - name: the release before installed, data in its volumes, this tree's chart over it; the volume-owned guard and its documented chown; the bootstrap Job judged by Pod Security (.github/kind/chart.sh)
+      - name: this tree's chart's first install, its registry late, builds its builder with no restart (#509); the release before installed, data in its volumes, this tree's chart over it; the volume-owned guard and its documented chown; the bootstrap Job judged by Pod Security (.github/kind/chart.sh)
         env:
           GH_TOKEN: ${{ github.token }} # the release before's chart and images.txt, from the public canyon-releases
         run: .github/kind/chart.sh

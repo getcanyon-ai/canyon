@@ -46,7 +46,7 @@ rerun() {
     while read -r id status; do
       gh api "repos/$public/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '.jobs[].name' | grep -qx paths || continue
       if [ "$status" != completed ]; then
-        gh run cancel "$id" -R "$public" >/dev/null
+        gh run cancel "$id" -R "$public" >/dev/null 2>&1 || true # it may have ended since the list: then there is nothing to cancel
         while [ "$(gh api "repos/$public/actions/runs/$id" --jq .status)" != completed ]; do sleep 5; done
       fi
       gh run rerun "$id" -R "$public" >/dev/null

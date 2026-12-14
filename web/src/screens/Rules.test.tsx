@@ -525,8 +525,8 @@ describe("Guardrails › Rules", () => {
   // buildpack the table says its builds run, so a build of it passes; it is ticked when all are approved, mixed when
   // some it alone runs, or of its language, are, and in use when an app ran one it alone runs. Saved as it is ticked,
   // sorted by id (D16). The Procfile's is its own stack, after the rest: it can start anything, so no language's tick
-  // approves it. Each buildpack keeps its own checkbox in a closed Advanced fold, by its builder's name, else the
-  // table's, else its id.
+  // approves it. Each buildpack keeps its own checkbox in a closed Advanced fold, by the table's name, else its id, in
+  // that order, its builder's name under it where that differs (#508).
   const seen = [
     { id: "paketo-buildpacks/node-engine", name: "Paketo Buildpack for Node Engine" }, { id: "paketo-buildpacks/nodejs", name: "Paketo Buildpack for Node.js" },
     { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" },
@@ -557,9 +557,73 @@ describe("Guardrails › Rules", () => {
     const each = ticks(fold.getAllByRole("checkbox"));
     expect(each).toHaveLength(JSON.parse(table).length);
     expect(each).toEqual(expect.arrayContaining([
-      ["paketo-buildpacks/cpython", false, false], ["Paketo Buildpack for Go", false, false], ["Paketo Buildpack for Node Engine", true, false],
+      ["paketo-buildpacks/cpython", false, false], ["Paketo Buildpack for Go", false, false], ["paketo-buildpacks/node-engine", true, false],
       ["Paketo Buildpack for Node.js", false, false], ["paketo-buildpacks/pip", false, false],
     ]));
+    const engine = fold.getByRole("checkbox", { name: "paketo-buildpacks/node-engine" }).closest("label")!.parentElement!.parentElement!;
+    expect(within(engine).getByText("Paketo Buildpack for Node Engine")).toBeDefined(); // its builder's name, under it
+  });
+
+  // Advanced reads in the order of the labels it shows, and an app's build naming a buildpack moves no box (#508): it
+  // was sorted by id, each box labelled by its builder's name once an app had built with it.
+  it("lists Advanced in the order of its labels, and keeps each box in place when a build names it", async () => {
+    server(routes);
+    const labels = async (built: typeof seen) => {
+      await drawn({ record: { ...stacks, buildpacks_seen: built } });
+      fireEvent.click(blessedRow().getByRole("button", { name: RULES.advanced }));
+      const shown = ticks(within(blessedRow().getByRole("region", { name: RULES.advanced })).getAllByRole("checkbox")).map(([label]) => label as string);
+      cleanup();
+      return shown;
+    };
+    const before = await labels([]);
+    expect(before).toEqual([...before].sort((a, b) => a.localeCompare(b, "en")));
+    expect(before).toContain("Paketo Buildpack for .NET Core"); // the table's name, where it has one
+    expect(await labels(seen)).toEqual(before);
+  });
+
+  // The skill starts a Python web app with a Procfile, and no language's tick approves the Procfile's buildpack (#402,
+  // #427), so Python says so while Procfile isn't ticked (#508).
+  const PROCFILE_TOO = "A Python app started by a Procfile needs Procfile ticked too."; // D5
+  it("says under Python that an app started by a Procfile needs Procfile too, until Procfile is ticked", async () => {
+    server(routes);
+    await drawn({ record: { ...stacks, approved_buildpacks: [] } });
+    const python = blessedRow().getByRole("checkbox", { name: "Python" }).closest("label")!.parentElement!.parentElement!;
+    expect(within(python).getByText(PROCFILE_TOO)).toBeDefined();
+    expect(blessedRow().getAllByText(PROCFILE_TOO)).toHaveLength(1);
+    cleanup();
+    server(routes);
+    await drawn({ record: { ...stacks, approved_buildpacks: bp("procfile") } });
+    expect((blessedRow().getByRole("checkbox", { name: "Procfile" }) as HTMLInputElement).checked).toBe(true);
+    expect(blessedRow().queryByText(PROCFILE_TOO)).toBeNull();
+  });
+
+  // The row's saves, the rule's own through its question and the stacks' ticks, leave one line saying how the last went
+  // (#508): a Block saved and a stack ticked after it drew "Saved." twice.
+  it("says Saved. once under the row, however many saves it takes", async () => {
+    const blessed = golden.policies.policies.find((one) => one.id === "stack.blessed")!;
+    const BLESSED = `${POLICIES}/${blessed.id}`;
+    server({ ...routes, [`PUT ${PREFS}`]: { body: stacks },
+      [`PUT ${BLESSED}`]: { body: { would_block: [] } }, [`PUT ${BLESSED}?apply=true`]: { body: { policy: { ...blessed, state: "blocking" }, would_block: [] } } });
+    await drawn({ record: stacks });
+    const block = async () => {
+      choose("Before production", blessed.name, "blocking");
+      fireEvent.click(await (await asking("Before production", blessed.name, blessed.name)).findByRole("button", { name: RULES.now }));
+      await blessedRow().findByText("Saved.");
+    };
+    const tick = async (stack: string) => {
+      fireEvent.click(blessedRow().getByRole("checkbox", { name: stack }));
+      await waitFor(() => expect((blessedRow().getByRole("checkbox", { name: stack }) as HTMLInputElement).disabled).toBe(false));
+      await blessedRow().findByText("Saved.");
+    };
+    await block();
+    await tick("Go");
+    expect(blessedRow().getAllByText("Saved.")).toHaveLength(1);
+    await tick("Ruby");
+    expect(blessedRow().getAllByText("Saved.")).toHaveLength(1);
+    choose("Before production", blessed.name, "advisory");
+    fireEvent.click(await (await asking("Before production", blessed.name, blessed.name)).findByRole("button", { name: RULES.now }));
+    await waitFor(() => expect(blessedRow().queryByRole("group")).toBeNull());
+    expect(await blessedRow().findAllByText("Saved.")).toHaveLength(1);
   });
 
   it("ticking a stack approves every buildpack its builds run, saved on the tick", async () => {

@@ -69,7 +69,10 @@ exiting, `analyze`, `restore` or `export`, whose line is `the <step> step exited
 they read and write Canyon's registry and build cache, never the package's code. And a failed Build whose pod
 Kubernetes took away, whatever step it was in: the pod's condition `DisruptionTarget` is `True`, which Kubernetes
 sets for a node shutting down, a drain or an eviction, a preemption, or a node gone. Its line is `Kubernetes took
-the build pod <pod> away: <the condition's message> (<its reason>)` (**amended 2026-12-14**, #520).
+the build pod <pod> away: <the condition's message> (<its reason>)` (**amended 2026-12-14**, #520). A kubelet's
+node-pressure eviction sets that condition too, with reason `TerminationByKubelet` as a node shutting down has, but
+the pod's `status.reason` `Evicted` where a shutdown sets `Terminated`: such a build may have filled its node's disk
+itself, so it stays the package's.
 `detect` and `build` exiting on a pod without that condition stay the package's, and so does a Build kpack failed
 with no step to name, below: with no pod to read the condition from, nothing there tells a node lost from a build
 that filled its disk (#2537).

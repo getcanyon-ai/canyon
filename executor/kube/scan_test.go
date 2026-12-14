@@ -1211,7 +1211,8 @@ func TestAScanPlacedLateTimesOutAndAnEvictedOneSaysWhy(t *testing.T) {
 // the package's failure, never a result (contracts/executor.md, On Kubernetes, /scan; #514: a spot node's
 // reclaim failed the scan, "job … is Failed and no pod of it has ended"). The Job's pod failure policy decides
 // it, so a pod that failed any other way — killed on a node that stayed, or evicted for its own disk, neither
-// with DisruptionTarget — is the scan's answer as before.
+// with DisruptionTarget — is the scan's answer as before, and a Job failed for a reason it does not name, or none,
+// is never lost: the pod's answer, or with no pod an error.
 func TestAScanWhosePodKubernetesTookIsLost(t *testing.T) {
 	ended := func(cond *corev1.PodCondition, reason string) func(*corev1.Pod) {
 		return func(p *corev1.Pod) {
@@ -1228,19 +1229,26 @@ func TestAScanWhosePodKubernetesTookIsLost(t *testing.T) {
 	for name, tc := range map[string]struct {
 		end    func(*corev1.Pod)
 		vanish bool
+		reason string // the Job's, when no rule of its policy matched
+		failed bool   // an error that is not lost
 		said   string // in the lost error; "" is no error, the scan's answer killed
 	}{
 		"its node shutting down":       {end: ended(taken(corev1.PodReasonTerminationByKubelet, "Pod was terminated in response to imminent node shutdown."), "Terminated"), said: "imminent node shutdown. (TerminationByKubelet)"},
 		"evicted":                      {end: ended(taken("EvictionByEvictionAPI", "Eviction API: evicting"), ""), said: "Eviction API: evicting (EvictionByEvictionAPI)"},
 		"its node gone, and it":        {end: ended(taken("DeletionByPodGC", "PodGC: node no longer exists"), ""), vanish: true, said: "has condition DisruptionTarget matching FailJob rule at index 0"},
-		"killed on a node that stayed": {end: ended(nil, "")},
-		"evicted for its own disk":     {end: ended(nil, "Evicted")},
+		"killed on a node that stayed": {end: ended(nil, ""), reason: batchv1.JobReasonBackoffLimitExceeded},
+		"evicted for its own disk":     {end: ended(nil, "Evicted"), reason: batchv1.JobReasonBackoffLimitExceeded},
+		"a reason it does not name":    {end: ended(nil, ""), reason: "SomeLaterReason"},
+		"no reason, and no pod":        {end: ended(nil, ""), vanish: true, failed: true},
 	} {
 		e := &Executor{}
 		c := newScanCluster(t, e, "")
-		c.end, c.vanish = tc.end, tc.vanish
+		c.end, c.vanish, c.reason = tc.end, tc.vanish, tc.reason
 		res, err := e.Scan(t.Context(), checkov(executor.ScanSettings{}), scanParts(t, scanTree(t, "main.tf"), nil))
 		switch {
+		case tc.failed && (err == nil || errors.Is(err, executor.ErrLost)):
+			t.Errorf("%s: %+v %v, want an error that is not lost", name, res, err)
+		case tc.failed:
 		case tc.said == "" && (err != nil || res.NotFinished != "killed"):
 			t.Errorf("%s: %+v %v, want killed", name, res, err)
 		case tc.said != "" && (!errors.Is(err, executor.ErrLost) || !strings.Contains(err.Error(), tc.said) || res.SARIF != nil || res.NotFinished != ""):

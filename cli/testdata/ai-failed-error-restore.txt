@@ -1,0 +1,27 @@
+CANYON REVIEW — RESULT: FAILED
+
+app: claims-portal
+env: preview
+host: http://localhost:7777
+gate run: gr_8f2a (2026-09-02T09:31:04Z)
+reason: error — Canyon itself failed while building the package
+outcome: nothing was deployed.
+
+--- LAST LINES ---------------------------------------------------------------
+  ===> DETECTING
+  could not find script(s) [build] in package.json
+  6 of 26 buildpacks participating
+  paketo-buildpacks/node-engine 1.2.3
+  paketo-buildpacks/npm-install 1.5.0
+  ===> RESTORING
+  the restore step exited 1
+
+NEXT STEPS:
+1. Run the same command again.
+2. If it fails again, stop. Tell the user Canyon itself failed, quote the reason line, and say an admin can look up run gr_8f2a in Canyon's server log.
+3. Do not change the app's code for this. The failure is Canyon's, not the app's.
+
+CANYON REVIEW — RESULT: FAILED
+reason: error — Canyon itself failed while building the package
+
+exit code: 1

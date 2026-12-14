@@ -644,18 +644,23 @@ func TestAIRendersEveryFailureAsItsGolden(t *testing.T) {
 	frontDoor := append(buildLines[:1:1], "No front door is set, so no app can run on this Canyon yet. An admin sets it in Settings › Hosting.")
 	stopped := append(slices.Clone(buildLines), "postgres db: ready", "node: error while loading shared libraries: libatomic.so.1: cannot open shared object file",
 		"the app did not stay up: its container restarted (Error, exit 127)")
+	// a lifecycle step of Canyon's own dying under the build, the detect step's chatter above it: Canyon's failure,
+	// so the block never reads the chatter as the app's and says to run it again, the code unchanged (#511)
+	restore := []string{"===> DETECTING", "could not find script(s) [build] in package.json", "6 of 26 buildpacks participating",
+		"paketo-buildpacks/node-engine 1.2.3", "paketo-buildpacks/npm-install 1.5.0", "===> RESTORING", "the restore step exited 1"}
 	for _, c := range []struct {
-		golden, verb, reason string
-		build, notPacked     []string
-		appLines             int // where the start step's lines begin: the app's own, then the reason
+		golden, verb, reason, failedIn string
+		build, notPacked               []string
+		appLines                       int // where the start step's lines begin: the app's own, then the reason
 	}{
-		{"ai-failed-build.txt", "deploy", "build", built, nil, 0},
-		{"ai-failed-start.txt", "deploy", "start", stopped, []string{".env"}, len(buildLines) + 1},
-		{"ai-failed-interrupted.txt", "deploy", "interrupted", buildLines, nil, 0},
-		{"ai-failed-error.txt", "deploy", "error", frontDoor, nil, 0},
+		{"ai-failed-build.txt", "deploy", "build", "", built, nil, 0},
+		{"ai-failed-start.txt", "deploy", "start", "", stopped, []string{".env"}, len(buildLines) + 1},
+		{"ai-failed-interrupted.txt", "deploy", "interrupted", "", buildLines, nil, 0},
+		{"ai-failed-error.txt", "deploy", "error", "", frontDoor, nil, 0},
+		{"ai-failed-error-restore.txt", "deploy", "error", "build", restore, nil, 0},
 	} {
 		run := cleanGate(t)
-		run.Result.State, run.Result.FailureReason, run.Build, run.NotPacked, run.AppLines = "failed", c.reason, c.build, c.notPacked, c.appLines
+		run.Result.State, run.Result.FailureReason, run.Result.FailedIn, run.Build, run.NotPacked, run.AppLines = "failed", c.reason, c.failedIn, c.build, c.notPacked, c.appLines
 		var out, errOut strings.Builder
 		a := aiApp(&out, c.verb)
 		a.err = &errOut

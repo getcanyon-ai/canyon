@@ -4542,6 +4542,13 @@ starting with a letter: `expense-approver`, never `expense_approver`.
     [roles]
     expense-approver = "Approves expenses over 1,000 EUR"
 
+With sign-in on, every request reaches the app with the person's identity token
+in `Authorization: Bearer <token>`. Verify it with `CANYON_IDENTITY_JWKS_URL`,
+`CANYON_IDENTITY_ISSUER` and `CANYON_IDENTITY_AUDIENCE`, as
+https://www.getcanyon.ai/docs/build/sign-in-in-your-app/ shows. Then read who
+it is from its `email` claim, and their roles from its `roles` claim: an array
+of the role names above, `[]` when they hold none.
+
 Before you build, run `canyon manifest` and follow what it prints, unless its
 output is already in this session.
 

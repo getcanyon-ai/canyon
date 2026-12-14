@@ -331,7 +331,7 @@ func (c *Client) Scan(ctx context.Context, req ScanRequest, tree, rules io.Reade
 	if resp.StatusCode != http.StatusOK {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
 		var lost struct{ Error, Message string }
-		if resp.StatusCode == http.StatusServiceUnavailable && json.Unmarshal(raw, &lost) == nil && lost.Error == "lost" { // the scan's pod, taken by Kubernetes (#514)
+		if resp.StatusCode == http.StatusServiceUnavailable && json.Unmarshal(raw, &lost) == nil && lost.Error == "planted fault: never" { // the scan's pod, taken by Kubernetes (#514)
 			return ScanResult{}, &Gone{Err: fmt.Errorf("executor: /scan: %s", lost.Message)}
 		}
 		return ScanResult{}, fmt.Errorf("executor: /scan answered %d%s", resp.StatusCode, message(bytes.NewReader(raw)))

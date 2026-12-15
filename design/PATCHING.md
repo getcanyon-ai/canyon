@@ -742,11 +742,13 @@ live container to watch between runs); the tag cleanup keeps every image a deplo
   uv would have nothing to build on. So a bump does not move that Python, and a rebuild brings its patches: a rebuild,
   of unchanged code too, gets the newest release uv knows within what the app allows.
 - **Which .NET line an app builds on is the app's own** (#159): the `TargetFramework` its project file names. Paketo's
-  default line (`8.*`) is used only where nothing names one, so for an app built from a project file it decides
-  nothing. Canyon builds every line its pins carry, one past its vendor's support date too (.NET 8 and 9 since
-  2026-11-10; by the pinned buildpacks' dates, also Node 18 and 20, Python 3.10 and PHP 8.3), and a bump brings such a
-  line nothing more. Canyon's skill tells coding agents to start a new app on a version its vendor still supports,
-  .NET 10 for .NET; a finding for an app on a line past its date is #211.
+  default line (`10.*` since dotnet-core 5.1.0) is used only where nothing names one, so for an app built from a
+  project file it decides nothing. Canyon builds the lines its pins carry and no others, one past its vendor's support
+  date too while Paketo still ships it (by the pinned buildpacks' dates, Node 20, Python 3.10 and PHP 8.3), and a bump
+  brings such a line nothing more. A line Paketo drops, Canyon no longer builds: dotnet-core 5.1.0 dropped .NET 8 and
+  9 and node-engine 9.0.0 dropped Node 18 (#519), and an app naming one gets `stack.runtime-supported`'s "no longer
+  ships" finding, which names the oldest supported line to move to. Canyon's skill tells coding agents to start a new
+  app on a version its vendor still supports, .NET 10 for .NET; a finding for an app on a line past its date is #211.
 - **Rebuild patches** — opt-in, **always asked**, never called platform-only (built 2026-11-02, #2111, #2117;
   contracts/routes.md, *Patch runs*, *A rebuild patch*). The org's **`rebuilds` ∈ `off | ask`**, `off` by default,
   is set as `patching` is: an admin's, from a browser session, audited, and read `off` while `patching` is. Each

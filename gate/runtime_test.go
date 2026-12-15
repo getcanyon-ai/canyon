@@ -12,8 +12,8 @@ import (
 	"github.com/getcanyon-ai/canyon/gate/policy"
 )
 
-// atReview is the review's time the tests read support dates against: after .NET 8's, PHP 8.3's and Node.js 20's
-// ended, before Node.js 22's.
+// atReview is the review's time the tests read support dates against: after PHP 8.3's, Python 3.10's and Node.js
+// 20's ended, before Node.js 22's.
 var atReview = time.Date(2026, 11, 29, 9, 0, 0, 0, time.UTC)
 
 // runtimeScanDir is the scanners' run over the app in dir under the rule's state at atReview: the rule's results, and
@@ -59,29 +59,40 @@ func runtimeScan(t *testing.T, files map[string]string) []finding.Result {
 	return results
 }
 
-// The fixture apps (contracts/finding.md, stack.runtime-supported; #211): a .NET app on net8.0, past Microsoft's
-// support date, gets one advisory finding on its TargetFramework that says what to move to; one on net10.0 gets
-// none, nothing it carries says "not checked", and its run counts nothing.
+// The fixture apps (contracts/finding.md, stack.runtime-supported; #211, #519): a .NET app on net8.0, a line Canyon's
+// builder no longer ships, gets one advisory finding on its TargetFramework that names the oldest supported line it
+// ships; a Node.js app on 20, past its support date, gets one on its engines key that names the newest; one on net10.0
+// gets none, nothing it carries says "not checked", and its run counts nothing.
 func TestRuntimeAnAppPastItsSupportDateIsOneFinding(t *testing.T) {
-	results, notes, _ := runtimeScanDir(t, filepath.Join("testdata", RuntimeRule, "must-fail"), policy.Advisory)
-	if len(results) != 1 || len(notes) != 0 {
-		t.Fatalf("a .NET 8 app: %d results, notes %q; want one result", len(results), notes)
-	}
-	r, c := results[0], results[0].Properties.Canyon
-	loc := r.Locations[0].PhysicalLocation
-	if c.Problem != ".NET 8 support ended on 10 Nov 2026: move to .NET 10" || loc.ArtifactLocation.URI != "claims-api.csproj" || loc.Region.StartLine != 4 ||
-		c.Fix != "Change the TargetFramework in claims-api.csproj to .NET 10, then deploy again." || c.PolicyName != "No runtime past its support date" {
-		t.Errorf("the finding: %q at %s:%d, fix %q, under %q", c.Problem, loc.ArtifactLocation.URI, loc.Region.StartLine, c.Fix, c.PolicyName)
+	for _, c := range []struct {
+		dir, title, problem, fix, uri string
+		line                          int
+	}{
+		{"must-fail", "Canyon's builder no longer ships .NET 8", "Canyon's builder no longer ships .NET 8: move to .NET 10",
+			"Change the TargetFramework in claims-api.csproj to .NET 10, then deploy again.", "claims-api.csproj", 4},
+		{"must-fail-past-date", "Node.js 20 support ended on 30 Apr 2026", "Node.js 20 support ended on 30 Apr 2026: move to Node.js 26",
+			"Change engines.node in package.json to Node.js 26, then deploy again.", "package.json", 5},
+	} {
+		results, notes, _ := runtimeScanDir(t, filepath.Join("testdata", RuntimeRule, c.dir), policy.Advisory)
+		if len(results) != 1 || len(notes) != 0 {
+			t.Fatalf("%s: %d results, notes %q; want one result", c.dir, len(results), notes)
+		}
+		r, f := results[0], results[0].Properties.Canyon
+		loc := r.Locations[0].PhysicalLocation
+		if f.Title != c.title || f.Problem != c.problem || loc.ArtifactLocation.URI != c.uri || loc.Region.StartLine != c.line ||
+			f.Fix != c.fix || f.PolicyName != "No runtime past its support date" {
+			t.Errorf("%s: the finding: %q, %q at %s:%d, fix %q, under %q", c.dir, f.Title, f.Problem, loc.ArtifactLocation.URI, loc.Region.StartLine, f.Fix, f.PolicyName)
+		}
+		if results, _, _ := runtimeScanDir(t, filepath.Join("testdata", RuntimeRule, c.dir), policy.Blocking); len(results) != 1 || results[0].Properties.Canyon.Severity != finding.High {
+			t.Errorf("%s: made Blocking, the finding is a high one, which blocks there: %+v", c.dir, results)
+		}
+		if results, _, _ := runtimeScanDir(t, filepath.Join("testdata", RuntimeRule, c.dir), policy.Off); len(results) != 0 {
+			t.Errorf("%s: the rule off, still %d results", c.dir, len(results))
+		}
 	}
 	results, notes, log := runtimeScanDir(t, filepath.Join("testdata", RuntimeRule, "must-pass"), policy.Advisory)
 	if blocking, warnings := finding.Count(log); len(results) != 0 || len(notes) != 0 || blocking != 0 || warnings != 0 {
 		t.Errorf("a .NET 10 app: %d results, notes %q, %d blocking, %d warnings; want none", len(results), notes, blocking, warnings)
-	}
-	if results, _, _ := runtimeScanDir(t, filepath.Join("testdata", RuntimeRule, "must-fail"), policy.Blocking); len(results) != 1 || results[0].Properties.Canyon.Severity != finding.High {
-		t.Errorf("made Blocking, a .NET 8 app's finding is a high one, which blocks there: %+v", results)
-	}
-	if results, _, _ := runtimeScanDir(t, filepath.Join("testdata", RuntimeRule, "must-fail"), policy.Off); len(results) != 0 {
-		t.Errorf("the rule off, a .NET 8 app still gets %d results", len(results))
 	}
 }
 
@@ -128,14 +139,20 @@ func TestRuntimeEachFamilyItsLine(t *testing.T) {
 		"a Node app naming no version":  {map[string]string{"package.json": `{"name": "a"}`}, ""},
 		"a Node 20 app":                 {map[string]string{"package.json": `{"name": "a", "engines": {"node": "^20.10"}}`}, "Node.js 20 support ended on 30 Apr 2026: move to Node.js 26"},
 		"a Node range, its newest line": {map[string]string{"package.json": `{"name": "a", "engines": {"node": ">=18"}}`}, ""},
-		"an .nvmrc":                     {map[string]string{"package.json": `{"name": "a"}`, ".nvmrc": "v18.20.8\n"}, "Node.js 18 support ended on 30 Apr 2025: move to Node.js 26"},
+		"an .nvmrc":                     {map[string]string{"package.json": `{"name": "a"}`, ".nvmrc": "v18.20.8\n"}, "Canyon's builder no longer ships Node.js 18: move to Node.js 22"},
+		"a Node 18 range":               {map[string]string{"package.json": `{"name": "a", "engines": {"node": "^18"}}`}, "Canyon's builder no longer ships Node.js 18: move to Node.js 22"},
+		"a Node 18 range it can't name": {map[string]string{"package.json": `{"name": "a", "engines": {"node": "~18.2"}}`}, "could not check: Canyon's builder ships no Node.js that ~18.2 names"},
 		"project.toml before package.json": {map[string]string{"package.json": `{"name": "a", "engines": {"node": "22"}}`,
 			"project.toml": "[[io.buildpacks.build.env]]\nname = \"BP_NODE_VERSION\"\nvalue = \"20.*\"\n"}, "Node.js 20 support ended on 30 Apr 2026: move to Node.js 26"},
 		"a PHP 8.3 app":             {map[string]string{"composer.json": `{"require": {"php": "8.3.*"}}`}, "Canyon's builder stops shipping PHP 8.3 on 23 Nov 2026: move to PHP 8.5"},
 		"a PHP app, ^8.3":           {map[string]string{"composer.json": `{"require": {"php": "^8.3"}}`}, ""},
 		"a Python app, its default": {map[string]string{"requirements.txt": "flask==3.1.0\n"}, ""},
 		"a Python 3.10 app": {map[string]string{"requirements.txt": "flask==3.1.0\n", "project.toml": "[[build.env]]\nname = \"BP_CPYTHON_VERSION\"\nvalue = \"3.10.*\"\n"},
-			"Python 3.10 support ended on 31 Oct 2026: move to Python 3.14"},
+			"Python 3.10 support ended on 1 Oct 2026: move to Python 3.15"},
+		"a Python 3.9 app": {map[string]string{"requirements.txt": "flask==3.1.0\n", "project.toml": "[[build.env]]\nname = \"BP_CPYTHON_VERSION\"\nvalue = \"3.9.*\"\n"},
+			"Canyon's builder no longer ships Python 3.9: move to Python 3.11"},
+		"a .NET 9 app": {map[string]string{"api.csproj": "<Project><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>"},
+			"Canyon's builder no longer ships .NET 9: move to .NET 10"},
 		"Ruby builds first":            {map[string]string{"Gemfile": "source 'https://rubygems.org'\n", "package.json": `{"engines": {"node": "18"}}`}, ""},
 		"Python builds before Node.js": {map[string]string{"requirements.txt": "", "package.json": `{"engines": {"node": "18"}}`}, ""},
 		"a Go app":                     {map[string]string{"go.mod": "module a\n"}, ""},

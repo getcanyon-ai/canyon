@@ -40,7 +40,8 @@ type declared struct {
 
 // Runtime is stack.runtime-supported over tree: while the rule is on, the result of an app whose runtime line —
 // the one its builder's order builds first, at the version its declaration or the buildpack's default picks — is past
-// the day the pinned buildpack stops supporting it, or that line unknown to the data (contracts/finding.md).
+// the day the pinned buildpack stops supporting it, older than every line the builder still ships, or unknown to the
+// data (contracts/finding.md).
 func Runtime(tree Tree, snap policy.Snapshot) ([]finding.Result, error) {
 	i := slices.IndexFunc(snap.Rules, func(r policy.Rule) bool { return r.ID == RuntimeRule })
 	if i < 0 || !snap.Rules[i].On() {
@@ -80,6 +81,19 @@ func Runtime(tree Tree, snap policy.Snapshot) ([]finding.Result, error) {
 	}
 	if ok {
 		nextName = f.Name + " " + next
+	}
+	if !known && decl.unread == "" && loadErr == nil && held {
+		gone, dropped := r.Dropped(decl.constraint)
+		to, ok := r.Oldest(now())
+		if dropped && ok {
+			title, to := "Canyon's builder no longer ships "+f.Name+" "+gone, f.Name+" "+to
+			return result(rule, finding.Input{Title: title,
+				Problem:          title + ": move to " + to,
+				Fix:              fix(decl, to),
+				RequiredEndState: "The app builds on " + to + ".",
+				DoNot:            []string{"remove the version from " + decl.where + " just to get past this finding"},
+				Location:         at, Hidden: hidden})
+		}
 	}
 	if !known || line.Ends.IsZero() {
 		why := decl.unread

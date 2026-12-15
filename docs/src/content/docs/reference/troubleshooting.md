@@ -149,7 +149,7 @@ reused)."
 
 When an app's calls go through Canyon (Settings › Outbound calls), Canyon has Node send them through its
 outbound proxy. Node 22 prints this line each time the app starts, because the part of Node that does
-this is still marked experimental there. It's harmless: the app's calls work. Node 24, which Canyon
+this is still marked experimental there. It's harmless: the app's calls work. Node 26, which Canyon
 builds a Node app on unless the app asks for another version, doesn't print it.
 
 To silence it, set `NODE_OPTIONS` in each environment, then deploy again:

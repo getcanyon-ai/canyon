@@ -1,5 +1,5 @@
 {
-  "read_at": "sha256:c5da00d7630811108a306c3b9aaf0c56164f4a20968a7874fa698ac4632815a0",
+  "read_at": "sha256:fc2f8dcfbd426754a7916e4b70672dc56c96c22d2d39348cd62f9f083846a06f",
   "groups": {
     "paketo-buildpacks/dotnet-core": [
       ["paketo-buildpacks/ca-certificates", "paketo-buildpacks/watchexec", "paketo-buildpacks/vsdbg", "paketo-buildpacks/dotnet-core-sdk", "paketo-buildpacks/icu", "paketo-buildpacks/node-engine", "paketo-buildpacks/dotnet-publish", "paketo-buildpacks/dotnet-core-aspnet-runtime", "paketo-buildpacks/dotnet-execute", "paketo-buildpacks/procfile", "paketo-buildpacks/environment-variables", "paketo-buildpacks/image-labels"]

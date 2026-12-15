@@ -25,6 +25,7 @@ function server(row: Preferences, ...fleet: ((url: string) => Response)[]) {
     if (init?.method === "DELETE") return answer(204, null);
     if (url === "/api/v1/getting-started") return startedRead === null ? answer(404, { error: "not_found" }) : answer(200, startedRead);
     if (url.startsWith("/api/v1/audit")) return answer(200, { events: [], total: 0, page: 1, next: null });
+    if (url.startsWith("/api/v1/device-grants/")) return answer(404, { error: "not_found" }); // no code is pending, never a fleet page read as a grant (#505)
     return (fleet.length > 1 ? fleet.shift() : fleet[0])?.(url) ?? answer(404, null);
   });
   vi.stubGlobal("fetch", fetch);
@@ -182,10 +183,14 @@ describe("the shell", () => {
       return Promise.resolve(answer(404, null));
     }));
     render(<Shell />);
-    await screen.findByRole("heading", { level: 1, name: "claims-portal" });
+    // The heading is drawn from the address before the page's first read goes out, so the page's first read is waited on, not
+    // the heading: the status read is asked once the project read has answered (#505).
+    await waitFor(() => expect(sent).toContain("/api/v1/projects/claims-portal/status"));
+    const heading = screen.getByRole("heading", { level: 1, name: "claims-portal" });
     const reads = sent.filter((url) => url === "/api/v1/projects/claims-portal").length;
     window.location.hash = "#/apps/claims-portal/history";
     await waitFor(() => expect(screen.getByRole("tab", { name: "History" }).getAttribute("aria-selected")).toBe("true"));
+    expect(screen.getByRole("heading", { level: 1, name: "claims-portal" })).toBe(heading);
     expect(sent.filter((url) => url === "/api/v1/projects/claims-portal").length).toBe(reads);
     window.location.hash = "";
   });

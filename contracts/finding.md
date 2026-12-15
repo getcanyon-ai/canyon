@@ -498,7 +498,7 @@ placeholder in a documentation file, which stays `sarif.gitleaks`'s) and trivy
     package.json`, `require.php in composer.json`, `BP_CPYTHON_VERSION in project.toml`);
   - `required_end_state` `The app builds on <Runtime> <next>.`; `do_not` `pin an older <Runtime> <line> version to
     quiet this finding`.
-  **A line Canyon's builder no longer ships** (added 2026-12-15, #519), one the app names that is older than every
+  **A line Canyon's builder no longer ships** (added 2026-12-15), one the app names that is older than every
   line the data holds (a bump dropped it: .NET 8 and 9, Node.js 18), so no version shipped matches and the build
   fails, is one result at the same place and severity as a line past its date. The line is the line of the version
   the constraint names exactly (`v18.20.8` names Node.js 18), else the newest line older than the data's oldest whose

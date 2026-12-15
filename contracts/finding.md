@@ -505,11 +505,11 @@ placeholder in a documentation file, which stays `sarif.gitleaks`'s) and trivy
   first version the constraint allows (`8.*`, `^18`, `3.9.*`); a constraint that names neither is the could-not-check
   below:
   - `title` `Canyon's builder no longer ships <Runtime> <line>`;
-  - `problem` the title, then `: move to <Runtime> <next>`, `<next>` here the oldest line the data holds whose date
-    is after the review, the default only when it is that line — `Canyon's builder no longer ships .NET 8: move to
-    .NET 10`; with no such line it is the could-not-check below;
-  - `fix` and `required_end_state` as a line past its date's, with this `<next>`; `do_not` `remove the version from
-    <where> just to get past this finding`.
+  - `problem` the title, then `: move to <Runtime> <next>`, `<next>` the same as a line past its date's, the newest
+    line whose date is after the review — `Canyon's builder no longer ships .NET 8: move to .NET 11`; with no such
+    line it is the could-not-check below;
+  - `fix` and `required_end_state` as a line past its date's; `do_not` `remove the version from <where> just to get
+    past this finding`.
   **It could not be checked** — never a pass: the line is unknown to the data (a constraint no version shipped
   matches and that names no line the builder no longer ships, `net48`, `>=30`), its version names no date, the
   manifest naming the version does not parse, or a .NET project file names no `TargetFramework`. One result at the

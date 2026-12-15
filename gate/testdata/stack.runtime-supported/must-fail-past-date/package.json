@@ -1,0 +1,6 @@
+{
+  "name": "claims-web",
+  "private": true,
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": "20.x" }
+}

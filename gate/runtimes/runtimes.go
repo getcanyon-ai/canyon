@@ -149,6 +149,51 @@ func (r Runtime) Next(now time.Time) (string, bool) {
 	return r.line(best), true
 }
 
+// Dropped is the line a constraint no version the data holds matches names, when that line is older than every line
+// the data holds: a line the builder no longer ships. It is the line of the version the constraint names exactly, else
+// the newest older line whose first version the constraint allows; false when the constraint names neither.
+func (r Runtime) Dropped(constraint string) (string, bool) {
+	s := strings.TrimPrefix(strings.TrimSpace(constraint), "v")
+	c, err := semver.NewConstraint(s)
+	if s == "" || err != nil || len(r.Versions) == 0 {
+		return "", false
+	}
+	if _, ok := r.Resolve(constraint); ok {
+		return "", false
+	}
+	var oldest *semver.Version
+	for _, v := range r.Versions {
+		if sv := semver.MustParse(v.Version); oldest == nil || sv.LessThan(oldest) {
+			oldest = sv
+		}
+	}
+	minor := Families[r.Runtime].minor
+	older := func(v *semver.Version) bool {
+		if v.Major() != oldest.Major() {
+			return v.Major() < oldest.Major()
+		}
+		return minor && v.Minor() < oldest.Minor()
+	}
+	if v, err := semver.NewVersion(s); err == nil {
+		if older(v) && c.Check(v) {
+			return r.line(v), true
+		}
+		return "", false
+	}
+	var best *semver.Version
+	for major := uint64(0); major <= oldest.Major(); major++ {
+		for m := uint64(0); m == 0 || (minor && major == oldest.Major() && m < oldest.Minor()); m++ {
+			if v := semver.New(major, m, 0, "", ""); older(v) && c.Check(v) {
+				best = v
+			}
+		}
+	}
+	if best == nil {
+		return "", false
+	}
+	return r.line(best), true
+}
+
 func (r Runtime) line(v *semver.Version) string {
 	if Families[r.Runtime].minor {
 		return strconv.FormatUint(v.Major(), 10) + "." + strconv.FormatUint(v.Minor(), 10)

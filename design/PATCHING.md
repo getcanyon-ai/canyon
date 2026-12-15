@@ -747,7 +747,7 @@ live container to watch between runs); the tag cleanup keeps every image a deplo
   date too while Paketo still ships it (by the pinned buildpacks' dates, Node 20, Python 3.10 and PHP 8.3), and a bump
   brings such a line nothing more. A line Paketo drops, Canyon no longer builds: dotnet-core 5.1.0 dropped .NET 8 and
   9 and node-engine 9.0.0 dropped Node 18 (#519), and an app naming one gets `stack.runtime-supported`'s "no longer
-  ships" finding, which names the oldest supported line to move to. Canyon's skill tells coding agents to start a new
+  ships" finding, which names the line to move to. Canyon's skill tells coding agents to start a new
   app on a version its vendor still supports, .NET 10 for .NET; a finding for an app on a line past its date is #211.
 - **Rebuild patches** — opt-in, **always asked**, never called platform-only (built 2026-11-02, #2111, #2117;
   contracts/routes.md, *Patch runs*, *A rebuild patch*). The org's **`rebuilds` ∈ `off | ask`**, `off` by default,

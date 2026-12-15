@@ -82,15 +82,13 @@ func Runtime(tree Tree, snap policy.Snapshot) ([]finding.Result, error) {
 	if ok {
 		nextName = f.Name + " " + next
 	}
-	if !known && decl.unread == "" && loadErr == nil && held {
-		gone, dropped := r.Dropped(decl.constraint)
-		to, ok := r.Oldest(now())
-		if dropped && ok {
-			title, to := "Canyon's builder no longer ships "+f.Name+" "+gone, f.Name+" "+to
+	if !known && decl.unread == "" && loadErr == nil && held && ok {
+		if gone, dropped := r.Dropped(decl.constraint); dropped {
+			title := "Canyon's builder no longer ships " + f.Name + " " + gone
 			return result(rule, finding.Input{Title: title,
-				Problem:          title + ": move to " + to,
-				Fix:              fix(decl, to),
-				RequiredEndState: "The app builds on " + to + ".",
+				Problem:          title + ": move to " + nextName,
+				Fix:              fix(decl, nextName),
+				RequiredEndState: "The app builds on " + nextName + ".",
 				DoNot:            []string{"remove the version from " + decl.where + " just to get past this finding"},
 				Location:         at, Hidden: hidden})
 		}

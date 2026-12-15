@@ -60,16 +60,16 @@ func runtimeScan(t *testing.T, files map[string]string) []finding.Result {
 }
 
 // The fixture apps (contracts/finding.md, stack.runtime-supported; #211, #519): a .NET app on net8.0, a line Canyon's
-// builder no longer ships, gets one advisory finding on its TargetFramework that names the oldest supported line it
-// ships; a Node.js app on 20, past its support date, gets one on its engines key that names the newest; one on net10.0
-// gets none, nothing it carries says "not checked", and its run counts nothing.
+// builder no longer ships, and a Node.js app on 20, past its support date, each get one advisory finding, on the span
+// that names the version, naming the newest supported line Canyon's builder ships; one on net10.0 gets none, nothing
+// it carries says "not checked", and its run counts nothing.
 func TestRuntimeAnAppPastItsSupportDateIsOneFinding(t *testing.T) {
 	for _, c := range []struct {
 		dir, title, problem, fix, uri string
 		line                          int
 	}{
-		{"must-fail", "Canyon's builder no longer ships .NET 8", "Canyon's builder no longer ships .NET 8: move to .NET 10",
-			"Change the TargetFramework in claims-api.csproj to .NET 10, then deploy again.", "claims-api.csproj", 4},
+		{"must-fail", "Canyon's builder no longer ships .NET 8", "Canyon's builder no longer ships .NET 8: move to .NET 11",
+			"Change the TargetFramework in claims-api.csproj to .NET 11, then deploy again.", "claims-api.csproj", 4},
 		{"must-fail-past-date", "Node.js 20 support ended on 30 Apr 2026", "Node.js 20 support ended on 30 Apr 2026: move to Node.js 26",
 			"Change engines.node in package.json to Node.js 26, then deploy again.", "package.json", 5},
 	} {
@@ -139,8 +139,8 @@ func TestRuntimeEachFamilyItsLine(t *testing.T) {
 		"a Node app naming no version":  {map[string]string{"package.json": `{"name": "a"}`}, ""},
 		"a Node 20 app":                 {map[string]string{"package.json": `{"name": "a", "engines": {"node": "^20.10"}}`}, "Node.js 20 support ended on 30 Apr 2026: move to Node.js 26"},
 		"a Node range, its newest line": {map[string]string{"package.json": `{"name": "a", "engines": {"node": ">=18"}}`}, ""},
-		"an .nvmrc":                     {map[string]string{"package.json": `{"name": "a"}`, ".nvmrc": "v18.20.8\n"}, "Canyon's builder no longer ships Node.js 18: move to Node.js 22"},
-		"a Node 18 range":               {map[string]string{"package.json": `{"name": "a", "engines": {"node": "^18"}}`}, "Canyon's builder no longer ships Node.js 18: move to Node.js 22"},
+		"an .nvmrc":                     {map[string]string{"package.json": `{"name": "a"}`, ".nvmrc": "v18.20.8\n"}, "Canyon's builder no longer ships Node.js 18: move to Node.js 26"},
+		"a Node 18 range":               {map[string]string{"package.json": `{"name": "a", "engines": {"node": "^18"}}`}, "Canyon's builder no longer ships Node.js 18: move to Node.js 26"},
 		"a Node 18 range it can't name": {map[string]string{"package.json": `{"name": "a", "engines": {"node": "~18.2"}}`}, "could not check: Canyon's builder ships no Node.js that ~18.2 names"},
 		"project.toml before package.json": {map[string]string{"package.json": `{"name": "a", "engines": {"node": "22"}}`,
 			"project.toml": "[[io.buildpacks.build.env]]\nname = \"BP_NODE_VERSION\"\nvalue = \"20.*\"\n"}, "Node.js 20 support ended on 30 Apr 2026: move to Node.js 26"},
@@ -150,9 +150,9 @@ func TestRuntimeEachFamilyItsLine(t *testing.T) {
 		"a Python 3.10 app": {map[string]string{"requirements.txt": "flask==3.1.0\n", "project.toml": "[[build.env]]\nname = \"BP_CPYTHON_VERSION\"\nvalue = \"3.10.*\"\n"},
 			"Python 3.10 support ended on 1 Oct 2026: move to Python 3.15"},
 		"a Python 3.9 app": {map[string]string{"requirements.txt": "flask==3.1.0\n", "project.toml": "[[build.env]]\nname = \"BP_CPYTHON_VERSION\"\nvalue = \"3.9.*\"\n"},
-			"Canyon's builder no longer ships Python 3.9: move to Python 3.11"},
+			"Canyon's builder no longer ships Python 3.9: move to Python 3.15"},
 		"a .NET 9 app": {map[string]string{"api.csproj": "<Project><PropertyGroup><TargetFramework>net9.0</TargetFramework></PropertyGroup></Project>"},
-			"Canyon's builder no longer ships .NET 9: move to .NET 10"},
+			"Canyon's builder no longer ships .NET 9: move to .NET 11"},
 		"Ruby builds first":            {map[string]string{"Gemfile": "source 'https://rubygems.org'\n", "package.json": `{"engines": {"node": "18"}}`}, ""},
 		"Python builds before Node.js": {map[string]string{"requirements.txt": "", "package.json": `{"engines": {"node": "18"}}`}, ""},
 		"a Go app":                     {map[string]string{"go.mod": "module a\n"}, ""},

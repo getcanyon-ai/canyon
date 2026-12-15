@@ -149,22 +149,6 @@ func (r Runtime) Next(now time.Time) (string, bool) {
 	return r.line(best), true
 }
 
-// Oldest is the oldest line the data holds whose date is after now: what an app on a line the builder no longer ships
-// moves to (contracts/finding.md, stack.runtime-supported).
-func (r Runtime) Oldest(now time.Time) (string, bool) {
-	var best *semver.Version
-	for _, v := range r.Versions {
-		sv := semver.MustParse(v.Version)
-		if t, err := day(v.Ends); err == nil && t.After(now) && (best == nil || sv.LessThan(best)) {
-			best = sv
-		}
-	}
-	if best == nil {
-		return "", false
-	}
-	return r.line(best), true
-}
-
 // Dropped is the line a constraint no version the data holds matches names, when that line is older than every line
 // the data holds: a line the builder no longer ships. It is the line of the version the constraint names exactly, else
 // the newest older line whose first version the constraint allows; false when the constraint names neither.

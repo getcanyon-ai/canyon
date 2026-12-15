@@ -35,13 +35,13 @@ package.json:5
 Node.js 20 support ended on 30 Apr 2026: move to Node.js 26
 ```
 
-An app on a line Canyon's builder no longer ships gets one finding too, which names the oldest line still
+An app on a line Canyon's builder no longer ships gets one finding too, which names the newest line still
 supported:
 
 ```
 Canyon's builder no longer ships .NET 8
 claims-api.csproj:4
-Canyon's builder no longer ships .NET 8: move to .NET 10
+Canyon's builder no longer ships .NET 8: move to .NET 11
 ```
 
 When Canyon can't tell the line, or its builder names no date for it, the finding says it could not
@@ -58,7 +58,7 @@ A runtime past its support date gets no more security fixes, so every new vulner
 
 Move to the line the finding names. For the .NET app above, Canyon prints:
 
-> Change the TargetFramework in claims-api.csproj to .NET 10, then deploy again.
+> Change the TargetFramework in claims-api.csproj to .NET 11, then deploy again.
 
 ## Check the fix
 

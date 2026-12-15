@@ -487,10 +487,10 @@ placeholder in a documentation file, which stays `sarif.gitleaks`'s) and trivy
   `high` — advisory while the rule is, which it ships, blocking only when an admin sets it Blocking — on the span that
   names the version (the `TargetFramework` element, the `engines` key, the build environment's name, the version
   file's first line), or, at the buildpack's default, the family's manifest's first line:
-  - `title` `<Runtime> <line> support ended on <day>`, `<day>` as `10 Nov 2026`; for PHP `Canyon's builder stops
+  - `title` `<Runtime> <line> support ended on <day>`, `<day>` as `30 Apr 2026`; for PHP `Canyon's builder stops
     shipping PHP <line> on <day>`;
   - `problem` the title, then `: move to <Runtime> <next>`, `<next>` the newest line whose date is after the review —
-    `.NET 8 support ended on 10 Nov 2026: move to .NET 10` — or, with none, `: move to a line its vendor still
+    `Node.js 20 support ended on 30 Apr 2026: move to Node.js 26` — or, with none, `: move to a line its vendor still
     supports` (PHP: `a line Canyon's builder still ships`);
   - `fix` `Change <where> to <Runtime> <next>, then deploy again.`, `<where>` `the TargetFramework in <file>`,
     `engines.node in package.json`, `<name> in project.toml`, the version file; at the default `Name <Runtime>
@@ -498,11 +498,24 @@ placeholder in a documentation file, which stays `sarif.gitleaks`'s) and trivy
     package.json`, `require.php in composer.json`, `BP_CPYTHON_VERSION in project.toml`);
   - `required_end_state` `The app builds on <Runtime> <next>.`; `do_not` `pin an older <Runtime> <line> version to
     quiet this finding`.
+  **A line Canyon's builder no longer ships** (added 2026-12-15, #519), one the app names that is older than every
+  line the data holds (a bump dropped it: .NET 8 and 9, Node.js 18), so no version shipped matches and the build
+  fails, is one result at the same place and severity as a line past its date. The line is the line of the version
+  the constraint names exactly (`v18.20.8` names Node.js 18), else the newest line older than the data's oldest whose
+  first version the constraint allows (`8.*`, `^18`, `3.9.*`); a constraint that names neither is the could-not-check
+  below:
+  - `title` `Canyon's builder no longer ships <Runtime> <line>`;
+  - `problem` the title, then `: move to <Runtime> <next>`, `<next>` here the oldest line the data holds whose date
+    is after the review, the default only when it is that line — `Canyon's builder no longer ships .NET 8: move to
+    .NET 10`; with no such line it is the could-not-check below;
+  - `fix` and `required_end_state` as a line past its date's, with this `<next>`; `do_not` `remove the version from
+    <where> just to get past this finding`.
   **It could not be checked** — never a pass: the line is unknown to the data (a constraint no version shipped
-  matches, `net48`), its version names no date, the manifest naming the version does not parse, or a .NET project
-  file names no `TargetFramework`. One result at the same place, severity `high` as above: `title` `Canyon could not
-  check <Runtime>'s support date`; `problem` `could not check: <why>` — `Canyon's builder ships no <Runtime> that
-  <constraint> names`, `Canyon's builder names no support date for <Runtime> <line>`, `<file> does not parse, so
+  matches and that names no line the builder no longer ships, `net48`, `>=30`), its version names no date, the
+  manifest naming the version does not parse, or a .NET project file names no `TargetFramework`. One result at the
+  same place, severity `high` as above: `title` `Canyon could not check <Runtime>'s support date`; `problem`
+  `could not check: <why>` — `Canyon's builder ships no <Runtime> that <constraint> names`, `Canyon's builder
+  names no support date for <Runtime> <line>`, `<file> does not parse, so
   Canyon can't tell which .NET it builds on`, `<file> names no TargetFramework, so …`, `<file> is not valid JSON, so
   Canyon can't tell which version it names`; `fix` `Name a <Runtime> version Canyon's builder ships, such as
   <Runtime> <next>, in <where>.`; `required_end_state` `The app builds on a <Runtime> line Canyon's builder names a

@@ -271,7 +271,7 @@ type runtimeSeen struct {
 func runtimesSeen(ctx context.Context, q querier) ([]runtimeSeen, error) {
 	rows, err := q.Query(ctx, `SELECT DISTINCT rt.runtime_family, rt.runtime_line, string_to_array(rt.runtime_line, '.')::int[] FROM deploys d
 		CROSS JOIN LATERAL (SELECT r.runtime_family, r.runtime_line FROM runs r WHERE r.project_id = d.project_id AND r.package_id = d.package_id
-		AND r.runtime_family IS NOT NULL ORDER BY r.created_at DESC LIMIT 1) rt ORDER BY 2`) // planted fault for the red run: lines in text order
+		AND r.runtime_family IS NOT NULL ORDER BY r.created_at DESC LIMIT 1) rt ORDER BY 3`)
 	if err != nil {
 		return nil, err
 	}

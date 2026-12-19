@@ -176,13 +176,16 @@
     "preferences": {
       "description": "The read as the server answers it TODAY. cmd/canyon-server's TestThePreferencesAreTheGoldenShape compares its response to this object byte for byte, and to preferences_put.response, so a key added here before the server answers it turns main red. The widened read of routes.md row 219 lives in preferences_admin and preferences_member; this one moves when the server moves, in the PR that implements it.",
       "type": "object", "additionalProperties": false,
-      "required": ["stacks", "approved_buildpacks", "buildpacks_seen", "design_system", "setup_available", "ai_review", "org_name", "allowed_domains", "allowed_emails", "admin_emails", "onboarded_at", "prod_approval", "push_approvers_linked", "overridden"],
+      "required": ["stacks", "approved_buildpacks", "buildpacks_seen", "runtimes_seen", "design_system", "setup_available", "ai_review", "org_name", "allowed_domains", "allowed_emails", "admin_emails", "onboarded_at", "prod_approval", "push_approvers_linked", "overridden"],
       "dependencies": { "admin_claim": ["admin_value"], "admin_value": ["admin_claim"], "responder_claim": ["responder_value"], "responder_value": ["responder_claim"] },
       "properties": {
         "stacks": { "$ref": "#/definitions/stacks" }, "design_system": { "$ref": "#/definitions/resolved" }, "setup_available": { "type": "boolean" }, "ai_review": { "type": "boolean" },
         "approved_buildpacks": { "$ref": "#/definitions/approvedBuildpacks" },
         "buildpacks_seen": { "type": "array", "maxItems": 256, "items": { "type": "object", "additionalProperties": false, "required": ["id"],
           "properties": { "id": { "$ref": "#/definitions/buildpackId" }, "name": { "type": "string", "pattern": "^[A-Za-z0-9][ -~]{0,127}$" } } } },
+        "runtimes_seen": { "description": "The runtime lines the apps on this host build on, by language (routes.md, the preferences row; #400): one row per language, sorted by it, its lines each once in version order. Information only: approval stays per language.",
+          "type": "array", "maxItems": 16, "items": { "type": "object", "additionalProperties": false, "required": ["language", "lines"],
+          "properties": { "language": { "enum": [".NET", "Node.js", "PHP", "Python"] }, "lines": { "type": "array", "minItems": 1, "maxItems": 64, "uniqueItems": true, "items": { "type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$" } } } } },
         "viewer": { "$ref": "#/definitions/viewer" },
         "org_name": { "$ref": "#/definitions/orgName" },
         "allowed_domains": { "$ref": "#/definitions/domains" }, "allowed_emails": { "$ref": "#/definitions/emails" }, "admin_emails": { "$ref": "#/definitions/emails" },

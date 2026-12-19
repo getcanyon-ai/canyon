@@ -6,6 +6,7 @@
     ],
     "approved_buildpacks": ["paketo-buildpacks/node-engine"],
     "buildpacks_seen": [],
+    "runtimes_seen": [],
     "design_system": {
       "id": "ds_9f21",
       "name": "Meridian UI",
@@ -42,6 +43,10 @@
       { "id": "paketo-buildpacks/node-engine", "name": "Paketo Buildpack for Node Engine" },
       { "id": "paketo-buildpacks/npm-install", "name": "Paketo Buildpack for NPM Install" },
       { "id": "paketo-buildpacks/pip" }
+    ],
+    "runtimes_seen": [
+      { "language": "Node.js", "lines": ["20", "22"] },
+      { "language": "Python", "lines": ["3.12"] }
     ],
     "design_system": {
       "id": "ds_9f21",
@@ -84,6 +89,10 @@
       { "id": "paketo-buildpacks/node-engine", "name": "Paketo Buildpack for Node Engine" },
       { "id": "paketo-buildpacks/npm-install", "name": "Paketo Buildpack for NPM Install" },
       { "id": "paketo-buildpacks/pip" }
+    ],
+    "runtimes_seen": [
+      { "language": "Node.js", "lines": ["20", "22"] },
+      { "language": "Python", "lines": ["3.12"] }
     ],
     "design_system": {
       "id": "ds_9f21",
@@ -240,7 +249,7 @@
       }
     }
   },
-  "preferences_put": {"request": {"stacks": [{"language": "TypeScript", "frameworks": ["React", "Vite"]}, {"language": "Python", "frameworks": ["FastAPI"]}], "approved_buildpacks": ["paketo-buildpacks/node-engine"], "design_system_id": "ds_9f21", "org_name": "Meridian Insurance", "allowed_domains": ["meridian.example"], "allowed_emails": [], "admin_emails": ["dana@meridian.example"], "onboarded_at": "2026-09-16T09:00:00Z"}, "response": {"stacks": [{"language": "TypeScript", "frameworks": ["React", "Vite"]}, {"language": "Python", "frameworks": ["FastAPI"]}], "approved_buildpacks": ["paketo-buildpacks/node-engine"], "buildpacks_seen": [], "design_system": {"id": "ds_9f21", "name": "Meridian UI", "namespace": "@meridian/ui", "registry_url": "https://registry.meridian.example/ui", "tokens_url": "https://registry.meridian.example/ui/tokens.json"}, "setup_available": true, "ai_review": true, "org_name": "Meridian Insurance", "allowed_domains": ["meridian.example"], "allowed_emails": [], "admin_emails": ["dana@meridian.example"], "bootstrap_admins": [], "responder_emails": [], "groups_claim": "", "onboarded_at": "2026-09-16T09:00:00Z", "run_by": "canyon", "access_grace": "1h", "delivery": "webhook", "prod_approval": false, "push_approvers_linked": false, "patching": "off", "rebuilds": "off", "db_sessions": "off", "overridden": []}},
+  "preferences_put": {"request": {"stacks": [{"language": "TypeScript", "frameworks": ["React", "Vite"]}, {"language": "Python", "frameworks": ["FastAPI"]}], "approved_buildpacks": ["paketo-buildpacks/node-engine"], "design_system_id": "ds_9f21", "org_name": "Meridian Insurance", "allowed_domains": ["meridian.example"], "allowed_emails": [], "admin_emails": ["dana@meridian.example"], "onboarded_at": "2026-09-16T09:00:00Z"}, "response": {"stacks": [{"language": "TypeScript", "frameworks": ["React", "Vite"]}, {"language": "Python", "frameworks": ["FastAPI"]}], "approved_buildpacks": ["paketo-buildpacks/node-engine"], "buildpacks_seen": [], "runtimes_seen": [], "design_system": {"id": "ds_9f21", "name": "Meridian UI", "namespace": "@meridian/ui", "registry_url": "https://registry.meridian.example/ui", "tokens_url": "https://registry.meridian.example/ui/tokens.json"}, "setup_available": true, "ai_review": true, "org_name": "Meridian Insurance", "allowed_domains": ["meridian.example"], "allowed_emails": [], "admin_emails": ["dana@meridian.example"], "bootstrap_admins": [], "responder_emails": [], "groups_claim": "", "onboarded_at": "2026-09-16T09:00:00Z", "run_by": "canyon", "access_grace": "1h", "delivery": "webhook", "prod_approval": false, "push_approvers_linked": false, "patching": "off", "rebuilds": "off", "db_sessions": "off", "overridden": []}},
   "design_system_create": {"request": {"name": "Meridian UI", "namespace": "@meridian/ui", "registry_url": "https://registry.meridian.example/ui", "tokens_url": "https://registry.meridian.example/ui/tokens.json"}, "response": {"design_system": {"id": "ds_9f21", "name": "Meridian UI", "namespace": "@meridian/ui", "source_type": "registry", "registry_url": "https://registry.meridian.example/ui", "tokens_url": "https://registry.meridian.example/ui/tokens.json", "created_at": "2026-03-11T14:22:07Z", "created_by": "tomas@meridian.example"}}},
   "setup_unavailable": { "error": "not_found" },
   "component_types": {

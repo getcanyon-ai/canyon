@@ -149,6 +149,8 @@ export interface Preferences {
   // The buildpack ids "Approved stacks only" approves, sorted by id, and every buildpack an app's deploy
   // ran, named where the builder names it: what the screen offers to approve.
   approved_buildpacks: string[]; buildpacks_seen: { id: string; name?: string }[];
+  // The runtime lines the apps build on, by language, each language once, its lines in version order (#400).
+  runtimes_seen: { language: string; lines: string[] }[];
   org_name: string; allowed_domains: string[]; allowed_emails: string[]; admin_emails: string[];
   // The admins CANYON_ADMINS grants, answered apart from admin_emails and never merged into it: a
   // screen drawing one list would let somebody remove a bootstrap address, see the PUT succeed and

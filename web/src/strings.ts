@@ -1538,6 +1538,9 @@ export const RULES = {
   // Under Python while Procfile isn't ticked (#508): the skill starts a Python web app with a Procfile, whose buildpack
   // no language's tick approves.
   procfileToo: "A Python app started by a Procfile needs Procfile ticked too.",
+  // Beside a language an app builds on (#400), the runtime lines Canyon's reviews found, `<lines>` as "20, 22": information
+  // only, since a stack's tick approves the language, not a line.
+  buildsOn: "Apps build on <language> <lines>.",
   advanced: "Advanced: buildpacks",
   // Approved stacks only's stacks to a member, as words (#418): `<list>` each language whole, a partly approved one as
   // `partly`, a buildpack with no language by its name.

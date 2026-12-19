@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"net/http"
 	"regexp"
@@ -14,7 +15,9 @@ import (
 
 	"github.com/getcanyon-ai/canyon/events"
 	"github.com/getcanyon-ai/canyon/executor"
+	"github.com/getcanyon-ai/canyon/gate/runtimes"
 	"github.com/getcanyon-ai/canyon/runs"
+	"github.com/jackc/pgx/v5"
 )
 
 // routesPreferences registers the org's preferences (contracts/routes.md, the preferences row):
@@ -62,6 +65,7 @@ type preferences struct {
 	// deploy row records running, what the screen offers to approve (contracts/routes.md, #636).
 	ApprovedBuildpacks []string             `json:"approved_buildpacks"`
 	BuildpacksSeen     []executor.Buildpack `json:"buildpacks_seen"`
+	RuntimesSeen       []runtimeSeen        `json:"runtimes_seen"` // the runtime lines apps build on, by language (#400)
 	DesignSystem       *resolved            `json:"design_system"`
 	SetupAvailable     bool                 `json:"setup_available"`
 	AIReview           bool                 `json:"ai_review"`        // any model, OpenAI included; setup_available is the setup chat's (#2003)
@@ -216,7 +220,7 @@ func union(row, env []string) []string {
 }
 
 func readPreferences(ctx context.Context, q querier) (preferences, error) {
-	out := preferences{Stacks: []stack{}, ApprovedBuildpacks: []string{}, BuildpacksSeen: []executor.Buildpack{}, AllowedDomains: []string{}, AllowedEmails: []string{}, AdminEmails: []string{}, BootstrapAdmins: []string{}, ResponderEmails: []string{}, Overridden: []string{}}
+	out := preferences{Stacks: []stack{}, ApprovedBuildpacks: []string{}, BuildpacksSeen: []executor.Buildpack{}, RuntimesSeen: []runtimeSeen{}, AllowedDomains: []string{}, AllowedEmails: []string{}, AdminEmails: []string{}, BootstrapAdmins: []string{}, ResponderEmails: []string{}, Overridden: []string{}}
 	var stacks []stack
 	var id *string
 	var onboarded *time.Time
@@ -233,6 +237,11 @@ func readPreferences(ctx context.Context, q querier) (preferences, error) {
 		WHERE jsonb_typeof(buildpacks) = 'array' ORDER BY bp->>'id', deployed_at DESC LIMIT 256) seen`).Scan(&out.BuildpacksSeen); err != nil {
 		return out, err
 	}
+	seen, err := runtimesSeen(ctx, q)
+	if err != nil {
+		return out, err
+	}
+	out.RuntimesSeen = seen
 	if onboarded != nil {
 		at := onboarded.UTC().Format(time.RFC3339)
 		out.OnboardedAt = &at
@@ -247,6 +256,42 @@ func readPreferences(ctx context.Context, q querier) (preferences, error) {
 		}
 		out.DesignSystem = resolvedOf(ds[0])
 	}
+	return out, nil
+}
+
+// runtimeSeen is one language's runtime lines the apps on this host build on (contracts/routes.md, runtimes_seen).
+type runtimeSeen struct {
+	Language string   `json:"language"`
+	Lines    []string `json:"lines"`
+}
+
+// runtimesSeen is, for each package a deploys row runs, the line its newest review recorded, by language: one row per
+// language sorted by its name, its lines each once in version order. A package no review recorded a line for adds
+// nothing; a runtime Canyon names no language for is an error, never a guessed name.
+func runtimesSeen(ctx context.Context, q querier) ([]runtimeSeen, error) {
+	rows, err := q.Query(ctx, `SELECT DISTINCT rt.runtime_family, rt.runtime_line, string_to_array(rt.runtime_line, '.')::int[] FROM deploys d
+		CROSS JOIN LATERAL (SELECT r.runtime_family, r.runtime_line FROM runs r WHERE r.project_id = d.project_id AND r.package_id = d.package_id
+		AND r.runtime_family IS NOT NULL ORDER BY r.created_at DESC LIMIT 1) rt ORDER BY 3`)
+	if err != nil {
+		return nil, err
+	}
+	seen, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (s [2]string, err error) { return s, row.Scan(&s[0], &s[1], nil) })
+	if err != nil {
+		return nil, err
+	}
+	out := []runtimeSeen{}
+	for _, s := range seen {
+		f, ok := runtimes.Families[s[0]]
+		if !ok {
+			return nil, fmt.Errorf("a run records runtime %q, which Canyon names no language for", s[0])
+		}
+		i := slices.IndexFunc(out, func(r runtimeSeen) bool { return r.Language == f.Name })
+		if i < 0 {
+			out, i = append(out, runtimeSeen{Language: f.Name}), len(out)
+		}
+		out[i].Lines = append(out[i].Lines, s[1])
+	}
+	slices.SortFunc(out, func(a, b runtimeSeen) int { return strings.Compare(a.Language, b.Language) })
 	return out, nil
 }
 

@@ -176,3 +176,43 @@ func TestRuntimeEachFamilyItsLine(t *testing.T) {
 		}
 	}
 }
+
+// The line a run records is the line the rule resolves, whatever the rule's state: a declaration's newest matching
+// version, project.toml's build environment before any manifest, the buildpack's default with none. A runtime the rule
+// reads no date for, a line the builder no longer ships or never shipped, and a declaration Canyon can't read record
+// nothing, never a guess (#400).
+func TestRuntimeLineIsTheLineTheRuleResolves(t *testing.T) {
+	for name, c := range map[string]struct {
+		files        map[string]string
+		family, line string
+	}{
+		"a Node 22 app":                {map[string]string{"package.json": `{"name": "a", "engines": {"node": "22.x"}}`}, "node", "22"},
+		"a Node 20 app, past its date": {map[string]string{"package.json": `{"name": "a", "engines": {"node": "^20.10"}}`}, "node", "20"},
+		"a Node app naming no version": {map[string]string{"package.json": `{"name": "a"}`}, "node", "26"},
+		"project.toml before package.json": {map[string]string{"package.json": `{"name": "a", "engines": {"node": "22"}}`,
+			"project.toml": "[[io.buildpacks.build.env]]\nname = \"BP_NODE_VERSION\"\nvalue = \"20.*\"\n"}, "node", "20"},
+		"a PHP 8.3 app": {map[string]string{"composer.json": `{"require": {"php": "8.3.*"}}`}, "php", "8.3"},
+		"a Python 3.10 app": {map[string]string{"requirements.txt": "flask==3.1.0\n", "project.toml": "[[build.env]]\nname = \"BP_CPYTHON_VERSION\"\nvalue = \"3.10.*\"\n"},
+			"python", "3.10"},
+		"a .NET 10 app":                      {map[string]string{"api.csproj": "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>"}, "dotnet", "10"},
+		"a line the builder no longer ships": {map[string]string{"package.json": `{"engines": {"node": "^18"}}`}, "", ""},
+		"a line the builder never shipped":   {map[string]string{"package.json": `{"engines": {"node": ">=30"}}`}, "", ""},
+		"a project file that does not parse": {map[string]string{"api.csproj": "<Project><PropertyGroup>"}, "", ""},
+		"Ruby builds first":                  {map[string]string{"Gemfile": "source 'https://rubygems.org'\n", "package.json": `{"engines": {"node": "22"}}`}, "", ""},
+		"a Go app":                           {map[string]string{"go.mod": "module a\n"}, "", ""},
+	} {
+		dir := t.TempDir()
+		for file, body := range c.files {
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tree, err := Walk(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if family, line := RuntimeLine(tree); family != c.family || line != c.line {
+			t.Errorf("%s: %q %q, want %q %q", name, family, line, c.family, c.line)
+		}
+	}
+}

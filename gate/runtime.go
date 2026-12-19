@@ -126,6 +126,27 @@ func Runtime(tree Tree, snap policy.Snapshot) ([]finding.Result, error) {
 		Location:         at, Hidden: hidden})
 }
 
+// RuntimeLine is the runtime the builder builds tree with and the line Runtime resolves it to, whether or not the rule
+// is on: what a run records (contracts/routes.md, runtimes_seen). Both "" when Runtime would resolve none — a runtime it
+// reads no date for, a declaration it cannot read, a version no line of the builder's matches, or data or a file that
+// does not read — never a guess.
+func RuntimeLine(tree Tree) (family, line string) {
+	family, decl, err := builtRuntime(tree)
+	if err != nil || family == "" || decl.unread != "" {
+		return "", ""
+	}
+	data, err := runtimes.Load()
+	r, held := data.Of(family)
+	if err != nil || !held {
+		return "", ""
+	}
+	l, known := r.Resolve(decl.constraint)
+	if !known {
+		return "", ""
+	}
+	return family, l.Name
+}
+
 func result(rule policy.Rule, in finding.Input) ([]finding.Result, error) {
 	in.Rule, in.Severity = finding.Rule{ID: rule.ID, Name: rule.Name}, finding.High
 	res, err := finding.New(in)

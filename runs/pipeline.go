@@ -2300,6 +2300,9 @@ func (p *Pipeline) gate(ctx context.Context, in Input, missed []unfinished) (log
 	if err := ingest.Extract(checkout, filepath.Join(p.Repos, in.Project+".git"), commit, dir); err != nil {
 		return finding.Log{}, err
 	}
+	if err := p.runtimeLine(ctx, in, dir); err != nil {
+		return finding.Log{}, err
+	}
 	if log, err = p.Gate(gate.WithRun(ctx, in.Run, in.Project), dir, tree, in.Policy, p.checked(in)); err != nil { // the run a dropped AI candidate's log line names
 		return finding.Log{}, err
 	}
@@ -2338,6 +2341,23 @@ func (p *Pipeline) gate(ctx context.Context, in Input, missed []unfinished) (log
 		seen[producer(r)] = true
 	}
 	return log, nil
+}
+
+// runtimeLine records on the run the runtime line the package at dir builds on, as stack.runtime-supported resolves it
+// (gate.RuntimeLine), whatever the rule's state: what the preferences read answers as runtimes_seen (contracts/routes.md;
+// #400). A tree it resolves no line for records none. Inside the gate step, so a replay reads the journal and writes
+// nothing again; the write is the same each time the step runs.
+func (p *Pipeline) runtimeLine(ctx context.Context, in Input, dir string) error {
+	tree, err := gate.Walk(dir)
+	if err != nil {
+		return err
+	}
+	family, line := gate.RuntimeLine(tree)
+	if family == "" {
+		return nil
+	}
+	_, err = p.Pool.Exec(ctx, "UPDATE runs SET runtime_family = $2, runtime_line = $3 WHERE id = $1", in.Run, family, line)
+	return err
 }
 
 // reviewedBefore holds the log's AI review results to what the project's last 20 completed reviews, its newest

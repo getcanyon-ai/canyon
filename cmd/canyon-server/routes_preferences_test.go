@@ -53,7 +53,7 @@ func TestADesignSystemNoRowCarriesIsRefusedAndWritesNothing(t *testing.T) {
 	}
 	// A shipped row has no tokens address, and the answer has no tokens_url key at all — not a null,
 	// which the contract's resolved shape refuses.
-	if getPreferences(t, c, base); lastBody != `{"stacks":[],"approved_buildpacks":[],"buildpacks_seen":[],"design_system":{"id":"ds_0001","name":"shadcn/ui","namespace":"@shadcn/ui","registry_url":"https://ui.shadcn.com/r"},"setup_available":false,"ai_review":false,"org_name":"Meridian","allowed_domains":[],"allowed_emails":[],"admin_emails":[],"bootstrap_admins":[],"responder_emails":[],"groups_claim":"","onboarded_at":null,"run_by":"canyon","access_grace":"1h","delivery":"webhook","prod_approval":false,"push_approvers_linked":false,"patching":"off","rebuilds":"off","db_sessions":"off","overridden":[]}` {
+	if getPreferences(t, c, base); lastBody != `{"stacks":[],"approved_buildpacks":[],"buildpacks_seen":[],"runtimes_seen":[],"design_system":{"id":"ds_0001","name":"shadcn/ui","namespace":"@shadcn/ui","registry_url":"https://ui.shadcn.com/r"},"setup_available":false,"ai_review":false,"org_name":"Meridian","allowed_domains":[],"allowed_emails":[],"admin_emails":[],"bootstrap_admins":[],"responder_emails":[],"groups_claim":"","onboarded_at":null,"run_by":"canyon","access_grace":"1h","delivery":"webhook","prod_approval":false,"push_approvers_linked":false,"patching":"off","rebuilds":"off","db_sessions":"off","overridden":[]}` {
 		t.Fatalf("the resolved shipped row, byte for byte: %s", lastBody)
 	}
 	was := rows()
@@ -85,7 +85,7 @@ func TestThePreferencesAreTheGoldenShape(t *testing.T) {
 	withModel(t, &scripted{}) // the golden reads setup_available: true, so this host has a model
 	pool, ctx, base, c := withProject(t)
 	getPreferences(t, c, base)
-	if lastBody != `{"stacks":[],"approved_buildpacks":[],"buildpacks_seen":[],"design_system":null,"setup_available":true,"ai_review":true,"org_name":"Meridian","allowed_domains":[],"allowed_emails":[],"admin_emails":[],"bootstrap_admins":[],"responder_emails":[],"groups_claim":"","onboarded_at":null,"run_by":"canyon","access_grace":"1h","delivery":"webhook","prod_approval":false,"push_approvers_linked":false,"patching":"off","rebuilds":"off","db_sessions":"off","overridden":[]}` {
+	if lastBody != `{"stacks":[],"approved_buildpacks":[],"buildpacks_seen":[],"runtimes_seen":[],"design_system":null,"setup_available":true,"ai_review":true,"org_name":"Meridian","allowed_domains":[],"allowed_emails":[],"admin_emails":[],"bootstrap_admins":[],"responder_emails":[],"groups_claim":"","onboarded_at":null,"run_by":"canyon","access_grace":"1h","delivery":"webhook","prod_approval":false,"push_approvers_linked":false,"patching":"off","rebuilds":"off","db_sessions":"off","overridden":[]}` {
 		t.Fatalf("a fresh host: %s", lastBody)
 	}
 	raw, err := os.ReadFile("../../contracts/testdata/guardrails/preferences.json")

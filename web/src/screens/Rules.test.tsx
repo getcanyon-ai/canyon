@@ -597,6 +597,21 @@ describe("Guardrails › Rules", () => {
     expect(blessedRow().queryByText(PROCFILE_TOO)).toBeNull();
   });
 
+  // Under each language apps build on, the runtime lines their reviews found, as information: nothing to tick (#400).
+  it("says under each language the runtime lines apps build on", async () => {
+    server(routes);
+    await drawn({ record: stacks }); // the golden's: Node.js 20 and 22, Python 3.12
+    const under = (stack: string) => within(blessedRow().getByRole("checkbox", { name: stack }).closest("label")!.parentElement!.parentElement!);
+    expect(under("Node.js").getByText("Apps build on Node.js 20, 22.")).toBeDefined();
+    expect(under("Python").getByText("Apps build on Python 3.12.")).toBeDefined();
+    expect(under("PHP").queryByText(/^Apps build on/)).toBeNull();
+    expect(blessedRow().getAllByText(/^Apps build on/)).toHaveLength(2);
+    cleanup();
+    server(routes);
+    await drawn({ record: { ...stacks, runtimes_seen: [] } });
+    expect(blessedRow().queryByText(/^Apps build on/)).toBeNull();
+  });
+
   // The row's saves, the rule's own through its question and the stacks' ticks, leave one line saying how the last went
   // (#508): a Block saved and a stack ticked after it drew "Saved." twice.
   it("says Saved. once under the row, however many saves it takes", async () => {
@@ -911,7 +926,7 @@ describe("a member's Rules", () => {
   });
 
   // Approved stacks to a member (#418): each stack whole, one only partly approved said so, a buildpack no stack covers
-  // by its name, or none.
+  // by its name, or none; then the runtime lines apps build on, by language (#400).
   it("reads the approved stacks as words", async () => {
     server(routes);
     const seen = [{ id: "paketo-buildpacks/node-engine" }, { id: "paketo-buildpacks/nodejs" }, { id: "paketo-buildpacks/cpython" }, { id: "paketo-buildpacks/pip" }];
@@ -920,6 +935,7 @@ describe("a member's Rules", () => {
     await drawn({ record: { ...member, approved_buildpacks: [...go, "paketo-buildpacks/pip", "acme/own-start"] } });
     const blessed = () => within(gate("Before production").getByRole("region", { name: "Approved stacks only" }));
     expect(blessed().getByText("Approved: Go, Python (some buildpacks), acme/own-start.")).toBeDefined();
+    expect(blessed().getAllByText(/^Apps build on/).map((line) => line.textContent)).toEqual(["Apps build on Node.js 20, 22.", "Apps build on Python 3.12."]); // #400
     cleanup();
     server(routes);
     await drawn({ record: { ...member, approved_buildpacks: [] } });

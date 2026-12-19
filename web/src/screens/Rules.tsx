@@ -343,7 +343,8 @@ function ProductionApproval({ record, adopt, admin }: { record: Preferences; ado
 // Procfile, which can start anything and so no language's tick approves (#402, #427), whether or not an app runs on it. A stack approves every buildpack the table says its builds can run,
 // so a build of a ticked stack passes; it is ticked when all of them are approved, and unticking it keeps those another
 // ticked stack runs. It is mixed while some buildpack it alone runs, or one of its own language, is approved and it
-// isn't ticked, and in use while an app's build ran a buildpack it alone runs. Python says a Procfile needs Procfile
+// isn't ticked, and in use while an app's build ran a buildpack it alone runs. Under a language, the runtime lines apps build on, as
+// information: a tick approves the language, not a line (#400). Python says a Procfile needs Procfile
 // too while that isn't ticked (#508). Each buildpack, in the table, run or approved, keeps its own checkbox in a closed
 // Advanced fold, by the table's name, else its id, in that order, with its builder's name under it where that differs:
 // an app's build names a buildpack and it stays where it was (#508). Saved as it is ticked (D16), sorted by id; a
@@ -356,6 +357,10 @@ function Buildpacks({ record, adopt, admin, flow }: { record: Preferences; adopt
   useEffect(() => { if (saidSaved) choice.clear(); }, [saidSaved]); // so it isn't said again once the rule's is gone
   const approved = record.approved_buildpacks ?? [];
   const seen = record.buildpacks_seen ?? [];
+  const builds = (language: string) => { // the runtime lines apps build on, beside the language (#400): information only
+    const lines = (record.runtimes_seen ?? []).find((one) => one.language === language)?.lines;
+    return lines === undefined ? undefined : RULES.buildsOn.replace("<language>", () => language).replace("<lines>", () => lines.join(", "));
+  };
   const named = new Map([...KNOWN, ...seen].flatMap((bp) => (bp.name ? [[bp.id, bp.name] as const] : [])));
   const tabled = new Map(KNOWN.flatMap((bp) => (bp.name ? [[bp.id, bp.name] as const] : [])));
   const labelOf = (id: string) => tabled.get(id) ?? id;
@@ -375,9 +380,14 @@ function Buildpacks({ record, adopt, admin, flow }: { record: Preferences; adopt
       ...stacks.flatMap((stack) => ticked.includes(stack) ? [stack] : mixed.includes(stack) ? [RULES.partly.replace("<language>", () => stack)] : []),
       ...approved.filter((id) => !covered.has(id) && !partly.has(id)).map((id) => named.get(id) ?? id),
     ];
-    return <span className="mt-2 text-md text-text-dim">{said.length === 0 ? RULES.noneApproved : RULES.approvedList.replace("<list>", () => said.join(", "))}</span>;
+    return (
+      <span className="mt-2 grid gap-1 text-md text-text-dim">
+        <span>{said.length === 0 ? RULES.noneApproved : RULES.approvedList.replace("<list>", () => said.join(", "))}</span>
+        {(record.runtimes_seen ?? []).map((one) => <span key={one.language}>{builds(one.language)}</span>)}
+      </span>
+    );
   }
-  const box = (label: string, on: boolean, partly: boolean, toggle: (on: boolean) => void, inUse = false, under?: string) => (
+  const box = (label: string, on: boolean, partly: boolean, toggle: (on: boolean) => void, inUse = false, under: (string | undefined)[] = []) => (
     <span key={label} className="grid gap-0.5">
       <span className="flex items-center gap-2">
         <label className="flex items-center gap-2 text-md">
@@ -388,20 +398,20 @@ function Buildpacks({ record, adopt, admin, flow }: { record: Preferences; adopt
         {inUse && <span className="text-sm text-text-dim">{RULES.inUse}</span>}
       </span>
       {partly && <span className="pl-6 text-sm text-text-dim">{RULES.someApproved}</span>}
-      {under !== undefined && <span className="pl-6 text-sm text-text-dim">{under}</span>}
+      {under.flatMap((line) => line === undefined ? [] : [<span key={line} className="pl-6 text-sm text-text-dim">{line}</span>])}
     </span>
   );
   const stackBox = (stack: string) => box(stack, ticked.includes(stack), mixed.includes(stack), (on) => {
     const kept = new Set(ticked.filter((other) => other !== stack).flatMap(runs));
     choose(on ? [...approved, ...runs(stack)] : approved.filter((id) => !runs(stack).includes(id) || kept.has(id)));
-  }, alone(stack).some((id) => seen.some((bp) => bp.id === id)), stack === "Python" && !ticked.includes("Procfile") ? RULES.procfileToo : undefined);
+  }, alone(stack).some((id) => seen.some((bp) => bp.id === id)), [builds(stack), stack === "Python" && !ticked.includes("Procfile") ? RULES.procfileToo : undefined]);
   return (
     <span className="mt-2 grid gap-1">
       <span className="text-md text-text-dim">{RULES.languages}</span>
       {stacks.map(stackBox)}
       <Disclosure summary={RULES.advanced} label={RULES.advanced} summaryClass="py-1 text-md font-medium text-text-dim">
         <span className="grid gap-1 pl-5">{offered.map((id) => box(labelOf(id), approved.includes(id), false,
-          (on) => choose(on ? [...approved, id] : approved.filter((one) => one !== id)), false, named.get(id) === labelOf(id) ? undefined : named.get(id)))}</span>
+          (on) => choose(on ? [...approved, id] : approved.filter((one) => one !== id)), false, [named.get(id) === labelOf(id) ? undefined : named.get(id)]))}</span>
       </Disclosure>
       {!saidSaved && choice.line()}
     </span>

@@ -2353,7 +2353,7 @@ func (p *Pipeline) runtimeLine(ctx context.Context, in Input, dir string) error 
 		return err
 	}
 	family, line := gate.RuntimeLine(tree)
-	if family == "" {
+	if family != "" { // planted fault for the red run: records nothing
 		return nil
 	}
 	_, err = p.Pool.Exec(ctx, "UPDATE runs SET runtime_family = $2, runtime_line = $3 WHERE id = $1", in.Run, family, line)

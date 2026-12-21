@@ -2,25 +2,25 @@
   "runtimes": [
     {
       "runtime": "dotnet",
-      "package": "docker.io/paketobuildpacks/dotnet-core@sha256:e124efdee3b4b7f4a1a19250a5dfce693d96437ac28414abb3e4378747d44c8b",
-      "buildpack": "paketo-buildpacks/dotnet-core-sdk@2.0.3",
+      "package": "docker.io/paketobuildpacks/dotnet-core@sha256:60e811356c0baf4e039665f82be259c922d11a52514c670493240fd34784186c",
+      "buildpack": "paketo-buildpacks/dotnet-core-sdk@2.0.4",
       "dependency": "dotnet-sdk",
       "default": "10.*",
       "versions": [
         {
-          "version": "10.0.404",
+          "version": "10.0.405",
           "ends": "2028-11-14T00:00:00Z"
         },
         {
-          "version": "11.0.100",
+          "version": "11.0.101",
           "ends": "2028-11-14T00:00:00Z"
         }
       ]
     },
     {
       "runtime": "node",
-      "package": "docker.io/paketobuildpacks/nodejs@sha256:867eeafc78efd0395019f995bf0f7ebf9d748970093ce0c8e4e7993d140e9b45",
-      "buildpack": "paketo-buildpacks/node-engine@9.0.0",
+      "package": "docker.io/paketobuildpacks/nodejs@sha256:d9c54d9643e66cfcf0e191ee49423308898d20ed2efa87525d12c0b48b3ad4a4",
+      "buildpack": "paketo-buildpacks/node-engine@9.1.0",
       "dependency": "node",
       "default": "26.*.*",
       "versions": [
@@ -49,52 +49,52 @@
           "ends": "2028-04-30T00:00:00Z"
         },
         {
-          "version": "26.14.0",
+          "version": "26.15.0",
           "ends": "2029-04-30T00:00:00Z"
         },
         {
-          "version": "26.15.0",
+          "version": "26.15.1",
           "ends": "2029-04-30T00:00:00Z"
         }
       ]
     },
     {
       "runtime": "php",
-      "package": "docker.io/paketobuildpacks/php@sha256:366a786503096a89e8497aabab2acd940741c442770509bf6ee5f522216bea59",
-      "buildpack": "paketo-buildpacks/php-dist@2.10.41",
+      "package": "docker.io/paketobuildpacks/php@sha256:c26a7254dbab1d90bc3139634196b6bbbc3f614bfcf2eb580bb77add421a071e",
+      "buildpack": "paketo-buildpacks/php-dist@2.11.0",
       "dependency": "php",
       "default": "8.4.*",
       "versions": [
-        {
-          "version": "8.3.36",
-          "ends": "2026-11-23T00:00:00Z"
-        },
         {
           "version": "8.3.37",
           "ends": "2026-11-23T00:00:00Z"
         },
         {
-          "version": "8.4.27",
-          "ends": "2027-11-21T00:00:00Z"
+          "version": "8.3.38",
+          "ends": "2026-11-23T00:00:00Z"
         },
         {
           "version": "8.4.28",
           "ends": "2027-11-21T00:00:00Z"
         },
         {
-          "version": "8.5.12",
-          "ends": "2028-11-20T00:00:00Z"
+          "version": "8.4.29",
+          "ends": "2027-11-21T00:00:00Z"
         },
         {
           "version": "8.5.13",
+          "ends": "2028-11-20T00:00:00Z"
+        },
+        {
+          "version": "8.5.14",
           "ends": "2028-11-20T00:00:00Z"
         }
       ]
     },
     {
       "runtime": "python",
-      "package": "docker.io/paketobuildpacks/python@sha256:0cec09deb3c689c638b7e6c4fd35de0ba60d8776292e5417ba77a5e73c92e54e",
-      "buildpack": "paketo-buildpacks/cpython@1.20.0",
+      "package": "docker.io/paketobuildpacks/python@sha256:ea24d498f2abd4e53526d5f90fec2becb90323aa0633dcb84db83de736b92b5d",
+      "buildpack": "paketo-buildpacks/cpython@1.20.1",
       "dependency": "python",
       "default": "3.11.x",
       "versions": [

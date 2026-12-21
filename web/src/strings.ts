@@ -485,6 +485,7 @@ export const S = {
   // An Allow's answer waits until every copy of the outbound proxy holds it (contracts/routes.md, A change waits for the
   // gateway; #534), seconds as each asks every 5 s: under the button meanwhile.
   allowing: "Allowing… this can take a few seconds.",
+  dismissing: "Dismissing…",
   allowed: "Allowed <destination>",
   allowlist: "Allowlist: <entries>",
   // Each allowlist entry's Remove, a narrowing, and the line once it is gone (#2561).

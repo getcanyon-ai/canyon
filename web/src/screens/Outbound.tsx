@@ -69,27 +69,34 @@ const linked = (line: string, admin: boolean) => {
 };
 const count = (n: number) => n.toLocaleString("en-US");
 
-// Allow, a widening, and Dismiss: one entry each, the destination's name. While its answer is out the same button says what
-// it waits for, off and busy, so the keyboard stays on it (#534). The server's refusal is said beside it in its words.
-export function EntryButton({ word, busy, label, act }: { word: string; busy: string; label: string; act: () => Promise<void> }) {
-  const [state, setState] = useState<null | "sending" | { refusal: string }>(null);
+// A row's Allow, a widening, and its Dismiss: one entry each, the destination's name, one out at a time. While one's answer
+// is out the row's buttons keep their words, all off and the one out busy, on one line, so the keyboard stays where it was,
+// and what it waits for stands on its own line under them, as the server's refusal does after (#534).
+type Entry = { word: string; busy: string; label: string; act: () => Promise<void> };
+export function EntryButtons({ entries }: { entries: Entry[] }) {
+  const [state, setState] = useState<null | { out: Entry } | { refusal: string }>(null);
   const live = useRef(true);
   useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
-  const send = async () => {
-    if (state === "sending") return;
-    setState("sending");
+  const out = state !== null && "out" in state ? state.out : null;
+  const send = async (entry: Entry) => {
+    if (out !== null) return;
+    setState({ out: entry });
     try {
-      await act();
+      await entry.act();
       if (live.current) setState(null);
     } catch (err) {
       if (live.current) setState({ refusal: said(err) });
     }
   };
   return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      {state === "sending" ? <Button size="sm" busy label={label}>{busy}</Button>
-        : <Button size="sm" label={label} onClick={() => void send()}>{word}</Button>}
-      {typeof state === "object" && state !== null && <span role="alert" className="text-md whitespace-normal text-critical">{state.refusal}</span>}
+    <span className="flex flex-col items-end gap-1">
+      <span className="flex flex-nowrap items-center gap-2">
+        {entries.map((entry) => (
+          <Button key={entry.word} size="sm" off={out !== null} busy={out === entry} label={entry.label} onClick={() => void send(entry)}>{entry.word}</Button>
+        ))}
+      </span>
+      {out !== null && <span className="text-md whitespace-normal text-right text-text-dim">{out.busy}</span>}
+      {state !== null && "refusal" in state && <span role="alert" className="text-md whitespace-normal text-right text-critical">{state.refusal}</span>}
     </span>
   );
 }
@@ -115,10 +122,8 @@ function Requests({ heading, rows, needs = false, allow, dismiss }: { heading: s
               <span className="font-mono text-md break-all">{row.destination}</span>
               <span className="text-sm text-text-dim">{refusedLine(row)}{row.state === "dismissed" && ` · ${S.dismissedMark}`}</span>
             </span>
-            <span className="flex flex-wrap items-center gap-2">
-              <EntryButton word={S.allow} busy={S.allowing} label={`Allow ${row.destination}`} act={() => allow(row.destination)} />
-              {row.state === "pending" && <EntryButton word={S.dismiss} busy="Dismissing…" label={`Dismiss ${row.destination}`} act={() => dismiss(row.destination)} />}
-            </span>
+            <EntryButtons entries={[{ word: S.allow, busy: S.allowing, label: `Allow ${row.destination}`, act: () => allow(row.destination) },
+              ...(row.state === "pending" ? [{ word: S.dismiss, busy: S.dismissing, label: `Dismiss ${row.destination}`, act: () => dismiss(row.destination) }] : [])]} />
           </li>
         ))}
       </ul>
@@ -134,7 +139,7 @@ function ProdRefuses({ names, allow }: { names: string[]; allow: (name: string) 
         {names.map((name) => (
           <li key={name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <span className="min-w-0 font-mono text-md break-all">{name}</span>
-            <EntryButton word={S.allow} busy={S.allowing} label={`Allow ${name} in production`} act={() => allow(name)} />
+            <EntryButtons entries={[{ word: S.allow, busy: S.allowing, label: `Allow ${name} in production`, act: () => allow(name) }]} />
           </li>
         ))}
       </ul>
@@ -147,7 +152,7 @@ function Destinations({ rows, last = false, now = () => "", allowFor, allow, emp
   rows: EgressDestination[]; last?: boolean; now?: (row: EgressDestination) => string; allowFor: (row: EgressDestination) => boolean; allow: (name: string) => Promise<void>; empty?: string;
 }) {
   const phone = useMedia(PHONE);
-  const button = (row: EgressDestination) => allowFor(row) && <EntryButton word={S.allow} busy={S.allowing} label={`Allow ${row.destination}`} act={() => allow(row.destination)} />;
+  const button = (row: EgressDestination) => allowFor(row) && <EntryButtons entries={[{ word: S.allow, busy: S.allowing, label: `Allow ${row.destination}`, act: () => allow(row.destination) }]} />;
   if (phone) {
     // A phone gets no table to scroll: each destination a small stack, nothing clipped — the destination, then
     // when it was last seen and its calls (and its last result, on the card), Allow at that line's end.

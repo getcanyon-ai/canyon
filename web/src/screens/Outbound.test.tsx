@@ -625,12 +625,12 @@ describe("the Outbound card's mode and Allow", () => {
   // #534: an Allow answers once every copy of the outbound proxy holds it (contracts/routes.md, A change waits for the
   // gateway), seconds as they ask every 5 s. Meanwhile the same button says what it waits for, off and busy, and keeps the
   // keyboard; once its row is gone the keyboard moves to the next Allow of what needs a person, else the card's heading.
-  it("keeps the keyboard on a waiting Allow, saying what it waits for, then moves it on", async () => {
+  it("keeps the keyboard on a waiting Allow, its row's buttons off on one line and what it waits for under them, then moves on", async () => {
     const asking = (destination: string) => ({ destination, state: "pending" as const, first_refused_at: "2026-11-08T09:00:00Z", last_refused_at: "2026-11-08T09:00:00Z", refusals: 1, refusing: true });
     let requests = [asking("api.openai.com"), asking("cdn.example.net")];
     const answers: ((route: { status: number }) => void)[] = [];
     const later = () => new Promise<{ status: number }>((resolve) => { answers.push(resolve); });
-    host(() => ({ ...egress, envs: { ...egress.envs, prod: { ...egress.envs.prod, requests } } }), {
+    const sent = host(() => ({ ...egress, envs: { ...egress.envs, prod: { ...egress.envs.prod, requests } } }), {
       "/api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": later, "/api/v1/projects/claims-portal/egress/prod/destinations/cdn.example.net": later });
     render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
     await settle();
@@ -641,12 +641,22 @@ describe("the Outbound card's mode and Allow", () => {
     expect(document.activeElement).toBe(button);
     expect(button.getAttribute("aria-busy")).toBe("true");
     expect(button.getAttribute("aria-disabled")).toBe("true");
-    expect(button.textContent).toBe("Allowing… this can take a few seconds.");
+    // the row's buttons keep their words, both off, on one line; what the Allow waits for stands under them on its own
+    const dismiss = env("Production").getByRole("button", { name: "Dismiss api.openai.com" });
+    expect([button.textContent, dismiss.textContent]).toEqual(["Allow", "Dismiss"]);
+    expect(dismiss.getAttribute("aria-disabled")).toBe("true");
+    expect(dismiss.hasAttribute("aria-busy")).toBe(false); // off, but the Allow is the one out
+    expect(dismiss.parentElement).toBe(button.parentElement);
+    expect(button.parentElement!.className).toContain("flex-nowrap");
+    const waiting = env("Production").getByText("Allowing… this can take a few seconds.");
+    expect(waiting.previousElementSibling).toBe(button.parentElement);
     fireEvent.click(button); // off while it waits: nothing more is sent
+    fireEvent.click(dismiss);
     requests = requests.slice(1);
     await act(async () => { answers[0]!({ status: 204 }); });
     await settle();
     expect(answers).toHaveLength(1);
+    expect(sent()).toEqual(["PUT /api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com"]);
     expect(document.activeElement).toBe(env("Production").getByRole("button", { name: "Allow cdn.example.net" }));
     requests = [];
     fireEvent.click(document.activeElement as HTMLElement);

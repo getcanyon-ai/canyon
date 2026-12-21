@@ -627,7 +627,7 @@ describe("the Outbound card's mode and Allow", () => {
     await settle();
     const waiting = env("Production").getByRole("button", { name: "Allow api.openai.com" }) as HTMLButtonElement;
     expect(waiting.disabled).toBe(true);
-    expect(waiting.nextElementSibling?.textContent).toBe("Allowing… Canyon's outbound proxy takes it within seconds.");
+    expect(waiting.nextElementSibling?.textContent).toBe("Allowing… this can take a few seconds.");
     await act(async () => { answer({ status: 204 }); });
   });
 

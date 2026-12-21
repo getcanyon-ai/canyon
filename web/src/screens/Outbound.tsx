@@ -115,7 +115,7 @@ function Requests({ heading, rows, needs = false, allow, dismiss }: { heading: s
               <span className="text-sm text-text-dim">{refusedLine(row)}{row.state === "dismissed" && ` · ${S.dismissedMark}`}</span>
             </span>
             <span className="flex flex-wrap items-center gap-2">
-              <EntryButton word={S.allow} busy="Allowing…" label={`Allow ${row.destination}`} act={() => allow(row.destination)} />
+              <EntryButton word={S.allow} busy={S.allowing} label={`Allow ${row.destination}`} act={() => allow(row.destination)} />
               {row.state === "pending" && <EntryButton word={S.dismiss} busy="Dismissing…" label={`Dismiss ${row.destination}`} act={() => dismiss(row.destination)} />}
             </span>
           </li>
@@ -133,7 +133,7 @@ function ProdRefuses({ names, allow }: { names: string[]; allow: (name: string) 
         {names.map((name) => (
           <li key={name} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <span className="min-w-0 font-mono text-md break-all">{name}</span>
-            <EntryButton word={S.allow} busy="Allowing…" label={`Allow ${name} in production`} act={() => allow(name)} />
+            <EntryButton word={S.allow} busy={S.allowing} label={`Allow ${name} in production`} act={() => allow(name)} />
           </li>
         ))}
       </ul>
@@ -146,7 +146,7 @@ function Destinations({ rows, last = false, now = () => "", allowFor, allow, emp
   rows: EgressDestination[]; last?: boolean; now?: (row: EgressDestination) => string; allowFor: (row: EgressDestination) => boolean; allow: (name: string) => Promise<void>; empty?: string;
 }) {
   const phone = useMedia(PHONE);
-  const button = (row: EgressDestination) => allowFor(row) && <EntryButton word={S.allow} busy="Allowing…" label={`Allow ${row.destination}`} act={() => allow(row.destination)} />;
+  const button = (row: EgressDestination) => allowFor(row) && <EntryButton word={S.allow} busy={S.allowing} label={`Allow ${row.destination}`} act={() => allow(row.destination)} />;
   if (phone) {
     // A phone gets no table to scroll: each destination a small stack, nothing clipped — the destination, then
     // when it was last seen and its calls (and its last result, on the card), Allow at that line's end.

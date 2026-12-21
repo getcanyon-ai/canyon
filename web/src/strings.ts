@@ -482,6 +482,9 @@ export const S = {
   // Off loosens a protection: what stops, and when running apps follow (D16; #328).
   viaOffMeans: "Canyon stops recording and refusing apps' calls, so allowlists and the credentials Canyon adds stop applying. Running apps follow at their next deploy, or once they restart on the new setting.",
   allow: "Allow",
+  // An Allow's answer waits until every copy of the outbound proxy holds it (contracts/routes.md, A change waits for the
+  // gateway; #534): the button says so meanwhile.
+  allowing: "Allowing… Canyon's outbound proxy takes it within seconds.",
   allowed: "Allowed <destination>",
   allowlist: "Allowlist: <entries>",
   // Each allowlist entry's Remove, a narrowing, and the line once it is gone (#2561).

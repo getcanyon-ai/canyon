@@ -616,6 +616,21 @@ describe("the Outbound card's mode and Allow", () => {
     expect(env("Production").queryByRole("button", { name: "Allow api.openai.com" })).toBeNull();
   });
 
+  // #534: an Allow answers once every copy of the outbound proxy holds it (contracts/routes.md, A change waits for the
+  // gateway), seconds as they ask every 5 s: meanwhile the button says what it waits for.
+  it("says what an Allow waits for while its answer is out", async () => {
+    let answer: (route: { status: number }) => void = () => {};
+    host(() => egress, { "/api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": () => new Promise((resolve) => { answer = resolve; }) });
+    render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
+    await settle();
+    fireEvent.click(env("Production").getByRole("button", { name: "Allow api.openai.com" }));
+    await settle();
+    const waiting = env("Production").getByRole("button", { name: "Allow api.openai.com" }) as HTMLButtonElement;
+    expect(waiting.disabled).toBe(true);
+    expect(waiting.nextElementSibling?.textContent).toBe("Allowing… Canyon's outbound proxy takes it within seconds.");
+    await act(async () => { answer({ status: 204 }); });
+  });
+
   // #534: the link a refusal carries opens the card with the keyboard on the first Allow of what needs a person,
   // production's before preview's.
   it("puts the keyboard on production's first Allow of what needs a person, when opened from a refusal's link", async () => {

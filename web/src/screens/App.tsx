@@ -675,8 +675,10 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
     return <button type="button" className={`text-left hover:underline ${now ? "text-critical" : "text-link"}`} onClick={() => goTab(id, "outbound", pinned)}>{line}</button>;
   };
   const me = viewer ?? { display: "", role: admin ? "admin" as const : "member" as const, github_logins: [], github_link: false };
-  // The link a refusal carries (#/apps/<app>/outbound) opens on the band with its Allow ready, where there is one to press.
-  const allowHere = outbound && needs.some((need) => (need.kind === "refused" || need.kind === "will_refuse") && need.you && need.held !== true);
+  // The needs about outbound, keyed: the Outbound card reads again as they change, so an Allow or a Dismiss on the band never
+  // leaves the card offering it (#534).
+  const outboundNeeds = needs.filter((need) => need.kind === "refused" || need.kind === "will_refuse")
+    .map((need) => `${need.kind}:${need.env ?? ""}:${need.destination ?? (need.denied ?? []).map((one) => one.destination).join(",")}`).join(" ");
   // What Canyon checked: beside the go-live checks while the review has findings to show, and under the review's
   // heading when it has none — there it is the review's content, never an empty column beside the checks (#2696).
   const gate = settled && reading !== null ? <ReviewGate run={reading.id} findings={reading.findings} /> : null;
@@ -686,8 +688,8 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   const manage = project !== null && !reduced(project) && project.access.requests !== undefined;
   const tab: TabId = shownTab === "settings" && !manage ? "overview" : shownTab;
   // Off Overview the header is one strip, the name, its status and where it runs, and the band and the environments step
-  // aside (the second pass, 2026-12-02), but for a refusal's link to Outbound, whose band holds its Allow. The rail stands
-  // beside Overview and Review alone, where promoting is what a reader came for.
+  // aside (the second pass, 2026-12-02): on Outbound its card holds each Allow, once (#534). The rail stands beside Overview
+  // and Review alone, where promoting is what a reader came for.
   const compact = project !== null && !reduced(project) && status !== null && tab !== "overview";
   const railOn = rail && (tab === "overview" || tab === "review");
   useEffect(() => {
@@ -862,7 +864,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
         )}
         {project !== null && !reduced(project) && status !== null && (
           <>
-            <div hidden={compact && !allowHere} className="grid gap-6">
+            <div hidden={compact} className="grid gap-6">
             {(() => {
               const headed = top.band === null ? null : (
                 <Headline key="headline" band={top.band} app={top.band.tail !== undefined && mayRead(top.band.tail) ? id : undefined} review={() => goTab(id, "review", pinned)}>
@@ -871,7 +873,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                 </Headline>
               );
               const listed = top.needs.length === 0 ? null : (
-                <NeedsBand key="needs" app={{ ...project, last_run: status.last_run, needs, hold: status.hold } as FleetRow} needs={top.needs} viewer={me} signedIn={auth === "oidc"} here focus={allowHere}
+                <NeedsBand key="needs" app={{ ...project, last_run: status.last_run, needs, hold: status.hold } as FleetRow} needs={top.needs} viewer={me} signedIn={auth === "oidc"} here
                   lift={() => { if (held !== null) setLifting({ app: held, kind: "lift", asked: Date.now() }); }} changed={() => void tick.current()} />
               );
               return top.first ? [headed, listed] : [listed, headed]; // keyed: a band that moves is the same band, never drawn anew
@@ -983,7 +985,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                   <SystemLibraries images={images} />
                 </TabPanel>
                 <TabPanel id="outbound" tab={tab}>
-            <Outbound id={id} envs={status.envs} level={admin ? "admin" : project.access.level === "owner" ? "owner" : "contributor"} shown={outbound && !allowHere}
+            <Outbound id={id} envs={status.envs} level={admin ? "admin" : project.access.level === "owner" ? "owner" : "contributor"} shown={outbound} held={status.hold !== undefined} needs={outboundNeeds}
               owner={project.owners[0] !== undefined ? { name: actorName(project.owners[0]) } : project.owner_groups?.[0] !== undefined ? { group: project.owner_groups[0] } : undefined}
               told={(read) => { const now = prodPending(read); setRefused((was) => (was.join(" ") === now.join(" ") ? was : now)); setEgress(read); }} />
             <Provided resources={project.resources} />

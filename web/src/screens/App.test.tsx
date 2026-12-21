@@ -3328,8 +3328,8 @@ describe("what needs a person, on the app page", () => {
   });
 
   // Production live on the newest version, two calls refused now (#2762's review): each its own line with its Allow, none
-  // lost to the can't-reach headline, which stands in for no need; the link a refusal carries puts the keyboard on the first.
-  it("keeps each refused call of a live production its own Allow, and focuses it from the refusal's link", async () => {
+  // lost to the can't-reach headline, which stands in for no need.
+  it("keeps each refused call of a live production its own Allow", async () => {
     const live = { ...project, latest: { ...project.latest, package: page.promotion.promotion.package, label: "v1.3", stage: "production" as const } };
     const older = { ...refused, destination: "api.stripe.com", since: "2026-11-08T08:00:00Z" };
     const newer = { ...refused, destination: "hooks.slack.com", since: "2026-11-08T09:00:00Z" };
@@ -3337,11 +3337,10 @@ describe("what needs a person, on the app page", () => {
     const requests = [newer, older].map((one) => ({ destination: one.destination, state: "pending", first_refused_at: one.since, last_refused_at: one.since, refusals: 4, refusing: true }));
     server({ ...reads(() => ({ ...page.status, envs: { prod: page.promotion.promotion }, needs: [older, newer] })), "GET /api/v1/projects/claims-portal": { body: { project: live } },
       "GET /api/v1/projects/claims-portal/egress": { body: { ...base, envs: { ...base.envs, prod: { ...base.envs.prod, requests } } } }, "GET /api/v1/egress": { body: { via: "off" } } });
-    render(<App id="claims-portal" auth="oidc" outbound />);
+    render(<App id="claims-portal" auth="oidc" />);
     await screen.findByRole("region", { name: "Needs you" });
-    const stripe = await band().findByRole("button", { name: "Allow api.stripe.com in production for claims-portal" });
+    expect(await band().findByRole("button", { name: "Allow api.stripe.com in production for claims-portal" })).toBeDefined();
     expect(band().getByRole("button", { name: "Allow hooks.slack.com in production for claims-portal" })).toBeDefined();
-    await waitFor(() => expect(document.activeElement).toBe(stripe));
     // the can't-reach band would say the same twice: never drawn while the needs carry a refused call of production
     expect(screen.queryByRole("region", { name: "Where it stands" })).toBeNull();
     expect(screen.queryByText(/can't reach .* · and 1 more/)).toBeNull();
@@ -3375,13 +3374,58 @@ describe("what needs a person, on the app page", () => {
     expect(screen.queryByText(/a line never read/)).toBeNull();
   });
 
-  // The link a refusal carries opens on the band, its Allow ready to press (#/apps/<app>/outbound).
-  it("puts the keyboard on the refusal's Allow when opened from the refusal's link", async () => {
-    server(reads(() => ({ ...page.status, needs: [refused] })));
-    render(<App id="claims-portal" auth="oidc" outbound />);
-    await screen.findByRole("region", { name: "Needs you" });
-    const allow = await band().findByRole("button", { name: "Allow api.stripe.com in production for claims-portal" });
+  // #534: the link a refusal carries (#/apps/<app>/outbound) opens the Outbound card, its Allow ready to press. The band is
+  // Overview's, so the refused call is offered once on the page; and an Allow on the band reads the card again at once, so
+  // the card, drawn on its tab, never keeps offering what was just allowed.
+  const openai = { ...refused, destination: "api.openai.com" };
+  const through = (requests: unknown[]) => {
+    const base = egressOff as unknown as ProjectEgress;
+    return { ...base, floor: "enforced" as const, envs: { preview: { ...base.envs.preview, via: "canyon" as const }, prod: { ...base.envs.prod, via: "canyon" as const, requests } } };
+  };
+  const asked = { destination: "api.openai.com", state: "pending", first_refused_at: openai.since, last_refused_at: openai.since, refusals: 4, refusing: true };
+  const withProd = { ...page.status, envs: { ...page.status.envs, prod: page.promotion.promotion } };
+
+  it("offers a refused call's Allow once on Outbound, the keyboard on it from the refusal's link", async () => {
+    server({ ...reads(() => ({ ...withProd, needs: [openai] })),
+      "GET /api/v1/projects/claims-portal/egress": { body: through([asked]) }, "GET /api/v1/egress": { body: { via: "canyon", mode: "observe" } } });
+    render(<App tab="outbound" id="claims-portal" auth="oidc" outbound />);
+    const card = within(await screen.findByRole("region", { name: "Production outbound" }));
+    const allow = await card.findByRole("button", { name: "Allow api.openai.com" });
+    expect(screen.getAllByRole("button", { name: /^Allow api\.openai\.com/ })).toEqual([allow]);
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(allow));
+  });
+
+  // #535's review: the server drops the request and the need as it commits, then waits for the outbound proxy, and the status
+  // read drops the need within 2 s. The card keeps its own waiting Allow drawn until its answer comes, so how it ended is said.
+  it("keeps the card's own Allow waiting while the needs move on, and says how it ended", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let open = true;
+    let answer: (route: Answer) => void = () => {};
+    server({ ...reads(() => ({ ...withProd, needs: open ? [openai] : [] })),
+      "GET /api/v1/projects/claims-portal/egress": () => ({ body: through(open ? [asked] : []) }), "GET /api/v1/egress": { body: { via: "canyon", mode: "observe" } },
+      "PUT /api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": () => { open = false; return new Promise<Answer>((resolve) => { answer = resolve; }); } });
+    render(<App tab="outbound" id="claims-portal" auth="oidc" outbound />);
+    const card = within(await screen.findByRole("region", { name: "Production outbound" }));
+    fireEvent.click(await card.findByRole("button", { name: "Allow api.openai.com" }));
+    expect(await card.findByText(S.allowing)).toBeDefined();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); }); // the status read has dropped the need, twice over
+    expect(card.getByText(S.allowing)).toBeDefined();
+    await act(async () => { answer({ status: 500, body: { error: "internal", message: "internal error" } }); });
+    expect((await card.findByRole("alert")).textContent).not.toBe("");
+  });
+
+  it("reads the Outbound card again once an Allow on the band is saved", async () => {
+    let open = true;
+    server({ ...reads(() => ({ ...withProd, needs: open ? [openai] : [] })),
+      "GET /api/v1/projects/claims-portal/egress": () => ({ body: through(open ? [asked] : []) }), "GET /api/v1/egress": { body: { via: "canyon", mode: "observe" } },
+      "PUT /api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": () => { open = false; return { status: 204, body: null }; } });
+    render(<App id="claims-portal" auth="oidc" />);
+    const card = within(await screen.findByRole("region", { name: "Production outbound", hidden: true }));
+    expect(await card.findByRole("button", { name: "Allow api.openai.com", hidden: true })).toBeDefined();
+    fireEvent.click(await band().findByRole("button", { name: "Allow api.openai.com in production for claims-portal" }));
+    await waitFor(() => expect(card.queryByRole("button", { name: "Allow api.openai.com", hidden: true })).toBeNull());
+    expect(card.queryByText(S.needsAPerson)).toBeNull();
   });
 });
 

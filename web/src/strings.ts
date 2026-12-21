@@ -482,6 +482,10 @@ export const S = {
   // Off loosens a protection: what stops, and when running apps follow (D16; #328).
   viaOffMeans: "Canyon stops recording and refusing apps' calls, so allowlists and the credentials Canyon adds stop applying. Running apps follow at their next deploy, or once they restart on the new setting.",
   allow: "Allow",
+  // An Allow's answer waits until every copy of the outbound proxy holds it (contracts/routes.md, A change waits for the
+  // gateway; #534), seconds as each asks every 5 s: under the button meanwhile.
+  allowing: "Allowing… this can take a few seconds.",
+  dismissing: "Dismissing…",
   allowed: "Allowed <destination>",
   allowlist: "Allowlist: <entries>",
   // Each allowlist entry's Remove, a narrowing, and the line once it is gone (#2561).
@@ -513,6 +517,10 @@ export const S = {
   reviewWontHelpRules: "Reviewing it again won't help until whoever installed Canyon fixes <tool>'s rules on this host. Until then, an admin or a security responder who didn't start this review can approve it with a reason.",
   reviewWontHelpTool: "Reviewing it again won't help until whoever installed Canyon fixes <tool> on this host. Until then, an admin or a security responder who didn't start this review can approve it with a reason.",
   reviewWontHelpOverCap: "Reviewing it again won't help: <tool> says more about this code than Canyon reads. An admin or a security responder who didn't start this review can approve it with a reason.",
+  // After a row's last result, where the env decides otherwise now (#534): a name refused then that its allowlist holds
+  // since, and under allowlist a name whose last call went out that it refuses now.
+  allowedNow: " · allowed now",
+  notAllowedNow: " · not allowed now",
   // A row's last result where no allowlist can let the call through, which every mode refuses (#2723).
   refusedAddress: "refused: an IP address",
   refusedPort: "refused: port <port>",

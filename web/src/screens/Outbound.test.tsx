@@ -599,6 +599,12 @@ describe("the Outbound card's mode and Allow", () => {
     expect(within(env("Production").getAllByRole("row")[2]!).getByRole("button", { name: "Allow api.openai.com" })).toBeDefined();
     expect(within(env("Production").getAllByRole("row")[1]!).queryByRole("button")).toBeNull();
     expect(rows("Preview").map((one) => one[3])).toEqual(["refused", "redirected (3xx)"]); // preview observes: what went out is allowed now
+    // Where the env's calls may skip Canyon its mode decides nothing (#535's review): no row says what it decides now.
+    cleanup();
+    host(() => ({ ...read, floor: "not_enforced", envs: { ...read.envs, prod: { ...read.envs.prod, requests: [] } } }));
+    render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
+    await settle();
+    expect(rows("Production").map((one) => one[3])).toEqual(["refused", "answered (2xx)", "answered (2xx)", "refused: an IP address"]);
   });
 
   // #534: an Allow or a Dismiss on the page's band changes its needs about outbound, and the card reads again at once, so
@@ -640,6 +646,11 @@ describe("the Outbound card's mode and Allow", () => {
     await settle();
     expect(env("Preview").getByRole("button", { name: "Allow cdn.example.net" })).toBeDefined();
     expect(document.activeElement).toBe(within(env("Production").getByText(S.needsAPerson).parentElement!).getByRole("button", { name: "Allow api.openai.com" }));
+    // A held production refuses an Allow (409 held), so the keyboard goes to preview's (#535's review).
+    cleanup();
+    render(<Outbound id="claims-portal" envs={envs} level="contributor" shown held />);
+    await settle();
+    expect(document.activeElement).toBe(env("Preview").getByRole("button", { name: "Allow cdn.example.net" }));
   });
 
   // #2789: a Remove a gateway replica hadn't taken when the server stopped waiting is saved, and says so in place of

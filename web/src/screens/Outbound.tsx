@@ -43,8 +43,9 @@ const named = (destination: string) => destination !== "invalid" && !/^[0-9]+$/.
 export const allows = (allowed: string[], name: string) => allowed.some((entry) => (entry.startsWith("*.") ? name.endsWith(entry.slice(1)) : entry === name));
 const allowable = (row: EgressDestination, env: EgressEnv, platform: string[]) =>
   named(row.destination) && (row.port === 80 || row.port === 443) && !allows(env.allowed, row.destination) && !platform.includes(row.destination);
-// What the env decides now of a row whose last result says otherwise (#534): a name refused then that its allowlist holds
-// since, and under allowlist a name whose last call went out that it refuses now, its Allow beside it.
+// What the env decides now of a row whose last result says otherwise, drawn only while its calls go through Canyon (#534): a
+// name refused then that its allowlist holds since, and under allowlist a name whose last call went out that it refuses now,
+// its Allow beside it.
 const decidedNow = (row: EgressDestination, env: EgressEnv, platform: string[]) =>
   row.last_outcome === "refused" ? (forGood(row) === null && allows(env.allowed, row.destination) ? S.allowedNow : "")
     : row.last_outcome === "allowed" && env.mode === "allowlist" && allowable(row, env, platform) ? S.notAllowedNow : "";
@@ -230,12 +231,13 @@ const REREAD_MS = 30_000; // a recreation changes nothing the status read says: 
 type ModeLevel = "admin" | "owner" | "contributor" | "viewer" | "responder"; // the last two never reach the card today
 
 // `shown` is the page opened at the card (#/apps/<id>/outbound, the link a refusal carries): it scrolls into view
-// once, when first drawn, the keyboard on its first Allow of what needs a person, production's first (#534). `told` hears
+// once, when first drawn, the keyboard on its first Allow of what needs a person, production's first unless `held`, which
+// refuses an Allow (#534). `told` hears
 // each read, so the page's headline says what production can't reach (#2723). `needs` is the page's own needs about
 // outbound, keyed: an Allow or a Dismiss on the page's band changes them, and the card reads again (#534). `owner` is whom
 // a contributor asks to change an env's mode: its owner by name, else the group that owns it.
-export function Outbound({ id, envs, level = "contributor", shown = false, told, needs = "", owner }: {
-  id: string; envs: Status["envs"]; level?: ModeLevel; shown?: boolean; told?: (egress: ProjectEgress) => void; needs?: string; owner?: { name: string } | { group: string };
+export function Outbound({ id, envs, level = "contributor", shown = false, held = false, told, needs = "", owner }: {
+  id: string; envs: Status["envs"]; level?: ModeLevel; shown?: boolean; held?: boolean; told?: (egress: ProjectEgress) => void; needs?: string; owner?: { name: string } | { group: string };
 }) {
   const licence = useLicence(); // an env's credentials are changed only while it unlocks them (#2879)
   const ask = owner === undefined ? null : "name" in owner ? S.modeOwnerAsk.replace("<owner>", () => owner.name) : S.modeOwnerAskGroup.replace("<group>", () => owner.group);
@@ -247,7 +249,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
     scrolled.current = true;
     card.scrollIntoView?.({ block: "start" });
     const first = (env: string) => card.querySelector<HTMLButtonElement>(`section[aria-label="${env} outbound"] [data-needs] button`);
-    (first("Production") ?? first("Preview"))?.focus();
+    ((held ? null : first("Production")) ?? first("Preview"))?.focus();
   };
   const [read, setRead] = useState<{ egress: ProjectEgress; via: string; mode: unknown; credentials: boolean | undefined } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -261,12 +263,16 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
   const [runtime, setRuntime] = useState<string | null>(null);
   const runtimeRead = useRef<string | null>(null);
   const loader = useRef<() => Promise<void>>(async () => {});
+  // The card's own writes out: an Allow's answer waits for the outbound proxy while the server has already dropped its
+  // request, so a read meanwhile would take away the row whose button waits, and how it ends; each write reads after (#535).
+  const writing = useRef(0);
   const hadRead = useRef(false);
   hadRead.current = read !== null;
   const deployed = ENVS.map(([key]) => { const env = envs[key]; return env === undefined || waiting(env) ? "" : `${env.package}@${env.deployed_at}`; }).join(" ");
   useEffect(() => {
     let live = true;
-    const load = () => {
+    const load = async () => {
+      if (writing.current > 0) return;
       if (runtimeRead.current === null) {
         getFrontDoor().then((door) => { if (live) { runtimeRead.current = door.runtime; setRuntime(door.runtime); } }, () => {});
       }
@@ -322,20 +328,24 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
   const stuck = off && egress.floor === "enforced" && runtime === "docker";
   const admin = level === "admin";
   const reload = () => loader.current();
+  const write = async <T,>(send: () => Promise<T>) => {
+    writing.current += 1;
+    try { return await send(); } finally { writing.current -= 1; }
+  };
   // An Allow acts on one click and offers Undo beside what it did, as Needs you does (D16, D15): the Undo removes the entry
   // it added, and nothing else.
   const allow = (key: EnvKey) => async (name: string) => {
-    const pending = await allowDestination(id, key, name);
+    const pending = await write(() => allowDestination(id, key, name));
     setSaid((was) => ({ ...was, [key]: { line: pendingLine(pending) ?? allowedLine(name), undo: () => disallowDestination(id, key, name) } }));
     await reload();
   };
   const dismiss = (key: EnvKey) => async (name: string) => {
-    await dismissEgressRequest(id, key, name);
+    await write(() => dismissEgressRequest(id, key, name));
     setSaid((was) => ({ ...was, [key]: { line: S.dismissedOne.replace("<destination>", () => name) } }));
     await reload();
   };
   const remove = (key: EnvKey, name: string) => async () => {
-    const pending = await disallowDestination(id, key, name);
+    const pending = await write(() => disallowDestination(id, key, name));
     setRemoving(null);
     setSaid((was) => ({ ...was, [key]: { line: pendingLine(pending) ?? S.removed.replace("<destination>", () => name) } }));
     await reload();
@@ -413,7 +423,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
             {!org(key) && dismissed.length > 0 && <Requests heading={S.dismissedHeading} rows={dismissed} allow={allow(key)} dismiss={dismiss(key)} />}
             {key === "prod" && !org(key) && prodRefuses(egress).length > 0 && <ProdRefuses names={prodRefuses(egress)} allow={allow(key)} />}
             {!org(key) && (
-              <Destinations rows={env.destinations} last now={(row) => decidedNow(row, env, egress.platform)} empty="No calls out recorded." allow={allow(key)}
+              <Destinations rows={env.destinations} last now={through ? (row) => decidedNow(row, env, egress.platform) : undefined} empty="No calls out recorded." allow={allow(key)}
                 allowFor={(row) => refusing && allowable(row, env, egress.platform) && !env.requests.some((one) => one.destination === row.destination && (one.refusing === true || one.state === "dismissed"))} />
             )}
             {/* What fixes a row no Allow can: prod.egress-allowed's own how-to-fix (gate/policy/canonical.go; #2723). */}

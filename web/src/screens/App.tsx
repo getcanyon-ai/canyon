@@ -985,7 +985,7 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
                   <SystemLibraries images={images} />
                 </TabPanel>
                 <TabPanel id="outbound" tab={tab}>
-            <Outbound id={id} envs={status.envs} level={admin ? "admin" : project.access.level === "owner" ? "owner" : "contributor"} shown={outbound} needs={outboundNeeds}
+            <Outbound id={id} envs={status.envs} level={admin ? "admin" : project.access.level === "owner" ? "owner" : "contributor"} shown={outbound} held={status.hold !== undefined} needs={outboundNeeds}
               owner={project.owners[0] !== undefined ? { name: actorName(project.owners[0]) } : project.owner_groups?.[0] !== undefined ? { group: project.owner_groups[0] } : undefined}
               told={(read) => { const now = prodPending(read); setRefused((was) => (was.join(" ") === now.join(" ") ? was : now)); setEgress(read); }} />
             <Provided resources={project.resources} />

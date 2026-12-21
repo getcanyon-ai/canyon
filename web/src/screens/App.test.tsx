@@ -3396,6 +3396,25 @@ describe("what needs a person, on the app page", () => {
     await waitFor(() => expect(document.activeElement).toBe(allow));
   });
 
+  // #535's review: the server drops the request and the need as it commits, then waits for the outbound proxy, and the status
+  // read drops the need within 2 s. The card keeps its own waiting Allow drawn until its answer comes, so how it ended is said.
+  it("keeps the card's own Allow waiting while the needs move on, and says how it ended", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let open = true;
+    let answer: (route: Answer) => void = () => {};
+    server({ ...reads(() => ({ ...withProd, needs: open ? [openai] : [] })),
+      "GET /api/v1/projects/claims-portal/egress": () => ({ body: through(open ? [asked] : []) }), "GET /api/v1/egress": { body: { via: "canyon", mode: "observe" } },
+      "PUT /api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": () => { open = false; return new Promise<Answer>((resolve) => { answer = resolve; }); } });
+    render(<App tab="outbound" id="claims-portal" auth="oidc" outbound />);
+    const card = within(await screen.findByRole("region", { name: "Production outbound" }));
+    fireEvent.click(await card.findByRole("button", { name: "Allow api.openai.com" }));
+    expect(await card.findByText(S.allowing)).toBeDefined();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); }); // the status read has dropped the need, twice over
+    expect(card.getByText(S.allowing)).toBeDefined();
+    await act(async () => { answer({ status: 500, body: { error: "internal", message: "internal error" } }); });
+    expect((await card.findByRole("alert")).textContent).not.toBe("");
+  });
+
   it("reads the Outbound card again once an Allow on the band is saved", async () => {
     let open = true;
     server({ ...reads(() => ({ ...withProd, needs: open ? [openai] : [] })),

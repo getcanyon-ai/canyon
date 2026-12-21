@@ -69,8 +69,8 @@ const linked = (line: string, admin: boolean) => {
 };
 const count = (n: number) => n.toLocaleString("en-US");
 
-// Allow, a widening, and Remove, a narrowing: one entry each, the destination's name. The server's refusal is
-// said beside it in its words.
+// Allow, a widening, and Dismiss: one entry each, the destination's name. While its answer is out the same button says what
+// it waits for, off and busy, so the keyboard stays on it (#534). The server's refusal is said beside it in its words.
 export function EntryButton({ word, busy, label, act }: { word: string; busy: string; label: string; act: () => Promise<void> }) {
   const [state, setState] = useState<null | "sending" | { refusal: string }>(null);
   const live = useRef(true);
@@ -87,7 +87,7 @@ export function EntryButton({ word, busy, label, act }: { word: string; busy: st
   };
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      {state === "sending" ? <Button size="sm" disabled reason={busy} label={label}>{word}</Button>
+      {state === "sending" ? <Button size="sm" busy label={label}>{busy}</Button>
         : <Button size="sm" label={label} onClick={() => void send()}>{word}</Button>}
       {typeof state === "object" && state !== null && <span role="alert" className="text-md whitespace-normal text-critical">{state.refusal}</span>}
     </span>
@@ -244,7 +244,10 @@ export function Outbound({ id, envs, level = "contributor", shown = false, held 
   const tell = useRef(told);
   tell.current = told;
   const scrolled = useRef(false);
+  const cardRef = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const intoView = (card: HTMLElement | null) => {
+    cardRef.current = card;
     if (card === null || !shown || scrolled.current) return;
     scrolled.current = true;
     card.scrollIntoView?.({ block: "start" });
@@ -266,6 +269,9 @@ export function Outbound({ id, envs, level = "contributor", shown = false, held 
   // The card's own writes out: an Allow's answer waits for the outbound proxy while the server has already dropped its
   // request, so a read meanwhile would take away the row whose button waits, and how it ends; each write reads after (#535).
   const writing = useRef(0);
+  // The list whose button a write had the keyboard on: once its row is gone, the keyboard goes to the list's next Allow, else
+  // to the card's heading, never to nothing (#534).
+  const refocus = useRef<{ from: Element; list: Element | null } | null>(null);
   const hadRead = useRef(false);
   hadRead.current = read !== null;
   const deployed = ENVS.map(([key]) => { const env = envs[key]; return env === undefined || waiting(env) ? "" : `${env.package}@${env.deployed_at}`; }).join(" ");
@@ -292,6 +298,14 @@ export function Outbound({ id, envs, level = "contributor", shown = false, held 
     const every = setInterval(() => void load(), REREAD_MS);
     return () => { live = false; clearInterval(every); };
   }, [id, deployed, needs]);
+  // The first read after a write: its button gone with its row, the keyboard goes on to its list's next Allow, else the heading.
+  useEffect(() => {
+    const moved = refocus.current;
+    refocus.current = null;
+    if (moved === null || moved.from.isConnected || (document.activeElement !== null && document.activeElement !== document.body)) return;
+    const next = moved.list?.isConnected === true ? moved.list.querySelector<HTMLElement>("button:not([aria-disabled])") : null;
+    (next ?? heading.current)?.focus();
+  }, [read]);
   const record = (value: unknown): value is object => typeof value === "object" && value !== null;
   // Fail closed: layer 2's fields are required (#2110); absent or unknown is not read, never observe.
   const unread = read !== null && (!record(read.egress?.envs) || !Array.isArray(read.egress.gaps) || !read.egress.gaps.every(record)
@@ -329,8 +343,13 @@ export function Outbound({ id, envs, level = "contributor", shown = false, held 
   const admin = level === "admin";
   const reload = () => loader.current();
   const write = async <T,>(send: () => Promise<T>) => {
+    const from = document.activeElement;
     writing.current += 1;
-    try { return await send(); } finally { writing.current -= 1; }
+    try {
+      const answer = await send();
+      if (from !== null && cardRef.current?.contains(from) === true) refocus.current = { from, list: from.closest("[data-needs], ul, table") };
+      return answer;
+    } finally { writing.current -= 1; }
   };
   // An Allow acts on one click and offers Undo beside what it did, as Needs you does (D16, D15): the Undo removes the entry
   // it added, and nothing else.
@@ -357,7 +376,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, held 
   const [listed, afterList] = S.allowlist.split("<entries>");
   return (
     <section ref={intoView} aria-label="Outbound" className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
-      <h2 className="flex flex-wrap items-center gap-x-2 text-lg font-semibold">Outbound<span className="text-md font-regular text-text-faint">Destinations called in the last 30 days{off && ` · ${S.outboundOffNote}`}</span></h2>
+      <h2 ref={heading} tabIndex={-1} className="flex flex-wrap items-center gap-x-2 text-lg font-semibold outline-none">Outbound<span className="text-md font-regular text-text-faint">Destinations called in the last 30 days{off && ` · ${S.outboundOffNote}`}</span></h2>
       {/* The card's own line, the app its subject; an env's label keeps the fragment canyon status says (#2723). */}
       {open && !perEnv && <Callout>{runtime === null ? S.floorCardUnread : runtime === "kubernetes" ? S.floorCardKube : linked(admin ? S.floorCardAdmin : S.floorCard, admin)}</Callout>}
       {stuck && <Callout>{linked(admin ? S.offStillThrough : S.offStillThroughAsk, admin)}</Callout>}

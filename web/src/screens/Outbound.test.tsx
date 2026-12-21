@@ -623,18 +623,37 @@ describe("the Outbound card's mode and Allow", () => {
   });
 
   // #534: an Allow answers once every copy of the outbound proxy holds it (contracts/routes.md, A change waits for the
-  // gateway), seconds as they ask every 5 s: meanwhile the button says what it waits for.
-  it("says what an Allow waits for while its answer is out", async () => {
-    let answer: (route: { status: number }) => void = () => {};
-    host(() => egress, { "/api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": () => new Promise((resolve) => { answer = resolve; }) });
+  // gateway), seconds as they ask every 5 s. Meanwhile the same button says what it waits for, off and busy, and keeps the
+  // keyboard; once its row is gone the keyboard moves to the next Allow of what needs a person, else the card's heading.
+  it("keeps the keyboard on a waiting Allow, saying what it waits for, then moves it on", async () => {
+    const asking = (destination: string) => ({ destination, state: "pending" as const, first_refused_at: "2026-11-08T09:00:00Z", last_refused_at: "2026-11-08T09:00:00Z", refusals: 1, refusing: true });
+    let requests = [asking("api.openai.com"), asking("cdn.example.net")];
+    const answers: ((route: { status: number }) => void)[] = [];
+    const later = () => new Promise<{ status: number }>((resolve) => { answers.push(resolve); });
+    host(() => ({ ...egress, envs: { ...egress.envs, prod: { ...egress.envs.prod, requests } } }), {
+      "/api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": later, "/api/v1/projects/claims-portal/egress/prod/destinations/cdn.example.net": later });
     render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
     await settle();
-    fireEvent.click(env("Production").getByRole("button", { name: "Allow api.openai.com" }));
+    const button = env("Production").getByRole("button", { name: "Allow api.openai.com" });
+    button.focus();
+    fireEvent.click(button);
     await settle();
-    const waiting = env("Production").getByRole("button", { name: "Allow api.openai.com" }) as HTMLButtonElement;
-    expect(waiting.disabled).toBe(true);
-    expect(waiting.nextElementSibling?.textContent).toBe("Allowing… this can take a few seconds.");
-    await act(async () => { answer({ status: 204 }); });
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.textContent).toBe("Allowing… this can take a few seconds.");
+    fireEvent.click(button); // off while it waits: nothing more is sent
+    requests = requests.slice(1);
+    await act(async () => { answers[0]!({ status: 204 }); });
+    await settle();
+    expect(answers).toHaveLength(1);
+    expect(document.activeElement).toBe(env("Production").getByRole("button", { name: "Allow cdn.example.net" }));
+    requests = [];
+    fireEvent.click(document.activeElement as HTMLElement);
+    await settle();
+    await act(async () => { answers[1]!({ status: 204 }); });
+    await settle();
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2 }));
   });
 
   // #534: the link a refusal carries opens the card with the keyboard on the first Allow of what needs a person,

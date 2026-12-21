@@ -14,8 +14,10 @@ interface Base {
 }
 // reason is not optional on a disabled button: the type makes a silent disabled button
 // unrepresentable, which is D6 — the explanation is always visible and never a tooltip.
+// busy is a button whose click is out: the same element, so the keyboard stays on it, off (aria-disabled) and busy until it
+// ends, its words saying what it waits for (#534).
 export type ButtonProps =
-  | (Base & { disabled?: false; onClick?: () => void })
+  | (Base & { disabled?: false; busy?: boolean; onClick?: () => void })
   | (Omit<Base, "variant"> & { disabled: true; reason: string; variant?: never });
 
 // Weight belongs to the variant, never to the base: Tailwind resolves two utilities for one
@@ -44,6 +46,14 @@ export function Button(props: ButtonProps) {
         </button>
         <span className="text-md text-text-dim">{props.reason}</span>
       </span>
+    );
+  }
+  if (props.busy === true) {
+    return (
+      <button type="button" aria-disabled="true" aria-busy="true" ref={ref} aria-label={label}
+        className={`${base(size)} h-auto! min-h-7 py-1 whitespace-normal! text-left cursor-not-allowed border border-border bg-surface-2 font-medium text-text-faint`}>
+        {children}
+      </button>
     );
   }
   return (

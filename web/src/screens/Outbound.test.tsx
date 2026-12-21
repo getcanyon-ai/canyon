@@ -650,6 +650,9 @@ describe("the Outbound card's mode and Allow", () => {
     expect(button.parentElement!.className).toContain("flex-nowrap");
     const waiting = env("Production").getByText("Allowing… this can take a few seconds.");
     expect(waiting.previousElementSibling).toBe(button.parentElement);
+    // its line breaks onto its own under the row, never moving the buttons off the line they keep at rest (#535's walk)
+    expect(waiting.parentElement!.className.split(" ")).toContain("contents");
+    expect(waiting.className.split(" ")).toEqual(expect.arrayContaining(["basis-full", "col-span-full"]));
     fireEvent.click(button); // off while it waits: nothing more is sent
     fireEvent.click(dismiss);
     requests = requests.slice(1);
@@ -664,6 +667,21 @@ describe("the Outbound card's mode and Allow", () => {
     await act(async () => { answers[1]!({ status: 204 }); });
     await settle();
     expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2 }));
+  });
+
+  // #535's walk: the page renders the card again while an Allow waits (its status read, every 2 s), each row's entries built
+  // anew; the Allow stays busy.
+  it("keeps a waiting Allow busy through a render of the card", async () => {
+    host(() => egress, { "/api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com": () => new Promise(() => {}) });
+    const { rerender } = render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
+    await settle();
+    const button = env("Production").getByRole("button", { name: "Allow api.openai.com" });
+    fireEvent.click(button);
+    await settle();
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    rerender(<Outbound id="claims-portal" envs={envs} level="contributor" />);
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(env("Production").getByRole("button", { name: "Dismiss api.openai.com" }).hasAttribute("aria-busy")).toBe(false);
   });
 
   // #534: the link a refusal carries opens the card with the keyboard on the first Allow of what needs a person,

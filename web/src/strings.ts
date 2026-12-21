@@ -513,6 +513,10 @@ export const S = {
   reviewWontHelpRules: "Reviewing it again won't help until whoever installed Canyon fixes <tool>'s rules on this host. Until then, an admin or a security responder who didn't start this review can approve it with a reason.",
   reviewWontHelpTool: "Reviewing it again won't help until whoever installed Canyon fixes <tool> on this host. Until then, an admin or a security responder who didn't start this review can approve it with a reason.",
   reviewWontHelpOverCap: "Reviewing it again won't help: <tool> says more about this code than Canyon reads. An admin or a security responder who didn't start this review can approve it with a reason.",
+  // After a row's last result, where the env decides otherwise now (#534): a name refused then that its allowlist holds
+  // since, and under allowlist a name whose last call went out that it refuses now.
+  allowedNow: " · allowed now",
+  notAllowedNow: " · not allowed now",
   // A row's last result where no allowlist can let the call through, which every mode refuses (#2723).
   refusedAddress: "refused: an IP address",
   refusedPort: "refused: port <port>",

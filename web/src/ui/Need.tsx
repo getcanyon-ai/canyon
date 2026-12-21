@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { allowDestination, disallowDestination, dismissEgressRequest, dismissRequest, getAccess, said, share, unshare, type FleetRow, type Need, type Reduced, type Viewer } from "../api";
 import { S } from "../strings";
 import { pendingLine } from "./pending";
@@ -171,14 +171,11 @@ export interface Done { line: string; again?: { label: string; run: () => Promis
 
 // One need's line, with its fix where the reader may act: Allow and Dismiss on a refused call, Add and Dismiss on a request
 // for access, Lift on a hold, and a link to the page that resolves the rest. done reports what a click did. On the app's
-// own page (here) a link to that page is no step; focus puts the keyboard on the line's Allow, for the link a refusal
-// carries (#/apps/<app>/outbound).
-export function NeedLine({ app, need, viewer, signedIn, lift, done, here = false, focus = false }: {
+// own page (here) a link to that page is no step.
+export function NeedLine({ app, need, viewer, signedIn, lift, done, here = false }: {
   app: App; need: Need; viewer: Viewer; signedIn: boolean; lift: (app: App) => void; done: (what: Done) => void;
-  here?: boolean; focus?: boolean;
+  here?: boolean;
 }) {
-  const allowing = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (focus) allowing.current?.focus(); }, [focus]);
   const [failure, setFailure] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const { title, text } = needWords(app, need);
@@ -206,7 +203,7 @@ export function NeedLine({ app, need, viewer, signedIn, lift, done, here = false
       return (
         <>
           {need.held === true ? <Button size="sm" disabled reason={S.needAllowHeld}>{S.allow}</Button>
-            : <Button ref={allowing} size="sm" label={`${S.allow} ${dest} in ${env(need)} for ${app.name}`} onClick={() => void allow()}>{S.allow}</Button>}
+            : <Button size="sm" label={`${S.allow} ${dest} in ${env(need)} for ${app.name}`} onClick={() => void allow()}>{S.allow}</Button>}
           <Button size="sm" variant="ghost" label={`${S.dismiss} ${dest} for ${app.name}`}
             onClick={() => void act(() => dismissEgressRequest(app.id, at, dest), { line: fill(S.needDismissed, values), again: need.held === true ? undefined : { label: S.needAllowInstead, run: () => allowDestination(app.id, at, dest) } })}>{S.dismiss}</Button>
         </>
@@ -238,10 +235,10 @@ export function NeedLine({ app, need, viewer, signedIn, lift, done, here = false
       const hosts = (need.denied ?? []).filter((one) => one.allowable).map((one) => one.destination);
       return hosts.length === 0 ? null : (
         <>
-          {hosts.map((dest, i) => app.hold !== undefined ? ( // while production is held an Allow there is refused (409 held)
+          {hosts.map((dest) => app.hold !== undefined ? ( // while production is held an Allow there is refused (409 held)
             <Button key={dest} size="sm" disabled reason={S.needAllowHeld}>{hosts.length === 1 ? S.allowInProduction : `${S.allow} ${dest}`}</Button>
           ) : (
-            <Button key={dest} ref={i === 0 ? allowing : undefined} size="sm" label={`${S.allow} ${dest} in production for ${app.name}`}
+            <Button key={dest} size="sm" label={`${S.allow} ${dest} in production for ${app.name}`}
               onClick={() => void act(() => allowDestination(app.id, "prod", dest), { line: fill(S.needAllowed, { ...values, env: "production", destination: dest }), again: { label: S.undo, run: () => disallowDestination(app.id, "prod", dest) } })}>
               {hosts.length === 1 ? S.allowInProduction : `${S.allow} ${dest}`}
             </Button>
@@ -330,18 +327,17 @@ const keyOf = (need: Need) => `${need.kind}-${need.env ?? ""}-${need.destination
 
 // The needs of one app as one list (D15): the app page's band and the fleet's side pane. A click's result stands where its
 // line was, and the line is gone until the app is read again (changed), so nothing acted on stays live under it.
-export function NeedList({ app, needs, viewer, signedIn, lift, changed, here = false, focus = false }: {
-  app: App; needs: Need[]; viewer: Viewer; signedIn: boolean; lift: (app: App) => void; changed: () => void; here?: boolean; focus?: boolean;
+export function NeedList({ app, needs, viewer, signedIn, lift, changed, here = false }: {
+  app: App; needs: Need[]; viewer: Viewer; signedIn: boolean; lift: (app: App) => void; changed: () => void; here?: boolean;
 }) {
   const [done, setDone] = useState<Done[]>([]);
   const [acted, setActed] = useState<{ needs: Need[]; keys: string[] }>({ needs, keys: [] });
   const shown = needs.filter((need) => acted.needs !== needs || !acted.keys.includes(keyOf(need)));
-  const focusAt = focus ? shown.findIndex((need) => (need.kind === "refused" || need.kind === "will_refuse") && need.you && need.held !== true) : -1;
   return (
     <ul>
       {done.map((what, i) => <DoneLine key={`done-${done.length - i}`} what={what} clear={() => { setDone((was) => was.filter((one) => one !== what)); changed(); }} />)}
-      {shown.map((need, i) => (
-        <NeedLine key={keyOf(need)} app={app} need={need} viewer={viewer} signedIn={signedIn} lift={lift} here={here} focus={i === focusAt}
+      {shown.map((need) => (
+        <NeedLine key={keyOf(need)} app={app} need={need} viewer={viewer} signedIn={signedIn} lift={lift} here={here}
           done={(what) => { setDone((was) => [what, ...was]); setActed((was) => ({ needs, keys: [...(was.needs === needs ? was.keys : []), keyOf(need)] })); changed(); }} />
       ))}
     </ul>

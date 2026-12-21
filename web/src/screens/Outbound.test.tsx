@@ -83,7 +83,9 @@ describe("the Outbound card", () => {
     ]));
     render(<Outbound id="claims-portal" envs={envs} />);
     await settle();
-    expect(rows("Production").map((one) => one[3])).toEqual(["refused", "failed at the destination (5xx)", "no answer", "answered (2xx)", "couldn't connect", "redirected (3xx)"]);
+    // production's allowlist holds none of these names, so what went out is not allowed now (#534)
+    expect(rows("Production").map((one) => one[3])).toEqual(["refused", "failed at the destination (5xx) · not allowed now", "no answer · not allowed now",
+      "answered (2xx) · not allowed now", "couldn't connect · not allowed now", "redirected (3xx) · not allowed now"]);
   });
 
   // A call no allowlist can let through says why beside its row (#2723): an IP address, or a port other than 80 or 443,
@@ -578,6 +580,51 @@ describe("the Outbound card's mode and Allow", () => {
     expect(sent()).toEqual(["PUT /api/v1/projects/claims-portal/egress/prod/destinations/api.openai.com"]);
     expect(env("Production").queryByRole("button", { name: "Allow api.openai.com" })).toBeNull();
     expect(env("Production").getByText("Allowed api.openai.com").closest('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  // #534: a last result the env decides otherwise now says so after it. A name refused then that the allowlist holds since
+  // is allowed now, with no Allow; under allowlist a name whose last call went out that the allowlist doesn't hold is not
+  // allowed now, its Allow beside it. A name the allowlist holds that answered, and an address no Allow lifts, say no more.
+  it("says beside a last result what the env decides now, where that differs", async () => {
+    const read = withProd([
+      row({ destination: "api.stripe.com", last_outcome: "refused", last_status_class: "4xx", last_response_flags: ["UAEX"] }),
+      row({ destination: "api.openai.com", last_outcome: "allowed", last_status_class: "2xx" }),
+      row({ destination: "hooks.slack.com", last_outcome: "allowed", last_status_class: "2xx" }),
+      row({ destination: "1.1.1.1", last_outcome: "refused", last_status_class: "4xx", last_response_flags: ["UAEX"] }),
+    ]);
+    host(() => ({ ...read, envs: { ...read.envs, prod: { ...read.envs.prod, requests: [] } } }));
+    render(<Outbound id="claims-portal" envs={envs} level="contributor" />);
+    await settle();
+    expect(rows("Production").map((one) => one[3])).toEqual(["refused · allowed now", "answered (2xx) · not allowed now", "answered (2xx)", "refused: an IP address"]);
+    expect(within(env("Production").getAllByRole("row")[2]!).getByRole("button", { name: "Allow api.openai.com" })).toBeDefined();
+    expect(within(env("Production").getAllByRole("row")[1]!).queryByRole("button")).toBeNull();
+    expect(rows("Preview").map((one) => one[3])).toEqual(["refused", "redirected (3xx)"]); // preview observes: what went out is allowed now
+  });
+
+  // #534: an Allow or a Dismiss on the page's band changes its needs about outbound, and the card reads again at once, so
+  // it never offers what was just allowed.
+  it("reads again as the page's needs about outbound change", async () => {
+    let requests = egress.envs.prod.requests;
+    host(() => ({ ...egress, envs: { ...egress.envs, prod: { ...egress.envs.prod, requests } } }));
+    const { rerender } = render(<Outbound id="claims-portal" envs={envs} level="contributor" needs="refused:prod:api.openai.com" />);
+    await settle();
+    expect(env("Production").getByRole("button", { name: "Allow api.openai.com" })).toBeDefined();
+    requests = requests.filter((one) => one.destination !== "api.openai.com");
+    rerender(<Outbound id="claims-portal" envs={envs} level="contributor" needs="" />);
+    await settle();
+    expect(env("Production").queryByText(S.needsAPerson)).toBeNull();
+    expect(env("Production").queryByRole("button", { name: "Allow api.openai.com" })).toBeNull();
+  });
+
+  // #534: the link a refusal carries opens the card with the keyboard on the first Allow of what needs a person,
+  // production's before preview's.
+  it("puts the keyboard on production's first Allow of what needs a person, when opened from a refusal's link", async () => {
+    const waiting = { destination: "cdn.example.net", state: "pending" as const, first_refused_at: "2026-11-08T09:00:00Z", last_refused_at: "2026-11-08T09:00:00Z", refusals: 1, refusing: true };
+    host(() => ({ ...egress, envs: { ...egress.envs, preview: { ...egress.envs.preview, requests: [waiting] } } }));
+    render(<Outbound id="claims-portal" envs={envs} level="contributor" shown />);
+    await settle();
+    expect(env("Preview").getByRole("button", { name: "Allow cdn.example.net" })).toBeDefined();
+    expect(document.activeElement).toBe(within(env("Production").getByText(S.needsAPerson).parentElement!).getByRole("button", { name: "Allow api.openai.com" }));
   });
 
   // #2789: a Remove a gateway replica hadn't taken when the server stopped waiting is saved, and says so in place of

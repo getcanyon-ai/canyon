@@ -43,6 +43,11 @@ const named = (destination: string) => destination !== "invalid" && !/^[0-9]+$/.
 export const allows = (allowed: string[], name: string) => allowed.some((entry) => (entry.startsWith("*.") ? name.endsWith(entry.slice(1)) : entry === name));
 const allowable = (row: EgressDestination, env: EgressEnv, platform: string[]) =>
   named(row.destination) && (row.port === 80 || row.port === 443) && !allows(env.allowed, row.destination) && !platform.includes(row.destination);
+// What the env decides now of a row whose last result says otherwise (#534): a name refused then that its allowlist holds
+// since, and under allowlist a name whose last call went out that it refuses now, its Allow beside it.
+const decidedNow = (row: EgressDestination, env: EgressEnv, platform: string[]) =>
+  row.last_outcome === "refused" ? (forGood(row) === null && allows(env.allowed, row.destination) ? S.allowedNow : "")
+    : row.last_outcome === "allowed" && env.mode === "allowlist" && allowable(row, env, platform) ? S.notAllowedNow : "";
 // The rows allowlist would refuse that the env's mode lets through now: its last call went out.
 export const wouldRefuse = (env: EgressEnv, platform: string[]) => env.destinations.filter((row) => row.last_outcome === "allowed" && allowable(row, env, platform));
 // What preview connected to that production's allowlist doesn't hold, each name once and none it has a request of: a
@@ -96,10 +101,11 @@ const refusedLine = (row: EgressRequest) => (row.refusals === 1 ? S.refusedOnce 
 const STACK = "divide-y divide-border rounded-xl border border-border bg-surface";
 
 // An env's egress requests under their heading: what Canyon refuses now, with Allow and Dismiss, opens the env; the
-// dismissed ones, with Allow, which file no new request, follow its allowlist (design/EGRESS.md §3.4; D15).
-function Requests({ heading, rows, allow, dismiss }: { heading: string; rows: EgressRequest[]; allow: (name: string) => Promise<void>; dismiss: (name: string) => Promise<void> }) {
+// dismissed ones, with Allow, which file no new request, follow its allowlist (design/EGRESS.md §3.4; D15). `needs` marks
+// the first, whose Allow the link a refusal carries puts the keyboard on (#534).
+function Requests({ heading, rows, needs = false, allow, dismiss }: { heading: string; rows: EgressRequest[]; needs?: boolean; allow: (name: string) => Promise<void>; dismiss: (name: string) => Promise<void> }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
+    <div data-needs={needs || undefined} className="grid grid-cols-[minmax(0,1fr)] gap-1">
       <h4 className="text-md font-medium">{heading}</h4>
       <ul className={STACK}>
         {rows.map((row) => (
@@ -121,7 +127,7 @@ function Requests({ heading, rows, allow, dismiss }: { heading: string; rows: Eg
 
 function ProdRefuses({ names, allow }: { names: string[]; allow: (name: string) => Promise<void> }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
+    <div data-needs className="grid grid-cols-[minmax(0,1fr)] gap-1">
       <p className="text-md text-text-dim">{S.prodRefuses}</p>
       <ul className={STACK}>
         {names.map((name) => (
@@ -136,8 +142,8 @@ function ProdRefuses({ names, allow }: { names: string[]; allow: (name: string) 
 }
 
 const PHONE = "(max-width: 479px)";
-function Destinations({ rows, last = false, allowFor, allow, empty }: {
-  rows: EgressDestination[]; last?: boolean; allowFor: (row: EgressDestination) => boolean; allow: (name: string) => Promise<void>; empty?: string;
+function Destinations({ rows, last = false, now = () => "", allowFor, allow, empty }: {
+  rows: EgressDestination[]; last?: boolean; now?: (row: EgressDestination) => string; allowFor: (row: EgressDestination) => boolean; allow: (name: string) => Promise<void>; empty?: string;
 }) {
   const phone = useMedia(PHONE);
   const button = (row: EgressDestination) => allowFor(row) && <EntryButton word={S.allow} busy="Allowing…" label={`Allow ${row.destination}`} act={() => allow(row.destination)} />;
@@ -153,7 +159,7 @@ function Destinations({ rows, last = false, allowFor, allow, empty }: {
               <span className="text-sm text-text-dim">
                 <Age at={row.last_seen_at} long />
                 {" · "}<span className="tnum">{`${count(row.calls)} ${row.calls === 1 ? "call" : "calls"}`}</span>
-                {last && ` · ${result(row)}`}
+                {last && ` · ${result(row)}${now(row)}`}
               </span>
               {button(row)}
             </span>
@@ -174,7 +180,7 @@ function Destinations({ rows, last = false, allowFor, allow, empty }: {
             <td className={`${CELL} ${row.destination === "invalid" ? "" : "font-mono"} text-md`}>{place(row)}</td>
             <td className={CELL}><Age at={row.last_seen_at} long /></td>
             <td className={`${CELL} tnum text-right`}>{count(row.calls)}</td>
-            {last && <td className={CELL}>{result(row)}</td>}
+            {last && <td className={CELL}>{`${result(row)}${now(row)}`}</td>}
             <td className={CELL}>{button(row)}</td>
           </tr>
         )} />
@@ -224,10 +230,12 @@ const REREAD_MS = 30_000; // a recreation changes nothing the status read says: 
 type ModeLevel = "admin" | "owner" | "contributor" | "viewer" | "responder"; // the last two never reach the card today
 
 // `shown` is the page opened at the card (#/apps/<id>/outbound, the link a refusal carries): it scrolls into view
-// once, when first drawn. `told` hears each read, so the page's headline says what production can't reach (#2723).
-// `owner` is whom a contributor asks to change an env's mode: its owner by name, else the group that owns it.
-export function Outbound({ id, envs, level = "contributor", shown = false, told, owner }: {
-  id: string; envs: Status["envs"]; level?: ModeLevel; shown?: boolean; told?: (egress: ProjectEgress) => void; owner?: { name: string } | { group: string };
+// once, when first drawn, the keyboard on its first Allow of what needs a person, production's first (#534). `told` hears
+// each read, so the page's headline says what production can't reach (#2723). `needs` is the page's own needs about
+// outbound, keyed: an Allow or a Dismiss on the page's band changes them, and the card reads again (#534). `owner` is whom
+// a contributor asks to change an env's mode: its owner by name, else the group that owns it.
+export function Outbound({ id, envs, level = "contributor", shown = false, told, needs = "", owner }: {
+  id: string; envs: Status["envs"]; level?: ModeLevel; shown?: boolean; told?: (egress: ProjectEgress) => void; needs?: string; owner?: { name: string } | { group: string };
 }) {
   const licence = useLicence(); // an env's credentials are changed only while it unlocks them (#2879)
   const ask = owner === undefined ? null : "name" in owner ? S.modeOwnerAsk.replace("<owner>", () => owner.name) : S.modeOwnerAskGroup.replace("<group>", () => owner.group);
@@ -238,6 +246,8 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
     if (card === null || !shown || scrolled.current) return;
     scrolled.current = true;
     card.scrollIntoView?.({ block: "start" });
+    const first = (env: string) => card.querySelector<HTMLButtonElement>(`section[aria-label="${env} outbound"] [data-needs] button`);
+    (first("Production") ?? first("Preview"))?.focus();
   };
   const [read, setRead] = useState<{ egress: ProjectEgress; via: string; mode: unknown; credentials: boolean | undefined } | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -275,7 +285,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
     void load();
     const every = setInterval(() => void load(), REREAD_MS);
     return () => { live = false; clearInterval(every); };
-  }, [id, deployed]);
+  }, [id, deployed, needs]);
   const record = (value: unknown): value is object => typeof value === "object" && value !== null;
   // Fail closed: layer 2's fields are required (#2110); absent or unknown is not read, never observe.
   const unread = read !== null && (!record(read.egress?.envs) || !Array.isArray(read.egress.gaps) || !read.egress.gaps.every(record)
@@ -375,7 +385,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
                     : <span className="ml-1 font-regular text-text-dim">{(env.app_mode === null ? S.modeOrgs : S.modeOwn).replace("<mode>", () => modeWord(env.mode))}</span>}
             </h3>
             {/* What waits on a person opens the env (D15), before its allowlist and its calls. */}
-            {!org(key) && pending.length > 0 && <Requests heading={S.needsAPerson} rows={pending} allow={allow(key)} dismiss={dismiss(key)} />}
+            {!org(key) && pending.length > 0 && <Requests heading={S.needsAPerson} rows={pending} needs allow={allow(key)} dismiss={dismiss(key)} />}
             {/* each entry with its Remove, a narrowing: a contributor's and up, as the card is (design/PERMISSIONS.md, Outbound) */}
             {!org(key) && env.allowed.length > 0 && (
               <p className="text-md text-text-dim">
@@ -403,7 +413,7 @@ export function Outbound({ id, envs, level = "contributor", shown = false, told,
             {!org(key) && dismissed.length > 0 && <Requests heading={S.dismissedHeading} rows={dismissed} allow={allow(key)} dismiss={dismiss(key)} />}
             {key === "prod" && !org(key) && prodRefuses(egress).length > 0 && <ProdRefuses names={prodRefuses(egress)} allow={allow(key)} />}
             {!org(key) && (
-              <Destinations rows={env.destinations} last empty="No calls out recorded." allow={allow(key)}
+              <Destinations rows={env.destinations} last now={(row) => decidedNow(row, env, egress.platform)} empty="No calls out recorded." allow={allow(key)}
                 allowFor={(row) => refusing && allowable(row, env, egress.platform) && !env.requests.some((one) => one.destination === row.destination && (one.refusing === true || one.state === "dismissed"))} />
             )}
             {/* What fixes a row no Allow can: prod.egress-allowed's own how-to-fix (gate/policy/canonical.go; #2723). */}

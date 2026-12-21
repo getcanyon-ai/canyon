@@ -42,7 +42,9 @@ jobs:
             scripts/docs-live.sh
             e2e/compose.telemetry-off.yml
             .github/fetch.sh
+            .github/actions/hosted-docker
           sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/hosted-docker # GitHub's hosted runners: Docker resolves a build's lookups from the host (its action.yml)
       - name: helm — the pinned release, checksum-verified
         env:
           HELM_VERSION: v4.0.5

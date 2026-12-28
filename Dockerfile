@@ -1,5 +1,5 @@
 # The dashboard is built first and copied into the Go stage: the binary embeds it (web/embed.go).
-FROM node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS web
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -10,7 +10,7 @@ COPY deploy/gitops /deploy/gitops
 COPY executor/buildpacks.json /executor/buildpacks.json
 RUN npm run build
 
-FROM golang:1.26.12@sha256:805f66418d40714e1e2d270cf9f67d6e5e058bb059f0a39d3e51e924b27e33a8 AS build
+FROM golang:1.26.12@sha256:32e4116251cf38ec753a68834050bf4c973d3fd6678ffc02a0d932d1bcd4b0f3 AS build
 ARG VERSION=dev
 WORKDIR /src
 COPY go.mod go.sum* ./
@@ -29,7 +29,7 @@ RUN CGO_ENABLED=0 go build -trimpath -tags "${GOTAGS}" -ldflags "-s -w -X main.v
 FROM build AS cli
 RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/canyon ./cmd/canyon
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS demo-apps
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS demo-apps
 # curl: run.sh sets the demo's design-system rule over the server's API, as the dashboard does.
 RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 COPY --from=cli /out/canyon /usr/local/bin/canyon
@@ -40,7 +40,7 @@ ENV HOME=/tmp
 ENTRYPOINT ["/demo/run.sh"]
 
 # Not distroless: ingest materialises each upload as a commit with git (design/ARCHITECTURE.md §2).
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 65532 canyon \
  && mkdir -p /var/lib/canyon/keys /var/lib/canyon/repos && chown canyon /var/lib/canyon/keys /var/lib/canyon/repos && chmod 700 /var/lib/canyon/keys /var/lib/canyon/repos

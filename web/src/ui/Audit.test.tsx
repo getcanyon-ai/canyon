@@ -156,7 +156,10 @@ describe("an audit row's sentence", () => {
     ["commit release", { env: "prod" }, "committed a release to production"],
     ["POST /api/v1/nothing/{id}", {}, "POST /api/v1/nothing/{id}"], // a route the bundle was built before: shown as written, never blank
   ] as const) {
-    it(`says "${said}"`, () => expect(sentence(event(action, detail))).toBe(said));
+    it(`says "${said}"`, () => {
+      vi.setSystemTime("2026-12-15T12:00:00Z"); // a date of this year is written without its year
+      expect(sentence(event(action, detail))).toBe(said);
+    });
   }
 
   // A custom rule's saved version folds its text away, before and after; version 1 has only an after.

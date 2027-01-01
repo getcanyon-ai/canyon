@@ -116,12 +116,15 @@ describe("the fleet screen", () => {
       { ...ledger, id: "a3", name: "a3", envs: { ...ledger.envs, preview: { ...hub.envs.preview!, package: "pkg_ffff", label: "v5.2" } }, status: { state: "live", env: null } },
       { ...hub, id: "a4", name: "a4", status: { state: "brand_new", env: null } },
       { ...hub, id: "a5", name: "a5", latest: { ...hub.latest, stage: "approved" }, status: { state: "approved", env: null }, needs: [] },
+      ...(["awaiting_review", "reviewing"] as const).map((stage, i) => ({ ...ledger, id: `a${6 + i}`, name: `a${6 + i}`, envs: { prod: ledger.envs.prod! }, latest: { ...ledger.latest, package: "pkg_ffff", label: "v5.3", stage }, status: { state: "live" as const, env: null }, needs: [] })),
     ] }));
     window.location.hash = "#/fleet?sort=name"; // one flat page: a state no section names is still a row
     render(<Fleet org="Meridian Insurance" />);
     await screen.findByText("a1");
     expect(["a1", "a2", "a3", "a4", "a5"].map((name) => cell(name, 1))).toEqual(["Building", "Keeps restarting in preview", "Live", "Couldn't check", "Approved to deploy"]);
     expect(rows().find((row) => named(row) === "a3")!.cells[0]!.textContent).toContain("v5.0 in production · v5.2 in preview, not promoted");
+    expect(rows().find((row) => named(row) === "a6")!.cells[0]!.textContent).toContain("v5.3 is waiting for review"); // no review runs (#549)
+    expect(rows().find((row) => named(row) === "a7")!.cells[0]!.textContent).toContain("Reviewing v5.3");
     expect(rows().find((row) => named(row) === "a4")!.cells[1]!.innerHTML).not.toContain("text-ok");
   });
 

@@ -81,7 +81,7 @@ function statusLine(app: FleetRow, status: AppStatus): { text: string | null; ne
     case "live": {
       const live = at(prod), next = at(preview);
       if (next !== null && live !== null && next.package !== live.package) return { text: STATUS.newerInPreview.replace("<live>", () => version(live.package, live.label)).replace("<version>", () => version(next.package, next.label)) };
-      if (latest !== null && live !== null && app.latest.package !== live.package && ["awaiting_review", "reviewing", "building"].includes(app.latest.stage)) return { text: STATUS.reviewingNewer.replace("<version>", () => latest) };
+      if (latest !== null && live !== null && app.latest.package !== live.package && ["awaiting_review", "reviewing", "building"].includes(app.latest.stage)) return { text: (app.latest.stage === "awaiting_review" ? STATUS.awaitingNewer : STATUS.reviewingNewer).replace("<version>", () => latest) };
       return { text: live === null ? null : withWarnings(version(live.package, live.label), live.package === app.latest.package ? app.warnings ?? 0 : 0) };
     }
     case "working":

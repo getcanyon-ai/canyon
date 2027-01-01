@@ -5,6 +5,6 @@ import "./setup-dom";
 // Clock times and day groups read the same on every machine: a test that says 14:20 means UTC.
 process.env.TZ = "UTC";
 import { cleanup } from "@testing-library/react";
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); }); // a clock a test set is that test's alone

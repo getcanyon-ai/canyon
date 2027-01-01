@@ -508,8 +508,9 @@ export function App({ id, run: pinned = null, auth, outbound = false, secret, ta
   const pinnedOwn = pinnedRow !== null && pinnedRow.id === pinned ? pinnedRow : null;
   // A pinned run's version by its name: a pull request's by its pull request, any other by its label, else its id.
   const pinnedName = pinnedOwn === null || pinnedOwn.check === true ? null : pinnedOwn.pull_request !== undefined ? pullRequestName(pinnedOwn.pull_request) : version(pinnedOwn.package, pinnedOwn.label);
-  // The version the review section shows: a pinned run's own once it is read — a check's as a check — else the newest (#2696).
-  const titled = pinned === null ? newest : pinnedOwn?.check === true ? "a check" : pinnedName ?? (reading === null ? null : version(reading.package, named(reading.package)));
+  // The version the review section shows: a pinned run's own once it is read — a check's as a check — else the newest (#2696),
+  // or, while the newest has no review, the version the review read is of: never a result for one nobody reviewed (#549).
+  const titled = pinned === null ? (newest !== null && project !== null && !reduced(project) && project.latest.stage === "awaiting_review" && reading !== null ? version(reading.package, named(reading.package)) : newest) : pinnedOwn?.check === true ? "a check" : pinnedName ?? (reading === null ? null : version(reading.package, named(reading.package)));
   // The story of a fix (#2696): once the newest version's own review passed, the run before this version's runs — never
   // a check's, a pull request's or Canyon's patch run — when it was blocked, and whether this version fixed it. Told only of the version
   // uploaded just before this one, and one production never ran: a rollback review reviews only a version production ran

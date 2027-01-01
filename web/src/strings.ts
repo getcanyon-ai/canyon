@@ -1836,6 +1836,7 @@ export const STATUS = {
   live: "Live",
   newerInPreview: "<live> in production · <version> in preview, not promoted",
   reviewingNewer: "Reviewing <version>",
+  awaitingNewer: "<version> is waiting for review",
   awaitingReview: "Waiting for review",
   reviewing: "Reviewing",
   building: "Building",

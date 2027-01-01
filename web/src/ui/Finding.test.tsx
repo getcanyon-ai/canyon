@@ -357,6 +357,7 @@ stop and show the user the remaining findings. Do not keep looping.
 
   // D1: a run every blocking finding of which carries an approval reads approved, never blocked or clean.
   it("a run whose every blocking finding is approved reads approved, by whom and until when", () => {
+    vi.setSystemTime("2026-12-15T12:00:00Z"); // a date of this year is written without its year
     const by = (display: string, until: string) => ({ reason: "r", expires_at: until, approved_by: { kind: "person" as const, subject: display, display } });
     const run = (findings: FindingRead[]): RunRead => ({ id: "gr_8f2a", package: "pkg_9e40", state: "blocked", blocking: findings.filter((one) => one.properties.canyon.blocks).length, warnings: 0, findings });
     expect(verdict(run([advisory, { ...blocking, approval: by("Dana Whitfield", "2026-10-07T00:00:00Z") }]))).toBe("! Approved — 1 blocking finding, approved by Dana Whitfield until 7 Oct");

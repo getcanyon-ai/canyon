@@ -1699,6 +1699,7 @@ describe("Settings › Patching", () => {
   // held, and one under way. Each reads by 12 hex with its reference folded under it; the wave and Approve for every
   // app only where work is left; the two with none left fold under one line.
   it("an admin reads each system libraries image short, a wave only where one runs, Approve only where it decides, and earlier ones folded", async () => {
+    vi.setSystemTime("2026-12-15T12:00:00Z"); // a date of this year is written without its year
     const kube = patchGolden.kubernetes.identity;
     const named = String(kube.run_image); // a Kubernetes run image, its repository and digest
     const none = { planned: 0, patched_preview: 0, asked: 0, patched: 0, reverted: 0, held: 0, denied: 0 };
@@ -1735,6 +1736,7 @@ describe("Settings › Patching", () => {
   // Two earlier cards are told apart by when each was planned (#118), in the title and in the name of every button on it;
   // of the cards planned last, or planned together, exactly one of a kind is the newest.
   it("an admin tells two earlier cards apart by when each was planned, and one card of a kind is the newest", async () => {
+    vi.setSystemTime("2026-12-15T12:00:00Z"); // a date of this year is written without its year
     const some = { planned: 1, patched_preview: 0, asked: 0, patched: 0, reverted: 0, held: 0, denied: 0 };
     const at = (hex: string, kind: string, planned_at: string) => ({ id: `sha256:${hex.repeat(32)}`, kind, run_image: `registry.example/run@sha256:${hex.repeat(32)}`, planned_at, wave: 0, apps: some, paused: { at: planned_at, projects: ["ledger"] } });
     const [first, second, last] = ["2026-10-16T09:00:00Z", "2026-10-16T14:30:00Z", "2026-10-18T10:00:00Z"] as const;

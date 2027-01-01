@@ -683,6 +683,17 @@ describe("the app page", () => {
     await waitFor(() => expect(sent()).toContain("POST /api/v1/projects/claims-portal/gate-runs"));
   });
 
+  // The review shown is the version's before it: it says so, never that the newest has nothing blocking (#549).
+  it.each(["overview", "review"] as const)("names the reviewed version when the newest is awaiting review: %s", async (tab) => {
+    const waitingProject = { ...project, gate_state: "clean" as const, latest: { ...project.latest, package: "pkg_newer", label: "v1.5", stage: "awaiting_review" as const } };
+    const status = { ...page.status, envs: { ...page.status.envs, preview: { ...page.status.envs.preview!, package: run.package, label: "v1.4" } } };
+    server({ ...reads(() => status), "GET /api/v1/projects/claims-portal": { body: { project: waitingProject } }, [RUN]: { body: { run: { ...run, state: "clean", blocking: 0, warnings: 0, findings: [] } } } });
+    render(<App tab={tab} id="claims-portal" auth="oidc" />);
+    const said = await screen.findAllByText(/^nothing blocking/);
+    for (const one of said) expect(one.closest("h2, section")?.textContent).toMatch(/Review of v1\.4/);
+    expect(document.body.textContent).not.toContain("Review of v1.5");
+  });
+
   // The name at the top of the page is the way into what else that person is on the hook for.
   it("links the app's owner to the same owner view, by subject", async () => {
     server(reads(() => page.status));
@@ -2248,6 +2259,7 @@ describe("the app page", () => {
   const card = async (title: string) => within(await within(await screen.findByRole("region", { name: "Review" })).findByRole("article", { name: title }));
   const [other, , , signed] = approved.run_approved.run.findings as [Finding, Finding, Finding, Finding]; // the reviewer's three, then gitleaks' key
   it("an approved finding says who approved it, until when and why, where its blocks chip was", async () => {
+    vi.setSystemTime("2026-12-15T12:00:00Z"); // a date of this year is written without its year
     const { run: at } = approved.run_approved;
     server({ ...reads(() => approved.status_approved), [RUN]: { body: { run: at } } });
     render(<App tab="review" id="claims-portal" auth="oidc" />);

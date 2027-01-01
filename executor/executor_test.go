@@ -235,13 +235,13 @@ func TestBuildNeverTrustsTheBuilder(t *testing.T) {
 			}
 		}
 	}
-	if lines := strings.Split(strings.TrimSpace(builderDockerfile), "\n"); lines[4] != "FROM docker.io/paketobuildpacks/ubuntu-noble-builder@sha256:fc2f8dcfbd426754a7916e4b70672dc56c96c22d2d39348cd62f9f083846a06f" ||
+	if lines := strings.Split(strings.TrimSpace(builderDockerfile), "\n"); lines[4] != "FROM docker.io/paketobuildpacks/ubuntu-noble-builder@sha256:96c9346e313b70bad563ab88522d755c81922b721437c2a747ac6eec923bb2a4" ||
 		!strings.Contains(lines[6], "apt-get install -y --no-install-recommends libpq5 ") || lines[len(lines)-1] != "USER 1001:1001" {
 		t.Fatalf("builder.Dockerfile is not the pinned noble builder plus libpq5, ending as the build user:\n%s", builderDockerfile)
 	}
 	kpack, err := os.ReadFile("build.Dockerfile") // canyon-build, kpack's build image: the builder's lines on Paketo's build image
 	got, want := strings.Split(strings.TrimSpace(string(kpack)), "\n"), strings.Split(strings.TrimSpace(builderDockerfile), "\n")
-	if err != nil || len(got) != len(want) || !slices.Equal(got[5:], want[5:]) || got[4] != "FROM docker.io/paketobuildpacks/ubuntu-noble-build@sha256:ec1d91816eebc0fab7aa3fdae94563101d52eca595401bb6c0d7ed4cdadcaf7e" {
+	if err != nil || len(got) != len(want) || !slices.Equal(got[5:], want[5:]) || got[4] != "FROM docker.io/paketobuildpacks/ubuntu-noble-build@sha256:dea569c8f81101b3521d1ec7ed59db94bf9618de96de48385850125fdb3b9c98" {
 		t.Fatalf("build.Dockerfile is not the pinned noble build image plus builder.Dockerfile's libpq5, as the build user: %v\n%s", err, kpack)
 	}
 }
@@ -268,7 +268,7 @@ func TestBuildRunsTheAppOnCanyonRun(t *testing.T) {
 	if distro := strings.TrimPrefix(runTag, "canyon-run:"); !strings.Contains(lines[7], "/ubuntu-"+distro+"-run@") { // the name follows the distribution the file builds on
 		t.Fatalf("%s names %s, and run.Dockerfile builds on %s", runTag, distro, lines[7])
 	}
-	if lines[7] != "FROM docker.io/paketobuildpacks/ubuntu-noble-run@sha256:d28efeb91701dd21d20f936d72fe7d44179d92fc66263686ded8de6ad9a71902" ||
+	if lines[7] != "FROM docker.io/paketobuildpacks/ubuntu-noble-run@sha256:864eaa14e6a3b179e8f97bc7eac9672036fb69cecd52d8a12c99ffcdd20dae10" ||
 		!strings.Contains(lines[11], "apt-get install -y --no-install-recommends libatomic1 libsqlite3-0 libpq5 ") || lines[len(lines)-1] != "USER 1002:1001" {
 		t.Fatalf("run.Dockerfile is not the noble run image plus libatomic1, libsqlite3-0 and libpq5, ending non-root:\n%s", runDockerfile)
 	}

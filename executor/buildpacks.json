@@ -25,6 +25,7 @@
   {"id": "paketo-buildpacks/go-mod-vendor", "stacks": ["Go"]},
   {"id": "paketo-buildpacks/java", "name": "Paketo Buildpack for Java", "language": "Java", "stacks": ["Java"]},
   {"id": "paketo-buildpacks/java-native-image", "name": "Paketo Buildpack for Java Native Image", "language": "Java", "stacks": ["Java"]},
+  {"id": "paketo-buildpacks/jvm-vendors", "language": "Java", "runtime": true, "stacks": ["Java"]},
   {"id": "paketo-buildpacks/bellsoft-liberica", "language": "Java", "runtime": true, "stacks": ["Java"]},
   {"id": "paketo-buildpacks/apache-tomcat", "stacks": ["Java"]},
   {"id": "paketo-buildpacks/apache-tomee", "stacks": ["Java"]},

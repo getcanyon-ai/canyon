@@ -105,7 +105,8 @@ func TestFirstKnownIsTheFirstLanguageOrWebServerABuildRan(t *testing.T) {
 		"paketo-buildpacks/ca-certificates paketo-buildpacks/nginx paketo-buildpacks/source-removal":                      "static",
 		"paketo-buildpacks/procfile":                             "",
 		"acme/own-runtime acme/own-start":                        "",
-		"paketo-buildpacks/bellsoft-liberica":                    "Java",
+		"paketo-buildpacks/jvm-vendors":                          "Java",
+		"paketo-buildpacks/bellsoft-liberica":                    "Java", // in images built before jvm-vendors
 		"paketo-buildpacks/dotnet-core-sdk":                      ".NET",
 		"paketo-buildpacks/mri paketo-buildpacks/bundle-install": "Ruby",
 	} {

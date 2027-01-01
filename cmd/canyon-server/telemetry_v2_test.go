@@ -251,7 +251,7 @@ func TestTheReportsStacksKeepTheirWords(t *testing.T) {
 		"paketo-buildpacks/node-engine": "node", "paketo-buildpacks/nodejs": "node",
 		"paketo-buildpacks/cpython": "python", "paketo-buildpacks/python": "python",
 		"paketo-buildpacks/go-dist": "go", "paketo-buildpacks/go": "go",
-		"paketo-buildpacks/bellsoft-liberica": "java", "paketo-buildpacks/java": "java", "paketo-buildpacks/java-native-image": "java",
+		"paketo-buildpacks/jvm-vendors": "java", "paketo-buildpacks/bellsoft-liberica": "java", "paketo-buildpacks/java": "java", "paketo-buildpacks/java-native-image": "java",
 		"paketo-buildpacks/mri": "ruby", "paketo-buildpacks/ruby": "ruby",
 		"paketo-buildpacks/php-dist": "php", "paketo-buildpacks/php": "php",
 		"paketo-buildpacks/dotnet-core": "dotnet", "paketo-buildpacks/dotnet-core-runtime": "dotnet", "paketo-buildpacks/dotnet-core-sdk": "dotnet",

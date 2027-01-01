@@ -101,6 +101,7 @@ describe("Settings › Outbound calls' certificates", () => {
 
   // An admin's sub-CA never rotates by itself (design/EGRESS.md §4.5): its end is warned of from 60 days before it.
   it("warns of a sub-CA's end from 60 days before it", () => {
+    vi.setSystemTime("2026-12-15T12:00:00Z"); // a date of this year is written without its year
     const byo = { fingerprint: "e".repeat(64), byo: true, created_at: "2026-11-01T00:00:00Z", not_after: "2027-01-01T00:00:00Z", ends_at: "2027-01-01T00:00:00Z" };
     const setting = { ...egress.setting_admin, ca: { signing: byo.fingerprint, roots: [byo], rotates_at: null } };
     render(<Keys setting={setting} now={Date.parse("2026-11-03T00:00:00Z")} />);

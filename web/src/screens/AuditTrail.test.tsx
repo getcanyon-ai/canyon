@@ -324,6 +324,7 @@ describe("the audit screen", () => {
 
   // An approval says what was accepted: the rule, the reason and the expiry the row stores.
   it("says what an approval accepted, with its reason and expiry", async () => {
+    vi.setSystemTime("2026-12-15T12:00:00Z"); // a date of this year is written without its year
     const approval = { ...pages[0]!.events[0]!, id: "ev_ap", action: "POST /api/v1/gate-runs/{run}/findings/{fingerprint}/approve", actor: { kind: "person" as const, subject: "bob@meridian.example", display: "Bob Lindqvist" }, detail: { rule: "secrets.client-bundle", reason: "Test key, rotated on 3 Oct", expires_at: "2026-11-03T12:00:00Z" } };
     server({ ...pages[0]!, events: [approval] });
     render(<AuditTrail query="" />);

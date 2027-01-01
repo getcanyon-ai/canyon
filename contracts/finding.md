@@ -1145,7 +1145,7 @@ A finding in the image an app runs, composed by Canyon from trivy's re-match of 
   - `lifecycle` when the owner is `lifecycle`;
   - for a `deb` purl, `os` when the owner is `run-image`, and `unknown` otherwise;
   - `runtime` when the owner is a runtime provider: `paketo-buildpacks/node-engine`, `cpython`,
-    `bellsoft-liberica`, `go-dist`, `ca-certificates` or `spring-boot`;
+    `jvm-vendors` (`bellsoft-liberica` in images built before it), `go-dist`, `ca-certificates` or `spring-boot`;
   - `runtime` for a `gobinary` package in an installer's layer (below): the installer's own binary;
   - `runtime` for Go's standard library, `pkg:golang/stdlib`, when the owner is `app` or
     `paketo-buildpacks/go-build`: the app's own Go build, whose standard library is go-dist's. Anywhere

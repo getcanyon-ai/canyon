@@ -4416,7 +4416,7 @@ def effective_snapshot(org):
 # Whose each layer is, by the buildpack that wrote it (PATCHING.md §2): a runtime provider's hold what Canyon's
 # builder ships, a runtime and what it bundles or a buildpack's own helpers, an installer's the app's own. Every
 # other buildpack's is unknown.
-PLATFORM_RUNTIMES = {"paketo-buildpacks/" + b for b in ("node-engine", "cpython", "bellsoft-liberica", "go-dist", "ca-certificates", "spring-boot")}
+PLATFORM_RUNTIMES = {"paketo-buildpacks/" + b for b in ("node-engine", "cpython", "jvm-vendors", "bellsoft-liberica", "go-dist", "ca-certificates", "spring-boot")}
 PLATFORM_INSTALLERS = {"paketo-buildpacks/" + b for b in ("npm-install", "yarn-install", "pnpm-install", "pip-install", "pipenv-install",
                                                          "poetry-install", "conda-env-update", "bundle-install", "composer-install",
                                                          "go-mod-vendor", "maven", "gradle")}

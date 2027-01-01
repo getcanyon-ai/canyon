@@ -19,7 +19,7 @@ const (
 // own helpers — and those that install the app's own (design/PATCHING.md §2). Every other buildpack's layer
 // is unknown: an operator's own, or one of another namespace with the same name.
 var (
-	runtimes = map[string]bool{"paketo-buildpacks/node-engine": true, "paketo-buildpacks/cpython": true, "paketo-buildpacks/bellsoft-liberica": true, "paketo-buildpacks/go-dist": true,
+	runtimes = map[string]bool{"paketo-buildpacks/node-engine": true, "paketo-buildpacks/cpython": true, "paketo-buildpacks/jvm-vendors": true, "paketo-buildpacks/bellsoft-liberica": true, "paketo-buildpacks/go-dist": true,
 		"paketo-buildpacks/ca-certificates": true, "paketo-buildpacks/spring-boot": true}
 	installers = map[string]bool{
 		"paketo-buildpacks/npm-install": true, "paketo-buildpacks/yarn-install": true, "paketo-buildpacks/pnpm-install": true,

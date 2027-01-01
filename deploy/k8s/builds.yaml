@@ -20,15 +20,15 @@ kind: ClusterStore
 metadata: {name: canyon}
 spec:
   sources:
-    - {image: docker.io/paketobuildpacks/ruby@sha256:08931c8e75b57bfa6a86d0f2ec9a80f4773d3dac143420b925dc16781fff940e}
-    - {image: docker.io/paketobuildpacks/dotnet-core@sha256:e124efdee3b4b7f4a1a19250a5dfce693d96437ac28414abb3e4378747d44c8b}
-    - {image: docker.io/paketobuildpacks/go@sha256:6b8ad5f4f1d4a9a8c93d4395c41e1a8765f1fec97d39c49f8631ceaceba63b92}
-    - {image: docker.io/paketobuildpacks/python@sha256:0cec09deb3c689c638b7e6c4fd35de0ba60d8776292e5417ba77a5e73c92e54e}
-    - {image: docker.io/paketobuildpacks/php@sha256:366a786503096a89e8497aabab2acd940741c442770509bf6ee5f522216bea59}
-    - {image: docker.io/paketobuildpacks/web-servers@sha256:6519f57d3192981fe9edf19053c294f72824c4645144b18c8b879aebbbfde96f}
-    - {image: docker.io/paketobuildpacks/java-native-image@sha256:9e634e98a6e1ef637c6a5e43c44922023378e0e536c26f98c3417ee525db65ad}
-    - {image: docker.io/paketobuildpacks/java@sha256:9c2cbc9eb3baf92cbf9076699e9b8619f300d76f08efd7cd9b69705b8c2920d2}
-    - {image: docker.io/paketobuildpacks/nodejs@sha256:867eeafc78efd0395019f995bf0f7ebf9d748970093ce0c8e4e7993d140e9b45}
+    - {image: docker.io/paketobuildpacks/ruby@sha256:75b956c2ca082484727260811bee8d2f96ff67e7f52792a9e68e77ca38383003}
+    - {image: docker.io/paketobuildpacks/dotnet-core@sha256:be815479d6f69a253577e1dd55070ec770d567f019fe4b351501f3b01b0bb0b1}
+    - {image: docker.io/paketobuildpacks/go@sha256:5beffceff2b861fcbcfdad9205839982d6be85ed919ad9d95c4564bd9f7ba7aa}
+    - {image: docker.io/paketobuildpacks/python@sha256:982f83fe7a52abce9235aa6acfc30287a9b32d9f2ecd829aea4cca30289b75f9}
+    - {image: docker.io/paketobuildpacks/php@sha256:8d468d3cc26d98c40c36832c1484dd065a45e889de6795eec0daa730056c40ed}
+    - {image: docker.io/paketobuildpacks/web-servers@sha256:a1bbc5ffa88178f4522a14c91cd0723933a9dcc265e4f13960ae4cefa9192ed7}
+    - {image: docker.io/paketobuildpacks/java-native-image@sha256:b521588b3e85070953692a4f983d2608fea07e95cd795723dd44f42a3a5373a1}
+    - {image: docker.io/paketobuildpacks/java@sha256:6b535cdbab9474cf259d308f293454fcc6aa417321a848dbd9b997b6454b1a38}
+    - {image: docker.io/paketobuildpacks/nodejs@sha256:9bc394a8f9ad256172ef8538e5f23ecf302c4275ba8daf04cf45f29febe8530e}
     - {image: docker.io/paketobuildpacks/procfile@sha256:432963b85de7b50a4719ecf4e644d31985b20b38d200a6b062b78ab96a69c53e}
 ---
 apiVersion: kpack.io/v1alpha2

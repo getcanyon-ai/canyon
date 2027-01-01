@@ -101,7 +101,8 @@ func TestRebuildNamesTheRuntime(t *testing.T) {
 	}{
 		{"npm's own, in node-engine's layer", []PlatformFinding{fix("runtime", "paketo-buildpacks/node-engine")}, "a newer Node.js"},
 		{"pip's, in cpython's layer", []PlatformFinding{fix("runtime", "paketo-buildpacks/cpython")}, "a newer Python"},
-		{"the JRE's helper", []PlatformFinding{fix("runtime", "paketo-buildpacks/bellsoft-liberica")}, "a newer Java"},
+		{"the JRE's helper", []PlatformFinding{fix("runtime", "paketo-buildpacks/jvm-vendors")}, "a newer Java"},
+		{"the JRE's helper, in an image built before jvm-vendors", []PlatformFinding{fix("runtime", "paketo-buildpacks/bellsoft-liberica")}, "a newer Java"},
 		{"Go's standard library in the app's own build", []PlatformFinding{fix("runtime", "app")}, "a newer Go"},
 		{"npm-install's own binary", []PlatformFinding{fix("runtime", "paketo-buildpacks/npm-install")}, "newer build tools"},
 		{"ca-certificates' helper", []PlatformFinding{fix("runtime", "paketo-buildpacks/ca-certificates")}, "newer build tools"},

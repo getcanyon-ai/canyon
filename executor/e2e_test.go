@@ -1764,8 +1764,8 @@ func namesOne(name, version string) string {
 }
 
 // jrtFS is the one jar Paketo's JRE ships: trivy names no component from it. Its layer is named for the dependency,
-// jre-bellsoft-liberica since bellsoft-liberica 12 (built from paketo-buildpacks/jvm-vendors).
-const jrtFS = "layers/paketo-buildpacks_bellsoft-liberica/jre-bellsoft-liberica/lib/jrt-fs.jar"
+// jre-bellsoft-liberica, Liberica being the vendor jvm-vendors takes when the build names none.
+const jrtFS = "layers/paketo-buildpacks_jvm-vendors/jre-bellsoft-liberica/lib/jrt-fs.jar"
 
 // landmark is a package design/PATCHING.md §2 names, by its purl's prefix, and the class it gives it;
 // owner, when set, narrows it to the components in that owner's layers, as trivy.Owners names them.
